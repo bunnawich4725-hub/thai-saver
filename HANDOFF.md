@@ -68,10 +68,13 @@ A line of the file that looks like one of the skill's own gets `›` in front (`
     PYTHONUTF8=1 python tests/mk.py /tmp/fx
     python tests/check.py thai-saver /tmp/fx sh          # or powershell, or pwsh
     python tests/totals.py thai-saver                        # figures against figures added up apart
+    python tests/labels.py thai-saver                        # labels land on their own rows
     python tests/block.py thai-saver sh                      # or powershell, or pwsh
     python tests/e2e.py thai-saver /tmp/fx mylabel       # needs the claude command, no sign-in
     python tests/compare_xlsx.py thai-saver/scripts FOLDER   # FOLDER holds .xlsb files with .xlsx twins
 
 In PowerShell set `$env:PYTHONUTF8 = '1'` first. All test data is made up.
 
-Real Claude, 25 Dec 2026, commit c30d290 against 1.4 (208 runs, by another session): it often passes the file name twice ("parts.csv ดูไฟล์ parts.csv ..."), and the new row filter took the second one for a product name and refused. `unnamed()` in ask.py now takes every mention of the chosen file out of the question; `tests/questions_real.py` holds these wordings. "If all of it sells, how much money" (`SELL`) is the value of the stock, no longer the sold-out list. Not yet run again with real Claude.
+Real Claude, 25 Dec 2026, commit c30d290 against 1.4 (208 runs, by another session): it often passes the file name twice ("parts.csv ดูไฟล์ parts.csv ..."), and the new row filter took the second one for a product name and refused. `unnamed()` in ask.py now takes every mention of the chosen file out of the question; `tests/questions_real.py` holds these wordings. "If all of it sells, how much money" (`SELL`) is the value of the stock, no longer the sold-out list. Run again on ceed8e7: 30 of 30 right, no refusal.
+
+After ceed8e7 (114 real runs) four faults were fixed. rows.py: each row ends with a random two-letter tag that its answer must repeat; an answer with the tag of another row throws the whole part away (the small model had slipped by one row in 4 of 26 runs, silently, in 1.3 and 1.4 too). A label right beside the right tag but wrong in itself can't be seen by code. Answers with two labels ("ราคา, แย่") are joined to one when most rows have them; when most answers fit no label it stops before paying the bigger model. ask.py: after a condition, cells with no number in its field are told again. thai.py: a name that begins with a common word (มาสด้า) is one name, `HEAD` and `AFTER`. `tests/labels.py` holds the labelling cases; `tests/fake_claude.py` now returns the tag, so the suites of 1.2 and 1.3 pass only with this newer stand-in.

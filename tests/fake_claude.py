@@ -9,6 +9,6 @@ if f=='slow': time.sleep(60)
 if f=='all': print(json.dumps(dict(is_error=True,usage=dict(input_tokens=0,output_tokens=0),result='usage limit reached')));sys.exit(1)
 if f and re.search(f,p): print(json.dumps(dict(is_error=True,usage=dict(input_tokens=0,output_tokens=0),result='broken')));sys.exit(1)
 if 'NUMBER<tab>' in s:
-    r='\n'.join(f"{l.split(chr(9))[0]}\t"+('A' if 'one letter' in s else 'ตอบ') for l in p.split('ITEMS:\n')[1].splitlines())
+    r='\n'.join('\t'.join([l.split(chr(9))[0],*l.split(chr(9))[2:]])+'\t'+('A' if 'one letter' in s else 'ตอบ') for l in p.split('ITEMS:\n')[1].splitlines())
 else: r='ผลลัพธ์ '+' '.join(re.findall(r'MARK\d+',p))
 print(json.dumps(dict(is_error=False,stop_reason='end_turn',total_cost_usd=.001,usage=dict(input_tokens=len(p)//3,output_tokens=len(r)//3),result=r),ensure_ascii=False))

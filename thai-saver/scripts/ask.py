@@ -174,21 +174,23 @@ class Table:
             if n in nums or n in zero:
                 self.num[n][f] = nums[n][1] if n in nums else 0.0
 
-    def unsaid(self, used, names, n=30):
-        """What the reader has to know about figures from these fields: rows left out, rows taken as 0, units missing."""
-        names, out = list(names), []
+    def unsaid(self, used, names, n=30, asked=(), every=()):
+        """What the reader has to know about figures from these fields: rows left out, rows taken as 0, units missing.
+        asked: fields of a condition that chose the names out of every; a cell with no number there may belong too."""
+        some, out = list(names), []
         for f in dict.fromkeys(used):
+            names = list(every) if f in asked and every else some
             gone = [x for x in names if f not in self.num[x]]
             zero = [x for x in names if x in self.zero.get(f, ())]
-            unit, some = self.units.get(f, ("", ()))
-            some = [x for x in names if x in some]
+            unit, with_ = self.units.get(f, ("", ()))
+            with_ = [x for x in names if x in with_]
             if gone:
                 kinds = Counter(self.raw[f].get(x) or "blank" for x in gone)
                 out.append(f"LEFT OUT: {len(gone)} of {len(names)} rows have no number in {f} ({few((f'{k}: {c}' for k, c in kinds.most_common()), 5)}). They are not in the figures and were not taken as 0. Tell the user this and which: {few(gone, n)}")
             if zero:
                 out.append(f"COUNTED AS 0: {len(zero)} rows where {f} says sold out (หมด): {few(zero, n)}")
-            if 0 < len(some) < len([x for x in names if f in self.num[x]]) - len(zero):
-                out.append(f"UNIT: {f} is written with '{unit}' in {len(some)} rows and with no unit in the others; all were read as the same unit. Say so: {few(some, n)}")
+            if 0 < len(with_) < len([x for x in names if f in self.num[x]]) - len(zero):
+                out.append(f"UNIT: {f} is written with '{unit}' in {len(with_)} rows and with no unit in the others; all were read as the same unit. Say so: {few(with_, n)}")
         return out
 
     def head(self):
@@ -693,7 +695,7 @@ def ask_table(t, q):
     if missed and (known or rank):
         check.append(f"NOT APPLIED: '{', '.join(dict.fromkeys(missed))}' in the question. The totals here also cover rows that do not meet it. Use where \"COND\", or tell the user")
     if small:
-        return t.pack() + known + t.unsaid(used, pool, 12) + (check if known else [])
+        return t.pack() + known + t.unsaid(used, pool, 12, done, base) + (check if known else [])
     out, shown = list(top), []
     if members:  # the kind is certain even when the rest is spelled another way
         close = [n for n in near if n in members]
@@ -729,10 +731,10 @@ def ask_table(t, q):
             line = lambda x: "; ".join(f"{n} {fmt(y)}" for n, y in x)
             ends = "" if f in done else "; high to low: " + (line(r) if len(r) <= (150 if full else 24) else line(r[:8]) + f" ... {len(r) - 16} more ... " + line(r[-8:]))
             out.append(plain(f, v) + ends)
-        out += less + t.unsaid(dict.fromkeys([*want, *used]), pool, 12)
+        out += less + t.unsaid(dict.fromkeys([*want, *used]), pool, 12, done, base)
         out += t.notes([n for n in t.note if n not in shown][:20])
     else:
-        out += t.unsaid(used, pool, 12)
+        out += t.unsaid(used, pool, 12, done, base)
         if not known and not exact and not told and (score < 0.75 and not members or not shown):
             names = ", ".join(members or t.rows)
             out.append(("" if shown else f"no name matches the whole question; names of kind '{kind}': " if members else "no name matches. ") + (f"All names: {names}" if tokens(names) <= 1500 else "Fields: " + ", ".join(t.fields)))

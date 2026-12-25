@@ -30,6 +30,11 @@ ALSO = re.compile("และ|กับ|หรือ|รวมถึง|รวม
 OF = re.compile("(?:เฉพาะ|ของ|จาก|ยี่ห้อ|แบรนด์|รุ่น|สี|สาขา|หมวด|ประเภท|ชนิด|กลุ่ม|เจ้า|ผู้ขาย|ที่เป็น|เป็น|of|from|only|for)$")
 
 
+# words of ASKING that names begin with too: มาสด้า, ดีเซล, ทีวี, ไปรษณีย์; and, only after ของ and the like, ร้านกาแฟ, วันจันทร์
+HEAD = re.compile("(?:มา|ไป|ดี|ที|สี|ใบ|คู่|พอ|หา|ลัง|ถุง|ทุน|เส้น|บาท|อัน|ตัว|พัน|แสน|ล้าน|ร้อย|เมตร|กล่อง)$")
+AFTER = re.compile("(?:ร้าน|วัน|ปี|เดือน|ราย|ทำ|ทาง|นับ|เอา|คน|ซื้อ|เข้า|ออก|เก็บ|เปิด|ปิด|ส่ง|รับ|จ่าย|ใช้|หลัง|ก่อน|หมวด|ขวด|กระป๋อง|แผ่น|ม้วน|ก้อน|ห่อ|แพ็ค|เล่ม|กรัม|ลิตร)$")
+
+
 SORT = re.compile("(?:ยี่ห้อ|แบรนด์|รุ่น|สี|สาขา|หมวด|ประเภท|ชนิด|กลุ่ม|brand)$")
 
 
@@ -163,10 +168,16 @@ def scope(q, names, values, fields=(), about=()):
                             add(w, n, f, 0)
     got = terms()
     left = [(w, a, b) for w, a, b in rest() if re.search(r"[^\W\d_]", w)]
+    joined = {}  # a name that begins with a common word, put back together: มา + สด้า, at the start of a word or after ของ
+    for w, a, b in left:
+        for m in filter(None, [] if a in cuts or len(w) < 2 else [HEAD.search(k[:a]), AFTER.search(k[:a])]):
+            if (m.re is HEAD and (m.start() in cuts or re.search("(?:มี|ดู|เช็ค|เช็ก|นับ|รวม|ยอด)$", k[:m.start()])) or OF.search(k[:m.start()])) and not any(t.at[0] < a and m.start() < t.at[1] for t in got):
+                joined[a] = m[0] + w
+    left = [(joined.get(a, w), a, b) for w, a, b in left]
     beside = lambda a, b: any(t.at[1] == a and not t.at[1] in cuts for t in got)
     kinds = [norm(bare(f)) for f in values]
     headed = lambda a: any(k[:a].endswith(h) for h in kinds if h) or SORT.search(k[:a])  # อาคารซี, สวนชุมพร
-    lost = [w for w, a, b in left if len(w) > 1 and not any(w in h for h in headings) and (headed(a) or len(w) > 2 and OF.search(k[:a]) or beside(a, b) or re.search("[a-z]{3}", w))]
+    lost = [w for w, a, b in left if len(w) > 1 and not any(w in h for h in headings) and (headed(a) or len(w) > 2 and OF.search(k[:a]) or a in joined or beside(a, b) or re.search("[a-z]{3}", w))]
     odd = [w for w, a, b in left if len(w) > 2 and w not in lost and not any(w in h for h in headings)]
     lost += [m[0] for m in re.finditer(r"(?:รุ่น|รหัส|เบอร์|สาขา|หมวด|กลุ่ม|โซน)(?=(\d))\d+|(?<!\d)(?=(\d))\d+(?:กก|กิโล|กรัม|มล|ลิตร|นิ้ว|ซม|เมตร|วัตต์|แอมป์|kg|ml|mm|cm)", k) if not any(t.at[0] <= max(m.start(1), m.start(2)) < t.at[1] for t in got) and not inside(m.span(), fixed + aside)]
 

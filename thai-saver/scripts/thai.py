@@ -1,9 +1,10 @@
 """Which rows a Thai question means: the names it says, those it leaves out, and the words no row has."""
-import re, unicodedata
+import functools, re, unicodedata
 
 DIGITS = str.maketrans("๐๑๒๓๔๕๖๗๘๙", "0123456789")
 
 
+@functools.lru_cache(400_000)  # the same names are compared many times
 def norm(s):
     return re.sub(r"[^\w\u0E00-\u0E7F]+", "", unicodedata.normalize("NFC", s).lower().replace("ํา", "ำ")).translate(DIGITS)
 
@@ -55,6 +56,8 @@ def squeeze(q):
 def places(word, k):
     """Every place of a word in the question; '5' is not in '50', nor 'pro' in 'product'."""
     a = r"(?<!\d)" if word[0].isdigit() else r"(?<![a-z])" if re.match("[a-z]", word) else ""
+    if word not in k:
+        return []
     b = r"(?!\d)" if word[-1].isdigit() else r"(?![a-z])" if re.search("[a-z]$", word) else ""
     return [m.span() for m in re.finditer(a + re.escape(word) + b, k)]
 
@@ -63,6 +66,7 @@ def scope(q, names, values, fields=(), about=()):
     """names: {row: its name}; values: {field: {row: text}}; fields: headings; about: words of the file, sheet and title. Neither says which rows are meant."""
     k, cuts = squeeze(q)
     every, found = set(names), {}
+    bare = lambda f: re.sub(r"\s*\(.*?\)", "", f).strip()
     spots = lambda some: [s for w in {norm(x) for x in some if len(norm(x)) > 1} for s in places(w, k)]
     fixed, aside = spots(fields), spots(about)
     inside = lambda s, others: any(a <= s[0] and s[1] <= b for a, b in others)
@@ -96,21 +100,20 @@ def scope(q, names, values, fields=(), about=()):
             if w.isdigit() and i + 1 < len(words) and says(w + words[i + 1]):  # a size: 5 กก.
                 add(w + words[i + 1], n, "", i)
     for f, cells in values.items():
-        short = re.escape(re.sub(r"\s*\(.*?\)", "", f).strip().lower())
-        after = {}
+        short, after, low = re.escape(bare(f).lower()), {}, q.lower()
         for n, v in cells.items():
-            w = norm(v)
-            if w not in after:
-                after[w] = bool(w) and (len(w) > 2 and says(w) or bool(re.search(rf"{short}\s*{re.escape(v.strip().lower())}(?=\s|$)", q.lower())))
-            if after[w]:
-                add(w, n, f, 0)
+            if v not in after:
+                w = norm(v)
+                after[v] = w if w and w in k and (len(w) > 2 and says(w) or re.search(rf"{short}\s*{re.escape(v.strip().lower())}(?=\s|$)", low)) else ""
+            if after[v]:
+                add(after[v], n, f, 0)
 
     def terms():
         out = []
         for (w, f), (rows, place) in found.items():
             for s in places(w, k) or [m.span() for m in re.finditer(re.escape(w), k)]:
                 out.append(Term(w, rows, s, f, place))
-        keep = lambda t: not inside(t.at, fixed) and (not inside(t.at, asking) or t.field and SORT.search(k[:t.at[0]])) and not any(
+        keep = lambda t: not inside(t.at, fixed) and (not inside(t.at, asking) or t.field and (SORT.search(k[:t.at[0]]) or k[:t.at[0]].endswith(norm(bare(t.field))))) and not any(
             o.at != t.at and o.at[0] <= t.at[0] and t.at[1] <= o.at[1] for o in out)
         same, one = {}, []
         for t in filter(keep, out):  # a word that stands in a name and in a field as well
@@ -143,21 +146,30 @@ def scope(q, names, values, fields=(), about=()):
                 at = i + m.end() if m else j
             i = j
         return out
+    flat = {}
+    plain = lambda x: flat[x] if x in flat else flat.setdefault(x, norm(x))
+    headings = [norm(f) for f in fields]
     for w, a, b in rest():  # part of a longer word: วีออส for a name written ผ้าเบรกวีออส
-        if len(w) > 2:
+        if len(w) > 2 and not any(w in h for h in headings):  # not ห้อง of the heading ประเภทห้อง
             for n, name in names.items():
-                if w in norm(name):
+                if w in plain(name):
                     add(w, n, "", -1)
             for f, cells in values.items():
-                for n, v in cells.items():
-                    if w in norm(v):
-                        add(w, n, f, 0)
+                if not any(t.field == f and (t.at[0] == b or t.at[1] == a) for t in got):  # beside a whole value it adds nothing
+                    for n, v in cells.items():
+                        if w in plain(v):
+                            add(w, n, f, 0)
     got = terms()
     left = [(w, a, b) for w, a, b in rest() if re.search(r"[^\W\d_]", w)]
     beside = lambda a, b: any(t.at[1] == a and not t.at[1] in cuts for t in got)
-    lost = [w for w, a, b in left if len(w) > 1 and (len(w) > 2 and OF.search(k[:a]) or beside(a, b) or re.search("[a-z]{3}", w))]
-    odd = [w for w, a, b in left if len(w) > 2 and w not in lost]
+    kinds = [norm(bare(f)) for f in values]
+    headed = lambda a: any(k[:a].endswith(h) for h in kinds if h) or SORT.search(k[:a])  # อาคารซี, สวนชุมพร
+    lost = [w for w, a, b in left if len(w) > 1 and not any(w in h for h in headings) and (headed(a) or len(w) > 2 and OF.search(k[:a]) or beside(a, b) or re.search("[a-z]{3}", w))]
+    odd = [w for w, a, b in left if len(w) > 2 and w not in lost and not any(w in h for h in headings)]
     lost += [m[0] for m in re.finditer(r"(?:รุ่น|รหัส|เบอร์|สาขา|หมวด|กลุ่ม|โซน)(?=(\d))\d+|(?<!\d)(?=(\d))\d+(?:กก|กิโล|กรัม|มล|ลิตร|นิ้ว|ซม|เมตร|วัตต์|แอมป์|kg|ml|mm|cm)", k) if not any(t.at[0] <= max(m.start(1), m.start(2)) < t.at[1] for t in got) and not inside(m.span(), fixed + aside)]
+
+    for h in filter(None, kinds):  # ชั้น 9 when there is no such floor
+        lost += [m[0] for m in re.finditer(re.escape(h) + r"(\d+)", k) if not any(t.at[0] <= m.start(1) < t.at[1] for t in got) and m[0] not in lost]
 
     for m in NOT.finditer(k):
         if inside(m.span(), [t.at for t in got] + fixed):

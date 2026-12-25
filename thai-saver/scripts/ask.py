@@ -670,7 +670,7 @@ def ask_table(t, q):
         return (t.pack() if small else top + (["closest names:"] + t.table(near) if near else [])) + lost(t, q, stop) + ([] if small else t.warn)
     listed = rank and members and len(members) <= 40 and len(exact) < 2 and not met
     if (small or listed or exact) and len(pool) > 1 and re.search("รวม|เฉลี่ย|total|average", q.lower()):  # no adding up by eye
-        more = [f for f in want if f not in done and any(f in t.num[n] for n in pool)]
+        more = [f for f in want if (met or f not in done) and any(f in t.num[n] for n in pool)]
         known, used = known + [plain(f, [t.num[n][f] for n in pool if f in t.num[n]]) for f in more], used + more
     base = exact or members or list(t.rows)
     if known:

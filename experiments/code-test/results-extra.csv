@@ -1,0 +1,11 @@
+task,arm,round,tokens,cost_usd,cost_even_cache_usd,seconds,requests,tool_calls,first_request_tokens,output_tokens,skill_called,other_model_job,passed,checks,tools,model
+new,plain,1,60176,0.08952,0.2046,14.6,3,2,18986,1740,False,False,True,"{""vat"": true, ""split_bill"": true}",Bash Bash,claude-opus-5-6
+new,skill,1,60852,0.09163,0.20671,15.0,3,2,19216,1755,False,False,True,"{""vat"": true, ""split_bill"": true}",Bash Bash,claude-opus-5-6
+new,skill,2,41167,0.08415,0.19924,13.1,2,1,19216,1649,False,False,True,"{""vat"": true, ""split_bill"": true}",Bash,claude-opus-5-6
+new,plain,2,60392,0.09251,0.20759,15.2,3,2,18986,1836,False,False,True,"{""vat"": true, ""split_bill"": true}",Bash Bash,claude-opus-5-6
+new,plain,3,60450,0.09365,0.20873,15.4,3,2,18986,1902,False,False,True,"{""vat"": true, ""split_bill"": true}",Bash Bash,claude-opus-5-6
+new,skill,3,61366,0.09926,0.21434,17.2,3,2,19216,2048,False,False,True,"{""vat"": true, ""split_bill"": true}",Bash Bash,claude-opus-5-6
+new,skill,4,60583,0.08723,0.20231,12.6,3,2,19216,1567,False,False,True,"{""vat"": true, ""split_bill"": true}",Bash Bash,claude-opus-5-6
+new,plain,4,60195,0.08952,0.20461,14.7,3,2,18986,1718,False,False,True,"{""vat"": true, ""split_bill"": true}",Bash Bash,claude-opus-5-6
+new,plain,5,60342,0.09169,0.20677,15.6,3,2,18986,1801,False,False,True,"{""vat"": true, ""split_bill"": true}",Bash Bash,claude-opus-5-6
+new,skill,5,40979,0.08116,0.19625,12.1,2,1,19216,1525,False,False,True,"{""vat"": true, ""split_bill"": true}",Bash,claude-opus-5-6

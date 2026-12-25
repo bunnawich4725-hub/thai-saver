@@ -1,0 +1,21 @@
+task,arm,round,tokens,cost_usd,cost_even_cache_usd,seconds,requests,tool_calls,first_request_tokens,output_tokens,skill_called,other_model_job,passed,checks,tools,model
+new,plain,1,60469,0.20929,0.20929,15.8,3,2,18983,1900,False,False,True,"{""vat"": true, ""split_bill"": true}",Bash Bash,claude-opus-5-6
+new,skill,1,40970,0.08068,0.19577,11.8,2,1,19213,1489,False,False,True,"{""vat"": true, ""split_bill"": true}",Bash,claude-opus-5-6
+fix,plain,1,60702,0.08932,0.19908,10.8,3,5,18908,1304,False,False,True,"{""ของไม่พอสต็อกไม่เปลี่ยน"": true, ""ขายจนหมด"": true, ""total"": true}",Read Bash Edit Edit Bash,claude-opus-5-6
+fix,skill,1,61134,0.08746,0.20195,11.5,3,2,19138,1380,False,False,True,"{""ของไม่พอสต็อกไม่เปลี่ยน"": true, ""ขายจนหมด"": true, ""total"": true}",Bash Bash,claude-opus-5-6
+csv,plain,1,110648,0.22613,0.33589,30.1,4,3,19124,3772,False,False,True,"{""ไฟล์นี้"": true, ""ไฟล์เดือนหน้า"": true}",Bash Bash Bash,claude-opus-5-6
+csv,skill,1,110016,0.23649,0.35267,34.4,4,3,19354,4544,False,False,True,"{""ไฟล์นี้"": true, ""ไฟล์เดือนหน้า"": true}",Bash Bash Bash,claude-opus-5-6
+new,skill,2,41022,0.08215,0.19724,12.5,2,1,19213,1577,False,False,True,"{""vat"": true, ""split_bill"": true}",Bash,claude-opus-5-6
+new,plain,2,60238,0.09038,0.20546,14.6,3,2,18983,1757,False,False,True,"{""vat"": true, ""split_bill"": true}",Bash Bash,claude-opus-5-6
+fix,skill,2,60766,0.08407,0.19856,11.7,3,2,19138,1357,False,False,True,"{""ของไม่พอสต็อกไม่เปลี่ยน"": true, ""ขายจนหมด"": true, ""total"": true}",Bash Bash,claude-opus-5-6
+fix,plain,2,61676,0.09033,0.20483,11.3,3,2,18908,1359,False,False,True,"{""ของไม่พอสต็อกไม่เปลี่ยน"": true, ""ขายจนหมด"": true, ""total"": true}",Bash Bash,claude-opus-5-6
+csv,skill,2,90685,0.15883,0.27501,26.4,4,3,19354,3347,False,False,True,"{""ไฟล์นี้"": true, ""ไฟล์เดือนหน้า"": true}",Bash Bash Bash,claude-opus-5-6
+csv,plain,2,105478,0.21299,0.32917,26.1,4,3,19124,3325,False,False,True,"{""ไฟล์นี้"": true, ""ไฟล์เดือนหน้า"": true}",Bash Bash Bash,claude-opus-5-6
+new,plain,3,60344,0.09294,0.20802,15.6,3,2,18983,1878,False,False,True,"{""vat"": true, ""split_bill"": true}",Bash Bash,claude-opus-5-6
+new,skill,3,41066,0.08098,0.19607,11.9,2,1,19213,1450,False,False,True,"{""vat"": true, ""split_bill"": true}",Bash,claude-opus-5-6
+fix,plain,3,61193,0.08625,0.20075,11.2,3,2,18908,1339,False,False,True,"{""ของไม่พอสต็อกไม่เปลี่ยน"": true, ""ขายจนหมด"": true, ""total"": true}",Bash Bash,claude-opus-5-6
+fix,skill,3,60443,0.08089,0.19539,10.9,3,2,19138,1271,False,False,True,"{""ของไม่พอสต็อกไม่เปลี่ยน"": true, ""ขายจนหมด"": true, ""total"": true}",Bash Bash,claude-opus-5-6
+csv,plain,3,79529,0.19522,0.3114,23.9,3,2,19124,3141,False,False,True,"{""ไฟล์นี้"": true, ""ไฟล์เดือนหน้า"": true}",Bash Bash,claude-opus-5-6
+csv,skill,3,154768,0.27622,0.39238,32.3,5,4,19354,4162,True,False,True,"{""ไฟล์นี้"": true, ""ไฟล์เดือนหน้า"": true}",Skill Bash Bash Bash,claude-opus-5-6
+ask,plain,1,77276,0.17702,0.28678,16.9,3,2,18886,2332,False,False,,{},Read Bash,claude-opus-5-6
+ask,skill,1,97906,0.18835,0.30266,19.7,4,3,19116,2667,True,False,,{},Skill Bash Bash,claude-opus-5-6

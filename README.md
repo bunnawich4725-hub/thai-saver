@@ -1,8 +1,8 @@
-# thai saver v.1
+# thai saver Demo
 
 ตัวช่วยสำหรับ Claude Code: ถามเรื่องในไฟล์ราคา สต็อก รายชื่อ หรือคู่มือภาษาไทย โดยไม่ต้องให้ Claude อ่านทั้งไฟล์ เพื่อใช้โทเคนน้อยลง
 
-**[ไปหน้าดาวน์โหลด](https://github.com/bunnawich4725-hub/thai-saver/releases/latest)** แล้วกดไฟล์ thai-saver-v1.zip
+**[ไปหน้าดาวน์โหลด](https://github.com/bunnawich4725-hub/thai-saver/releases/latest)** แล้วกดไฟล์ .zip ใต้หัวข้อ Assets
 
 ## ติดตั้งและเริ่มใช้
 
@@ -18,4 +18,4 @@
 
 - เป็นรุ่นทดลอง ตัวเลขสำคัญควรเทียบกับไฟล์จริงก่อนใช้
 - ทดสอบบน Linux ด้วย AI จำลองเท่านั้น ยังไม่ได้ทดสอบกับคำตอบจาก Claude จริง และยังไม่เคยลองบน Windows และ Mac
-- ตัวเลขโทเคนในกราฟที่เคยโพสต์ วัดจากรุ่นก่อนหน้า (thai-token-saver รุ่น 5) ไม่ใช่ v.1
+- ตัวเลขโทเคนในกราฟที่เคยโพสต์ วัดจากรุ่นก่อนหน้า (thai-token-saver รุ่น 5) ไม่ใช่ thai saver Demo

@@ -1,6 +1,6 @@
 ---
 name: thai-saver
-description: thai saver v.1 - answers, summarises or translates from a data file or long document (price list, stock, menu, contacts, manual, chat log; .csv .tsv .xlsx .txt .md .jsonl) without reading it here, and runs one simple job over many rows with small models. Use this first, before opening, listing, searching or measuring the file, whenever the user asks in Thai about a file or wants many rows labelled, sorted, translated or extracted (แยกหมวด ติดป้าย แปลทีละแถว). It finds the file and checks the size itself. Arguments - the file path if known, then the user's exact request. Not for Thai chat or writing with no data file.
+description: thai saver Demo - answers, summarises or translates from a data file or long document (price list, stock, menu, contacts, manual, chat log; .csv .tsv .xlsx .txt .md .jsonl) without reading it here, and runs one simple job over many rows with small models. Use this first, before opening, listing, searching or measuring the file, whenever the user asks in Thai about a file or wants many rows labelled, sorted, translated or extracted (แยกหมวด ติดป้าย แปลทีละแถว). It finds the file and checks the size itself. Arguments - the file path if known, then the user's exact request. Not for Thai chat or writing with no data file.
 compatibility: Claude Code with Python 3.8+ (Windows also needs Git Bash)
 allowed-tools: Bash(sh "${CLAUDE_SKILL_DIR}/scripts/ts.sh" *)
 metadata:

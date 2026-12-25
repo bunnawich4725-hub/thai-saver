@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""thai saver v.1: picks the few lines of a data file that a question needs, so no model has to read the file.
+"""thai saver Demo: picks the few lines of a data file that a question needs, so no model has to read the file.
 
 ask.py FILE "question"            the matching rows, figures or paragraphs
 ask.py FILE table                 the whole file, compact (for several questions in one chat)
@@ -517,7 +517,7 @@ def listing(files):
 
 
 HELP = """HELP: show this to the user as it is.
-thai saver v.1: ถามเรื่องในไฟล์ โดยไม่ต้องให้ Claude อ่านทั้งไฟล์
+thai saver Demo: ถามเรื่องในไฟล์ โดยไม่ต้องให้ Claude อ่านทั้งไฟล์
 พิมพ์ /thai-saver ตามด้วยสิ่งที่อยากรู้ เช่น
 - /thai-saver ผ้าเบรกวีออสเหลือกี่ชุด
 - /thai-saver stock.xlsx ตัวไหนใกล้หมด

@@ -1,8 +1,10 @@
 #!/bin/sh
-# Finds a working Python 3.8+ (python3, python or py) and runs the skill. Always exits 0, so that the skill still loads.
+# Finds a working Python 3.8+ and runs the skill. Always exits 0, so that the skill still loads. ts.ps1 is the same for PowerShell.
 here=${0%/*}
 export PYTHONUTF8=1 PYTHONIOENCODING=utf-8 PYTHONDONTWRITEBYTECODE=1
-for p in python3 python py; do
+for p in python3 python py /opt/homebrew/bin/python3 /usr/local/bin/python3 /Library/Frameworks/Python.framework/Versions/Current/bin/python3; do
+  # a Mac without Apple's command line tools has a python3 that only opens an install window
+  case "$(command -v "$p" 2>/dev/null)" in /usr/bin/python3) [ "$(uname)" = Darwin ] && ! xcode-select -p >/dev/null 2>&1 && continue ;; esac
   if "$p" -c 'import sys; sys.exit(sys.version_info < (3, 8))' </dev/null >/dev/null 2>&1; then
     "$p" "$here/ask.py" "$@"
     exit 0

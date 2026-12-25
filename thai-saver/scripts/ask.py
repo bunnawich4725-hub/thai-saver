@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""thai saver v.1: picks the few lines of a data file that a question needs, so no model has to read the file.
+"""thai saver v.1.2: picks the few lines of a data file that a question needs, so no model has to read the file.
 
 ask.py FILE "question"            the matching rows, figures or paragraphs
 ask.py FILE table                 the whole file, compact (for several questions in one chat)
@@ -17,7 +17,7 @@ import datetime, difflib, json, math, os, re, shlex, subprocess, sys
 from collections import Counter
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from reader import FILES, Sheet, norm, read_text, readable, records, split_totals, tables
+from reader import EXCEL, FILES, Sheet, norm, read_text, readable, records, split_totals, tables
 
 NUM = r"-?\d[\d,]*(?:\.\d+)?"
 COMMON, CHANGES = ("ใช้บ่อย", "ข้อมูลร้าน", "เงื่อนไข"), "เปลี่ยนล่าสุด"
@@ -239,7 +239,7 @@ def load(path, sheet=None):
     if found:
         out = [(s.name, grid(s)) for s in found]
         return [(n, d) for n, d in out if d]
-    if path.lower().endswith((".xlsx", ".xlsm")):
+    if path.lower().endswith(EXCEL):
         return []
     data = load_text(read_text(path))
     return [("", data)] if data else []
@@ -517,7 +517,7 @@ def listing(files):
 
 
 HELP = """HELP: show this to the user as it is.
-thai saver v.1: ถามเรื่องในไฟล์ โดยไม่ต้องให้ Claude อ่านทั้งไฟล์
+thai saver v.1.2: ถามเรื่องในไฟล์ โดยไม่ต้องให้ Claude อ่านทั้งไฟล์
 พิมพ์ /thai-saver ตามด้วยสิ่งที่อยากรู้ เช่น
 - /thai-saver ผ้าเบรกวีออสเหลือกี่ชุด
 - /thai-saver stock.xlsx ตัวไหนใกล้หมด
@@ -650,8 +650,10 @@ if __name__ == "__main__":
         from rows import main
         sys.exit(main(words[1:]))
     if not words:
-        words = split_words(sys.stdin.read().strip().replace("$ARGUMENTS", ""))
+        words = split_words(sys.stdin.read().lstrip("\ufeff").strip().replace("$ARGUMENTS", ""))
     try:
         print("\n".join(run(words)) if words else HELP + "\nไฟล์ในโฟลเดอร์นี้: " + listing([p for p in files_here() if not re.search(MADE, os.path.basename(p))]))
+    except PermissionError as e:
+        print(f"NO DATA: this computer does not let the file be read or written ({e.filename}). Tell the user to close it in Excel, check that it is not locked, and try again; on a Mac also allow Files and Folders for the terminal in System Settings, Privacy & Security")
     except (ValueError, OSError, SyntaxError, subprocess.SubprocessError) as e:
         print(f"NO DATA: {e}")  # exit 0: a failing command would stop the whole skill from loading

@@ -1,4 +1,4 @@
-# คู่มือ thai saver v.1
+# คู่มือ thai saver Demo
 
 ตัวช่วยสำหรับ Claude Code: ถามเรื่องในไฟล์ราคา สต็อก รายชื่อ หรือคู่มือ โดยไม่ต้องให้ Claude อ่านทั้งไฟล์ จึงใช้โทเคนน้อยลง
 
@@ -12,7 +12,7 @@
 
 **ใช้ Claude Code บนคอมพิวเตอร์**
 
-1. แตกไฟล์ thai-saver-v1.zip จะได้โฟลเดอร์ `thai-saver`
+1. แตกไฟล์ .zip ที่โหลดมา จะได้โฟลเดอร์ `thai-saver`
 2. ย้ายโฟลเดอร์นั้นไปไว้ใน `.claude/skills/` ของโฟลเดอร์ผู้ใช้
    - Mac และ Linux: `~/.claude/skills/thai-saver`
    - Windows: `C:\Users\ชื่อคุณ\.claude\skills\thai-saver`
@@ -21,7 +21,7 @@
 
 **ใช้ Claude Code บนเว็บหรือมือถือ**
 
-อัปโหลด thai-saver-v1.zip ทั้งไฟล์ที่ claude.ai/customize/skills แล้วเริ่มแชท Claude Code ใหม่ (วิธีนี้มาจากคู่มือของ Claude Code ยังไม่ได้ลองกับชุดนี้)
+อัปโหลดไฟล์ .zip ที่โหลดมาทั้งไฟล์ที่ claude.ai/customize/skills แล้วเริ่มแชท Claude Code ใหม่ (วิธีนี้มาจากคู่มือของ Claude Code ยังไม่ได้ลองกับชุดนี้)
 
 **เคยใช้ thai-token-saver** ให้ลบโฟลเดอร์เก่าออก ไม่อย่างนั้น Claude อาจหยิบตัวเก่ามาใช้
 

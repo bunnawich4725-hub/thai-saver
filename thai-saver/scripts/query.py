@@ -160,10 +160,10 @@ def narrow(t, q, simple):
     now, lines, keep, used, k = dates.today(), [], None, [], q.lower()
     names = {t.base.get(n, n).lower() for n in t.rows}
     days, column, why = None, "", ""
-    if re.search(r"\d|วัน|เดือน|ปี|ไตรมาส|อาทิตย์|สัปดาห์|[ก-ฮ]\.|" + "|".join([*dates.LOOSE, *(x[:3] for x in dates.ENGLISH)]), k):
+    if re.search(r"\d|วัน|วาน|เดือน|ปี|ไตรมาส|อาทิตย์|สัปดาห์|[ก-ฮ]\.|" + "|".join([*dates.LOOSE, *(x[:3] for x in dates.ENGLISH)]), k):
         days, column, why = date_field(t, q, now)
-    words = {bare(f) for f in [t.first, *t.raw] if f} | {v.lower() for f, c in t.raw.items() if f != column for v in set(c.values())} | (names if column != t.first else set())
-    words = sorted((w for w in words if len(w) > 1 and re.search(r"เดือน|ปี|วัน|\d", w) and re.search(r"[^\W\d_]", w) and w in k), key=len, reverse=True)
+    words = {bare(f) for f in [t.first, *t.raw] if f and f != column} | {v.lower() for f, c in t.raw.items() if f != column for v in set(c.values())} | (names if column != t.first else set())
+    words = sorted((w for w in words if len(w) > 1 and w not in ("วันที่", "เดือน", "วัน", "ปี") and re.search(r"เดือน|ปี|วัน|\d", w) and re.search(r"[^\W\d_]", w) and w in k), key=len, reverse=True)
     kept = []
 
     def hide(m):  # ขายเดือนนี้ is a heading, ปฏิทินปี 2569 a name: neither is a period
@@ -186,6 +186,10 @@ def narrow(t, q, simple):
             lines.append(f"{column} {'not ' if out else ''}{say} ('{back(said)}')")
             if not keep:
                 return q, None, [], f"no row is dated {say} ('{back(said)}'); the dates in the file run from {thai(min(days.values()))} to {thai(max(days.values()))}", []
+            if len(spans) > 1 and not out and "ช่วง" not in t.raw:  # two months: a figure for each, and for both
+                each = {n: next(back(w) for w, (a, b) in zip(said.split(", "), spans) if a <= d <= b) for n, d in days.items() if n in keep}
+                t.raw["ช่วง"], t.why["ช่วง"] = each, "it holds words, not numbers"
+                rest += " แยกตามช่วง"
             if len(days) < len(t.rows):
                 used.append(column)
     elif why and dates.atoms(rest, now):
@@ -195,7 +199,8 @@ def narrow(t, q, simple):
     known = [m.span() for w in simple for m in re.finditer(re.escape(w), rest.lower())]
     was = rest
     rest, some, odd, cut = ranges(t, rest, skip)
-    if keep is None and cut and not odd and all(any(a <= y and x <= b for a, b in known) for x, y in cut) and len(cut) == len(known) == len(some):
+    if keep is None and cut and not odd and all(any(a <= y and x <= b for a, b in known) for x, y in cut) and len(cut) == len(known) == len(some) and (
+            not re.search("รวม|เฉลี่ย|มูลค่า|กำไร|total|average", rest.lower()) or all(re.search(rf"(?:ที่|ซึ่ง|สินค้า|ของ|รายการ|เฉพาะ)\s*(?:มี\s*)?{re.escape(bare(f))}", rest.lower()) for f, _, _ in some)):
         rest, some = was, []  # the table reader works these out itself, and lists the rows
     if odd:
         return q, None, [], f"it is not clear which field '{', '.join(odd)}' is about", []

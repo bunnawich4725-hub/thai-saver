@@ -36,6 +36,8 @@ def slip(a, b):
         return False
     if len(x) == len(y) == 1 and any(x in g and y in g for g in NEAR):
         return True
+    if len(x) == len(y) == 1 and (min(len(a), len(b)) < 8 or j < 2):  # อาคารซี is not อาคารบี
+        return False
     return min(len(a), len(b)) >= 6 and i > 0 and (len(x) + len(y) <= 2 or len(x) == len(y) == 2 and x == y[::-1])
 
 

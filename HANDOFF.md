@@ -82,3 +82,12 @@ After ceed8e7 (114 real runs) four faults were fixed. rows.py: each row ends wit
 26 Dec 2026, amounts with units: ชิ้น, ตัว, อัน and pcs (`ONE` in ask.py) count alike, with or without cells that have no unit; the UNIT line gives the total of each word so the reader can check. Every other mix still gives one total per unit, now with NOT CALCULATED and with the cells that have no number told; per group too, where the field used to be passed over in silence. "เท่าไหร่" adds the price only when the question names no field. `tests/questions_units.py` holds these cases.
 
 Then 36 runs with real Claude on 9757815: 35 right. Haiku once counted 3 sold-out items instead of 4 although the question said "-" means no stock, because the script left the cell out. `marks.py` now reads what a question says about a mark ("ขีดคือหมด", "ช่องว่างแปลว่าไม่มีของ", "ของหมดร้านจะเขียน -") and counts it as 0 in the stock field only, with a COUNTED AS 0 line; what it can't read as "nothing left" is quoted in a NOT APPLIED line. `tests/questions_marks.py`: four sets of wordings, each tried once on code that had not seen them: 22 of 24, 18 of 24, 9 of 15, 9 of 10. The misses gave no figure or a warning, none a silent wrong count.
+
+26 Dec 2026, v1.5 (not released), questions as Thai people ask them. Before a figure is worked out the rows are cut to what the question says, and a line tells which rows were kept:
+
+- `dates.py`: the date column (ISO, d/m/y, Thai months, Thai or western years) and the period in the question. Two periods joined by และ/กับ are added; two that limit each other are met. A month without a year, in a file with several, is refused. `ASK_TODAY=2026-12-25` fixes today for tests.
+- `query.py`: "100 ถึง 700", "แพงกว่า", "2 พัน", "หมื่นห้า", and the months, quarters and years for "รายเดือน".
+- `spell.py`: one slip of the keyboard, or the same sound in the other script (vios, วีออส). Always told in a READ AS line. One letter that differs in a short name (อาคารซี, อาคารบี) is not a slip.
+- `figure_only()` in ask.py: a question that asks for a figure gets the figure, not the rows behind it.
+
+None of the four modules know anything of Claude. Exams, each run once on code that had not seen it, then kept as tests: `questions_exam.py` 229 of 234 right, no silent wrong figure; `questions_exam2.py` 75 of 83 (one of the 8 was a wrong key), 5 silent wrong; `questions_exam3.py` 57 of 59, none silent. On the first exam 1.4 had 101 right and 33 silent wrong.

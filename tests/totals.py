@@ -30,6 +30,7 @@ def judge(out, rows, value):
     got = {(int(c.replace(",", "")), t) for c, t in FIGURE.findall(out)}
     if rows is None:
         return "" if not got and re.search("NOT CALCULATED|NO DATA", out) else f"{'WRONG FIGURE' if got else 'no reason given'}: should not add up, gave {sorted(got)}"
+    if not rows and not got and re.search("NOT CALCULATED: no row", out): return ""  # nothing sold that day: saying so is the answer
     want = (len(rows), fmt(sum(map(value, rows))))
     whole = re.search(r"(?m)^\(all\)\|(\d+)\|(.*)$", out)  # figures per group end with the figure for all of them
     if not got and whole: return "" if int(whole[1]) == want[0] and want[1] in whole[2].split("|") else f"want {want}, groups give {whole[0]}"
@@ -48,7 +49,7 @@ def run(title, head, rows, cases):
 
 if __name__ == "__main__":
     here, total, bad = os.path.dirname(os.path.abspath(__file__)), 0, 0
-    for p in sys.argv[2:] or [os.path.join(here, f"questions_{x}.py") for x in ("dev", "new", "new2", "new3", "new4", "real", "talk", "units", "marks")]:
+    for p in sys.argv[2:] or [os.path.join(here, f"questions_{x}.py") for x in ("dev", "new", "new2", "new3", "new4", "real", "talk", "units", "marks", "query", "exam", "exam2", "exam3")]:
         if not os.path.exists(p): continue
         space = {}; exec(compile(open(p, encoding="utf-8").read(), p, "exec"), space)
         for part in space["SETS"]:

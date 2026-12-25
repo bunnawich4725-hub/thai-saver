@@ -11,7 +11,7 @@ _dots = lambda s: r"\.\s?".join(map(re.escape, s.rstrip(".").split("."))) + r"\.
 MONTH = "(?:" + "|".join([*FULL, "กรกฏาคม", *map(_dots, SHORT), *(rf"(?<=เดือน){x}|(?<=เดือน ){x}|(?<=\d ){x}|{x}(?=\s*(?:ปี\s*)?(?:25|20)?\d\d(?!\d))" for x in LOOSE),
                          *(rf"(?<![a-z]){x[:3]}(?:{x[3:]})?\.?(?![a-z])" for x in ENGLISH)]) + ")"
 NOT_YEAR = r"(?!\s*(?:อันดับ|ชิ้น|รายการ|ตัว|บาท|คน|วัน|เดือน|อัน|กล่อง|%|[/.,:]\d|\d))"
-YEAR = rf"(?:\s*(?:ปี|พ\.?\s?ศ\.?|ค\.?\s?ศ\.?|/|,)?)*\s*'?(?P<{{0}}>(?:25|20|19)\d\d(?!\d)|\d\d{NOT_YEAR})"
+YEAR = rf"(?:\s*(?:ปี|พ\.?\s?ศ\.?|ค\.?\s?ศ\.?|/|,)?)*\s*'?(?P<{{0}}>(?:25|20|19)\d\d(?!\d)|\d\d{NOT_YEAR}|ปี(?:ที่แล้ว|ก่อน|นี้))"
 JOIN = r"\s*(?:จนถึง|ถึง|-|–|—|to|until)\s*(?:สิ้น)?(?:วันที่|เดือน)?\s*"
 
 
@@ -29,6 +29,8 @@ def month_of(text):
 
 def year_of(text, now):
     """2569, 2026 and 69 alike; two digits are the year nearest to now, in either calendar."""
+    if text.startswith("ปี"):
+        return now.year - (text != "ปีนี้")
     y = int(text)
     if y >= 2400:
         return y - 543
@@ -99,7 +101,7 @@ def atoms(q, now):
         for m in re.finditer(pattern, q, flags=re.I):
             y = year(m)
             try:
-                if y is False or of(m)(y or 2024) is None:
+                if y is False or None in (of(m)(y or 2024) or (None,)):
                     continue
             except (TypeError, ValueError):
                 continue
@@ -123,6 +125,9 @@ def atoms(q, now):
     ago = r"(?:ที่แล้ว|ก่อนหน้า|ก่อน|ที่ผ่านมา|ล่าสุด)"
     scan(r"(?:ย้อนหลัง|ช่วง)?\s*(?P<k>\d{1,3})\s*วัน(?:ที่ผ่านมา|ล่าสุด|ที่แล้ว|ย้อนหลัง|หลังสุด)|ย้อนหลัง\s*(?P<j>\d{1,3})\s*วัน", here, lambda m: lambda y: (now - datetime.timedelta(int(m["k"] or m["j"]) - 1), now))
     scan(r"(?:ย้อนหลัง)?\s*(?P<k>\d{1,2})\s*เดือน(?:ที่ผ่านมา|ล่าสุด|ที่แล้ว|ย้อนหลัง|หลังสุด)|ย้อนหลัง\s*(?P<j>\d{1,2})\s*เดือน", here, lambda m: lambda y: (lambda a: (D(*a, min(now.day, last(*a).day)) + datetime.timedelta(1), now))(shift(now, -int(m["k"] or m["j"]))))
+    scan(rf"(?:วัน)?ปีใหม่(?:{Y})?", got("y"), lambda m: lambda y: day(y, 1, 1))
+    scan(rf"ต้นปี(?:{Y}|\s*(?P<z>นี้))", lambda m: now.year if m["z"] else got("y")(m), lambda m: lambda y: day(y, 1, 1))
+    scan(rf"สิ้นปี(?:{Y}|\s*(?P<z>นี้))", lambda m: now.year if m["z"] else got("y")(m), lambda m: lambda y: day(y, 12, 31))
     week = now - datetime.timedelta(now.weekday())
     for words, a, b in [("เดือนนี้", *first(now.year, now.month)), (f"เดือน{ago}", *first(*shift(now, -1))), ("ปีนี้", *months(now.year, 1, 12)), (f"ปี{ago}", *months(now.year - 1, 1, 12)),
                         ("ไตรมาสนี้", *months(now.year, (now.month - 1) // 3 * 3 + 1, (now.month - 1) // 3 * 3 + 3)),
@@ -142,6 +147,7 @@ def periods(q, days, now):
     """What the question says about dates: (rest of the question, [(first, last)], left out?, its words, why it can't be told).
 
     days: every date of the file's column, which settles the year when the question names none."""
+    q = re.sub(r"(?:เทศกาล)?(?:สงกรานต์|ตรุษจีน|วันแม่|วันพ่อ|ลอยกระทง|คริสต์มาส)\s*(?=(?:วันที่\s*)?\d{1,2}\s*(?:-|–|ถึง|[ก-ฮ]))", " ", q)  # the days that follow say when
     found = atoms(q, now)
     if not found:
         return q, [], False, "", ""
@@ -204,6 +210,12 @@ def periods(q, days, now):
         cut.append((a, b, words))
     if len(set(out)) > 1:
         return q, [], False, cut[0][2], "one period is kept and another left out: ask for them one at a time"
+    for i in range(1, len(cut)):
+        if not re.fullmatch(r"\s*(?:และ|กับ|หรือ|รวมถึง|รวมทั้ง|เทียบกับ|and|or|vs\.?|[,&+/])\s*", q[cut[i - 1][1]:cut[i][0]]):
+            both = max(spans[i - 1][0], spans[i][0]), min(spans[i - 1][1], spans[i][1])
+            if both[0] > both[1] or len(cut) > 2:
+                return q, [], False, cut[i][2], f"'{cut[i - 1][2]}' and '{cut[i][2]}' are two periods, and it is not clear how they go together: ask for them one at a time"
+            spans = [both]
     rest = q
     for a, b, _ in reversed(cut):
         rest = rest[:a] + " " + rest[b:]

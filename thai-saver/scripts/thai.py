@@ -26,13 +26,13 @@ either = lambda words: "|".join(re.escape(w) if not w.isascii() else rf"(?<![a-z
 WORD = re.compile(either(ASKING))
 # ways of speaking. Looked at last, only in what no name or value of the file explains, and only when they explain all of it
 TALK = sorted("""
-สวัสดี หวัดดี รบกวน กรุณา โปรด ไว ไวๆ ขอโทษ ขออภัย ขอบคุณ ขอบใจ เธอ คุณ พี่ น้อง ป้า ลุง น้า อา แม่ พ่อ เฮีย เจ๊ ซ้อ เจ้านาย หัวหน้า ลูกน้อง นาย พนักงาน บัญชี ฝ่าย ทีม แอดมิน เพื่อน แฟน ลูก ลูกชาย ลูกสาว สามี ภรรยา ลูกค้า สรรพากร ธนาคาร เถ้าแก่ เจ้าของ เจ้าของร้าน หุ้นส่วน
+การจอง การขาย การสั่งซื้อ สวัสดี หวัดดี รบกวน กรุณา โปรด ไว ไวๆ ขอโทษ ขออภัย ขอบคุณ ขอบใจ เธอ คุณ พี่ น้อง ป้า ลุง น้า อา แม่ พ่อ เฮีย เจ๊ ซ้อ เจ้านาย หัวหน้า ลูกน้อง นาย พนักงาน บัญชี ฝ่าย ทีม แอดมิน เพื่อน แฟน ลูก ลูกชาย ลูกสาว สามี ภรรยา ลูกค้า สรรพากร ธนาคาร เถ้าแก่ เจ้าของ เจ้าของร้าน หุ้นส่วน
 ถาม ถามว่า ฝาก ฝากถาม สงสัย คำถาม คำตอบ ตอบ อธิบาย เข้าใจ รายละเอียด ละเอียด คร่าว คร่าวๆ สั้น สั้นๆ ยาว ง่าย ง่ายๆ เร็ว เร็วๆ ด่วน รีบ ทันที เดี๋ยว เดี๋ยวนี้ หนอ เอ่ย อ่ะ อะ อ้ะ จ๊ะ จ้ะ ฮะ ฮับ งับ คร้าบ ค่า เนอะ เนี่ย น่ะ ล่ะ หรอ เหรอ เลย ซิ สิ เถอะ เถิด แหละ แน่ แน่ๆ กันแน่ แน่นอน จัง มากๆ จริงๆ
 ใคร ใครก็ได้ กรอก ฟอร์ม แบบฟอร์ม โอเค งั้น อ่าน ผลบวก ลอง ลองดู พยายาม เปรียบเทียบ คำนวณ บวก รวมๆ ทั้งนั้น ทั้งมวล ทั้งคลัง คลัง ในคลัง คงคลัง คลังสินค้า โกดัง หน้าร้าน หลังร้าน ชั้นวาง กิจการ ธุรกิจ บริษัท บริษัทเรา ออฟฟิศ บ้าน ทุกชิ้น ทุกอัน ทุกรุ่น ทุกยี่ห้อ ทุกแบบ ทุกชนิด ทุกประเภท ทุกแถว ทุกบรรทัด ทุกคน ทุกเจ้า ทุกราย ครบทุก ทั้งหลาย ทั้งปวง ต่างๆ
 ช่อง คอลัมน์ แถว บรรทัด หัวข้อ หัวตาราง เขียน เขียนว่า ขีด ว่าง ช่องว่าง เครื่องหมาย หมายถึง แปลว่า หมายความว่า ไม่มีของ ทั้งเดือน ทั้งปี ทั้งวัน ทั้งหมดทั้งมวล คำอธิบาย ไม่
 ล้วน ล้วนๆ ตัวเลข เลข เลขรวม ตรง ตรงๆ ไม่ตรง เป๊ะ เป๊ะๆ แม่นยำ ถูกต้อง ชัด ชัดเจน ทศนิยม ปัด ปัดเศษ เศษ กลม หลัก ผิด พลาด ใหม่ อีกที อีกครั้ง อีกรอบ ซ้ำ รอบ ครั้ง ครั้งนี้ เดียว ตัวเดียว บรรทัดเดียว คำเดียว อย่างเดียว เฉยๆ ก่อนนะ
 ประชุม รายงาน เอกสาร สต๊อกสินค้า ปิดบัญชี ปิดงบ งบ ภาษี ประกัน ทำบัญชี ยื่น เสนอ นำเสนอ พรุ่งนี้ เมื่อกี้ เช้านี้ เย็นนี้ คืนนี้ สัปดาห์นี้ อาทิตย์นี้ สิ้นเดือน สิ้นปี ปลายปี ต้นปี ปลายเดือน ขณะนี้ บัดนี้ ณ ปัจจุบันนี้ แล้วหรือยัง หรือยัง
-มัน นั่น นี่ โน่น พวกนี้ พวกนั้น เนื้อหา อันนี้ อันนั้น ตัวนี้ ตัวนั้น ไฟล์นี้ ในนี้ ตรงนี้ ข้างใน ข้างบน ข้างล่าง ภาษาไทย ภาษา ไทย ออกมา ขึ้นมา เข้ามา กลับมา ออกไป เท่านี้ เท่านั้น สุทธิ โดยรวม โดยประมาณ คร่าวแล้ว รวมแล้ว สรุปแล้ว ตกลง สุดท้าย ตกลงแล้ว จบ เสร็จ ทั้งที ค่อย เพิ่งจะ เพิ่ง เคย น่า อาจ อาจจะ คง คงจะ ไม่ต้อง ไม่ใช่เหรอ ไม่รู้ ไม่ทราบ ไม่แน่ใจ แน่ใจ เห็น คิดว่า รู้สึก นึก จำ ลืม บอกว่า พูด เล่า ให้ดู ให้ที แบบนี้ แบบนั้น เหมือน เหมือนกัน ปกติ ตามปกติ ธรรมดา ทำงาน ใช้งาน เปิดร้าน ปิดร้าน กับ ต่อไป ถัดไป ไง ยังไงบ้าง ขนาดไหน แค่ไหน เพียงใด มูลค่ารวม ตีเป็น ตีเป็นเงิน คิดเป็นเงิน เป็นเงินเท่าไร ตก อยู่ที่ ราวๆ ราว สัก ซัก พอดี เกี่ยวกับ เรื่อง ส่วน ด้าน ในส่วน ทั้งในและนอก ของเรา ของร้าน ของผม ของฉัน หนู เค้า เขา ดิฉัน กระผม ข้อ ข้อมูลนี้ แชท แชต
+มัน นั่น นี่ โน่น พวกนี้ พวกนั้น เนื้อหา อันนี้ อันนั้น ตัวนี้ ตัวนั้น ไฟล์นี้ ในนี้ ตรงนี้ ข้างใน ข้างบน ข้างล่าง ภาษาไทย ภาษา ไทย ออกมา ขึ้นมา เข้ามา กลับมา ออกไป เท่านี้ เท่านั้น สุทธิ โดยรวม โดยประมาณ คร่าวแล้ว รวมแล้ว สรุปแล้ว ตกลง สุดท้าย ตกลงแล้ว จบ เสร็จ ทั้งที ค่อย เพิ่งจะ เพิ่ง เคย น่า อาจ อาจจะ คง คงจะ ไม่ต้อง ไม่ใช่เหรอ ไม่รู้ ไม่ทราบ ไม่แน่ใจ แน่ใจ เห็น คิดว่า รู้สึก นึก จำ ลืม บอกว่า พูด เล่า ให้ดู ให้ที แบบนี้ แบบนั้น เหมือน เหมือนกัน ปกติ ตามปกติ ธรรมดา ทำงาน ใช้งาน เปิดร้าน ปิดร้าน กับ ต่อไป ถัดไป ไง ยังไงบ้าง ขนาดไหน แค่ไหน เพียงใด มูลค่ารวม ตีเป็น ตีเป็นเงิน คิดเป็นเงิน เป็นเงินเท่าไร ตก อยู่ที่ ราวๆ ราว สัก ซัก พอดี เกี่ยวกับ เรื่อง ส่วน ด้าน ในส่วน ทั้งในและนอก ของเรา ของร้าน ของผม ของฉัน หนู เค้า เขา ดิฉัน กระผม ข้อ ข้อมูลนี้ แชท แชต บิล ใบเสร็จ ออเดอร์ คำสั่งซื้อ ธุรกรรม
 รถ รถยนต์ อะไหล่ วัสดุ อุปกรณ์ ของใช้ สินค้าคงคลัง ของในร้าน ข้าวของ ผลิตภัณฑ์ โปรดักส์ ไอเทม ไอเท็ม สต๊อกของ
 pls please thanks thank you hi hello ok just now all my our we i want need know tell can could would do does this that it here file data shop store currently today
 """.split(), key=len, reverse=True)
@@ -40,7 +40,7 @@ LONG = re.compile(either(w for w in TALK if len(w) > 4))  # หัวหน้�
 SAID = re.compile(rf"(?:(?:{either(TALK)}|{WORD.pattern})ๆ?)+")
 # after these comes a name, not talk (ของคุณหนู), unless it is only the goods or the shop: ของอะไหล่ทั้งหมด
 OWNER = re.compile("(?:ของ|เฉพาะ|ยี่ห้อ|แบรนด์|รุ่น|สี|สาขา|หมวด|ประเภท|ชนิด|กลุ่ม|ผู้ขาย)$")
-GOODS = re.compile(rf"(?:{either('รถ รถยนต์ อะไหล่ วัสดุ อุปกรณ์ ของใช้ สินค้าคงคลัง คงคลัง ผลิตภัณฑ์ คลัง คลังสินค้า ในคลัง โกดัง ในร้าน หน้าร้าน บริษัท กิจการ นี้ นี่ ไฟล์นี้ พวกนี้ ทุกชิ้น ทุกอัน ทุกรุ่น ทุกยี่ห้อ ทุกแบบ ทุกชนิด ทุกประเภท ทุกคน ทุกเจ้า ทุกราย ทั้งคลัง'.split())}|{WORD.pattern})+")
+GOODS = re.compile(rf"(?:{either('การจอง การขาย การสั่งซื้อ บิล ใบเสร็จ ออเดอร์ คำสั่งซื้อ ธุรกรรม รถ รถยนต์ อะไหล่ วัสดุ อุปกรณ์ ของใช้ สินค้าคงคลัง คงคลัง ผลิตภัณฑ์ คลัง คลังสินค้า ในคลัง โกดัง ในร้าน หน้าร้าน บริษัท กิจการ นี้ นี่ ไฟล์นี้ พวกนี้ ทุกชิ้น ทุกอัน ทุกรุ่น ทุกยี่ห้อ ทุกแบบ ทุกชนิด ทุกประเภท ทุกคน ทุกเจ้า ทุกราย ทั้งคลัง'.split())}|{WORD.pattern})+")
 NOT = re.compile("ไม่ใช่|ที่ไม่ได้มาจาก|ยกเว้น|ไม่รวม(?:ถึง)?|ไม่นับ(?:รวม)?|ไม่เอา|นอกจาก|เว้นแต่|excluding|exclude|except|without|otherthan|notfrom|not")
 # "not" before any other word is a condition nobody has worked out yet: ยังไม่เสร็จ, ไม่มีราคา
 UNDONE = re.compile("(?:ที่|ซึ่ง|ยัง)ไม่(?!เกิน|ถึง|ต่ำกว่า|น้อยกว่า|มากกว่า|สูงกว่า|ใช่|รวม|นับ|เอา)[^\\d]{2,12}")
@@ -148,6 +148,11 @@ def _scope(q, names, values, fields, about, pieces):
         for (w, f), (rows, place) in found.items():
             for s in places(w, k) or [m.span() for m in re.finditer(re.escape(w), k)]:
                 out.append(Term(w, rows, s, f, place))
+        for t in [t for t in out if t.field == "" and t.place == {0}]:  # หม้อหุงข้าว Philips กับ Sharp: rice cookers of both, not every Sharp
+            tail = [o for o in out if o.field == "" and o.at[1] == t.at[1] and o.at[0] > t.at[0] and not o.place & {0}]
+            for p in tail[:1]:
+                if any(o.field == "" and o.place & p.place and not o.rows & p.rows and re.fullmatch(rf"(?:{ALSO.pattern})(?:ของ|ยี่ห้อ|แบรนด์|รุ่น|สี)?", k[t.at[1]:o.at[0]]) for o in out if o.at[0] > t.at[1]):
+                    out.remove(t)
         keep = lambda t: not inside(t.at, fixed) and (not inside(t.at, asking) or t.field and (SORT.search(k[:t.at[0]]) or k[:t.at[0]].endswith(norm(bare(t.field))))) and not any(
             o.at != t.at and o.at[0] <= t.at[0] and t.at[1] <= o.at[1] for o in out)
         same, one = {}, []
@@ -223,7 +228,7 @@ def _scope(q, names, values, fields, about, pieces):
     beside = lambda a, b: any(t.at[1] == a and not t.at[1] in cuts for t in got)
     kinds = [norm(bare(f)) for f in values]
     headed = lambda a: any(k[:a].endswith(h) for h in kinds if h) or SORT.search(k[:a])  # อาคารซี, สวนชุมพร
-    lost = [w for w, a, b in left if len(w) > 1 and not any(w in h for h in headings) and (headed(a) or len(w) > 2 and OF.search(k[:a]) or a in joined or len(w) == 2 and re.fullmatch("[ก-ฮ][ก-ฮะ-ูแโ]", w) and (OF.search(k[:a]) or a in cuts and b in cuts) or beside(a, b) or re.search("[a-z]{3}", w))]
+    lost = [w for w, a, b in left if len(w) > 1 and not any(w in h for h in headings) and (headed(a) or len(w) > 2 and OF.search(k[:a]) or a in joined or len(w) == 2 and re.fullmatch("[ก-ฮ][ก-ฮะ-ูแโ]", w) and (OF.search(k[:a]) or a in cuts and b in cuts) or beside(a, b) or re.search("[a-z]{3}", w) or re.fullmatch("[a-z]{2}", w) and (OF.search(k[:a]) or a in cuts and b in cuts))]
     odd = [w for w, a, b in left if len(w) > 2 and w not in lost and not any(w in h for h in headings)]
     lost += [m[0] for m in re.finditer(r"(?:รุ่น|รหัส|เบอร์|สาขา|หมวด|กลุ่ม|โซน)(?=(\d))\d+|(?<!\d)(?=(\d))\d+(?:กก|กิโล|กรัม|มล|ลิตร|นิ้ว|ซม|เมตร|วัตต์|แอมป์|kg|ml|mm|cm)", k) if not any(t.at[0] <= max(m.start(1), m.start(2)) < t.at[1] for t in got) and not inside(m.span(), fixed + aside)]
 
@@ -250,6 +255,8 @@ def _scope(q, names, values, fields, about, pieces):
                                 y, near = o[1], True
                     pieces.append(k[x:y])
                 pieces.append(joined.get(a, w))
+                x = max([c for c in cuts if c <= a] + [e for e in range(a + 1) if OF.search(k[:e])])
+                pieces.append(k[x:min(c for c in cuts if c >= b)])  # with common words inside it: คุ + กกี่ + เนยสด
 
     for h in filter(None, kinds):  # ชั้น 9 when there is no such floor
         lost += [m[0] for m in re.finditer(re.escape(h) + r"(\d+)", k) if not any(t.at[0] <= m.start(1) < t.at[1] for t in got) and m[0] not in lost]

@@ -20,7 +20,7 @@ from collections import Counter
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from query import narrow
 from reader import EXCEL, FILES, Sheet, read_text, readable, records, split_totals, tables
-from dates import cell_date, today
+from dates import cell_date, column, today
 from marks import DASH, explained
 from spell import closest, split
 from thai import DIGITS, NOT, norm, scope
@@ -47,6 +47,10 @@ LIMITS = {r"ไม่เกิน|<=|≤": "<=", r"ไม่ต่ำกว่�
 # conditions that limits() may miss: they must not be passed over in silence
 CONDITION = (r"ไม่เกิน|ไม่ต่ำกว่า|ไม่น้อยกว่า|ไม่ถึง|น้อยกว่า|ต่ำกว่า|มากกว่า|สูงกว่า|เกิน|ขึ้นไป|ลงมา|ระหว่าง|หมดอายุ|วันที่|<=|>=|[<>≤≥]|(?:below|above|under|over|less than|more than|between)(?![a-z])"
              r"|(?:เดือน|ปี)\s*\d+|มกรา|กุมภา|มีนา|เมษา|พฤษภา|มิถุนา|กรกฎา|สิงหา|กันยา|ตุลา|พฤศจิกา|ธันวา|เมื่อวาน|สัปดาห์|ไตรมาส|เดือนที่แล้ว|เดือนก่อน|ปีที่แล้ว|ปีก่อน")
+# asks for one figure and for no list of rows: then the rows stay out of the answer
+FIGURE_ONLY = r"รวม|เฉลี่ย|มูลค่า|กี่|นับ|ผลบวก|total|average|sum|how many|count"
+LISTS = (r"อะไร|ไหน|ใด|บ้าง|ใคร|รายชื่อ|รายละเอียด|แสดง|ลิสต์|เรียง|อันดับ|สุด|สรุป|แต่ละ|แยก|แบ่ง|ทีละ|เทียบ|ต่างกัน|ทำไม|วิเคราะห์|แนะนำ|ควร|ชื่อ|ตาราง|ตรวจ|เช็[คก]|พร้อม"
+         r"|which|what are|list|show|each|every|rank|compare|top|why|name")
 KINDS = r"สาขา|หมวด|กลุ่ม|ประเภท|ชั้น|โซน|branch|group|category|zone"  # fields whose numbers are names
 # the skill's own lines start with these; a line of the file that does gets a mark in front
 OURS = re.compile(r"(?m)^(?=[ \t]*(?:FILE|HELP|REQUEST|CHECK|UNIT|WARNING|INCOMPLETE|BIG FILE|NO DATA|NO FIGURE|READ AS|ROW JOB|JOB DONE|LEFT OUT|COUNTED AS 0|SHEETS NOT|NOT [A-Z]{2,})\b)")
@@ -115,6 +119,7 @@ class Table:
         self.shared, self.fields, self.label, self.rows = [], [], {}, {n: {} for n, _ in rows}
         self.num = {n: {} for n, _ in rows}
         self.raw, self.zero, self.units, self.why, self.mixed = {}, {}, {}, {}, {}
+        self.dates, self.part = None, False  # is the first column a date; were rows cut away for a period or a range
         self.marked = {}  # by field: rows whose mark the question explains as sold out
         # by field: cells as written, rows sold out, rows with a unit where others have none, why it can't be calculated, rows and numbers by unit when units differ
         for f in fields:
@@ -182,8 +187,15 @@ class Table:
             if n in nums or n in zero:
                 self.num[n][f] = nums[n][1] if n in nums else 0.0
 
+    def by_date(self):
+        """Is the first column a date? Then the 10 of 10/12/2569 names nothing."""
+        if self.dates is None:
+            self.dates = bool(self.rows) and column({n: self.base.get(n, n) for n in self.rows}, today()) is not None
+        return self.dates
+
     def cut(self, keep):
         """Keeps only these rows."""
+        self.part = True
         some = lambda d: {n: v for n, v in d.items() if n in keep}
         self.rows, self.num = some(self.rows), some(self.num)
         self.raw = {f: some(v) for f, v in self.raw.items()}
@@ -354,7 +366,7 @@ class Table:
 
     def asked_by(self, q):
         """The field whose values the question wants figures for: แยกตามผู้ขาย, แต่ละผู้ขาย, ผู้ขายไหน...มากสุด. Returns it and the words that say so."""
-        if not re.search(FIGURE, q.lower()) or re.search(PICKED, re.sub(SELL, " ", q.lower()) if self.sell(q) else q.lower()) or self.match(q)[0] or "เฉพาะ" in q and not self.group(q)[1]:
+        if not re.search(FIGURE + "|(?:ไหน|ใด).*ขาย(?:ดี|ได้)", q.lower()) or re.search(PICKED, re.sub(SELL, " ", q.lower()) if self.sell(q) else q.lower()) or self.match(q)[0] or "เฉพาะ" in q and not self.group(q)[1]:
             return None, ""
         for f in sorted(filter(None, [self.first, *self.raw]), key=len, reverse=True):
             k = re.escape(re.sub(r"\s*\(.*?\)", "", f).strip().lower())
@@ -408,6 +420,9 @@ class Table:
     def match(self, q):
         """Names the question mentions, best first; letters shared by many names count little."""
         k, names = norm(q), list(self.rows)
+        if self.by_date():
+            exact = [n for n in names if norm(self.base.get(n, n)) in k]
+            return exact, [], 1.0 if exact else 0
         grams = {n: {norm(n)[i:i + 3] for i in range(max(1, len(norm(n)) - 2))} for n in names}
         df = Counter(g for s in grams.values() for g in s)
         w = {g: math.log((len(names) + 1) / c) + 0.1 for g, c in df.items()}
@@ -425,7 +440,7 @@ class Table:
             values = {f: v for f, v in self.raw.items() if f in self.why and f not in self.mixed or re.search(KINDS, f.lower())}
             bare = [re.sub(r"\(.*?\)", "", f) for f in self.raw]
             about = [self.name, self.file, *self.parts, *(w for t in self.titles for w in t.split())]
-            self.asked = q, scope(q, {n: self.base.get(n, n) for n in self.rows}, values, [self.first, *self.raw, *bare], about)
+            self.asked = q, scope(q, {n: "" if self.by_date() else self.base.get(n, n) for n in self.rows}, values, [self.first, *self.raw, *bare], about)
         return self.asked[1]
 
     def group(self, q):
@@ -584,6 +599,8 @@ def ask_groups(t, q, by):
     out = [f"figures for the {len(members)} rows of '{kind}' only:"] if members else []
     out += t.grouped(by, (sums + [f for f in said if f not in sums] or t.numeric)[:4], members or list(t.rows), mean=bool(re.search("เฉลี่ย|average", q.lower())))
     out += [f"NOT CALCULATED: {f}, because {t.why[f]}. Tell the user" for f in wanted(t, q)[1]]
+    if t.part or by not in t.fields and by != t.first:  # a command would not know the period, nor the months
+        return out
     return out + [f"Another figure per group: sum \"EXPR\" --by \"{by}\""]
 
 
@@ -614,9 +631,14 @@ def limits(t, q):
     return out
 
 
+def figure_only(q):
+    return bool(re.search(FIGURE_ONLY, q.lower()) and not re.search(LISTS, q.lower()))
+
+
 def facts(t, q, pool, cannot):
     """What the question asks to have worked out, done here so that nobody has to call again for it. Every line names its formula."""
     low, out, used, done, met = q.lower(), [], [], set(), []
+    most = 8 if figure_only(q) else 80  # names are listed in full only when they are asked for
 
     def only(words, hit, cond):  # the rows a condition leaves: what is worked out after it is about them
         if re.search(rf"(?:ที่|ซึ่ง|สินค้า|ของ|รายการ|เฉพาะ)\s*(?:มี\s*)?(?:{words})", low):
@@ -624,7 +646,7 @@ def facts(t, q, pool, cannot):
     if re.search(OUT, low) and not t.sell(q):
         for f in [f for f in t.calc if re.search(STOCK, f.lower())][:2]:
             hit = [n for n in pool if t.num[n].get(f) == 0]
-            out.append(f"{f} = 0: {len(hit)} of {len(pool)} rows" + (f": {few(hit, 80)}" if hit else ""))
+            out.append(f"{f} = 0: {len(hit)} of {len(pool)} rows" + (f": {few(hit, most)}" if hit else ""))
             only(OUT, hit, f"{f} = 0")
             used, done = used + [f], done | {f}
     if re.search("ใกล้หมด|ต้องสั่ง|ต้องเติม|ควรสั่ง|ควรเติม|จุดสั่ง|เติมของ|reorder", low):
@@ -634,7 +656,7 @@ def facts(t, q, pool, cannot):
             rows = [n for n in pool if a in t.num[n] and b in t.num[n]]
             hit = sorted((n for n in rows if t.num[n][a] < t.num[n][b]), key=lambda n: t.num[n][a] / t.num[n][b])
             even = [n for n in rows if t.num[n][a] == t.num[n][b]]
-            show = lambda names: few((f"{n} {fmt(t.num[n][a])}/{fmt(t.num[n][b])}" for n in names), 80)
+            show = lambda names: few((f"{n} {fmt(t.num[n][a])}/{fmt(t.num[n][b])}" for n in names), most)
             out.append(f"{a} < {b}: {len(hit)} rows" + (f", shortest first, written {a}/{b}: {show(hit)}" if hit else ""))
             out.append(f"{a} = {b}: {len(even)} rows" + (f": {show(even)}" if even else ""))
             only("ใกล้หมด|ต้องสั่ง|ต้องเติม|ควรสั่ง|ควรเติม", hit, f"{a} < {b}")
@@ -643,7 +665,7 @@ def facts(t, q, pool, cannot):
     for x, _ in found:
         get, some = t.value(x)
         hit = sorted((n for n in pool if get(n)), key=lambda n: t.num[n][some[0]], reverse=">" in x)
-        out.append(f"{x}: {len(hit)} rows" + (f": {few((f'{n} {fmt(t.num[n][some[0]])}' for n in hit), 80)}" if hit else ""))
+        out.append(f"{x}: {len(hit)} rows" + (f": {few((f'{n} {fmt(t.num[n][some[0]])}' for n in hit), most)}" if hit else ""))
         used, done = used + some, done | set(some)
         only(re.escape(re.sub(r"\s*\(.*?\)", "", some[0]).strip().lower()), hit, x)
     if met:
@@ -695,7 +717,8 @@ def lost(t, q, why):
     """What to say when the rows can't be told: no figure, and the words the file does have."""
     words = Counter(w for n in t.rows for w in dict.fromkeys(re.split(r"\s+", t.base.get(n, n))) if len(norm(w)) > 1)
     out = [f"NOT CALCULATED: {why}. Nothing was added up, and figures for the whole file would not answer this. If one of the words below is what the user means, ask once more with it. If the word that does not match is only a way of speaking, ask once more without it. Otherwise tell the user"]
-    out.append("words in the names: " + few([w for w, _ in words.most_common()], 40))
+    if not t.by_date():
+        out.append("words in the names: " + few([w for w, _ in words.most_common()], 40))
     for f in t.fields:
         v = Counter(t.raw[f].values())
         if f in t.why and f not in t.mixed and len(v) <= 40 and len(v) < len(t.rows):
@@ -787,10 +810,14 @@ def answer_table(t, q):
             exact = []
     stop = s.stop if not exact or NOT.search(norm(q)) else ""
     check = [f"CHECK: '{', '.join(s.odd)}' in the question was not used to choose rows. If it is a condition, tell the user it was not applied"] if s.odd and not exact else []
-    top = [] if small else [f"{len(t.rows)} rows in the file; only what matches the question is below."] + t.common + t.about() + [f"every row: {x}" for x in t.shared]
+    top = [] if small else ([] if t.part else [f"{len(t.rows)} rows in the file; only what matches the question is below."]) + t.common + t.about() + [f"every row: {x}" for x in t.shared]
     if by and not stop:
+        groups = ask_groups(t, q, by)
+        bare = small and tokens("\n".join(t.pack())) > 200 and not wanted(t, q)[1]  # the figures answer it: the rows stay out
+        if bare:
+            return t.common + t.about() + groups + check + t.notes(list(t.note)[:20]) + t.warn
         return (t.pack() if small else top) + ask_groups(t, q, by) + check + ([] if small else t.notes(list(t.note)[:20]) + t.warn)
-    rank = re.search(RANK, q.lower())
+    rank = re.search(RANK, q.lower()) or t.part and re.search("สรุป|ภาพรวม|summar", q.lower())
     want, cannot = wanted(t, q)
     pool = exact or members or list(t.rows)
     plain = lambda f, v: f"{f}: count {len(v)}, total {fmt(sum(v))}, average {fmt(sum(v) / len(v))}"
@@ -809,6 +836,11 @@ def answer_table(t, q):
     if missed and (known or rank):
         check.append(f"NOT APPLIED: '{', '.join(dict.fromkeys(missed))}' in the question. The totals here also cover rows that do not meet it. Use where \"COND\", or tell the user")
     cant = [f"NOT CALCULATED: {f}, because {t.why[f]}. Tell the user" for f in cannot]
+    brief = figure_only(q) and known and not (stop or missed or cannot or exact and len(exact) < 4)
+    if small and brief and tokens("\n".join(t.pack())) > 200:
+        small, near, exact = False, [], exact and pool
+        top = t.common + t.about()
+        return top + known + t.unsaid(used, pool, 12, done, base) + check + t.notes([n for n in t.note if n in set(pool)][:20]) + t.warn
     if small:
         return t.pack() + known + t.unsaid(used, pool, 12, done, base) + (cant + check if known else [])
     out, shown = list(top), []
@@ -844,7 +876,7 @@ def answer_table(t, q):
             if not v:
                 continue
             line = lambda x: "; ".join(f"{n} {fmt(y)}" for n, y in x)
-            ends = "" if f in done else "; high to low: " + (line(r) if len(r) <= (150 if full else 24) else line(r[:8]) + f" ... {len(r) - 16} more ... " + line(r[-8:]))
+            ends = "" if f in done or figure_only(q) else "; high to low: " + (line(r) if len(r) <= (150 if full else 24) else line(r[:8]) + f" ... {len(r) - 16} more ... " + line(r[-8:]))
             out.append(plain(f, v) + ends)
         out += less + t.unsaid(dict.fromkeys([*want, *used]), pool, 12, done, base)
         out += t.notes([n for n in t.note if n not in shown][:20])

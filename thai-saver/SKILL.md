@@ -10,8 +10,8 @@ metadata:
 Code has already handled the request. The result:
 
 ```!
-echo --% >/dev/null; true ' | Out-Null
-<#'
+echo \' ' | Out-Null
+<# ' >/dev/null
 sh "${CLAUDE_SKILL_DIR}/scripts/ts.sh" <<'THAI_SAVER_Q'
 $ARGUMENTS
 THAI_SAVER_Q

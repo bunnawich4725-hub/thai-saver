@@ -22,7 +22,25 @@ ASKING = sorted("""
 ภาพรวม แต่ ไม่ค่อย ดี เพิ่ม ส่ง ห่วง น่าห่วง ไหม มั้ย หรือเปล่า รึเปล่า ตรวจ เช็ค เช็ก แสดง ลิสต์ พวก เหล่านี้ ทีเดียว ประมาณ โดย ถึง เพราะ ทำไม ยังไง อย่างไร เมื่อ ตอน แต่ละตัว ละ เอง จริง
 the of in is are what which how many much total sum average count number price stock value cost profit all each every per by from and or with for a an to me show give please top highest lowest most least more less than under over below above between low high baht thb qty quantity x items item products product table sheet file
 """.split(), key=len, reverse=True)
-WORD = re.compile("|".join(map(re.escape, dict.fromkeys(map(norm, ASKING)))))
+either = lambda words: "|".join(re.escape(w) if not w.isascii() else rf"(?<![a-z]){re.escape(w)}(?![a-z])" for w in dict.fromkeys(map(norm, words)))  # not the a of mazda
+WORD = re.compile(either(ASKING))
+# ways of speaking. Looked at last, only in what no name or value of the file explains, and only when they explain all of it
+TALK = sorted("""
+สวัสดี หวัดดี รบกวน กรุณา โปรด ไว ไวๆ ขอโทษ ขออภัย ขอบคุณ ขอบใจ เธอ คุณ พี่ น้อง ป้า ลุง น้า อา แม่ พ่อ เฮีย เจ๊ ซ้อ เจ้านาย หัวหน้า ลูกน้อง นาย พนักงาน บัญชี ฝ่าย ทีม แอดมิน เพื่อน แฟน ลูก ลูกชาย ลูกสาว สามี ภรรยา ลูกค้า สรรพากร ธนาคาร เถ้าแก่ เจ้าของ เจ้าของร้าน หุ้นส่วน
+ถาม ถามว่า ฝาก ฝากถาม สงสัย คำถาม คำตอบ ตอบ อธิบาย เข้าใจ รายละเอียด ละเอียด คร่าว คร่าวๆ สั้น สั้นๆ ยาว ง่าย ง่ายๆ เร็ว เร็วๆ ด่วน รีบ ทันที เดี๋ยว เดี๋ยวนี้ หนอ เอ่ย อ่ะ อะ อ้ะ จ๊ะ จ้ะ ฮะ ฮับ งับ คร้าบ ค่า เนอะ เนี่ย น่ะ ล่ะ หรอ เหรอ เลย ซิ สิ เถอะ เถิด แหละ แน่ แน่ๆ กันแน่ แน่นอน จัง มากๆ จริงๆ
+ใคร ใครก็ได้ กรอก ฟอร์ม แบบฟอร์ม โอเค งั้น อ่าน ผลบวก ลอง ลองดู พยายาม เปรียบเทียบ คำนวณ บวก รวมๆ ทั้งนั้น ทั้งมวล ทั้งคลัง คลัง ในคลัง คงคลัง คลังสินค้า โกดัง หน้าร้าน หลังร้าน ชั้นวาง กิจการ ธุรกิจ บริษัท บริษัทเรา ออฟฟิศ บ้าน ทุกชิ้น ทุกอัน ทุกรุ่น ทุกยี่ห้อ ทุกแบบ ทุกชนิด ทุกประเภท ทุกแถว ทุกบรรทัด ทุกคน ทุกเจ้า ทุกราย ครบทุก ทั้งหลาย ทั้งปวง ต่างๆ
+ช่อง คอลัมน์ แถว บรรทัด หัวข้อ หัวตาราง เขียน เขียนว่า ขีด ว่าง ช่องว่าง เครื่องหมาย หมายถึง แปลว่า หมายความว่า ไม่มีของ ทั้งเดือน ทั้งปี ทั้งวัน ทั้งหมดทั้งมวล คำอธิบาย ไม่
+ล้วน ล้วนๆ ตัวเลข เลข เลขรวม ตรง ตรงๆ ไม่ตรง เป๊ะ เป๊ะๆ แม่นยำ ถูกต้อง ชัด ชัดเจน ทศนิยม ปัด ปัดเศษ เศษ กลม หลัก ผิด พลาด ใหม่ อีกที อีกครั้ง อีกรอบ ซ้ำ รอบ ครั้ง ครั้งนี้ เดียว ตัวเดียว บรรทัดเดียว คำเดียว อย่างเดียว เฉยๆ ก่อนนะ
+ประชุม รายงาน เอกสาร สต๊อกสินค้า ปิดบัญชี ปิดงบ งบ ภาษี ประกัน ทำบัญชี ยื่น เสนอ นำเสนอ พรุ่งนี้ เมื่อกี้ เช้านี้ เย็นนี้ คืนนี้ สัปดาห์นี้ อาทิตย์นี้ สิ้นเดือน สิ้นปี ปลายปี ต้นปี ปลายเดือน ขณะนี้ บัดนี้ ณ ปัจจุบันนี้ แล้วหรือยัง หรือยัง
+มัน นั่น นี่ โน่น พวกนี้ พวกนั้น เนื้อหา อันนี้ อันนั้น ตัวนี้ ตัวนั้น ไฟล์นี้ ในนี้ ตรงนี้ ข้างใน ข้างบน ข้างล่าง ภาษาไทย ภาษา ไทย ออกมา ขึ้นมา เข้ามา กลับมา ออกไป เท่านี้ เท่านั้น สุทธิ โดยรวม โดยประมาณ คร่าวแล้ว รวมแล้ว สรุปแล้ว ตกลง สุดท้าย ตกลงแล้ว จบ เสร็จ ทั้งที ค่อย เพิ่งจะ เพิ่ง เคย น่า อาจ อาจจะ คง คงจะ ไม่ต้อง ไม่ใช่เหรอ ไม่รู้ ไม่ทราบ ไม่แน่ใจ แน่ใจ เห็น คิดว่า รู้สึก นึก จำ ลืม บอกว่า พูด เล่า ให้ดู ให้ที แบบนี้ แบบนั้น เหมือน เหมือนกัน ปกติ ตามปกติ ธรรมดา ทำงาน ใช้งาน เปิดร้าน ปิดร้าน กับ ต่อไป ถัดไป ไง ยังไงบ้าง ขนาดไหน แค่ไหน เพียงใด มูลค่ารวม ตีเป็น ตีเป็นเงิน คิดเป็นเงิน เป็นเงินเท่าไร ตก อยู่ที่ ราวๆ ราว สัก ซัก พอดี เกี่ยวกับ เรื่อง ส่วน ด้าน ในส่วน ทั้งในและนอก ของเรา ของร้าน ของผม ของฉัน หนู เค้า เขา ดิฉัน กระผม ข้อ ข้อมูลนี้ แชท แชต
+รถ รถยนต์ อะไหล่ วัสดุ อุปกรณ์ ของใช้ สินค้าคงคลัง ของในร้าน ข้าวของ ผลิตภัณฑ์ โปรดักส์ ไอเทม ไอเท็ม สต๊อกของ
+pls please thanks thank you hi hello ok just now all my our we i want need know tell can could would do does this that it here file data shop store currently today
+""".split(), key=len, reverse=True)
+LONG = re.compile(either(w for w in TALK if len(w) > 4))  # หัวหน้า is not the หัว of หัวเทียน
+SAID = re.compile(rf"(?:(?:{either(TALK)}|{WORD.pattern})ๆ?)+")
+# after these comes a name, not talk (ของคุณหนู), unless it is only the goods or the shop: ของอะไหล่ทั้งหมด
+OWNER = re.compile("(?:ของ|เฉพาะ|ยี่ห้อ|แบรนด์|รุ่น|สี|สาขา|หมวด|ประเภท|ชนิด|กลุ่ม|ผู้ขาย)$")
+GOODS = re.compile(rf"(?:{either('รถ รถยนต์ อะไหล่ วัสดุ อุปกรณ์ ของใช้ สินค้าคงคลัง คงคลัง ผลิตภัณฑ์ คลัง คลังสินค้า ในคลัง โกดัง ในร้าน หน้าร้าน บริษัท กิจการ นี้ นี่ ไฟล์นี้ พวกนี้ ทุกชิ้น ทุกอัน ทุกรุ่น ทุกยี่ห้อ ทุกแบบ ทุกชนิด ทุกประเภท ทุกคน ทุกเจ้า ทุกราย ทั้งคลัง'.split())}|{WORD.pattern})+")
 NOT = re.compile("ไม่ใช่|ที่ไม่ได้มาจาก|ยกเว้น|ไม่รวม(?:ถึง)?|ไม่นับ(?:รวม)?|ไม่เอา|นอกจาก|เว้นแต่|excluding|exclude|except|without|otherthan|notfrom|not")
 # "not" before any other word is a condition nobody has worked out yet: ยังไม่เสร็จ, ไม่มีราคา
 UNDONE = re.compile("(?:ที่|ซึ่ง|ยัง)ไม่(?!เกิน|ถึง|ต่ำกว่า|น้อยกว่า|มากกว่า|สูงกว่า|ใช่|รวม|นับ|เอา)[^\\d]{2,12}")
@@ -86,6 +104,7 @@ def scope(q, names, values, fields=(), about=()):
     hit = {}  # is this word in the question?
     says = lambda w: hit.setdefault(w, bool(places(w, k)))
     begins, split = {}, {}
+    chat = [m.span() for m in LONG.finditer(k)]
     for n, name in names.items():
         if name not in split:
             split[name] = [w for w in map(norm, re.split(r"[^\w\u0E00-\u0E7F.]+", name)) if w]
@@ -98,7 +117,7 @@ def scope(q, names, values, fields=(), about=()):
         else:  # the beginning of a long first word: ไส้กรอง for ไส้กรองน้ำมัน
             w = words[0]
             if w not in begins:
-                begins[w] = next((w[:i] for i in range(len(w) - 1, 2, -1) if w[:i] in k), "").rstrip("เแโใไ")
+                begins[w] = next((w[:i] for i in range(len(w) - 1, 2, -1) if any(not inside(m.span(), chat) and not k.startswith("ไหม", m.end()) for m in re.finditer(re.escape(w[:i]), k))), "").rstrip("เแโใไ")
             if len(begins[w]) > 2:
                 add(begins[w], n, "", 0)
         for i, w in enumerate(words):
@@ -156,8 +175,26 @@ def scope(q, names, values, fields=(), about=()):
     flat = {}
     plain = lambda x: flat[x] if x in flat else flat.setdefault(x, norm(x))
     headings = [norm(f) for f in fields]
+    ends, starts = {b: a for a, b in asking}, {a: b for a, b in asking}
+
+    def talk(a, b):
+        """Is this piece, with a few common words around it, only a way of speaking? เจ้า + นายถาม + ว่า"""
+        if any(t.at[1] == a and t.text in begins.values() and t.text not in begins for t in got):  # คุณหนู beside คุณนก
+            return False
+        head = [a] + [m.start() for m in (HEAD.search(k[:a]), AFTER.search(k[:a])) if m]
+        owned = [x for x in head if OWNER.search(k[:x])]  # ของรับประกัน: a name, though every word of it is common
+        before, after = owned or [a, max(c for c in cuts if c <= a)], [b, min(c for c in cuts if c >= b)]
+        x = a
+        while not owned and x in ends and len(before) < 6:
+            x = ends[x]
+            before.append(x)
+        x = b
+        while x in starts and len(after) < 5:
+            x = starts[x]
+            after.append(x)
+        return any((GOODS if owned else SAID).fullmatch(k, x, y) for x in before for y in after)
     for w, a, b in rest():  # part of a longer word: วีออส for a name written ผ้าเบรกวีออส
-        if len(w) > 2 and not any(w in h for h in headings):  # not ห้อง of the heading ประเภทห้อง
+        if len(w) > 2 and not any(w in h for h in headings) and not talk(a, b) and not k.startswith("ไหม", b):  # not ห้อง of the heading ประเภทห้อง, nor ผ้าไหม for ผ้าเบรก
             for n, name in names.items():
                 if w in plain(name):
                     add(w, n, "", -1)
@@ -167,7 +204,7 @@ def scope(q, names, values, fields=(), about=()):
                         if w in plain(v):
                             add(w, n, f, 0)
     got = terms()
-    left = [(w, a, b) for w, a, b in rest() if re.search(r"[^\W\d_]", w)]
+    left = [(w, a, b) for w, a, b in rest() if re.search(r"[^\W\d_]", w) and not talk(a, b)]
     joined = {}  # a name that begins with a common word, put back together: มา + สด้า, at the start of a word or after ของ
     for w, a, b in left:
         for m in filter(None, [] if a in cuts or len(w) < 2 else [HEAD.search(k[:a]), AFTER.search(k[:a])]):
@@ -177,7 +214,7 @@ def scope(q, names, values, fields=(), about=()):
     beside = lambda a, b: any(t.at[1] == a and not t.at[1] in cuts for t in got)
     kinds = [norm(bare(f)) for f in values]
     headed = lambda a: any(k[:a].endswith(h) for h in kinds if h) or SORT.search(k[:a])  # อาคารซี, สวนชุมพร
-    lost = [w for w, a, b in left if len(w) > 1 and not any(w in h for h in headings) and (headed(a) or len(w) > 2 and OF.search(k[:a]) or a in joined or beside(a, b) or re.search("[a-z]{3}", w))]
+    lost = [w for w, a, b in left if len(w) > 1 and not any(w in h for h in headings) and (headed(a) or len(w) > 2 and OF.search(k[:a]) or a in joined or len(w) == 2 and re.fullmatch("[ก-ฮ][ก-ฮะ-ูแโ]", w) and (OF.search(k[:a]) or a in cuts and b in cuts) or beside(a, b) or re.search("[a-z]{3}", w))]
     odd = [w for w, a, b in left if len(w) > 2 and w not in lost and not any(w in h for h in headings)]
     lost += [m[0] for m in re.finditer(r"(?:รุ่น|รหัส|เบอร์|สาขา|หมวด|กลุ่ม|โซน)(?=(\d))\d+|(?<!\d)(?=(\d))\d+(?:กก|กิโล|กรัม|มล|ลิตร|นิ้ว|ซม|เมตร|วัตต์|แอมป์|kg|ml|mm|cm)", k) if not any(t.at[0] <= max(m.start(1), m.start(2)) < t.at[1] for t in got) and not inside(m.span(), fixed + aside)]
 
@@ -185,7 +222,7 @@ def scope(q, names, values, fields=(), about=()):
         lost += [m[0] for m in re.finditer(re.escape(h) + r"(\d+)", k) if not any(t.at[0] <= m.start(1) < t.at[1] for t in got) and m[0] not in lost]
 
     for m in NOT.finditer(k):
-        if inside(m.span(), [t.at for t in got] + fixed):
+        if inside(m.span(), [t.at for t in got] + fixed) or re.match("(?:คำ)?(?:อธิบาย|รายละเอียด|ละเอียด|ซ้ำ|ทศนิยม|เศษ)", k[m.end():]):  # how to answer, not which rows
             continue
         after, end = [t for t in got if t.at[0] >= m.end()], m.end()
         chain = []
@@ -233,6 +270,8 @@ def scope(q, names, values, fields=(), about=()):
     said = ", ".join(dict.fromkeys(t.text for t in got if not t.out and t.rows != every))
     if some:
         said = (said + " " if said else "") + "without " + ", ".join(dict.fromkeys(t.text for t in some))
+    if odd:  # it may be a name the file does not have, or a condition: a figure without it would pass for the answer
+        return Scope(stop=f"no name or value in the file matches '{', '.join(odd)}'", odd=odd)
     if got and not rows:
         return Scope(stop=f"no row fits all of: {said}", odd=odd)
     return Scope(rows if rows != every else None, said, odd=odd, left_out=bool(some), each=[t.rows for t in got if not t.out])

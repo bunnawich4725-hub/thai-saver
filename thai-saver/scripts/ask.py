@@ -646,7 +646,7 @@ def facts(t, q, pool, cannot):
 def lost(t, q, why):
     """What to say when the rows can't be told: no figure, and the words the file does have."""
     words = Counter(w for n in t.rows for w in dict.fromkeys(re.split(r"\s+", t.base.get(n, n))) if len(norm(w)) > 1)
-    out = [f"NOT CALCULATED: {why}. Nothing was added up, and figures for the whole file would not answer this. If one of the words below is what the user means, ask once more with it; otherwise tell the user"]
+    out = [f"NOT CALCULATED: {why}. Nothing was added up, and figures for the whole file would not answer this. If one of the words below is what the user means, ask once more with it. If the word that does not match is only a way of speaking, ask once more without it. Otherwise tell the user"]
     out.append("words in the names: " + few([w for w, _ in words.most_common()], 40))
     for f in t.fields:
         v = Counter(t.raw[f].values())
@@ -686,7 +686,7 @@ def ask_table(t, q):
     if stop and (known or rank or by):
         return (t.pack() if small else top + (["closest names:"] + t.table(near) if near else [])) + lost(t, q, stop) + ([] if small else t.warn)
     listed = rank and members and len(members) <= 40 and len(exact) < 2 and not met
-    if (small or listed or exact) and re.search("รวม|เฉลี่ย|total|average", q.lower()):  # no adding up by eye
+    if (small or listed or exact) and re.search("รวม|บวก|เฉลี่ย|total|average", q.lower()):  # no adding up by eye
         more = [f for f in want if (met or f not in done) and any(f in t.num[n] for n in pool)]
         known, used = known + [plain(f, [t.num[n][f] for n in pool if f in t.num[n]]) for f in more], used + more
     base = exact or members or list(t.rows)

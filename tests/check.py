@@ -22,7 +22,7 @@ def run(d,line=None,args=(),NOCLAUDE=False,**env):
     if SHELL=='sh': c,i=[EXE,S+'/scripts/ts.sh',*args],line or ''
     else:
         import base64
-        ps=f"& {q(S+'/scripts/ts.ps1')} "+' '.join(a if re.fullmatch(r'[\w,]+',a) or a.startswith('--') else q(a) for a in args) if args else f"@'\n{line or ''}\n'@ | & {q(S+'/scripts/ts.ps1')}"
+        ps=f"& {q(S+'/scripts/ts.ps1')} "+' '.join(a if re.fullmatch(r'[\w,]+',a) or a.startswith('--') else q(a) for a in args) if args else f"& {q(S+'/scripts/ts.ps1')} --asked @'\n{line or ''}\n'@"
         c,i=[EXE,'-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-EncodedCommand',base64.b64encode(('$ProgressPreference="SilentlyContinue"\n'+ps).encode('utf-16-le')).decode()],None
     r=subprocess.run(c,input=i,stdin=None if i is not None else subprocess.DEVNULL,capture_output=True,encoding='utf-8',errors='replace',cwd=d,env=e)
     if r.returncode or 'Traceback' in r.stderr: print('   exit',r.returncode,r.stderr[-600:])

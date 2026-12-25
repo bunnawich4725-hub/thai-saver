@@ -17,9 +17,9 @@ $ARGUMENTS
 THAI_SAVER_Q
 true <<'THAI_SAVER_PS'
 #>
-@'
+& "${CLAUDE_SKILL_DIR}/scripts/ts.ps1" --asked @'
 $ARGUMENTS
-'@ | & "${CLAUDE_SKILL_DIR}/scripts/ts.ps1"
+'@
 <#
 THAI_SAVER_PS
 #>

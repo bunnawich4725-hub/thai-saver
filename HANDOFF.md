@@ -89,5 +89,6 @@ Then 36 runs with real Claude on 9757815: 35 right. Haiku once counted 3 sold-ou
 - `query.py`: "100 ถึง 700", "แพงกว่า", "2 พัน", "หมื่นห้า", and the months, quarters and years for "รายเดือน".
 - `spell.py`: one slip of the keyboard, or the same sound in the other script (vios, วีออส). Always told in a READ AS line. One letter that differs in a short name (อาคารซี, อาคารบี) is not a slip.
 - `figure_only()` in ask.py: a question that asks for a figure gets the figure, not the rows behind it.
+- `averages()` in query.py: "average per day, month, branch, glass" is the total over their number; days are those that have rows. `tests/questions_average.py`.
 
-None of the four modules know anything of Claude. Exams, each run once on code that had not seen it, then kept as tests: `questions_exam.py` 229 of 234 right, no silent wrong figure; `questions_exam2.py` 75 of 83 (one of the 8 was a wrong key), 5 silent wrong; `questions_exam3.py` 57 of 59, none silent. On the first exam 1.4 had 101 right and 33 silent wrong.
+None of these modules know anything of Claude. Exams, each run once on code that had not seen it, then kept as tests: `questions_exam.py` 229 of 234 right, no silent wrong figure; `questions_exam2.py` 75 of 83 (one of the 8 was a wrong key), 5 silent wrong; `questions_exam3.py` 57 of 59, none silent. On the first exam 1.4 had 101 right and 33 silent wrong.

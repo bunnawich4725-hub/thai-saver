@@ -211,3 +211,65 @@ def narrow(t, q, simple):
         used.append(f)
         lines.append(f"{f} " + " and ".join(f"{s} {show(x)}" for s, x in mine))
     return " ".join(rest.split()), keep, lines, "", used
+
+
+EACH = {"วัน": lambda d: d, "สัปดาห์": lambda d: d.isocalendar()[:2], "อาทิตย์": lambda d: d.isocalendar()[:2], "เดือน": lambda d: (d.year, d.month), "ไตรมาส": lambda d: (d.year, (d.month - 1) // 3), "ปี": lambda d: d.year}
+DAILY = {"day": "วัน", "daily": "วัน", "week": "สัปดาห์", "month": "เดือน", "monthly": "เดือน", "quarter": "ไตรมาส", "year": "ปี"}
+
+
+def averages(t, q, lines, fmt):
+    """'Average per day' is the total over the days, not the average of the rows: put both in the line, by name."""
+    low = q.lower()
+    if not re.search("เฉลี่ย|average|avg", low):
+        return lines
+    for f in sorted([t.first or "", *t.raw], key=len, reverse=True):  # a field called ขายต่อเดือน is no such question
+        if re.search("ต่อ|ละ|per", f.lower()):
+            low = low.replace(f.lower(), " ")
+    m = re.search(rf"(?:ต่อ|\bper\s*)\s*({'|'.join(EACH)}|{'|'.join(DAILY)})|({'|'.join(EACH)})\s*ละ|\b(daily|monthly)\b", low)
+    over, name = {}, ""
+    if m:
+        name = m[1] or m[2] or m[3]
+        name = DAILY.get(name, name)
+        days, f, why = date_field(t, q, dates.today())
+        if days:
+            over = {n: EACH[name](d) for n, d in days.items()}
+    else:
+        bare = lambda f: re.escape(f.split("(")[0].strip().lower())
+        said = [f for f in t.raw if bare(f) and re.search(r"(?:ต่อ|\bper)\s*" + bare(f), low)]
+        if len(said) != 1:
+            return lines
+        name = said[0]
+        if name not in t.calc:
+            over = {n: v for n, v in t.raw[name].items() if v}
+    out, scope = [], t.scope(q).rows
+    for l in lines:
+        x = re.match(r"(.+): count ([\d,]+), total (-?[\d,.]+), average (-?[\d,.]+)", l)
+        if not x and "|average " in l and name not in l.split("|average ")[0]:  # a table of groups
+            l = l.replace("|average ", "|average per row ")
+            out.append(f"NOT APPLIED: 'per {name}' in the question. The averages below are per row; for one per {name} ask for one group at a time. Tell the user")
+        if not x or x[1] == name:
+            out.append(l)
+            continue
+        rest = l[x.end():]
+        l = f"{x[1]}: count {x[2]}, total {x[3]}, average per row {x[4]}"
+        for pool in ([scope] if scope is not None else []) + [t.rows]:
+            total, some = float(x[3].replace(",", "")), set(pool)
+            if x[2] != f"{sum(x[1] in t.num[n] for n in some):,}" and x[1] in t.calc:
+                continue
+            if name in t.calc:
+                size = sum(t.num[n].get(name, 0) for n in some)
+                how = f"the total of {name}, {fmt(size)}"
+            else:
+                size = len({over[n] for n in some if n in over})
+                how = f"the {fmt(size)} different {name} that have rows"
+            if size:
+                l += f"; average per {name} (total / {how}) = {fmt(round(total / size, 2))}"
+                gone = sum(n not in over for n in some) if over else 0
+                l += f"; {gone} rows have no {name}: tell the user" if gone else ""
+                break
+        else:
+            size = 0
+        if not size:
+            l += f"\nNOT APPLIED: 'per {name}' in the question, because the file does not tell the {name} of these rows. The average here is per row, not per {name}. Tell the user"
+        out.append(l + rest)
+    return out

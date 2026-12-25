@@ -18,7 +18,7 @@ import datetime, difflib, json, math, os, re, shlex, subprocess, sys
 from collections import Counter
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from query import narrow
+from query import averages, narrow
 from reader import EXCEL, FILES, Sheet, read_text, readable, records, split_totals, tables
 from dates import cell_date, column, today
 from marks import DASH, explained
@@ -729,7 +729,7 @@ def lost(t, q, why):
 def ask_table(t, q):
     q, zero, odd = explained(q.translate(DIGITS))
     t.told(zero, q)
-    out = with_conditions(t, q)
+    out = averages(t, q, with_conditions(t, q), fmt)
     return out + [f"NOT APPLIED: '{', '.join(dict.fromkeys(odd))}' in the question. Go by it when you answer"] if odd else out
 
 

@@ -2,7 +2,7 @@
 name: thai-saver
 description: thai saver Demo - answers, summarises or translates from a data file or long document (price list, stock, menu, contacts, manual, chat log; .csv .tsv .xlsx .xlsb .txt .md .jsonl) without reading it here, and runs one simple job over many rows with small models. Use this first, before opening, listing, searching or measuring the file, whenever the user asks in Thai about a file or wants many rows labelled, sorted, translated or extracted (แยกหมวด ติดป้าย แปลทีละแถว). It finds the file and checks the size itself. Arguments - the file path if known, then the user's exact request. Not for Thai chat or writing with no data file.
 compatibility: Claude Code with Python 3.8+ on Windows, Mac or Linux
-allowed-tools: Bash(sh "${CLAUDE_SKILL_DIR}/scripts/ts.sh" *) PowerShell(& "${CLAUDE_SKILL_DIR}/scripts/ts.ps1" *)
+allowed-tools: Bash(sh "${CLAUDE_SKILL_DIR}/scripts/ts.sh" *)
 metadata:
   version: "1.2"
 ---
@@ -10,15 +10,17 @@ metadata:
 Code has already handled the request. The result:
 
 ```!
-echo \' ' | Out-Null
+echo \' '
 <# ' >/dev/null
 sh "${CLAUDE_SKILL_DIR}/scripts/ts.sh" <<'THAI_SAVER_Q'
 $ARGUMENTS
 THAI_SAVER_Q
 true <<'THAI_SAVER_PS'
 #>
-& "${CLAUDE_SKILL_DIR}/scripts/ts.ps1" --asked @'
-$ARGUMENTS
+Write-Output @'
+NOT RUN YET: this computer has no Git Bash. Run this once with the PowerShell tool (the user is asked to allow it), with the REQUEST below as it stands, then answer from what it prints:
+& "${CLAUDE_SKILL_DIR}/scripts/ts.ps1" --asked 'REQUEST, with every single quote doubled'
+REQUEST: $ARGUMENTS
 '@
 <#
 THAI_SAVER_PS

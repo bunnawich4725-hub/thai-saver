@@ -14,6 +14,8 @@ with tempfile.TemporaryDirectory() as d:
     with open(os.path.join(d, "stock.csv"), "w", encoding="utf-8") as f:
         f.write("ชื่อ,ราคาขาย,คงเหลือ\nผ้าเบรก วีออส,3365,89\nหัวเทียน ซิตี้,120,14\n")
     for name, (question, want) in ASKED.items():
+        if shell != "sh":
+            want = "REQUEST: " + question  # PowerShell only hands the request over
         code = block.replace("${CLAUDE_SKILL_DIR}", skill.replace("\\", "/") if shell == "sh" else skill).replace("$ARGUMENTS", question)
         if shell == "sh":
             run = [r"C:\Program Files\Git\bin\bash.exe" if os.name == "nt" else "bash", "-c", code]  # plain bash is WSL there

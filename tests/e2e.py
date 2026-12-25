@@ -16,12 +16,12 @@ import glob
 real = next(iter(glob.glob(os.path.join(os.path.dirname(exe), "node_modules", "@anthropic-ai", "claude-code", "bin", "claude.exe"))), exe) if os.name == "nt" else exe  # past the .cmd, so that Thai and quotes arrive as typed
 print(LABEL, "claude", exe, subprocess.run([exe, "--version"], capture_output=True, text=True).stdout.strip(), "| sh:", shutil.which("sh"), "bash:", shutil.which("bash"), "pwsh:", shutil.which("pwsh"))
 
-def ask(prompt, *files):
+def ask(prompt, *files, more=()):
     for f in os.listdir(work): os.remove(os.path.join(work, f))
     for f in files: shutil.copy(os.path.join(FX, f), work)
     if os.path.exists(log): os.remove(log)
     try:
-        r = subprocess.run([real, "-p", prompt], stdin=subprocess.DEVNULL, capture_output=True, encoding="utf-8", errors="replace", cwd=work, env=env, timeout=150)
+        r = subprocess.run([real, "-p", prompt, *more], stdin=subprocess.DEVNULL, capture_output=True, encoding="utf-8", errors="replace", cwd=work, env=env, timeout=150)
         out = r.stdout + r.stderr
     except subprocess.TimeoutExpired as e:
         out = "TIMEOUT " + str(e.stdout)[-500:]
@@ -42,9 +42,29 @@ def t(name, cond, out="", seen=""):
         print("   program:", out[-700:].strip().replace("\n", "\n   ")); print("   model saw:", seen[max(i, 0):][:900].replace("\n", "\n   "))
 
 ROW = "ผ้าเบรก วีออส ของเทียบ|"
+def through(tool, command):  # the stand-in model answers with this tool call
+    return "RUNTOOL<%s>%sENDTOOL" % (tool, base64.b64encode(json.dumps({"command": command, "description": "x"}).encode()).decode())
+
+def after_tool(m):
+    i = m.find('"tool_result"'); return m[max(i - 200, 0):] if i >= 0 else ""
+
+def without_bash(f):
+    """Windows without Git Bash: the skill hands the request over, and the script runs once the user allows it."""
+    script = os.path.join(home, ".claude", "skills", "thai-saver", "scripts", "ts.ps1").replace("\\", "/")
+    q = f + " it's \"ผ้าเบรกวีออสของเทียบ\" เหลือกี่ชุด"
+    o, m, _ = ask("/thai-saver " + q, f); t("request handed over whole", "NOT RUN YET" in m and "REQUEST: " + q in m and "THAI_SAVER_Q" not in m, o, m)
+    for allowed in (False, True):
+        o, m, _ = ask("/thai-saver x " + through("PowerShell", f"& \"{script}\" --asked '{q.replace(chr(39), chr(39) * 2)}'"), f, more=("--allowedTools", "PowerShell") if allowed else ())
+        t("answered once the user allows it" if allowed else "not run without the user's yes", (ROW in after_tool(m)) == allowed, o, after_tool(m))
+    o, m, _ = ask("/thai-saver x " + through("PowerShell", f"& \"{script}\" --asked 'doc.txt สรุปทั้งไฟล์'"), "doc.txt", more=("--allowedTools", "PowerShell"))
+    made = [x for x in os.listdir(work) if "สรุป" in x]
+    t("summary by a second claude, saved", "JOB DONE by" in m and made and "FAKE-ANSWER" in open(os.path.join(work, made[0]), encoding="utf-8").read(), o, after_tool(m))
+    srv.kill(); print(LABEL, "bad", bad); sys.exit(bad > 0)
+
 f = "parts.xlsb" if "xlsb" in open(S + "/scripts/reader.py", encoding="utf-8").read() else "parts.xlsx"
 o, m, tools = ask(f"/thai-saver {f} it's \"ผ้าเบรกวีออสของเทียบ\" เหลือกี่ชุด", f)
 print("   shell tools offered:", [x for x in tools if x in ("Bash", "PowerShell")])
+if "Bash" not in tools: without_bash(f)
 t("question about " + f, ROW in m, o, m)
 sh, ps = re.search(r'sh ("[^"\n]*ts\.sh")', m), re.search(r'(& "[^"\n]*ts\.ps1")', m)
 o, m, _ = ask("/thai-saver", "parts.csv"); t("nothing typed shows help", "HELP" in m, o, m)

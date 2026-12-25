@@ -38,6 +38,7 @@ FIGURE = r"รวม|ยอด|มูลค่า|เฉลี่ย|กี่|�
 PICKED = (r"ใกล้หมด|ของหมด|หมดสต|หมดแล้ว|ต่ำกว่า|น้อยกว่า|มากกว่า|สูงกว่า|เกิน|ไม่ถึง|ขึ้นไป|ลงมา|ต้องสั่ง|ต้องเติม|ที่ไม่(?!ใช่)|แพง|ถูก|[<>≤≥]|below|above|under |over |less than|more than"
           r"|(?:สินค้า|ตัว|อัน|รุ่น|ของ|รายการ|ชิ้น)(?:ไหน|ใด|อะไร)|อะไรบ้าง")
 OUT = r"หมดสต|ของหมด|สินค้าหมด|(?<!ทั้ง)หมด(?:แล้ว|กี่|เกลี้ยง)|(?:ไหน|อะไร|ที่|ตัว|ชิ้น|รายการ)หมด(?!อายุ)|เหลือ\s*(?:เป็น\s*)?(?:0|ศูนย์)(?![\d.,])|sold.?out|out of stock"
+SELL = r"(?<!ที่)ขาย.{0,60}?หมด(?!แล้ว|อายุ).{0,20}?ได้"  # "if all of it sells, how much money": the value of the stock, not what is sold out
 LIMITS = {r"ไม่เกิน|<=|≤": "<=", r"ไม่ต่ำกว่า|ไม่น้อยกว่า|ตั้งแต่|>=|≥": ">=", r"น้อยกว่า|ต่ำกว่า|ไม่ถึง|<|below|under|less than": "<", r"มากกว่า|สูงกว่า|เกิน|>|above|over|more than": ">"}
 # conditions that limits() may miss: they must not be passed over in silence
 CONDITION = (r"ไม่เกิน|ไม่ต่ำกว่า|ไม่น้อยกว่า|ไม่ถึง|น้อยกว่า|ต่ำกว่า|มากกว่า|สูงกว่า|เกิน|ขึ้นไป|ลงมา|ระหว่าง|หมดอายุ|วันที่|<=|>=|[<>≤≥]|(?:below|above|under|over|less than|more than|between)(?![a-z])"
@@ -305,7 +306,7 @@ class Table:
 
     def asked_by(self, q):
         """The field whose values the question wants figures for: แยกตามผู้ขาย, แต่ละผู้ขาย, ผู้ขายไหน...มากสุด. Returns it and the words that say so."""
-        if not re.search(FIGURE, q.lower()) or re.search(PICKED, q.lower()) or self.match(q)[0] or "เฉพาะ" in q and not self.group(q)[1]:
+        if not re.search(FIGURE, q.lower()) or re.search(PICKED, re.sub(SELL, " ", q.lower()) if self.sell(q) else q.lower()) or self.match(q)[0] or "เฉพาะ" in q and not self.group(q)[1]:
             return None, ""
         for f in sorted(filter(None, [self.first, *self.raw]), key=len, reverse=True):
             k = re.escape(re.sub(r"\s*\(.*?\)", "", f).strip().lower())
@@ -315,6 +316,21 @@ class Table:
             if m and 1 < len(self.kinds(f, self.rows)) <= len(self.rows) * 0.6:
                 return f, m[0]
         return None, ""
+
+    def money(self):
+        """The fields for cost, selling price and what is left, each None when it is missing or not clear."""
+        of = lambda words, but="$^": [f for f in self.numeric if re.search(words, f.lower()) and not re.search(but, f.lower())]
+        one = lambda *sets: next((x[0] for x in sets if len(x) == 1), None)
+        return one(of("ทุน|cost")), one(of("ราคาขาย|ขายปลีก|ราคาปลีก"), of("ราคา|price", "ทุน|cost|ส่ง")), one(of(STOCK)), one(of("ขายต่อ|ขายได้|จำนวนขาย|sold"))
+
+    def sell(self, q):
+        """The formula for "if all of it sells, how much will it bring": ถ้าขายของวีออสหมดสต็อกจะได้เงินเท่าไหร่."""
+        if not (re.search(SELL, q.lower()) and re.search(r"ถ้า|หาก|สมมติ|จะ\s*ได้", q)):
+            return []
+        cost, sale, left, _ = self.money()
+        if "กำไร" in q:
+            return [f"({sale} - {cost}) * {left}"] if cost and sale and left else []
+        return [f"{sale} * {left}"] if sale and left else []
 
     def formulas(self, q):
         """Formulas the question writes out in brackets, or the value of the stock when it asks for that."""
@@ -329,10 +345,9 @@ class Table:
                     pass
         if out:
             return out
-        of = lambda words, but="$^": [f for f in self.numeric if re.search(words, f.lower()) and not re.search(but, f.lower())]
-        one = lambda *sets: next((x[0] for x in sets if len(x) == 1), None)
-        cost, sale = one(of("ทุน|cost")), one(of("ราคาขาย|ขายปลีก|ราคาปลีก"), of("ราคา|price", "ทุน|cost|ส่ง"))
-        left, sold = one(of(STOCK)), one(of("ขายต่อ|ขายได้|จำนวนขาย|sold"))
+        if self.sell(q):
+            return self.sell(q)
+        cost, sale, left, sold = self.money()
         if "มูลค่า" in q and left:  # at cost or at the selling price: both, unless the question says which
             both = [x for x, w in ((cost, "ทุน"), (sale, "ขาย|ราคาปลีก")) if x and re.search(w, q)]
             out += [f"{x} * {left}" for x in (both if len(both) == 1 else [cost, sale]) if x]
@@ -556,7 +571,7 @@ def facts(t, q, pool, cannot):
     def only(words, hit, cond):  # the rows a condition leaves: what is worked out after it is about them
         if re.search(rf"(?:ที่|ซึ่ง|สินค้า|ของ|รายการ|เฉพาะ)\s*(?:มี\s*)?(?:{words})", low):
             met.append((set(hit), cond))
-    if re.search(OUT, low):
+    if re.search(OUT, low) and not t.sell(q):
         for f in [f for f in t.calc if re.search(STOCK, f.lower())][:2]:
             hit = [n for n in pool if t.num[n].get(f) == 0]
             out.append(f"{f} = 0: {len(hit)} of {len(pool)} rows" + (f": {few(hit, 80)}" if hit else ""))
@@ -858,6 +873,12 @@ def find(words):
     raise ValueError("several data files here and the request does not say which. Ask the user to pick one: " + listing(part or pool))
 
 
+def unnamed(q, path):
+    """The question without the name of its own file, however often it is said: Claude writes "a.csv ดูไฟล์ a.csv ...". Other files stay in."""
+    q = q.replace(os.path.abspath(path), " ").replace(path, " ") if os.path.dirname(path) else q
+    return re.sub(rf"(?<![A-Za-z0-9_-])(?:(?:[A-Za-z]:|[A-Za-z0-9_.~-]+)?[\\/](?:[^\s\"'“”()]*[\\/])?)?{re.escape(os.path.basename(path))}(?![A-Za-z0-9])", " ", q, flags=re.I)
+
+
 def listing(files):
     return "; ".join(os.path.relpath(p) for p in files[:20]) + (f"; and {len(files) - 20} more" if len(files) > 20 else "") if files else "there are no data files here"
 
@@ -946,6 +967,8 @@ def run(words):
     rest = words[1:] if cmd != "ask" else words
     q, warn = " ".join(rest), [w for _, d in data if isinstance(d, Table) for w in d.warn]
     text, many = all(isinstance(d, list) for _, d in data), len(data) > 1
+    if cmd == "ask":
+        q = unnamed(q, path)
     if cmd == "ask" and not q.strip():
         raise ValueError(f"the file is {os.path.basename(path)}, but there is no question. Ask the user what they want to know")
     if big:

@@ -73,3 +73,5 @@ A line of the file that looks like one of the skill's own gets `›` in front (`
     python tests/compare_xlsx.py thai-saver/scripts FOLDER   # FOLDER holds .xlsb files with .xlsx twins
 
 In PowerShell set `$env:PYTHONUTF8 = '1'` first. All test data is made up.
+
+Real Claude, 25 Dec 2026, commit c30d290 against 1.4 (208 runs, by another session): it often passes the file name twice ("parts.csv ดูไฟล์ parts.csv ..."), and the new row filter took the second one for a product name and refused. `unnamed()` in ask.py now takes every mention of the chosen file out of the question; `tests/questions_real.py` holds these wordings. "If all of it sells, how much money" (`SELL`) is the value of the stock, no longer the sold-out list. Not yet run again with real Claude.

@@ -30,7 +30,7 @@ def judge(out, rows, value):
     got = {(int(c.replace(",", "")), t) for c, t in FIGURE.findall(out)}
     if rows is None:
         return "" if not got and re.search("NOT CALCULATED|NO DATA", out) else f"{'WRONG FIGURE' if got else 'no reason given'}: should not add up, gave {sorted(got)}"
-    if not rows and not got and re.search("NOT CALCULATED: no row", out): return ""  # nothing sold that day: saying so is the answer
+    if not rows and not got and re.search("(?:NOT CALCULATED|NO DATA): no row ", out): return ""  # nothing sold that day: saying so is the answer
     want = (len(rows), fmt(sum(map(value, rows))))
     whole = re.search(r"(?m)^\(all\)\|(\d+)\|(.*)$", out)  # figures per group end with the figure for all of them
     if not got and whole: return "" if int(whole[1]) == want[0] and want[1] in whole[2].split("|") else f"want {want}, groups give {whole[0]}"

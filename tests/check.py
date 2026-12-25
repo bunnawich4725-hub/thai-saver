@@ -14,10 +14,11 @@ EXE=shutil.which(SHELL) or sys.exit('no '+SHELL)
 if WIN and SHELL=='sh': EXE=r'C:\Program Files\Git\bin\sh.exe'
 CLEAN=os.pathsep.join(p for p in os.environ['PATH'].split(os.pathsep) if not shutil.which('claude',path=p))
 q=lambda x:"'"+x.replace("'","''")+"'"
+EMPTY=tempfile.mkdtemp(dir=ROOT)  # PowerShell makes folders of its own in the home folder
 def box(*f):
     d=tempfile.mkdtemp(dir=ROOT);[shutil.copy(os.path.join(FX,x),d) for x in f];return d
 def run(d,line=None,args=(),NOCLAUDE=False,**env):
-    e={**os.environ,'PATH':CLEAN if NOCLAUDE else BIN+os.pathsep+CLEAN,'CLAUDE_CODE_SESSION_ID':'','CLAUDE_CODE_EXECPATH':'','HOME':d,'USERPROFILE':d,'APPDATA':d,'FAKELOG':d+'/.calls',**env}
+    e={**os.environ,'PATH':CLEAN if NOCLAUDE else BIN+os.pathsep+CLEAN,'CLAUDE_CODE_SESSION_ID':'','CLAUDE_CODE_EXECPATH':'','HOME':EMPTY,'USERPROFILE':EMPTY,'APPDATA':EMPTY,'FAKELOG':d+'/.calls',**env}
     if SHELL=='sh': c,i=[EXE,S+'/scripts/ts.sh',*args],line or ''
     else:
         import base64

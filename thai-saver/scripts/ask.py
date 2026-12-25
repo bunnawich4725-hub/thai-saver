@@ -650,7 +650,8 @@ if __name__ == "__main__":
         from rows import main
         sys.exit(main(words[1:]))
     if not words:
-        words = split_words(sys.stdin.read().lstrip("\ufeff").strip().replace("$ARGUMENTS", ""))
+        asked = os.environ.pop("THAI_SAVER_ASKED", None)  # from ts.ps1
+        words = split_words((sys.stdin.read() if asked is None else asked).lstrip("\ufeff").strip().replace("$ARGUMENTS", ""))
     try:
         print("\n".join(run(words)) if words else HELP + "\nไฟล์ในโฟลเดอร์นี้: " + listing([p for p in files_here() if not re.search(MADE, os.path.basename(p))]))
     except PermissionError as e:

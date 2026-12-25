@@ -16,7 +16,7 @@ with tempfile.TemporaryDirectory() as d:
     for name, (question, want) in ASKED.items():
         code = block.replace("${CLAUDE_SKILL_DIR}", skill.replace("\\", "/") if shell == "sh" else skill).replace("$ARGUMENTS", question)
         if shell == "sh":
-            run = ["bash", "-c", code]
+            run = [r"C:\Program Files\Git\bin\bash.exe" if os.name == "nt" else "bash", "-c", code]  # plain bash is WSL there
         else:
             run = [shell, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", base64.b64encode(code.encode("utf-16-le")).decode()]
         r = subprocess.run(run, cwd=d, capture_output=True, stdin=subprocess.DEVNULL, timeout=100)

@@ -10,12 +10,13 @@ metadata:
 Code has already handled the request. The result:
 
 ```!
-echo \<# >/dev/null
+echo --% >/dev/null; true ' | Out-Null
+<#'
 sh "${CLAUDE_SKILL_DIR}/scripts/ts.sh" <<'THAI_SAVER_Q'
 $ARGUMENTS
 THAI_SAVER_Q
 true <<'THAI_SAVER_PS'
-#> | Out-Null
+#>
 @'
 $ARGUMENTS
 '@ | & "${CLAUDE_SKILL_DIR}/scripts/ts.ps1"

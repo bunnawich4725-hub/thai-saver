@@ -1,10 +1,10 @@
 # HANDOFF: thai saver Demo on Windows and Mac, and .xlsb
 
-Branch `windows-mac`, not merged into `main`. Release V.1 is unchanged. The licence and the release are the owner's to decide.
+Released as `demo` from `main`. Release V.1 is unchanged. The licence is the owner's to decide.
 
 ## Tested
 
-`.github/workflows/check.yml` runs on every push to this branch: `tests/check.py` and `tests/block.py` on Linux, Mac and Windows (Git Bash, PowerShell 5.1, PowerShell 7), and `tests/e2e.py` in the real Claude Code on Mac and on Windows with and without Git Bash. The model is a stand-in: real answers and real token use are untested.
+`.github/workflows/check.yml` runs on every push to the branch `windows-mac`: `tests/check.py` and `tests/block.py` on Linux, Mac and Windows (Git Bash, PowerShell 5.1, PowerShell 7), and `tests/e2e.py` in the real Claude Code on Mac and on Windows with and without Git Bash. The model is a stand-in: real answers and real token use are untested.
 
 The .xlsb reader gave the same cells as the .xlsx twins of 19 public pandas sample files.
 

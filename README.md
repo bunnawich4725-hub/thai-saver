@@ -2,7 +2,7 @@
 
 ตัวช่วยสำหรับ Claude Code: ถามเรื่องในไฟล์ราคา สต็อก รายชื่อ หรือคู่มือภาษาไทย โดยไม่ต้องให้ Claude อ่านทั้งไฟล์ เพื่อใช้โทเคนน้อยลง
 
-**[โหลด thai-saver-v1.zip](https://github.com/bunnawich4725-hub/thai-saver/releases/download/v1/thai-saver-v1.zip)**
+**[ไปหน้าดาวน์โหลด](https://github.com/bunnawich4725-hub/thai-saver/releases/latest)** แล้วกดไฟล์ thai-saver-v1.zip
 
 ## ติดตั้งและเริ่มใช้
 

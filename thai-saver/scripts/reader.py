@@ -1,16 +1,16 @@
 """Reads .csv .tsv .xlsx .xlsm .xlsb .txt .md .json .jsonl with the standard library only."""
-import csv, datetime, io, json, os, re, statistics, struct, unicodedata, zipfile
+import csv, datetime, io, json, os, re, statistics, struct, zipfile
 import xml.etree.ElementTree as ET
 from collections import Counter
 
+from thai import norm
+
 EXCEL = (".xlsx", ".xlsm", ".xlsb")
 FILES = (".md", ".csv", ".tsv", ".txt") + EXCEL + (".jsonl", ".json")
-TOTAL = {"รวม", "รวมทั้งหมด", "รวมทั้งสิ้น", "ยอดรวม", "ยอดรวมทั้งหมด", "รวมเงิน", "total", "grandtotal", "sum", "subtotal"}
+# the whole of a cell that names a total row: รวม, ยอดรวมสุทธิ, รวมทั้งสิ้น (บาท), Grand total
+TOTAL = re.compile("(?:ยอด|ผล|จำนวน|มูลค่า|ราคา)?รวม(?:ยอด|เงิน|จำนวน|มูลค่า|ราคา|ทั้งหมด|ทั้งสิ้น|ทั้งปี|ทั้งเดือน|ทุกรายการ|สุทธิ|เป็น|บาท|ชิ้น|รายการ|สินค้า)*|(?:ยอด)?สุทธิ|(?:grand|sub|net|overall)*(?:total|sum)s?(?:amount|baht|thb)*")
+csv.field_size_limit(10 ** 9)  # a long note in one cell is no reason to stop
 SHEET = "ชีต"
-
-
-def norm(s):
-    return re.sub(r"[^\w\u0E00-\u0E7F]+", "", unicodedata.normalize("NFC", s).lower().replace("ํา", "ำ"))
 
 
 def decode(raw):
@@ -328,7 +328,7 @@ def records(text):
         return None
     try:
         rows = json.loads(text) if text[0] == "[" else [json.loads(l) for l in text.splitlines() if l.strip()]
-    except ValueError:
+    except (ValueError, RecursionError):
         return None
     return rows if rows and all(isinstance(x, dict) for x in rows) else None
 
@@ -399,9 +399,38 @@ def join(sheets):
 
 def split_totals(s):
     """Takes the file's own total rows out, so that they are not counted as items."""
-    is_total = lambda r: any(norm(c) in TOTAL for c in r[:3] if c)
-    rows = [r for r in s.rows if not is_total(r)]
-    if rows and len(rows) < len(s.rows):
-        s.totals = [" | ".join(f"{h} {c}" if i else c for i, (h, c) in enumerate(zip(s.head, r)) if c) for r in s.rows if is_total(r)]
+    def number(c):
+        c = c.replace(",", "").strip("฿ ")
+        return float(c) if re.fullmatch(r"-?\d+(?:\.\d+)?", c) else None
+    width = range(len(s.head))
+    group, every, seen, rows, totals = [0.0] * len(s.head), [0.0] * len(s.head), 0, [], []
+
+    def adds_up(r):  # a column that equals the sum of the rows above it, of all or since the last total
+        near = lambda x, y: x and abs(x - y) <= max(0.011, abs(y) * 1e-6)
+        return seen > 1 and any(near(number(r[i]), x[i]) for i in width if number(r[i]) for x in (group, every))
+    for r in s.rows:
+        named = [i for i, c in enumerate(r[:3]) if c and TOTAL.fullmatch(norm(c))]
+        first = next((c for c in r if c), "")
+        if named and not any(r[:named[0]]):
+            total = True
+        elif named or not r[0] or re.match("(?:ยอด)?รวม|total|subtotal", norm(first)):
+            total = adds_up(r)
+            if named and not total:
+                s.warn.append(f"CHECK: the row '{first}' has '{r[named[0]]}' in it and was counted as an item. Tell the user if it may be a total")
+        else:
+            total = False
+        if total:
+            totals.append(r)
+            group = [0.0] * len(s.head)
+            continue
+        rows.append(r)
+        seen += 1
+        for i in width:
+            x = number(r[i])
+            if x:
+                group[i] += x
+                every[i] += x
+    if rows and totals:
+        s.totals = [" | ".join(f"{h} {c}" if i else c for i, (h, c) in enumerate(zip(s.head, r)) if c) for r in totals]
         s.rows = rows
     return s

@@ -18,7 +18,8 @@ import datetime, difflib, json, math, os, re, shlex, subprocess, sys
 from collections import Counter
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from reader import EXCEL, FILES, Sheet, norm, read_text, readable, records, split_totals, tables
+from reader import EXCEL, FILES, Sheet, read_text, readable, records, split_totals, tables
+from thai import DIGITS, NOT, norm, scope
 
 NUM = r"-?\d[\d,]*(?:\.\d+)?"
 COMMON, CHANGES = ("ใช้บ่อย", "ข้อมูลร้าน", "เงื่อนไข"), "เปลี่ยนล่าสุด"
@@ -34,10 +35,16 @@ TRANSLATE = r"แปล|translate"
 ALL = r"สรุป|ไหนบ้าง|ทั้งไฟล์|ทั้งหมด|ทุก(?:ข้อ|ชุด|หัวข้อ|เรื่อง|บท|ส่วน|หน้า)|กี่(?:ข้อ|ครั้ง|คน|เรื่อง)|เรียบเรียง|summar"
 FIGURE = r"รวม|ยอด|มูลค่า|เฉลี่ย|กี่|นับ|จำนวน|sum|total|average|how many|count"  # asks for figures per group
 # a figure per group does not answer these: a condition on the rows, or one item of the group
-PICKED = (r"ใกล้หมด|ของหมด|หมดสต|หมดแล้ว|ต่ำกว่า|น้อยกว่า|มากกว่า|สูงกว่า|เกิน|ไม่ถึง|ขึ้นไป|ลงมา|ต้องสั่ง|ต้องเติม|ที่ไม่|แพง|ถูก|[<>≤≥]|below|above|under |over |less than|more than"
+PICKED = (r"ใกล้หมด|ของหมด|หมดสต|หมดแล้ว|ต่ำกว่า|น้อยกว่า|มากกว่า|สูงกว่า|เกิน|ไม่ถึง|ขึ้นไป|ลงมา|ต้องสั่ง|ต้องเติม|ที่ไม่(?!ใช่)|แพง|ถูก|[<>≤≥]|below|above|under |over |less than|more than"
           r"|(?:สินค้า|ตัว|อัน|รุ่น|ของ|รายการ|ชิ้น)(?:ไหน|ใด|อะไร)|อะไรบ้าง")
 OUT = r"หมดสต|ของหมด|สินค้าหมด|หมดแล้ว|หมดกี่|หมดเกลี้ยง|(?:ไหน|อะไร|ที่|ตัว|ชิ้น|รายการ)หมด(?!อายุ)|เหลือ\s*(?:เป็น\s*)?(?:0|ศูนย์)(?![\d.,])|sold.?out|out of stock"
 LIMITS = {r"ไม่เกิน|<=|≤": "<=", r"ไม่ต่ำกว่า|ไม่น้อยกว่า|ตั้งแต่|>=|≥": ">=", r"น้อยกว่า|ต่ำกว่า|ไม่ถึง|<|below|under|less than": "<", r"มากกว่า|สูงกว่า|เกิน|>|above|over|more than": ">"}
+# conditions that limits() may miss: they must not be passed over in silence
+CONDITION = (r"ไม่เกิน|ไม่ต่ำกว่า|ไม่น้อยกว่า|ไม่ถึง|น้อยกว่า|ต่ำกว่า|มากกว่า|สูงกว่า|เกิน|ขึ้นไป|ลงมา|ระหว่าง|หมดอายุ|วันที่|<=|>=|[<>≤≥]|(?:below|above|under|over|less than|more than|between)(?![a-z])"
+             r"|(?:เดือน|ปี)\s*\d+|มกรา|กุมภา|มีนา|เมษา|พฤษภา|มิถุนา|กรกฎา|สิงหา|กันยา|ตุลา|พฤศจิกา|ธันวา")
+KINDS = r"สาขา|หมวด|กลุ่ม|ประเภท|ชั้น|โซน|branch|group|category|zone"  # fields whose numbers are names
+# the skill's own lines start with these; a line of the file that does gets a mark in front
+OURS = re.compile(r"(?m)^(?=[ \t]*(?:FILE|HELP|REQUEST|CHECK|UNIT|WARNING|INCOMPLETE|BIG FILE|NO DATA|NO FIGURE|ROW JOB|JOB DONE|LEFT OUT|COUNTED AS 0|SHEETS NOT|NOT [A-Z]{2,})\b)")
 OTHER = (".xls", ".pdf", ".docx", ".doc", ".pptx", ".numbers", ".ods")  # known, but not readable here
 
 
@@ -65,6 +72,8 @@ def cell(text, sold_out=False):
         return ("zero",) if sold_out else ("none",)
     if k in NONE or text.startswith("#"):
         return ("none",)
+    if re.fullmatch(rf"[฿]?\(\d[\d,]*(?:\.\d+)?\)", text):  # (500) in accounts is minus 500
+        return "number", -num(text.strip("฿()")), ""
     m = re.fullmatch(rf"([^\d\s-]*)\s*({NUM})\s*(\D*)", text)
     if not m or m[1].lower() not in ("", "thb") and m[1] not in MONEY:
         return ("words",)
@@ -81,6 +90,11 @@ def few(names, n=30):
     return ", ".join(names[:n]) + (f" and {len(names) - n} more" if len(names) > n else "")
 
 
+def quiet(text):
+    """Text of the file, so that none of its lines looks like an order of the skill."""
+    return OURS.sub("› ", text)
+
+
 def fmt(x):
     return f"{x:,.2f}".rstrip("0").rstrip(".")
 
@@ -89,6 +103,7 @@ class Table:
     def __init__(self, fields, rows, common, changes):
         self.common, self.changes, self.warn = common, changes, []
         self.name, self.titles, self.totals, self.base, self.sheetcol, self.first = "", [], [], {}, None, ""
+        self.parts, self.file, self.asked = [], "", (None, None)
         # move what every row repeats (units, prefixes, identical text) out of the rows
         self.shared, self.fields, self.label, self.rows = [], [], {}, {n: {} for n, _ in rows}
         self.num = {n: {} for n, _ in rows}
@@ -179,7 +194,7 @@ class Table:
         return "ชื่อ|" + "|".join(self.label[f] for f in self.fields)
 
     def row(self, n):
-        return n + "|" + "|".join(self.rows[n].get(f, "-") for f in self.fields)
+        return quiet(n + "|" + "|".join(self.rows[n].get(f, "-") for f in self.fields))
 
     def notes(self, names):
         return [f"* {n}: {t}" for n in names for t in self.note.get(n, [])]
@@ -202,7 +217,7 @@ class Table:
 
     def value(self, expr):
         """EXPR as a function of a row; None where a number is missing. Raises ValueError unless every word of it is a field or a number."""
-        text, used = expr, []
+        text, used = expr.translate(DIGITS), []
         for x, y in ("−", "-"), ("×", "*"), ("÷", "/"), ("≤", "<="), ("≥", ">="):
             text = text.replace(x, y)
         short = Counter(norm(re.sub(r"\(.*?\)", "", f)) for f in self.raw)
@@ -223,6 +238,8 @@ class Table:
         code = re.sub("|".join(edge(k) for k in sorted(names, key=len, reverse=True)) or "$^", field, text, flags=re.I)
         known = r"v\[\d+\]|(?<![\w.])\d[\d,]*(?:\.\d+)?(?![\w.])|<=|>=|==|!=|[-+*/()<>]|\band\b|\bor\b"
         odd = [x.strip() for x in re.sub(known, "\n", code).split("\n") if x.strip()]
+        if re.search(r"\*\s*\*|/\s*/", code):
+            raise ValueError(f"cannot calculate '{expr}': only + - * / and comparisons are worked out")
         if odd or not used:
             near = [f for x in odd for f in self.raw if len(norm(x)) > 1 and (norm(x) in norm(f) or difflib.SequenceMatcher(None, norm(x), norm(f)).ratio() > 0.6)]
             raise ValueError(f"cannot calculate '{expr}': " + (f"no field is called {', '.join(repr(x) for x in odd)}" if odd else "it names no field") + ". Nothing was calculated. "
@@ -237,11 +254,15 @@ class Table:
                 return eval(code, {"__builtins__": {}}, {"v": v})
             except ZeroDivisionError:
                 return None
+            except OverflowError:
+                raise ValueError(f"cannot calculate '{expr}': the numbers are too large")
         return get, used
 
     def ranked(self, expr, names, low=False):
         get, used = self.value(expr)
         v = [(n, get(n)) for n in names]
+        if any(x[1] is not None and not math.isfinite(x[1]) for x in v):
+            raise ValueError(f"cannot calculate '{expr}': the numbers are too large")
         return sorted([x for x in v if x[1] is not None], key=lambda x: x[1], reverse=not low), used
 
     def kinds(self, by, names):
@@ -335,25 +356,19 @@ class Table:
         near = [n for s, n in best if s >= max(0.45, best[0][0] * 0.6) and n not in exact] if best else []
         return exact, near[:8], best[0][0] if best else 0
 
+    def scope(self, q):
+        """The rows the question means, see thai.py."""
+        if self.asked[0] != q:
+            values = {f: v for f, v in self.raw.items() if f in self.why and f not in self.mixed or re.search(KINDS, f.lower())}
+            bare = [re.sub(r"\(.*?\)", "", f) for f in self.raw]
+            about = [self.name, self.file, *self.parts, *(w for t in self.titles for w in t.split())]
+            self.asked = q, scope(q, {n: self.base.get(n, n) for n in self.rows}, values, [self.first, *self.raw, *bare], about)
+        return self.asked[1]
+
     def group(self, q):
-        """Rows of every kind, group or maker the question names, such as each 'ลวด' and each 'กาว'."""
-        k, names, kinds = norm(q), list(self.rows), {}
-        for n in names:
-            m = norm(n)
-            stem = next((m[:i] for i in range(len(m), 2, -1) if m[:i] in k), "").rstrip("เแโใไ")
-            if len(stem) > 2 and stem not in kinds:
-                kinds[stem] = [x for x in names if norm(x).startswith(stem)]
-        kinds = {s: x for s, x in kinds.items() if len(x) > 1}
-        kinds = {s: x for s, x in kinds.items() if not any(len(o) > len(s) + 2 and s in o for o in kinds)}
-        dims, said = [{n for x in kinds.values() for n in x}], list(kinds)
-        for f in self.fields:  # a maker and a kind together mean rows with both
-            if f not in self.numeric and f not in self.mixed:
-                vals = {v for v in (r.get(f, "") for r in self.rows.values()) if len(norm(v)) > 3 and norm(v) in k}
-                dims.append({n for n in names if self.rows[n].get(f) in vals})
-                said += [v for v in sorted(vals) if v not in said]
-        dims = [x for x in dims if x]
-        hit = (set.intersection(*dims) or set.union(*dims)) if dims else set()
-        return ", ".join(said), [n for n in names if n in hit] if len(hit) < len(names) else []
+        """The words that name some of the rows, and those rows; nothing when the question means all of them or can't be read."""
+        s = self.scope(q)
+        return (s.said, [n for n in self.rows if n in s.rows]) if s.rows is not None else ("", [])
 
 
 def split_md(text):
@@ -384,6 +399,7 @@ def grid(s):
         head, rows = [head[i] for i in order], [[r[i] for i in order] for r in rows]
     seen, out, base = Counter(), [], {}
     for r in rows:
+        r = [re.sub(r"\s*[\r\n]+\s*", " ", c).replace("|", "¦") if "\n" in c or "\r" in c or "|" in c else c for c in r]  # one row, one line
         n = r[0] or "(no name)"
         seen[n] += 1
         if seen[n] > 1:
@@ -487,7 +503,7 @@ def ask_text(parts, q, room=1500):
             continue
         seen.add(b)
         used += cost
-        out.append((i, f"[part {i + 1}{' ' + h if h else ''}] {b}"))
+        out.append((i, quiet(f"[part {i + 1}{' ' + h if h else ''}] {b}")))
         if len(out) == 6:
             break
     kind = f"{len({h for h, _ in parts})} records" if parts[0][0] == "record 1" else f"{len(parts)} parts"
@@ -530,16 +546,21 @@ def limits(t, q):
             sign = next(v for w, v in LIMITS.items() if re.fullmatch(w, m[1]))
             if not m[4] and not any(m[0] in q.lower() and m[0] in x[1] for x in out):
                 out.append((f"{f} {sign if not m[2] or '=' in sign else sign + '='} {m[3]}", m[0]))
-    return [x for x, _ in out]
+    return out
 
 
 def facts(t, q, pool, cannot):
     """What the question asks to have worked out, done here so that nobody has to call again for it. Every line names its formula."""
-    low, out, used, done = q.lower(), [], [], set()
+    low, out, used, done, met = q.lower(), [], [], set(), []
+
+    def only(words, hit, cond):  # the rows a condition leaves: what is worked out after it is about them
+        if re.search(rf"(?:ที่|ซึ่ง|สินค้า|ของ|รายการ|เฉพาะ)\s*(?:มี\s*)?(?:{words})", low):
+            met.append((set(hit), cond))
     if re.search(OUT, low):
         for f in [f for f in t.calc if re.search(STOCK, f.lower())][:2]:
             hit = [n for n in pool if t.num[n].get(f) == 0]
             out.append(f"{f} = 0: {len(hit)} of {len(pool)} rows" + (f": {few(hit, 80)}" if hit else ""))
+            only(OUT, hit, f"{f} = 0")
             used, done = used + [f], done | {f}
     if re.search("ใกล้หมด|ต้องสั่ง|ต้องเติม|ควรสั่ง|ควรเติม|จุดสั่ง|เติมของ|reorder", low):
         left, point = ([f for f in t.calc if re.search(w, f.lower())] for w in (STOCK, "จุดสั่ง|จุดเติม|ขั้นต่ำ|reorder|minimum"))
@@ -551,13 +572,21 @@ def facts(t, q, pool, cannot):
             show = lambda names: few((f"{n} {fmt(t.num[n][a])}/{fmt(t.num[n][b])}" for n in names), 80)
             out.append(f"{a} < {b}: {len(hit)} rows" + (f", shortest first, written {a}/{b}: {show(hit)}" if hit else ""))
             out.append(f"{a} = {b}: {len(even)} rows" + (f": {show(even)}" if even else ""))
+            only("ใกล้หมด|ต้องสั่ง|ต้องเติม|ควรสั่ง|ควรเติม", hit, f"{a} < {b}")
             used, done = used + [a, b], done | {a, b}
-    for x in limits(t, q):
+    found = limits(t, q)
+    for x, _ in found:
         get, some = t.value(x)
         hit = sorted((n for n in pool if get(n)), key=lambda n: t.num[n][some[0]], reverse=">" in x)
         out.append(f"{x}: {len(hit)} rows" + (f": {few((f'{n} {fmt(t.num[n][some[0]])}' for n in hit), 80)}" if hit else ""))
         used, done = used + some, done | set(some)
-    for x in t.formulas(q):
+        only(re.escape(re.sub(r"\s*\(.*?\)", "", some[0]).strip().lower()), hit, x)
+    if met:
+        pool = [n for n in pool if all(n in hit for hit, _ in met)]
+    sums = t.formulas(q)
+    if met and pool:
+        out.append(f"from here on only the {len(pool)} rows where " + " and ".join(c for _, c in met) + ":")
+    for x in sums:
         v, some = t.ranked(x, pool)
         used, done = used + some, done | set(some)
         if not v:
@@ -590,48 +619,80 @@ def facts(t, q, pool, cannot):
             gone = [n for n in pool if not any(n in rows for rows in t.mixed[f].values())]
             if gone:
                 out.append(f"LEFT OUT: {len(gone)} rows have no number in {f}. Tell the user which: {few(gone, 12)}")
-    return out, list(dict.fromkeys(used)), done
+    rest = low
+    for _, words in found:
+        rest = rest.replace(words, " ")
+    missed = [m[0] for m in re.finditer(CONDITION, rest) if not any(norm(m[0]) in norm(p) for p in t.parts)]
+    return out, list(dict.fromkeys(used)), done, pool, bool(met), missed
+
+
+def lost(t, q, why):
+    """What to say when the rows can't be told: no figure, and the words the file does have."""
+    words = Counter(w for n in t.rows for w in dict.fromkeys(re.split(r"\s+", t.base.get(n, n))) if len(norm(w)) > 1)
+    out = [f"NOT CALCULATED: {why}. Nothing was added up, and figures for the whole file would not answer this. If one of the words below is what the user means, ask once more with it; otherwise tell the user"]
+    out.append("words in the names: " + few([w for w, _ in words.most_common()], 40))
+    for f in t.fields:
+        v = Counter(t.raw[f].values())
+        if f in t.why and f not in t.mixed and len(v) <= 40 and len(v) < len(t.rows):
+            out.append(f"{f}: " + few([x for x, _ in v.most_common()], 20))
+    return out
 
 
 def ask_table(t, q):
+    q = q.translate(DIGITS)
     by, words = t.asked_by(q)
     if by and re.search(BULK, q.lower().replace(words, " ")):
         by = None
     if not by and len(t.rows) > 30 and re.search(BULK, q.lower()):
         return [f"{len(t.rows)} rows, fields: " + ", ".join(["(first column)"] + t.fields), "ROW JOB: this is one job on every row; use the rows command, don't read the rows. Samples:"] + [t.row(n)[:200] for n in list(t.rows)[:3]]
     small = tokens("\n".join(t.pack())) <= WHOLE
-    if by:
-        about = [] if small else [f"{len(t.rows)} rows in the file; only what the question needs is below."] + t.common + t.about() + [f"every row: {s}" for s in t.shared]
-        return (t.pack() if small else about) + ask_groups(t, q, by) + ([] if small else t.notes(list(t.note)[:20]) + t.warn)
     exact, near, score = t.match(q)
-    rank, (kind, members) = re.search(RANK, q.lower()), t.group(q)
+    s, (kind, members) = t.scope(q), t.group(q)
+    if s.left_out:
+        exact, near = [], []
+    elif exact and members:  # a name and a branch, say: the rows of both
+        exact = [n for n in exact if n in s.rows] or exact
+    stop = s.stop if not exact or NOT.search(norm(q)) else ""
+    check = [f"CHECK: '{', '.join(s.odd)}' in the question was not used to choose rows. If it is a condition, tell the user it was not applied"] if s.odd and not exact else []
+    top = [] if small else [f"{len(t.rows)} rows in the file; only what matches the question is below."] + t.common + t.about() + [f"every row: {x}" for x in t.shared]
+    if by and not stop:
+        return (t.pack() if small else top) + ask_groups(t, q, by) + check + ([] if small else t.notes(list(t.note)[:20]) + t.warn)
+    rank = re.search(RANK, q.lower())
     want, cannot = wanted(t, q)
     pool = exact or members or list(t.rows)
     plain = lambda f, v: f"{f}: count {len(v)}, total {fmt(sum(v))}, average {fmt(sum(v) / len(v))}"
-    known, used, done = facts(t, q, pool, cannot) if exact or members or rank or score < 0.75 else ([], [], set())
-    if small and len(exact) < 2 and re.search("รวม|เฉลี่ย|total|average", q.lower()):  # no adding up by eye
+    known, used, done, met, missed = [], [], set(), False, []
+    if exact or members or rank or score < 0.75:
+        known, used, done, pool, met, missed = facts(t, q, pool, cannot)
+    if stop and (known or rank or by):
+        return (t.pack() if small else top + (["closest names:"] + t.table(near) if near else [])) + lost(t, q, stop) + ([] if small else t.warn)
+    listed = rank and members and len(members) <= 40 and len(exact) < 2 and not met
+    if (small or listed or exact) and len(pool) > 1 and re.search("รวม|เฉลี่ย|total|average", q.lower()):  # no adding up by eye
         more = [f for f in want if f not in done and any(f in t.num[n] for n in pool)]
         known, used = known + [plain(f, [t.num[n][f] for n in pool if f in t.num[n]]) for f in more], used + more
+    base = exact or members or list(t.rows)
     if known:
-        known.insert(0, f"worked out from {'all ' if len(pool) == len(t.rows) else 'only the '}{len(pool)} rows" + ("" if len(pool) == len(t.rows) else f" of '{', '.join(exact[:5]) if exact else kind}'") + ":")
+        known.insert(0, f"worked out from {'all ' if len(base) == len(t.rows) else 'only the '}{len(base)} rows" + ("" if len(base) == len(t.rows) else f" of '{few(dict.fromkeys(t.base.get(n, n) for n in exact), 5) if exact else kind}'") + ":")
+    if missed and (known or rank):
+        check.append(f"NOT APPLIED: '{', '.join(dict.fromkeys(missed))}' in the question. The totals here also cover rows that do not meet it. Use where \"COND\", or tell the user")
     if small:
-        return t.pack() + known + t.unsaid(used, pool, 12)
-    out = [f"{len(t.rows)} rows in the file; only what matches the question is below."] + t.common + t.about() + [f"every row: {s}" for s in t.shared]
-    shown = []
+        return t.pack() + known + t.unsaid(used, pool, 12) + (check if known else [])
+    out, shown = list(top), []
     if members:  # the kind is certain even when the rest is spelled another way
         close = [n for n in near if n in members]
         near = [n for n in members if n not in exact] if len(members) <= 12 else close or near
     told = any(norm(c)[i:i + 5] in norm(q) for c in t.common for i in range(max(0, len(norm(c)) - 4)))
-    if rank and members and len(members) <= 40 and len(exact) < 2:
+    if listed:
         shown = members
         out += [f"all {len(members)} rows for '{kind}':"] + t.table(members)
+    elif exact and len(exact) > 40 and known:
+        shown = exact
     elif exact or near and not (known and rank and score < 0.75):
         shown = exact + near
         out += ["exact names first, then closest:" if exact and near else "" if exact else "no exact name; the file may spell it differently. Closest:"] + t.table(shown)
     out += known
     if rank and shown is not members and len(exact) < 2:
-        pool = members or list(t.rows)
-        if members:
+        if members and not met:
             out.append(f"figures for the {len(members)} rows of '{kind}' only:")
         less = []
         if not known and re.search("สั่ง|ใกล้หมด|ต่ำกว่า|น้อยกว่า|below|reorder|หมด", q.lower()):
@@ -656,10 +717,10 @@ def ask_table(t, q):
     else:
         out += t.unsaid(used, pool, 12)
         if not known and not exact and not told and (score < 0.75 and not members or not shown):
-            listed = ", ".join(members or t.rows)
-            out.append(("" if shown else f"no name matches the whole question; names of kind '{kind}': " if members else "no name matches. ") + (f"All names: {listed}" if tokens(listed) <= 1500 else "Fields: " + ", ".join(t.fields)))
+            names = ", ".join(members or t.rows)
+            out.append(("" if shown else f"no name matches the whole question; names of kind '{kind}': " if members else "no name matches. ") + (f"All names: {names}" if tokens(names) <= 1500 else "Fields: " + ", ".join(t.fields)))
     out += [f"NOT CALCULATED: {f}, because {t.why[f]}. Tell the user" for f in cannot]
-    return [l for l in out if l] + t.warn
+    return [l for l in out if l] + (check if known or rank else []) + t.warn
 
 
 def size_of(data):
@@ -692,7 +753,7 @@ def named_part(t, q):
 
 def ask_one(d, q):
     if isinstance(d, list):
-        return [joined(d)] if tokens(joined(d)) <= 1500 else ask_text(d, q)
+        return [quiet(joined(d))] if tokens(joined(d)) <= 1500 else ask_text(d, q)
     d, note = named_part(d, q)
     return note + ask_table(d, q)
 
@@ -702,7 +763,7 @@ def ask_many(data, q):
     if re.search(BULK, q.lower()):
         return ["ROW JOB on a file with several different sheets. Pick one with --sheet NAME (ask the user if unclear), then use the rows command:"] + [f"{n}: {len(d.rows) if isinstance(d, Table) else len(d)} rows, fields: " + (", ".join(d.fields) if isinstance(d, Table) else "one column") for n, d in data]
     if size_of(data) <= WHOLE:
-        return [l for n, d in data for l in titled(n, d.pack() if isinstance(d, Table) else [joined(d)], True)]
+        return [l for n, d in data for l in titled(n, d.pack() if isinstance(d, Table) else [quiet(joined(d))], True)]
     k, score = norm(q), {}
     for n, d in data:
         score[n] = 3 * (len(norm(n)) > 1 and norm(n) in k)
@@ -877,6 +938,9 @@ def run(words):
     data = load(path, sheet)
     if not data:
         raise ValueError(f"{path} has no readable data")
+    for _, d in data:
+        if isinstance(d, Table):
+            d.file = os.path.splitext(os.path.basename(path))[0]
     rest = words[1:] if cmd != "ask" else words
     q, warn = " ".join(rest), [w for _, d in data if isinstance(d, Table) for w in d.warn]
     text, many = all(isinstance(d, list) for _, d in data), len(data) > 1
@@ -886,7 +950,7 @@ def run(words):
         from job import job
         return [first] + job(path, data, q, cheap, ask_big=False)
     if cmd == "table":
-        out = [l for n, d in data for l in titled(n, d.pack() if isinstance(d, Table) else [joined(d)], many)]
+        out = [l for n, d in data for l in titled(n, d.pack() if isinstance(d, Table) else [quiet(joined(d))], many)]
     elif cmd != "ask":
         out, bad = [], []
         for n, d in data:
@@ -913,7 +977,7 @@ def run(words):
                 why = str(e)
         parts = [p for _, d in data for p in d]
         if size <= (WHOLE if every else 1500):
-            out = [whole]
+            out = [quiet(whole)]
         else:
             out = ask_text(parts, q)
             if every:
@@ -954,3 +1018,5 @@ if __name__ == "__main__":
         print(f"NO DATA: this computer does not let the file be read or written ({e.filename}). Tell the user to close it in Excel, check that it is not locked, and try again; on a Mac also allow Files and Folders for the terminal in System Settings, Privacy & Security")
     except (ValueError, OSError, SyntaxError, subprocess.SubprocessError) as e:
         print(f"NO DATA: {e}")  # exit 0: a failing command would stop the whole skill from loading
+    except Exception as e:  # never silent: with nothing printed, nobody would know why
+        print(f"NO DATA: the skill failed on this file or request ({type(e).__name__}: {str(e)[:200]}). Tell the user")

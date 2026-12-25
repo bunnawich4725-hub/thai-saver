@@ -23,7 +23,7 @@ D = 'ชื่อ,ผู้ขาย,ราคา,คงเหลือ\n' + ''.
 T = 'ชื่อ,ผู้ขาย,ราคา,คงเหลือ\n' + ''.join(f'ของ{i},ก{i % 3},{i},{i % 4}\n' for i in range(1, 41))
 SETS = [('worded by Claude', H, PARTS, A)]
 CHECKS = [
-    ('sold out, a cell with no number is still told', {'a.csv': D}, 'a.csv ของหมดสต็อกมีอะไรบ้าง (ช่องที่เขียน - คือไม่มีของ)', (), lambda o: 'คงเหลือ = 0: 2 of 300 rows' in o and 'LEFT OUT: 1 of 300' in o and 'ของ33' in o),
+    ('sold out, a cell with no number is still told', {'a.csv': D}, 'a.csv ของหมดสต็อกมีอะไรบ้าง', (), lambda o: 'คงเหลือ = 0: 2 of 300 rows' in o and 'LEFT OUT: 1 of 300' in o and 'ของ33' in o),
     ('a limit, a cell with no number is still told', {'a.csv': D}, 'a.csv สินค้าที่คงเหลือไม่เกิน 5 มีอะไรบ้าง', (), lambda o: 'LEFT OUT: 1 of 300' in o and 'ของ33' in o),
     ('sold out is still sold out', {'a.csv': T}, 'a.csv ของหมดสต็อกมีอะไรบ้าง', (), lambda o: 'คงเหลือ = 0: 10 of 40 rows' in o),
     ('sold out, asked with ขาย', {'a.csv': T}, 'a.csv ของที่ขายหมดแล้วมีกี่รายการ', (), lambda o: 'คงเหลือ = 0: 10 of 40 rows' in o),

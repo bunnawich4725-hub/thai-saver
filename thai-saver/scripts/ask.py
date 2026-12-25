@@ -19,6 +19,7 @@ from collections import Counter
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from reader import EXCEL, FILES, Sheet, read_text, readable, records, split_totals, tables
+from marks import DASH, explained
 from thai import DIGITS, NOT, norm, scope
 
 NUM = r"-?\d[\d,]*(?:\.\d+)?"
@@ -110,7 +111,9 @@ class Table:
         # move what every row repeats (units, prefixes, identical text) out of the rows
         self.shared, self.fields, self.label, self.rows = [], [], {}, {n: {} for n, _ in rows}
         self.num = {n: {} for n, _ in rows}
-        self.raw, self.zero, self.units, self.why, self.mixed = {}, {}, {}, {}, {}  # by field: cells as written, rows sold out, rows with a unit where others have none, why it can't be calculated, rows and numbers by unit when units differ
+        self.raw, self.zero, self.units, self.why, self.mixed = {}, {}, {}, {}, {}
+        self.marked = {}  # by field: rows whose mark the question explains as sold out
+        # by field: cells as written, rows sold out, rows with a unit where others have none, why it can't be calculated, rows and numbers by unit when units differ
         for f in fields:
             vals = {n: r[f].strip() for n, r in rows if r.get(f, "").strip()}
             self.raw[f] = vals
@@ -176,6 +179,19 @@ class Table:
             if n in nums or n in zero:
                 self.num[n][f] = nums[n][1] if n in nums else 0.0
 
+    def told(self, zero, q):
+        """Takes the marks the question explains as sold out for 0, in the fields for stock or else in those it names."""
+        if not zero:
+            return
+        is_zero = lambda x: (x.lower() if x not in DASH else "-") in {z.lower() for z in zero}
+        some = [f for f in self.raw if re.search(STOCK, f.lower())] or [f for f in self.calc if norm(re.sub(r"\(.*", "", f)) in norm(q)]
+        for f in some:
+            hit = {n for n in self.rows if f in self.calc and f not in self.num[n] and is_zero(self.raw[f].get(n, ""))}
+            for n in hit:
+                self.num[n][f] = 0.0
+            if hit:
+                self.marked[f] = hit
+
     def unsaid(self, used, names, n=30, asked=(), every=()):
         """What the reader has to know about figures from these fields: rows left out, rows taken as 0, units missing.
         asked: fields of a condition that chose the names out of every; a cell with no number there may belong too."""
@@ -189,6 +205,10 @@ class Table:
             named = Counter(units[x] for x in with_)
             if gone:
                 out.append(self.gone(f, gone, names, n))
+            told = [x for x in names if x in self.marked.get(f, ())]
+            if told:
+                what = ", ".join(dict.fromkeys(repr(self.raw[f][x]) if x in self.raw[f] else "blank" for x in told))
+                out.append(f"COUNTED AS 0: {len(told)} rows where {f} is {what}, as the question says: {few(told, n)}")
             if zero:
                 out.append(f"COUNTED AS 0: {len(zero)} rows where {f} says sold out (หมด): {few(zero, n)}")
             bare = [x for x in names if units.get(x) == ""]
@@ -669,7 +689,13 @@ def lost(t, q, why):
 
 
 def ask_table(t, q):
-    q = q.translate(DIGITS)
+    q, zero, odd = explained(q.translate(DIGITS))
+    t.told(zero, q)
+    out = answer_table(t, q)
+    return out + [f"NOT APPLIED: '{', '.join(dict.fromkeys(odd))}' in the question. Go by it when you answer"] if odd else out
+
+
+def answer_table(t, q):
     by, words = t.asked_by(q)
     if by and re.search(BULK, q.lower().replace(words, " ")):
         by = None

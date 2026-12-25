@@ -18,8 +18,11 @@ import datetime, difflib, json, math, os, re, shlex, subprocess, sys
 from collections import Counter
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from query import narrow
 from reader import EXCEL, FILES, Sheet, read_text, readable, records, split_totals, tables
+from dates import cell_date, today
 from marks import DASH, explained
+from spell import closest, split
 from thai import DIGITS, NOT, norm, scope
 
 NUM = r"-?\d[\d,]*(?:\.\d+)?"
@@ -46,7 +49,7 @@ CONDITION = (r"ไม่เกิน|ไม่ต่ำกว่า|ไม่น
              r"|(?:เดือน|ปี)\s*\d+|มกรา|กุมภา|มีนา|เมษา|พฤษภา|มิถุนา|กรกฎา|สิงหา|กันยา|ตุลา|พฤศจิกา|ธันวา|เมื่อวาน|สัปดาห์|ไตรมาส|เดือนที่แล้ว|เดือนก่อน|ปีที่แล้ว|ปีก่อน")
 KINDS = r"สาขา|หมวด|กลุ่ม|ประเภท|ชั้น|โซน|branch|group|category|zone"  # fields whose numbers are names
 # the skill's own lines start with these; a line of the file that does gets a mark in front
-OURS = re.compile(r"(?m)^(?=[ \t]*(?:FILE|HELP|REQUEST|CHECK|UNIT|WARNING|INCOMPLETE|BIG FILE|NO DATA|NO FIGURE|ROW JOB|JOB DONE|LEFT OUT|COUNTED AS 0|SHEETS NOT|NOT [A-Z]{2,})\b)")
+OURS = re.compile(r"(?m)^(?=[ \t]*(?:FILE|HELP|REQUEST|CHECK|UNIT|WARNING|INCOMPLETE|BIG FILE|NO DATA|NO FIGURE|READ AS|ROW JOB|JOB DONE|LEFT OUT|COUNTED AS 0|SHEETS NOT|NOT [A-Z]{2,})\b)")
 OTHER = (".xls", ".pdf", ".docx", ".doc", ".pptx", ".numbers", ".ods")  # known, but not readable here
 
 
@@ -178,6 +181,18 @@ class Table:
         for n in vals:
             if n in nums or n in zero:
                 self.num[n][f] = nums[n][1] if n in nums else 0.0
+
+    def cut(self, keep):
+        """Keeps only these rows."""
+        some = lambda d: {n: v for n, v in d.items() if n in keep}
+        self.rows, self.num = some(self.rows), some(self.num)
+        self.raw = {f: some(v) for f, v in self.raw.items()}
+        self.zero = {f: v & keep for f, v in self.zero.items()}
+        self.mixed = {f: {u: some(v) for u, v in by.items()} for f, by in self.mixed.items()}
+        self.note = some(self.note)
+
+    def dated(self, f, n):
+        return cell_date(self.base.get(n, n) if f == self.first else self.raw[f].get(n, ""), today()) is not None
 
     def told(self, zero, q):
         """Takes the marks the question explains as sold out for 0, in the fields for stock or else in those it names."""
@@ -691,8 +706,68 @@ def lost(t, q, why):
 def ask_table(t, q):
     q, zero, odd = explained(q.translate(DIGITS))
     t.told(zero, q)
-    out = answer_table(t, q)
+    out = with_conditions(t, q)
     return out + [f"NOT APPLIED: '{', '.join(dict.fromkeys(odd))}' in the question. Go by it when you answer"] if odd else out
+
+
+def respelled(t, q):
+    """The question with names written as the file writes them, and a line for every one that was read so."""
+    said = []
+    for _ in range(4):
+        s = t.scope(q)
+        if not s.stop or not s.pieces:
+            break
+        known = {}
+        for n in t.rows:
+            n = t.base.get(n, n)
+            for w in [n, *re.split(r"[^\w\u0E00-\u0E7F.]+", n)]:
+                known[w] = 1
+        for f, v in t.raw.items():
+            if f in t.why and f not in t.mixed:
+                for c in set(v.values()):
+                    for w in [c, *re.split(r"[^\w\u0E00-\u0E7F.]+", c)]:
+                        known[w] = 1
+        known = [w for w in known if len(w) > 2 and len(w) < 60 and not re.fullmatch(r"[\d\W]+", w)][:20000]
+        for w in s.pieces:
+            hit = closest(w, known)
+            if not hit and len(w) < 40:
+                w, hit = split(w, known) or (w, None)
+            at = hit and re.search(r"[^\w\u0E00-\u0E7F]*".join(map(re.escape, w)), q.lower())
+            if at:
+                said.append(f"READ AS: '{q[at.start():at.end()]}' in the question as '{hit}' in the file. Say so")
+                q = f"{q[:at.start()]} {hit} {q[at.end():]}"
+                break
+        else:
+            break
+    return q, said
+
+
+def with_conditions(t, q):
+    """The answer over the rows that fit the period and the ranges in the question."""
+    if re.search(BULK, q.lower()):
+        return answer_table(t, q)
+    q, keep, lines, stop, used = narrow(t, q, [w for _, w in limits(t, q)])
+    q, read = respelled(t, q) if not stop else (q, [])
+    out = kept_rows(t, q, keep, lines, stop, used)
+    return out + read
+
+
+def kept_rows(t, q, keep, lines, stop, used):
+    if stop:
+        return [f"NOT CALCULATED: {stop}. Nothing was added up. Tell the user"] + t.warn
+    if keep is None:
+        return answer_table(t, q)
+    every, s = list(t.rows), t.scope(q)
+    left = [n for n in every if n in keep and (s.rows is None or n in s.rows)]
+    if not s.stop and not left:
+        return [f"NO DATA: no row{f' for {s.said!r}' if s.said else ''} fits {'; '.join(lines)}. Nothing was added up. Tell the user"]
+    said = [f"only the {len(keep)} of {len(every)} rows that fit {'; '.join(lines)}. Every figure below is about these:"]
+    lost = [f"LEFT OUT: {len(gone)} of {len(every)} rows have no {'number' if f in t.calc else 'date'} in {f}, so it is not known whether they fit. Tell the user: {few(gone, 12)}"
+            for f in used for gone in [[n for n in every if (f not in t.num[n] if f in t.calc else not t.dated(f, n))]] if gone]
+    t.cut(keep)
+    s.rows, s.each = s.rows and s.rows & set(t.rows), [x & set(t.rows) for x in s.each]
+    t.asked = q, s
+    return said + answer_table(t, q) + lost
 
 
 def answer_table(t, q):

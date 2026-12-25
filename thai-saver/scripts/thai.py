@@ -53,6 +53,7 @@ HEAD = re.compile("(?:มา|ไป|ดี|ที|สี|ใบ|คู่|พอ
 AFTER = re.compile("(?:ร้าน|วัน|ปี|เดือน|ราย|ทำ|ทาง|นับ|เอา|คน|ซื้อ|เข้า|ออก|เก็บ|เปิด|ปิด|ส่ง|รับ|จ่าย|ใช้|หลัง|ก่อน|หมวด|ขวด|กระป๋อง|แผ่น|ม้วน|ก้อน|ห่อ|แพ็ค|เล่ม|กรัม|ลิตร)$")
 
 
+SIDE = re.compile("หน้า|หลัง|ซ้าย|ขวา|บน|ล่าง|นอก|ใน|เล็ก|ใหญ่|กลาง")
 SORT = re.compile("(?:ยี่ห้อ|แบรนด์|รุ่น|สี|สาขา|หมวด|ประเภท|ชนิด|กลุ่ม|brand)$")
 
 
@@ -88,6 +89,14 @@ def places(word, k):
 
 
 def scope(q, names, values, fields=(), about=()):
+    """The rows a question means; its pieces are the stretches of the question that hold a word no row has, for spell.py."""
+    pieces = []
+    s = _scope(q, names, values, fields, about, pieces)
+    s.pieces = list(dict.fromkeys(pieces))
+    return s
+
+
+def _scope(q, names, values, fields, about, pieces):
     """names: {row: its name}; values: {field: {row: text}}; fields: headings; about: words of the file, sheet and title. Neither says which rows are meant."""
     k, cuts = squeeze(q)
     every, found = set(names), {}
@@ -217,6 +226,30 @@ def scope(q, names, values, fields=(), about=()):
     lost = [w for w, a, b in left if len(w) > 1 and not any(w in h for h in headings) and (headed(a) or len(w) > 2 and OF.search(k[:a]) or a in joined or len(w) == 2 and re.fullmatch("[ก-ฮ][ก-ฮะ-ูแโ]", w) and (OF.search(k[:a]) or a in cuts and b in cuts) or beside(a, b) or re.search("[a-z]{3}", w))]
     odd = [w for w, a, b in left if len(w) > 2 and w not in lost and not any(w in h for h in headings)]
     lost += [m[0] for m in re.finditer(r"(?:รุ่น|รหัส|เบอร์|สาขา|หมวด|กลุ่ม|โซน)(?=(\d))\d+|(?<!\d)(?=(\d))\d+(?:กก|กิโล|กรัม|มล|ลิตร|นิ้ว|ซม|เมตร|วัตต์|แอมป์|kg|ml|mm|cm)", k) if not any(t.at[0] <= max(m.start(1), m.start(2)) < t.at[1] for t in got) and not inside(m.span(), fixed + aside)]
+
+    part = {t.at: t for t in got if t.text in begins.values() and t.text not in begins and t.field == ""}  # names said only by their beginning: กรอง
+    for (a, b), t in part.items():  # and run on into something else: กรองน้ำมัน is not กรองอากาศ and น้ำมันเครื่อง, nor ผ้าเบรกหลัง the front one
+        other = next((o for o in got if o.at[0] == b and b not in cuts and o.at in part), None)
+        side = next((m for i in (0, 1, 2) for m in [SIDE.match(k, b - i)] if m and m.end() > b), None) if b not in cuts else None
+        if other and not any(k[a:other.at[1]] in plain(n) for n in names.values()):
+            lost.append(k[a:other.at[1]])
+            pieces.append(k[a:other.at[1]])
+        elif side and side.end() in cuts and not any(k[a:side.end()] in plain(n) for n in names.values()):
+            lost.append(k[a:side.end()])
+    if lost or odd:
+        for w, a, b in left:
+            if joined.get(a, w) in lost or w in odd:
+                for touch in part, {t.at: t for t in got}:  # with the known pieces it touches: มอนสเตอร + า
+                    x, y, near = a - (len(joined[a]) - len(w) if a in joined else 0), b, True
+                    while near:
+                        near = False
+                        for o in [*touch, *((c, d) for _, c, d in left)]:
+                            if o[1] == x and x not in cuts:
+                                x, near = o[0], True
+                            if o[0] == y and y not in cuts:
+                                y, near = o[1], True
+                    pieces.append(k[x:y])
+                pieces.append(joined.get(a, w))
 
     for h in filter(None, kinds):  # ชั้น 9 when there is no such floor
         lost += [m[0] for m in re.finditer(re.escape(h) + r"(\d+)", k) if not any(t.at[0] <= m.start(1) < t.at[1] for t in got) and m[0] not in lost]

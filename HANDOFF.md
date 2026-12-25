@@ -43,6 +43,16 @@ Measured on 2026-12-25 against 1.3 with the real Claude, 15 tasks, 2 rounds each
 
 The words are found by the short lists at the top of `ask.py`; a wording that is not in them falls back to what 1.3 showed.
 
+## Which rows a question means (`thai.py`)
+
+`scope()` finds the names and values the question says, those after a word such as ยกเว้น, and the words no row has. Two of one sort are added together, two sorts narrow each other. It gives rows, or a reason (`stop`) why they can't be told; then nothing is added up (`NOT CALCULATED`). A leftover word gets a `CHECK` line, a condition nobody worked out `NOT APPLIED`. `ASKING` lists the words that never name rows: a common word missing there is taken for a condition and costs a refusal.
+
+`tests/totals.py` adds up the right figure on its own and compares. `questions_dev.py` was used while writing. The four `questions_new*.py` were each run once on code that had not seen them, then used to fix it: 37 of 43, 33 of 37, 20 of 27 and 27 of 29 right the first time; 11 of the 19 misses were a wrong figure, the rest no figure. All pass now, so they no longer say how it does on new questions: write new ones for that.
+
+Not worked out yet: ranges (ระหว่าง 10 ถึง 20), numbers in words (2 พัน), months, "ยังไม่...", a nickname or another spelling (vios).
+
+A line of the file that looks like one of the skill's own gets `›` in front (`quiet()`).
+
 ## Known limits
 
 - Windows PowerShell 5.1 turns Thai into ??? in a pipe to a program, so the question goes to `ask.py` in the variable `THAI_SAVER_ASKED`.
@@ -57,6 +67,7 @@ The words are found by the short lists at the top of `ask.py`; a wording that is
     python -m pip install openpyxl
     PYTHONUTF8=1 python tests/mk.py /tmp/fx
     python tests/check.py thai-saver /tmp/fx sh          # or powershell, or pwsh
+    python tests/totals.py thai-saver                        # figures against figures added up apart
     python tests/block.py thai-saver sh                      # or powershell, or pwsh
     python tests/e2e.py thai-saver /tmp/fx mylabel       # needs the claude command, no sign-in
     python tests/compare_xlsx.py thai-saver/scripts FOLDER   # FOLDER holds .xlsb files with .xlsx twins

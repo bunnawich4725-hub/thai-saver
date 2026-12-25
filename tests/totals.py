@@ -48,7 +48,7 @@ def run(title, head, rows, cases):
 
 if __name__ == "__main__":
     here, total, bad = os.path.dirname(os.path.abspath(__file__)), 0, 0
-    for p in sys.argv[2:] or [os.path.join(here, "questions_dev.py"), os.path.join(here, "questions_new.py"), os.path.join(here, "questions_new2.py"), os.path.join(here, "questions_new3.py")]:
+    for p in sys.argv[2:] or [os.path.join(here, f"questions_{x}.py") for x in ("dev", "new", "new2", "new3", "new4")]:
         if not os.path.exists(p): continue
         space = {}; exec(compile(open(p, encoding="utf-8").read(), p, "exec"), space)
         for part in space["SETS"]:

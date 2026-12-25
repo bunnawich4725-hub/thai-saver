@@ -1,7 +1,7 @@
 name: check
 on:
   push:
-    branches: [main, windows-mac]
+    branches: [main, windows-mac, claude/v2-phase1-correct-totals]
   workflow_dispatch:
 permissions:
   contents: read
@@ -31,6 +31,9 @@ jobs:
       - run: python tests/mk.py fx
       - name: every check
         run: python tests/check.py thai-saver fx ${{ matrix.shell }}
+      - name: figures cover the rows the question means
+        if: always()
+        run: python tests/totals.py thai-saver
       - name: the command block of SKILL.md
         if: always()
         run: python tests/block.py thai-saver ${{ matrix.shell }}

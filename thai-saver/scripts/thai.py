@@ -24,6 +24,8 @@ the of in is are what which how many much total sum average count number price s
 """.split(), key=len, reverse=True)
 WORD = re.compile("|".join(map(re.escape, dict.fromkeys(map(norm, ASKING)))))
 NOT = re.compile("ไม่ใช่|ที่ไม่ได้มาจาก|ยกเว้น|ไม่รวม(?:ถึง)?|ไม่นับ(?:รวม)?|ไม่เอา|นอกจาก|เว้นแต่|excluding|exclude|except|without|otherthan|notfrom|not")
+# "not" before any other word is a condition nobody has worked out yet: ยังไม่เสร็จ, ไม่มีราคา
+UNDONE = re.compile("(?:ที่|ซึ่ง|ยัง)ไม่(?!เกิน|ถึง|ต่ำกว่า|น้อยกว่า|มากกว่า|สูงกว่า|ใช่|รวม|นับ|เอา)[^\\d]{2,12}")
 ALSO = re.compile("และ|กับ|หรือ|รวมถึง|รวมทั้ง|and|or|[,/+&]")
 OF = re.compile("(?:เฉพาะ|ของ|จาก|ยี่ห้อ|แบรนด์|รุ่น|สี|สาขา|หมวด|ประเภท|ชนิด|กลุ่ม|เจ้า|ผู้ขาย|ที่เป็น|เป็น|of|from|only|for)$")
 
@@ -190,6 +192,9 @@ def scope(q, names, values, fields=(), about=()):
             return Scope(stop=f"it is not clear whether '{far[0].text}' is also left out or is what to keep", odd=odd)
         for t in chain:
             t.out = True
+    undone = next((m for m in UNDONE.finditer(k) if not inside(m.span(), [t.at for t in got]) and not NOT.match(k, m.start())), None)
+    if undone and not any(t.at[0] <= undone.start() < t.at[1] for t in got):
+        return Scope(stop=f"the condition '{undone[0]}' has not been worked out", odd=odd)
     if lost:
         return Scope(stop=f"no name or value in the file matches '{', '.join(lost)}'", odd=odd)
 

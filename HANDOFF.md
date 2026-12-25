@@ -91,4 +91,7 @@ Then 36 runs with real Claude on 9757815: 35 right. Haiku once counted 3 sold-ou
 - `figure_only()` in ask.py: a question that asks for a figure gets the figure, not the rows behind it.
 - `averages()` in query.py: "average per day, month, branch, glass" is the total over their number; days are those that have rows. `tests/questions_average.py`.
 
+- `counted()` in query.py: "กี่แก้ว" when no field is called แก้ว. The verb picks the field (ขาย, เหลือ, เบิก, รับเข้า); a READ AS line names it; two that fit are both given; none that fits gives no figure. `questions_counted.py`, and `questions_counted2.py` 22 of 23 right the first time it ran, no silent wrong figure.
+- When nothing can be added up, the rows are sent only if they are few (600 tokens).
+
 None of these modules know anything of Claude. Exams, each run once on code that had not seen it, then kept as tests: `questions_exam.py` 229 of 234 right, no silent wrong figure; `questions_exam2.py` 75 of 83 (one of the 8 was a wrong key), 5 silent wrong; `questions_exam3.py` 57 of 59, none silent. On the first exam 1.4 had 101 right and 33 silent wrong.

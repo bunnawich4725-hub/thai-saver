@@ -241,7 +241,7 @@ def averages(t, q, lines, fmt):
         name = said[0]
         if name not in t.calc:
             over = {n: v for n, v in t.raw[name].items() if v}
-    out, scope = [], t.scope(q).rows
+    out, scope = [], (t.asked[1] or t.scope(q)).rows
     for l in lines:
         x = re.match(r"(.+): count ([\d,]+), total (-?[\d,.]+), average (-?[\d,.]+)", l)
         if not x and "|average " in l and name not in l.split("|average ")[0]:  # a table of groups
@@ -273,3 +273,47 @@ def averages(t, q, lines, fmt):
             l += f"\nNOT APPLIED: 'per {name}' in the question, because the file does not tell the {name} of these rows. The average here is per row, not per {name}. Tell the user"
         out.append(l + rest)
     return out
+
+
+PIECES = "แก้ว ถ้วย ขวด กล่อง ถุง ซอง ห่อ แพ็ค แพ็ก แพค ลัง โหล กระป๋อง หลอด ม้วน แผ่น เล่ม ใบ คู่ ชุด ลูก ก้อน เส้น ผืน คัน เครื่อง จาน ชาม ต้น ดอก ฟอง แผง เม็ด กระสอบ ถัง แกลลอน ไม้ หัว ด้าม แท่ง ขีด กิโลกรัม กิโล กก. กก กรัม ลิตร เมตร หน่วย ที่นั่ง ชิ้น อัน ตัว อย่าง".split()
+PIECE = "|".join(sorted(map(re.escape, PIECES), key=len, reverse=True))
+LEFT, SOLD = r"เหลือ|สต็?๊?[อ็]?[กค]|stock|on.?hand", r"ขาย|sold|sale"
+MOVES = {r"รับเข้า|รับมา|ซื้อเข้า|ซื้อมา|ผลิต": r"รับ|ซื้อ|เข้า|ผลิต|received|bought", r"เบิก|จ่ายออก|แถม|เสีย|คืนของ|ส่งคืน": r"เบิก|ออก|แถม|เสีย|คืน|used|returned"}
+COUNTS = rf"จำนวน|ปริมาณ|qty|quantity|units?\b|pcs|pieces|{LEFT}|ขายต่อ|ขายได้|ขายไป|sold|รับเข้า|เบิก|แถม|(?:{PIECE})(?:\s|$|ที่|\()"
+MONEY = r"ราคา|บาท|ทุน|เงิน|มูลค่า|price|cost|amount|฿|baht|จุดสั่ง|จุดเติม|ขั้นต่ำ|reorder|minimum"
+
+
+def counted(t, q):
+    """'How many glasses' when no field is called glass: the question with the field that counts, what to say of it, and why none can be told."""
+    low = q.lower()
+    m = re.search(rf"กี่\s*({PIECE})|จำนวน\s*({PIECE})(?=\s|รวม|ทั้งหมด|ที่|เท่า|ขาย|$)", low)
+    if not m:
+        return q, "", ""
+    unit = m[1] or m[2]
+    named = [f for f in t.raw if f.split("(")[0].strip().lower() in low]
+    if any(unit in f.lower() for f in named) or m[2] and any(unit in str(n).lower() for n in t.rows):
+        return q, "", ""
+    if re.search(r"(?<!ทั้ง)หมด(?:สต|แล้ว|\s*(?:มี)?\s*กี่)|ของหมด|สินค้าหมด|ใกล้หมด|ต้องสั่ง|ต้องเติม", low):
+        return q, "", ""
+    verb = re.search(rf"ขาย|เหลือ|สต[อ๊็]|ซื้อ|สั่ง|รวม|ทั้งหมด|เฉลี่ย|ออกไป|{'|'.join(MOVES)}", low)
+    if re.search(r"ไม่เกิน|เกิน|ไม่ถึง|กว่า|ขึ้นไป|[<>≤≥]", low) and re.search(r"มี(?:อยู่|ทั้งหมด)?\s*$", low[:m.start()]) or unit in ("ตัว", "อย่าง", "ชิ้น", "อัน") and not verb:
+        return q, "", ""  # how many kinds of goods: rows
+    said = [f for f in named if f in t.calc and not re.search(MONEY, f.lower())]
+    q = q[:m.start()] + " " + q[m.end():]
+    if said:
+        return q + " รวม", "", ""
+    some = [f for f in t.raw if re.search(COUNTS, f.lower()) and not re.search(MONEY, f.lower()) and (f in t.calc or "units" in t.why.get(f, ""))]
+    stock = [f for f in some if re.search(LEFT, f.lower())]
+    move = next((w for v, w in MOVES.items() if re.search(v, low)), "")
+    if re.search("เหลือ|สต[อ๊็]", low):
+        some = stock
+    elif move:
+        some = [f for f in some if re.search(move, f.lower())] or [f for f in some if f not in stock]
+    elif "ขาย" in low:
+        some = [f for f in some if re.search(SOLD, f.lower())] or [f for f in some if f not in stock and not re.search("|".join(MOVES.values()), f.lower())]
+    if not some:
+        return q, "", f"no field of the file tells how many {unit}; its fields are {', '.join(t.fields)}"
+    t.counts = some
+    q = re.sub(r"ขาย(?:ได้|ไป|ออก)?", " ", q) + " " + " ".join(some) + " รวม"
+    one = ", ".join(repr(f) for f in some[:4])
+    return q, f"READ AS: '{m[0].strip()}' in the question as the field {one}. Say so" if len(some) == 1 else f"READ AS: '{m[0].strip()}' in the question: more than one field could be it, {one}. Give each by its name", ""

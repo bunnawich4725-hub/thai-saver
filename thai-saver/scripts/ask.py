@@ -18,7 +18,7 @@ import datetime, difflib, json, math, os, re, shlex, subprocess, sys
 from collections import Counter
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from query import averages, narrow
+from query import averages, counted, narrow
 from reader import EXCEL, FILES, Sheet, read_text, readable, records, split_totals, tables
 from dates import cell_date, column, today
 from marks import DASH, explained
@@ -119,6 +119,7 @@ class Table:
         self.shared, self.fields, self.label, self.rows = [], [], {}, {n: {} for n, _ in rows}
         self.num = {n: {} for n, _ in rows}
         self.raw, self.zero, self.units, self.why, self.mixed = {}, {}, {}, {}, {}
+        self.counts = []  # fields that answer "how many glasses", also when every row says 1
         self.dates, self.part = None, False  # is the first column a date; were rows cut away for a period or a range
         self.marked = {}  # by field: rows whose mark the question explains as sold out
         # by field: cells as written, rows sold out, rows with a unit where others have none, why it can't be calculated, rows and numbers by unit when units differ
@@ -591,7 +592,7 @@ def ask_text(parts, q, room=1500):
 def ask_groups(t, q, by):
     """Figures for every value of a field, in place of long lists the reader would have to add up."""
     k, (kind, members) = norm(q), t.group(q)
-    said = [f for f in t.fields if f in t.calc and norm(re.sub(r"\(.*", "", f)) in k]
+    said = [f for f in dict.fromkeys([*t.fields, *t.counts]) if f in t.calc and norm(re.sub(r"\(.*", "", f)) in k]
     sums = t.formulas(q)
     for a, b in WORDS.items():
         if not sums and re.search(a, q.lower()) and not any(re.search(b, f.lower()) for f in said):
@@ -608,7 +609,7 @@ def wanted(t, q):
     """Number fields the question is about, and those it names that can't be calculated with."""
     k = norm(q)
     said = lambda f: norm(f) in k or norm(re.sub(r"\(.*", "", f)) in k
-    want = [f for f in t.fields if f in t.calc and said(f) and not re.search(KINDS, f.lower())]
+    want = [f for f in dict.fromkeys([*t.fields, *t.counts]) if f in t.calc and said(f) and not re.search(KINDS, f.lower())]
     cannot = [f for f in t.why if said(f) and "units" in t.why[f]]
     named = list(want)
     low = q.lower() if not (want or cannot) or "ขาย" in q else re.sub("เท่าไ", " ", q.lower())  # "how much" is about the price only when no field is named
@@ -769,10 +770,16 @@ def with_conditions(t, q):
     """The answer over the rows that fit the period and the ranges in the question."""
     if re.search(BULK, q.lower()):
         return answer_table(t, q)
+    q, read_as, none = counted(t, q)
     q, keep, lines, stop, used = narrow(t, q, [w for _, w in limits(t, q)])
+    if none and t.scope(q).rows is None:
+        stop = stop or none
+    elif none:  # the rows of one thing are few: show them, and say what is missing
+        read_as = f"CHECK: {none}. Tell the user what the figures are"
     q, read = respelled(t, q) if not stop else (q, [])
+    read += [read_as] if read_as and not stop else []
     out = kept_rows(t, q, keep, lines, stop, used)
-    return out + read
+    return out + [l for l in read if l != read_as or not any(x.startswith("NOT CALCULATED: no name") or x.startswith("NO DATA") for x in out)]
 
 
 def kept_rows(t, q, keep, lines, stop, used):
@@ -825,7 +832,8 @@ def answer_table(t, q):
     if exact or members or rank or score < 0.75:
         known, used, done, pool, met, missed = facts(t, q, pool, cannot)
     if stop and (known or rank or by):
-        return (t.pack() if small else top + (["closest names:"] + t.table(near) if near else [])) + lost(t, q, stop) + ([] if small else t.warn)
+        rows = small and tokens("\n".join(t.pack())) <= 600  # rows that answer nothing are not worth sending
+        return (t.pack() if rows else t.common + t.about() if small else top + (["closest names:"] + t.table(near) if near else [])) + lost(t, q, stop) + ([] if rows else t.warn)
     listed = rank and members and len(members) <= 40 and len(exact) < 2 and not met
     if (small or listed or exact) and re.search("รวม|บวก|เฉลี่ย|total|average", q.lower()):  # no adding up by eye
         more = [f for f in want if (met or f not in done) and any(f in t.num[n] for n in pool)]

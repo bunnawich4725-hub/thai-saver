@@ -74,6 +74,11 @@ def sound(s):
 
 
 def alike(a, b):
+    """How near two words sound. A silent letter may be spoken in the other script: ไลน์, line."""
+    return max(_alike(x, y) for x in {a, a.replace("์", "")} for y in {b, b.replace("์", "")})
+
+
+def _alike(a, b):
     x, y = sound(a), sound(b)
     if min(len(x), len(y)) < 3 or re.findall(r"\d+", x) != re.findall(r"\d+", y):
         return 0
@@ -90,9 +95,9 @@ THAI, LATIN = re.compile("[ก-ฮ]"), re.compile("[a-z]", re.I)
 def closest(word, known):
     """The one spelling in the file that this word stands for, or None when nothing, or more than one thing, is near."""
     k = key(word)
-    if len(k) < 3:
+    if len(k) < 3 and len(word) < 4:
         return None
-    keys = {w: key(w) for w in known}
+    keys = {} if len(k) < 3 else {w: key(w) for w in known}
     for test in (lambda x: len(k) > 3 and x == k, lambda x: slip(k, x)):
         hit = {x: w for w, x in keys.items() if test(x)}
         if len(hit) == 1:

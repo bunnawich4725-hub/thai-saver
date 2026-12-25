@@ -43,6 +43,37 @@ def num(s):
     return float(s.replace(",", ""))
 
 
+STOCK = r"เหลือ|สต็?๊?[อ็]?[กค]|stock|on.?hand|balance"  # fields where "sold out" means 0
+GONE = {"หมด", "ของหมด", "สินค้าหมด", "หมดแล้ว", "หมดสต็อก", "หมดสต๊อก", "soldout", "outofstock"}
+NONE = {"", "na", "nan", "null", "none", "nil", "ไม่มี", "ไม่มีข้อมูล", "ไม่ระบุ", "ไม่ทราบ", "ยังไม่ระบุ"}  # norm() turns - and ? into ""
+BAHT, MONEY = {"฿", "บาท", "บ.", "บ", "thb", "baht", ".-", "-"}, "฿$€£¥"
+# next to a bare number these change what it means, so "24" and "2 โหล" are never added up
+SCALE = r"โหล|คู่|กุรุส|ลัง|กล่อง|แพ็?[คก]|ห่อ|มัด|พาเลท|กระสอบ|ร้อย|พัน|หมื่น|แสน|ล้าน|%|เปอร์เซ็นต์|^k$|^m$|dozen|pair|box|pack|case|carton|percent|thousand|million"
+
+
+def cell(text, sold_out=False):
+    """What one cell holds: ("number", value, unit), ("zero",), ("none",) when nothing was filled in, or ("words",)."""
+    k = norm(text)
+    if k in GONE:
+        return ("zero",) if sold_out else ("none",)
+    if k in NONE or text.startswith("#"):
+        return ("none",)
+    m = re.fullmatch(rf"([^\d\s-]*)\s*({NUM})\s*(\D*)", text)
+    if not m or m[1].lower() not in ("", "thb") and m[1] not in MONEY:
+        return ("words",)
+    unit = m[3].strip().lower()
+    if unit and unit not in BAHT and not re.search(r"[^\W\d_]|%", unit):
+        return ("words",)  # a range, a + or a bracket
+    unit = "บาท" if unit in BAHT else unit
+    front = "บาท" if m[1].lower() in ("฿", "thb") else m[1]
+    return "number", num(m[2]), front if unit in ("", front) else f"{front} {unit}".strip()
+
+
+def few(names, n=30):
+    names = list(names)
+    return ", ".join(names[:n]) + (f" and {len(names) - n} more" if len(names) > n else "")
+
+
 def fmt(x):
     return f"{x:,.2f}".rstrip("0").rstrip(".")
 
@@ -54,8 +85,11 @@ class Table:
         # move what every row repeats (units, prefixes, identical text) out of the rows
         self.shared, self.fields, self.label, self.rows = [], [], {}, {n: {} for n, _ in rows}
         self.num = {n: {} for n, _ in rows}
+        self.raw, self.zero, self.units, self.why = {}, {}, {}, {}  # by field: cells as written, rows sold out, rows with a unit where others have none, why it can't be calculated
         for f in fields:
             vals = {n: r[f].strip() for n, r in rows if r.get(f, "").strip()}
+            self.raw[f] = vals
+            self.figures(f, vals)
             if not vals:
                 continue
             if len(vals) == len(rows) > 3 and len(set(vals.values())) == 1:
@@ -68,8 +102,6 @@ class Table:
                 self.label[f] = f"{f} ({(a + '…' if a.strip() else '') + b.strip()})" if (a + b).strip() else f
                 for n, x in m.items():
                     self.rows[n][f] = x[2]
-                    if not a.strip():
-                        self.num[n][f] = num(x[2])
             else:
                 words = [v.split(" ", 1) for v in vals.values()]
                 lead = {w[0] for w in words}
@@ -78,7 +110,8 @@ class Table:
                 for n, v in vals.items():
                     self.rows[n][f] = v.split(" ", 1)[1] if cut else v
             self.fields.append(f)
-        self.numeric = [f for f in self.fields if sum(f in v for v in self.num.values()) > len(rows) / 2]
+        self.calc = [f for f in self.raw if f not in self.why]  # fields a formula may use
+        self.numeric = [f for f in self.fields if f in self.calc and sum(f in v for v in self.num.values()) > len(rows) / 2]
         self.note, done = {}, set()
         for date, n, text in sorted(changes, reverse=True):  # newest first
             hit = [f for f in self.fields if f in text]
@@ -93,8 +126,46 @@ class Table:
             found = re.findall(NUM, text.replace(f, "", 1))
             if len(found) == 1 and "%" not in text and re.search(rf"(?:เป็น|=|:)\s*{NUM}", text):
                 self.rows[n][f], self.num[n][f] = found[0], num(found[0])
+                self.zero.get(f, set()).discard(n)
             else:
                 self.note[n][-1] = "NOT YET APPLIED TO THE NUMBER: " + self.note[n][-1]
+
+    def figures(self, f, vals):
+        """Reads the numbers of one field, or notes why it has none to calculate with."""
+        got = {n: cell(v, bool(re.search(STOCK, f.lower()))) for n, v in vals.items()}
+        nums, words = {n: x for n, x in got.items() if x[0] == "number"}, [n for n, x in got.items() if x[0] == "words"]
+        zero, units = {n for n, x in got.items() if x[0] == "zero"}, Counter(x[2] for x in nums.values())
+        if not nums or len(words) >= len(nums) + len(zero):
+            self.why[f] = "it holds words, not numbers" if words else "it has no numbers"
+            return
+        named = [u for u in units if u]
+        if len(named) > 1 or named and units[""] and re.search(SCALE, named[0]):
+            say = [f"{c} rows '{u}'" if u else f"{c} rows with no unit" for u, c in units.most_common(6)]
+            self.why[f] = "its rows use different units (" + ", ".join(say) + (", ..." if len(units) > 6 else "") + "), which can't be added or compared as they stand"
+            return
+        if named and units[""]:
+            self.units[f] = (named[0], {n for n, x in nums.items() if x[2]})
+        self.zero[f] = zero
+        for n in vals:
+            if n in nums or n in zero:
+                self.num[n][f] = nums[n][1] if n in nums else 0.0
+
+    def unsaid(self, used, names, n=30):
+        """What the reader has to know about figures from these fields: rows left out, rows taken as 0, units missing."""
+        names, out = list(names), []
+        for f in dict.fromkeys(used):
+            gone = [x for x in names if f not in self.num[x]]
+            zero = [x for x in names if x in self.zero.get(f, ())]
+            unit, some = self.units.get(f, ("", ()))
+            some = [x for x in names if x in some]
+            if gone:
+                kinds = Counter(self.raw[f].get(x) or "blank" for x in gone)
+                out.append(f"LEFT OUT: {len(gone)} of {len(names)} rows have no number in {f} ({few((f'{k}: {c}' for k, c in kinds.most_common()), 5)}). They are not in the figures and were not taken as 0. Tell the user this and which: {few(gone, n)}")
+            if zero:
+                out.append(f"COUNTED AS 0: {len(zero)} rows where {f} says sold out (หมด): {few(zero, n)}")
+            if 0 < len(some) < len([x for x in names if f in self.num[x]]) - len(zero):
+                out.append(f"UNIT: {f} is written with '{unit}' in {len(some)} rows and with no unit in the others; all were read as the same unit. Say so: {few(some, n)}")
+        return out
 
     def head(self):
         return "ชื่อ|" + "|".join(self.label[f] for f in self.fields)
@@ -122,18 +193,32 @@ class Table:
         return out or [n for n, r in self.rows.items() if any(k in norm(v) for v in r.values())]
 
     def value(self, expr):
-        """EXPR as a function of a row; None where a number is missing."""
-        code, used = expr.replace("−", "-").replace("×", "*").replace("÷", "/"), []
-        for f in sorted(self.numeric, key=len, reverse=True):
-            if f in code:
-                code = code.replace(f, f" v[{len(used)}] ")
+        """EXPR as a function of a row; None where a number is missing. Raises ValueError unless every word of it is a field or a number."""
+        text, used = expr, []
+        for x, y in ("−", "-"), ("×", "*"), ("÷", "/"), ("≤", "<="), ("≥", ">="):
+            text = text.replace(x, y)
+        short = Counter(norm(re.sub(r"\(.*?\)", "", f)) for f in self.raw)
+        names = {f.lower(): f for f in self.raw}
+        for f in self.raw:  # "ราคา" for the field "ราคา (บาท)"
+            k = re.sub(r"\s*\(.*?\)\s*", "", f)
+            if k and short[norm(k)] == 1:
+                names.setdefault(k.lower(), f)
+
+        def field(m):
+            f = names[m[0].lower()]
+            if f in self.why:
+                raise ValueError(f"cannot calculate '{expr}': {f} can't be used because {self.why[f]}. Nothing was calculated; tell the user why")
+            if f not in used:
                 used.append(f)
-        rest = re.sub(r"v\[\d+\]|\d[\d,]*(?:\.\d+)?|<=|>=|==|!=|[-+*/()<>\s]|\band\b|\bor\b", "", code)
-        if rest.strip() or not used:
-            near = [f for f in self.numeric if norm(expr) and (norm(expr) in norm(f) or norm(f) in norm(expr))]
-            if len(near) == 1:
-                return self.value(near[0])
-            raise ValueError(f"cannot read '{expr}'. Number fields: " + ", ".join(self.numeric))
+            return f" v[{used.index(f)}] "
+        edge = lambda k: (r"(?<![A-Za-z0-9_])" if re.match(r"\w", k, re.A) else "") + re.escape(k) + (r"(?![A-Za-z0-9_])" if re.search(r"\w$", k, re.A) else "")
+        code = re.sub("|".join(edge(k) for k in sorted(names, key=len, reverse=True)) or "$^", field, text, flags=re.I)
+        known = r"v\[\d+\]|(?<![\w.])\d[\d,]*(?:\.\d+)?(?![\w.])|<=|>=|==|!=|[-+*/()<>]|\band\b|\bor\b"
+        odd = [x.strip() for x in re.sub(known, "\n", code).split("\n") if x.strip()]
+        if odd or not used:
+            near = [f for x in odd for f in self.raw if len(norm(x)) > 1 and (norm(x) in norm(f) or difflib.SequenceMatcher(None, norm(x), norm(f)).ratio() > 0.6)]
+            raise ValueError(f"cannot calculate '{expr}': " + (f"no field is called {', '.join(repr(x) for x in odd)}" if odd else "it names no field") + ". Nothing was calculated. "
+                             + (f"Did you mean {', '.join(dict.fromkeys(near))}? " if near else "") + "Number fields: " + ", ".join(self.calc))
         code = compile(re.sub(r"(\d),(?=\d{3})", r"\1", code).strip(), "expr", "eval")
 
         def get(n):
@@ -333,12 +418,15 @@ def ask_table(t, q):
     rank, k = re.search(RANK, q.lower()), norm(q)
     kind, members = t.group(q)
     out = [f"{len(t.rows)} rows in the file; only what matches the question is below."] + t.common + t.about() + [f"every row: {s}" for s in t.shared]
-    want = [f for f in t.numeric if norm(f) in k or norm(re.sub(r"\(.*", "", f)) in k]
+    said = lambda f: norm(f) in k or norm(re.sub(r"\(.*", "", f)) in k
+    want = [f for f in t.fields if f in t.calc and said(f)]
+    cannot = [f for f in t.why if said(f) and "units" in t.why[f]]
     named = list(want)
     for a, b in WORDS.items():
         if re.search(a, q.lower()) and not any(re.search(b, f.lower()) for f in named):
             want += [f for f in t.numeric if re.search(b, f.lower()) and f not in want]
-    want = (want or t.numeric)[:4]
+            cannot += [f for f in t.why if re.search(b, f.lower()) and "units" in t.why[f] and f not in cannot]
+    want = (want or ([] if cannot else t.numeric))[:4]
     shown = []
     if members:  # the kind is certain even when the rest is spelled another way
         close = [n for n in near if n in members]
@@ -371,11 +459,12 @@ def ask_table(t, q):
                 continue
             line = lambda x: "; ".join(f"{n} {fmt(y)}" for n, y in x)
             out.append(f"{f}: count {len(v)}, total {fmt(sum(v))}, average {fmt(sum(v) / len(v))}; high to low: " + (line(r) if len(r) <= (150 if full else 24) else line(r[:8]) + f" ... {len(r) - 16} more ... " + line(r[-8:])))
-        out += less
+        out += less + t.unsaid(want, pool, 12)
         out += t.notes([n for n in t.note if n not in shown][:20])
     elif not exact and not told and (score < 0.75 and not members or not shown):
         listed = ", ".join(members or t.rows)
         out.append(("" if shown else f"no name matches the whole question; names of kind '{kind}': " if members else "no name matches. ") + (f"All names: {listed}" if tokens(listed) <= 1500 else "Fields: " + ", ".join(t.fields)))
+    out += [f"NOT CALCULATED: {f}, because {t.why[f]}. Tell the user" for f in cannot]
     return [l for l in out if l] + t.warn
 
 
@@ -554,17 +643,23 @@ def command(t, cmd, rest):
         raise ValueError(f"nothing contains '{only}'")
     if cmd == "where":
         get, used = t.value(expr)
+        if not re.search(r"[<>≤≥]|[=!]=", expr):
+            raise ValueError(f"'{expr}' compares nothing. Write it like: คงเหลือ < 5")
         hit = [x for x in names if get(x)]
-        return [f"{len(hit)} of {len(names)} rows: {expr}"] + [f"{x}: " + ", ".join(f"{f} {t.rows[x][f]}" for f in dict.fromkeys(used)) for x in hit] + t.notes(hit)
-    r, _ = t.ranked(expr, names, low)
+        return [f"{len(hit)} of {len(names)} rows: {expr}"] + t.unsaid(used, names) + [f"{x}: " + ", ".join(f"{f} {t.rows[x].get(f) or t.raw[f].get(x)}" for f in used) for x in hit] + t.notes(hit)
+    r, used = t.ranked(expr, names, low)
+    more = t.unsaid(used, names)
+    lost = [x for x in names if all(f in t.num[x] for f in used) and x not in dict(r)]
+    if lost:
+        more.append(f"LEFT OUT: {len(lost)} rows divide by 0: {few(lost)}")
     v = [x[1] for x in r]
     if not v:
-        raise ValueError("no numbers there")
+        raise ValueError("no numbers there. " + " ".join(more))
     if cmd == "sum":
-        return [f"{expr}: count {len(v)}, total {fmt(sum(v))}, average {fmt(sum(v) / len(v))}"]
+        return [f"{expr}: count {len(v)}, total {fmt(sum(v))}, average {fmt(sum(v) / len(v))}"] + more
     cut = v[min(n, len(v)) - 1]
     hit = [x for x in r if (x[1] <= cut if low else x[1] >= cut)]
-    return [f"{expr}, {'lowest' if low else 'highest'} of {len(names)}:"] + [f"{x}: {fmt(y)}" for x, y in hit] + t.notes([x for x, _ in hit])
+    return [f"{expr}, {'lowest' if low else 'highest'} of {len(names)}:"] + [f"{x}: {fmt(y)}" for x, y in hit] + more + t.notes([x for x, _ in hit])
 
 
 def log(**x):
@@ -604,7 +699,10 @@ def run(words):
                 bad.append(f"{n}: {e}" if many else str(e))
         if not out:
             raise ValueError("; ".join(bad) or "this file is plain writing, not a table")
-        out += [f"sheets without this: {', '.join(b.split(':')[0] for b in bad)}"] if bad else []
+        other = [b.split(":")[0] for b in bad if "no field is called" in b]  # another kind of table
+        bad = [b[:300] for b in bad if "no field is called" not in b]
+        out += [f"sheets without these fields: {', '.join(other)}"] if other else []
+        out += [f"NOT CALCULATED for some sheets. Tell the user: {'; '.join(bad)}"] if bad else []
     elif text:
         whole = "\n".join(text_of(d) for _, d in data)
         size, change = tokens(whole), bool(re.search(TRANSLATE, q.lower()))

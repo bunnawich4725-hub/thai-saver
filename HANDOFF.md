@@ -14,6 +14,16 @@ Claude Code uses PowerShell there. Its permission check did not let a skill star
 
 The command block in `SKILL.md` is read by both shells: PowerShell sees the bash half as a comment, bash skips the PowerShell half as a heredoc.
 
+## Formulas and untidy columns (v1.3, not released yet)
+
+Up to the Demo release, a formula that could not be read in full was cut down to one of its fields and still answered. Now `Table.value()` in `ask.py` uses every word of it or refuses. `cell()` reads one cell:
+
+- blank, `-`, N/A, Excel errors, other words: no number. Left out, and `LEFT OUT` gives how many and which rows.
+- `หมด` in a stock field: 0, reported as `COUNTED AS 0`. In any other field it is left out.
+- a unit in some rows and none in the rest: one unit, reported as `UNIT`. Two units, or a dozen, box, percent and the like among bare numbers: refused, with the reason.
+
+`คงเหลือ`-like fields are found by `STOCK`, scale words by `SCALE`; both lists are short and can miss a word.
+
 ## Known limits
 
 - Windows PowerShell 5.1 turns Thai into ??? in a pipe to a program, so the question goes to `ask.py` in the variable `THAI_SAVER_ASKED`.

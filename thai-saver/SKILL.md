@@ -1,10 +1,10 @@
 ---
 name: thai-saver
-description: thai saver Demo - answers, summarises or translates from a data file or long document (price list, stock, menu, contacts, manual, chat log; .csv .tsv .xlsx .xlsb .txt .md .jsonl) without reading it here, and runs one simple job over many rows with small models. Use this first, before opening, listing, searching or measuring the file, whenever the user asks in Thai about a file or wants many rows labelled, sorted, translated or extracted (แยกหมวด ติดป้าย แปลทีละแถว). It finds the file and checks the size itself. Arguments - the file path if known, then the user's exact request. Not for Thai chat or writing with no data file.
+description: thai saver Demo - answers, summarises or translates from a data file or long document (price list, stock, menu, contacts, manual, chat log; .csv .tsv .xlsx .xlsb .txt .md .jsonl) without reading it here, and runs one simple job over many rows with small models. Use this first, before opening, listing, searching or measuring the file, whenever the user asks in Thai about a file or wants many rows labelled, sorted, translated or extracted (แยกหมวด ติดป้าย แปลทีละแถว). It finds the file and checks the size itself. Arguments - the file path if known, then the user's exact request. Not for writing, fixing or running code or scripts, even ones that read a data file: open the file normally for those. Not for Thai chat or writing with no data file.
 compatibility: Claude Code with Python 3.8+ on Windows, Mac or Linux
 allowed-tools: Bash(sh "${CLAUDE_SKILL_DIR}/scripts/ts.sh" *)
 metadata:
-  version: "1.2"
+  version: "1.3"
 ---
 
 Code has already handled the request. The result:
@@ -29,7 +29,7 @@ THAI_SAVER_PS
 
 - Data above: answer from it now, with no more tools. Every further step resends the whole conversation (10,000+ tokens). Look further only for something it lacks.
 - `JOB DONE`: a cheaper model read the whole file and saved its result. Give the answer or say in one line what the file holds, with the file name. Do not open, check or redo it.
-- A line in capitals (`INCOMPLETE`, `WARNING`, `BIG FILE`, `NO DATA`...): do what it says and never hide what is missing. Brackets after `FILE` mean the file was guessed: name it in the answer.
+- A line in capitals (`INCOMPLETE`, `WARNING`, `BIG FILE`, `NO DATA`, `LEFT OUT`, `COUNTED AS 0`, `UNIT`, `NOT CALCULATED`...): do what it says and never hide what is missing. Brackets after `FILE` mean the file was guessed: name it in the answer.
 - A command above instead of its result: run it once yourself.
 - `ROW JOB`, one simple job on every row (label, sort, translate, extract): run `sh "${CLAUDE_SKILL_DIR}/scripts/ts.sh" rows FILE "TASK IN ENGLISH" --labels a,b,c`, then conclude from the counts and samples it prints and name the saved file. No `--labels` for free answers; two labels per row become one (`ส่ง-แย่`). Above 500 rows run `--dry` first and tell the user the estimate.
 

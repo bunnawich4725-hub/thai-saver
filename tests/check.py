@@ -88,6 +88,36 @@ t('xls: old file says what to do','cannot read .xls' in run(d,'old.xls ราค
 t("quotes in the question",ROW in run(box('parts.csv'),"parts.csv it's \"ผ้าเบรก วีออส ของเทียบ\" $HOME `x` %PATH% เหลือกี่ชุด"))
 t('absolute path',ROW in run(d,'"'+box('parts.xlsb')+os.sep+'parts.xlsb" '+Q))
 t('expression with spaces',"ต้นทุน" in run(box('parts.csv'),args=['parts.csv','top','(ราคาขาย - ต้นทุน) * ขายต่อเดือน','-n','3']) )
+# new in v.1.3: a formula is worked out in full or refused, and cells without a number are named
+H='รหัส,ชื่อสินค้า,คงเหลือ,จุดสั่งซื้อ,ต้นทุน,สาขา\n'
+def stock(name,edit={},n=40,**col):
+    """n rows; stock i, reorder point 10 + i % 3, cost 100. edit: {row: stock cell}; col: a function of i for a whole column"""
+    c={'left':lambda i:str(i),'point':lambda i:str(10+i%3),'cost':lambda i:'100' if i else '1,100',**col}
+    W(name,(H+''.join(f'P{i:02},ของชิ้นที่{i:02},"{edit.get(i,c["left"](i))}","{c["point"](i)}","{c["cost"](i)}",{"กข"[i%2]}\n' for i in range(n))).encode());return name
+A=lambda f,*a:run(d,args=[f,*a]);LOW='คงเหลือ <= จุดสั่งซื้อ'
+o=A(stock('n1.csv'),'where',LOW);t('formula: clean file, nothing left out','12 of 40 rows' in o and 'LEFT OUT' not in o)
+for k,x in ('dash','-'),('n/a','N/A'),('blank',''),('excel error','#N/A'):
+    o=A(stock('n2.csv',{3:x,30:x}),'where',LOW);t('formula: '+k+' is left out and named','11 of 40 rows' in o and 'LEFT OUT: 2 of 40' in o and 'ของชิ้นที่03' in o.split('LEFT OUT')[1] and 'ของชิ้นที่30' in o.split('LEFT OUT')[1])
+o=A(stock('n2.csv',{3:'-',30:'-'}),'sum','ต้นทุน * คงเหลือ');t('formula: sum over a column with dashes','count 38, total 74,700' in o and 'LEFT OUT: 2 of 40' in o)
+o=A('n2.csv','top','คงเหลือ','--low','-n','2');t('formula: top says what is left out','ของชิ้นที่00: 0' in o and 'LEFT OUT: 2 of 40' in o)
+o=A('n2.csv','where',LOW,'--in','ของชิ้นที่05');t('formula: nothing said about rows not asked for','1 of 1 rows' in o and 'LEFT OUT' not in o)
+o=A(stock('n3.csv',{i:'-' for i in range(5,35)}),'where',LOW);t('formula: mostly dashes','5 of 40 rows' in o and 'LEFT OUT: 30 of 40' in o)
+o=A(stock('n4.csv',{3:'หมด',30:'หมด'}),'where',LOW);t('formula: sold out in a stock column is 0','13 of 40 rows' in o and 'COUNTED AS 0: 2' in o and 'LEFT OUT' not in o)
+o=A(stock('n4.csv',cost=lambda i:'หมด' if i==3 else '100'),'sum','ต้นทุน');t('formula: sold out in another column is not 0','count 39' in o and 'LEFT OUT: 1 of 40' in o)
+o=A(stock('n5.csv',{3:'3 ชิ้น',30:'30 ชิ้น'}),'where',LOW);t('formula: unit in some cells','12 of 40 rows' in o and 'UNIT' in o and 'ของชิ้นที่03: คงเหลือ 3 ชิ้น' in o)
+for k,x in ('two units',{3:'3 ชิ้น',4:'4 โหล'}),('dozen among bare numbers',{4:'4 โหล'}),('percent among bare numbers',{4:'4%'}):
+    o=A(stock('n6.csv',x),'where',LOW);t('formula: '+k+' refused','NO DATA' in o and 'คงเหลือ' in o and 'unit' in o and 'rows:' not in o)
+o=A(stock('n7.csv',cost=lambda i:'฿1,100' if i==0 else '฿100'),'sum','ต้นทุน * คงเหลือ');t('formula: ฿ in every cell','total 78,000' in o and 'count 40' in o)
+o=A(stock('n7.csv',cost=lambda i:['฿100','100 บาท','100','100.-'][i%4]),'sum','ต้นทุน * คงเหลือ');t('formula: ฿, บาท and .- are one unit','total 78,000' in o and 'count 40' in o)
+o=A(stock('n8.csv',point=lambda i:'10'),'where',LOW);t('formula: a column with one value in every row','11 of 40 rows' in o)
+o=A(stock('n9.csv',{3:'รอนับ'}),'sum','คงเหลือ');t('formula: other words are left out','count 39, total 777' in o and 'รอนับ' in o)
+for k,x,w in ('misspelled','คงเหลือ <= จุดสั่ง','จุดสั่งซื้อ'),('no such field','ต้นทุน * กำไร','กำไร'),('longer name','คงเหลือสุทธิ <= จุดสั่งซื้อ','สุทธิ'),('text field','สาขา * 2','สาขา'):
+    for c in 'where','sum','top':
+        o=A('n1.csv',c,x);t(f'formula: {k} refused ({c})',o.count('\n')<=2 and 'NO DATA' in o and w in o)
+t('formula: where needs a comparison','NO DATA' in A('n1.csv','where','คงเหลือ'))
+o=run(d,'n2.csv ตัวไหนคงเหลือน้อยกว่าจุดสั่งซื้อ',ASK_WHOLE='1');t('question: left-out rows are named','LEFT OUT: 2 of 40' in o and 'คงเหลือ < จุดสั่งซื้อ: 11 rows' in o)
+o=run(d,stock('n6.csv',{3:'3 ชิ้น',4:'4 โหล'})+' คงเหลือรวมเท่าไร',ASK_WHOLE='1');t('question: units that differ are said','NOT CALCULATED' in o and 'คงเหลือ: count' not in o)
+t('not for code: said in the description','code' in open(S+'/SKILL.md').read().split('---')[1])
 sys.path.insert(0,S+'/scripts')
 try:
     import job

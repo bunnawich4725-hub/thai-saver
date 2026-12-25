@@ -1,7 +1,7 @@
 name: check
 on:
   push:
-    branches: [windows-mac]
+    branches: [main, windows-mac]
   workflow_dispatch:
 permissions:
   contents: read
@@ -60,3 +60,19 @@ jobs:
         shell: powershell
         run: Rename-Item 'C:\Program Files\Git' 'Git-hidden'
       - run: python tests/e2e.py thai-saver fx ci
+  release:
+    # only a push to main of this repository, and only after every check above passed
+    needs: [shell, claude-code]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'bunnawich4725-hub/thai-saver'
+    name: release a new version
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    concurrency: {group: release, cancel-in-progress: false}
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - run: bash .github/release.sh
+        env:
+          GH_TOKEN: ${{ github.token }}

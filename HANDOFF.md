@@ -1,12 +1,18 @@
 # HANDOFF: thai saver Demo on Windows and Mac, and .xlsb
 
-Released as `demo` from `main`. Release V.1 is unchanged. The licence is the owner's to decide.
+Releases are made by GitHub Actions from `main` (see Release). `V.1` and `demo` were made by hand. The licence is the owner's to decide.
 
 ## Tested
 
-`.github/workflows/check.yml` runs on every push to the branch `windows-mac`: `tests/check.py` and `tests/block.py` on Linux, Mac and Windows (Git Bash, PowerShell 5.1, PowerShell 7), and `tests/e2e.py` in the real Claude Code on Mac and on Windows with and without Git Bash. The model is a stand-in: real answers and real token use are untested.
+`.github/workflows/check.yml` runs on every push to `main` and `windows-mac`: `tests/check.py` and `tests/block.py` on Linux, Mac and Windows (Git Bash, PowerShell 5.1, PowerShell 7), and `tests/e2e.py` in the real Claude Code on Mac and on Windows with and without Git Bash. The model is a stand-in: real answers and real token use are untested.
 
 The .xlsb reader gave the same cells as the .xlsx twins of 19 public pandas sample files.
+
+## Release
+
+To release: raise `version` in `thai-saver/SKILL.md`, write `.github/releases/VERSION.md` (the release text, in Thai), push to `main`. When every check has passed, the job `release` runs `.github/release.sh`: it zips `thai-saver/` and publishes it as `demo-VERSION`, latest. A version that already has a release is left alone. The job uses the workflow's own token with `contents: write`; no other job can write contents, and pull requests and forks run nothing.
+
+`.github/workflows/retry.yml` runs after a failed check on `main`. It starts the failed jobs again, with `actions: write`, only if all of them were cancelled because GitHub had no machine free. A failed test, or a run cancelled by hand, stays as it is. After 8 attempts it stops.
 
 ## Windows without Git Bash
 
@@ -14,9 +20,9 @@ Claude Code uses PowerShell there. Its permission check did not let a skill star
 
 The command block in `SKILL.md` is read by both shells: PowerShell sees the bash half as a comment, bash skips the PowerShell half as a heredoc.
 
-## Formulas and untidy columns (v1.3, not released yet)
+## Formulas and untidy columns (v1.3)
 
-Up to the Demo release, a formula that could not be read in full was cut down to one of its fields and still answered. Now `Table.value()` in `ask.py` uses every word of it or refuses. `cell()` reads one cell:
+Up to release `demo`, a formula that could not be read in full was cut down to one of its fields and still answered. Now `Table.value()` in `ask.py` uses every word of it or refuses. `cell()` reads one cell:
 
 - blank, `-`, N/A, Excel errors, other words: no number. Left out, and `LEFT OUT` gives how many and which rows.
 - `หมด` in a stock field: 0, reported as `COUNTED AS 0`. In any other field it is left out.

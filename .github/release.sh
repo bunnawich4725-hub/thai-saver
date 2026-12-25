@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Publish the version in thai-saver/SKILL.md, unless it already has a release.
+# Runs in the job `release` of check.yml; needs GH_TOKEN, GITHUB_REPOSITORY and GITHUB_SHA.
+set -euo pipefail
+stop() { echo "::error::$*"; exit 1; }
+
+version=$(sed -n 's/^  version: "\([0-9][0-9.]*\)"[[:space:]]*$/\1/p' thai-saver/SKILL.md)
+[[ $version =~ ^[0-9]+(\.[0-9]+)+$ ]] || stop "No version like 1.3 in thai-saver/SKILL.md (read: '$version')"
+tag=demo-$version
+zip=thai-saver-demo-$version.zip
+notes=.github/releases/$version.md
+
+# the status code tells "there is none" (404) from "could not ask"
+status() { gh api -i "repos/$GITHUB_REPOSITORY/$1" 2>/dev/null | sed -n '1s/^[^ ]* \([0-9]*\).*/\1/p' || true; }
+
+case $(status "releases/tags/$tag") in
+  200) echo "$tag is already released: nothing to do"; exit 0 ;;
+  404) ;;
+  *) stop "Could not ask GitHub whether $tag is released" ;;
+esac
+case $(status "git/ref/tags/$tag") in
+  404) ;;
+  200) stop "The tag $tag exists without a release. Look at it by hand; it is not moved" ;;
+  *) stop "Could not ask GitHub whether the tag $tag exists" ;;
+esac
+
+head=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+if [[ $head != "$GITHUB_SHA" ]]; then
+  echo "main has moved on to $head: its own run releases $tag"; exit 0
+fi
+[[ -s $notes ]] || stop "Write the release text in $notes first"
+
+git archive --format=zip -o "$zip" "$GITHUB_SHA" thai-saver
+sha256sum "$zip"
+gh release create "$tag" "$zip" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+  --title "thai saver Demo $version" --notes-file "$notes" --latest

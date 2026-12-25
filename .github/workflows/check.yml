@@ -60,3 +60,6 @@ jobs:
         shell: powershell
         run: Rename-Item 'C:\Program Files\Git' 'Git-hidden'
       - run: python tests/e2e.py thai-saver fx ci
+      - name: which form of the skill is accepted
+        if: always() && matrix.git == 'no'
+        run: python tests/probe.py thai-saver fx

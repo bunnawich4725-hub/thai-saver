@@ -117,6 +117,65 @@ for k,x,w in ('misspelled','คงเหลือ <= จุดสั่ง','จ
 t('formula: where needs a comparison','NO DATA' in A('n1.csv','where','คงเหลือ'))
 o=run(d,'n2.csv ตัวไหนคงเหลือน้อยกว่าจุดสั่งซื้อ',ASK_WHOLE='1');t('question: left-out rows are named','LEFT OUT: 2 of 40' in o and 'คงเหลือ < จุดสั่งซื้อ: 11 rows' in o)
 o=run(d,stock('n6.csv',{3:'3 ชิ้น',4:'4 โหล'})+' คงเหลือรวมเท่าไร',ASK_WHOLE='1');t('question: units that differ are said','NOT CALCULATED' in o and 'คงเหลือ: count' not in o)
+# new in v.1.4: totals per group
+W('g1.csv',('รหัส,ชื่อสินค้า,ผู้ขาย,หมวด,ต้นทุน,คงเหลือ\n'+''.join(f'P{i:03},ของชิ้นที่{i:03},{["ร้านเอ","ร้านบี","ร้านซี"][i%3]},{["ยาง","เบรก"][i%2]},{10+i%5},{"-" if i in(4,7) else i}\n' for i in range(200))).encode())
+G={k:sum((10+i%5)*i for i in range(200) if i%3==j and i not in(4,7)) for j,k in enumerate(['ร้านเอ','ร้านบี','ร้านซี'])}
+has=lambda o:all(re.search(rf'^{k}\|.*{v:,}',o,re.M) for k,v in G.items())
+o=A('g1.csv','sum','ต้นทุน * คงเหลือ','--by','ผู้ขาย');t('group: a formula per seller',has(o) and f'{sum(G.values()):,}' in o and '65 of 67' in o and 'LEFT OUT: 2 of 200' in o)
+o=A('g1.csv','sum','คงเหลือ','--by','ผู้ขาย','--in','เบรก');t('group: with --in','100 rows' in o and f'{sum(i for i in range(200) if i%6==3):,}' in o)
+o=A('g1.csv','sum','--by','หมวด');t('group: only a count','ยาง|100' in o and 'เบรก|100' in o)
+for x in 'ผู้ขา','จังหวัด':
+    o=A('g1.csv','sum','คงเหลือ','--by',x);t('group: unknown field refused '+x,'NO DATA' in o and 'ผู้ขาย' in o)
+for x in 'รวมมูลค่าสต็อกตามทุนแยกตามผู้ขาย','มูลค่าสต็อก (ต้นทุน x คงเหลือ) แยกผู้ขาย','แต่ละผู้ขายมีมูลค่าสต็อกรวมเท่าไร','ผู้ขายไหนมีมูลค่าสต็อกมากที่สุด':
+    o=run(d,'g1.csv '+x);t('group: asked in words, '+x,has(o) and 'LEFT OUT: 2' in o and len(o)<1800)
+o=run(d,'g1.csv คงเหลือรวมแยกหมวด');t('group: a column called หมวด is no row job','ROW JOB' not in o and 'ยาง|100' in o)
+o=run(d,'g1.csv แยกหมวดทุกแถว ดี แย่');t('group: a row job stays one','ROW JOB' in o)
+o=run(d,'g1.csv ของชิ้นที่005 ของผู้ขายเจ้าไหน คงเหลือเท่าไร');t('group: a question about one item stays one','GROUPS' not in o and 'ของชิ้นที่005|' in o)
+for x in 'ผู้ขายไหนขายถูกสุด รวมทุกรายการ','แต่ละผู้ขายมีของใกล้หมดกี่รายการ','แต่ละผู้ขายมีสินค้าไหนมูลค่าสูงสุด','แต่ละผู้ขายที่คงเหลือน้อยกว่า 20 มีกี่ตัว','คงเหลือรวมแยกผู้ขาย เฉพาะของใหม่':
+    t('group: totals are not given for '+x,'GROUPS' not in run(d,'g1.csv '+x))
+o=run(d,'g1.csv คงเหลือรวมของหมวดเบรก แยกตามผู้ขาย');t('group: only the rows of a kind','เบรก' in o and 'only:' in o and '(all)|100|' in o)
+W('g2.csv',('สินค้า,วันที่,จำนวน\n'+''.join(f'{["น้ำปลา","ข้าวสาร"][i%2]},2025-11-{i%28+1:02},{i}\n' for i in range(300))).encode())
+o=run(d,'g2.csv แต่ละสินค้าขายจำนวนรวมเท่าไร');t('group: repeated names in the first column','น้ำปลา|150|22,350' in o and 'ข้าวสาร|150|22,500' in o)
+o=A('g2.csv','sum','จำนวน','--by','สินค้า');t('group: first column by command','น้ำปลา|150|22,350' in o)
+W('g3.csv',('ชื่อ,ผู้ขาย,คงเหลือ\n'+''.join(f'ก{i:03},{["เอ","บี","","เอ "][i%4]},{"-" if i%4==1 else i}\n' for i in range(80))).encode())
+o=A('g3.csv','sum','คงเหลือ','--by','ผู้ขาย');t('group: blank group named, group without numbers is not 0','เอ|40|' in o and '(blank)|20|' in o and re.search(r'^บี\|20\|no number',o,re.M))
+W('g4.csv',('ชื่อ,ผู้ขาย,คงเหลือ\n'+''.join(f'ก{i:03},ร้าน{i//2:03},{i}\n' for i in range(300))).encode())
+o=A('g4.csv','sum','คงเหลือ','--by','ผู้ขาย');t('group: many groups are cut with a total for the rest','more groups' in o and '44,850' in o and o.count('\n')<70)
+# new in v.1.4: what the question asks for is worked out at once
+import random
+rr=random.Random(3);Z=[(f'{["ผ้าเบรก","สายพาน","หัวเทียน"][i%3]} รุ่น{i:03}',rr.randint(100,3000),rr.randint(0,60) if i%29 else 0,rr.randint(3,30),rr.randint(0,70)) for i in range(190)]
+Z=[(n,c,c+rr.randint(20,900),k,p,m) for n,c,k,p,m in Z]
+W('w1.csv',('สินค้า,ต้นทุน,ราคาขาย,คงเหลือ,จุดสั่งซื้อ,ขายต่อเดือน\n'+''.join(','.join(map(str,z))+'\n' for z in Z)).encode())
+F=lambda x:f'{x:,}';ask=lambda f,x:run(d,f'{f} {x}');cost=sum(z[1]*z[3] for z in Z);sale=sum(z[2]*z[3] for z in Z);out=[z[0] for z in Z if z[3]==0];low=[z[0] for z in Z if z[3]<z[4]]
+for x in 'มูลค่าสต็อกรวมทั้งหมดเท่าไหร่','ของในร้านตอนนี้มูลค่าเท่าไร':o=ask('w1.csv',x);t('at once: both values when unclear, '+x,'ต้นทุน * คงเหลือ: count 190, total '+F(cost) in o and 'ราคาขาย * คงเหลือ: count 190, total '+F(sale) in o)
+o=ask('w1.csv','มูลค่าสต็อกตามราคาทุนรวมเท่าไร');t('at once: value at cost only',F(cost) in o and F(sale) not in o)
+for x in 'มีสินค้าหมดสต็อกกี่รายการ','ตัวไหนหมดแล้วบ้าง','สินค้าไหนคงเหลือ 0':o=ask('w1.csv',x);t('at once: sold out, '+x,f'คงเหลือ = 0: {len(out)} of 190' in o and all(n in o for n in out))
+o=ask('w1.csv','ราคารวมทั้งหมดเท่าไร มีอันไหนใกล้หมดอายุ');t('at once: ทั้งหมด and หมดอายุ are not sold out','= 0:' not in o)
+for x in 'ตัวไหนใกล้หมดบ้าง','ต้องสั่งอะไรเพิ่มบ้าง','รายการที่คงเหลือต่ำกว่าจุดสั่งซื้อ':o=ask('w1.csv',x);t('at once: below the reorder point, '+x,f'คงเหลือ < จุดสั่งซื้อ: {len(low)} rows' in o and all(n in o for n in low))
+top=sorted(Z,key=lambda z:z[1]-z[2])
+for x in 'สินค้าไหนกำไรต่อชิ้น (ราคาขาย - ต้นทุน) สูงสุด 3 อันดับแรก','กำไรต่อชิ้นมากที่สุดคือตัวไหน':
+    o=ask('w1.csv',x);t('at once: best profit, '+x,all(f'{z[0]} {F(z[2]-z[1])} (' in o.split('highest: ')[1] for z in top[:3]))
+o=ask('w1.csv','กำไรต่อชิ้นน้อยที่สุดคือตัวไหน');t('at once: least profit',f'lowest: {top[-1][0]}' in o and 'highest: ' not in o)
+o=ask('w1.csv','กำไรต่อเดือนรวมเท่าไร');t('at once: profit a month',F(sum((z[2]-z[1])*z[5] for z in Z)) in o)
+for x,f in('ราคาขายเกิน 2,000 บาทมีกี่ตัว',lambda z:z[2]>2000),('ตัวไหนคงเหลือไม่ถึง 5',lambda z:z[3]<5),('ต้นทุนไม่เกิน 500 มีอะไรบ้าง',lambda z:z[1]<=500),('คงเหลือตั้งแต่ 50 มีกี่รายการ',lambda z:z[3]>=50),('คงเหลือน้อยกว่าหรือเท่ากับ 5 มีกี่ตัว',lambda z:z[3]<=5):
+    o=ask('w1.csv',x);t('at once: '+x,re.search(rf': {sum(map(f,Z))} rows',o))
+t('at once: a scale word is not dropped','ราคาขาย > 2:' not in ask('w1.csv','ราคาขายเกิน 2 พัน มีกี่ตัว'))
+W('w3.csv',('สินค้า,ต้นทุน,ราคาขาย\n'+''.join(f'ของ{i:03},{i+1},{i+11}\n' for i in range(190))).encode())
+o=run(d,'w3.csv กำไรต่อชิ้นสูงสุดตัวไหน',ASK_WHOLE='1');t('at once: many equal rows are counted, not listed','185 more' in o and len(o)<900)
+br=[z for z in Z if z[0].startswith('ผ้าเบรก')]
+o=ask('w1.csv','มูลค่าสต็อกตามทุนของผ้าเบรกรวมเท่าไร');t('at once: one kind only',f'only the {len(br)} rows' in o and F(sum(z[1]*z[3] for z in br)) in o)
+o=ask('w1.csv',Z[5][0]+' เหลือเท่าไร');t('at once: a question about one item stays short','worked out' not in o and Z[5][0]+'|' in o)
+u=[(f'ของ{i:03}',f'{i%4+1} โหล' if i%11==0 else str(i%40+1)) for i in range(150)];W('w2.csv',('สินค้า,คงเหลือ\n'+''.join(f'{a},{b}\n' for a,b in u)).encode())
+total=sum(int(b.split()[0])*(12 if 'โหล' in b else 1) for a,b in u)
+for w in '','1':
+    for x in 'คงเหลือรวมทุกรายการกี่ชิ้น (1 โหล = 12 ชิ้น)','รวมคงเหลือทั้งหมดเป็นชิ้น โหลละ 12 ชิ้น':o=run(d,'w2.csv '+x,**({'ASK_WHOLE':w} if w else {}));t(f'at once: dozens as the question says{w}, '+x,f'count 150, total {F(total)}' in o and 'NOT CALCULATED' not in o)
+    o=run(d,'w2.csv คงเหลือรวมกี่ชิ้น',**({'ASK_WHOLE':w} if w else {}));t('at once: dozens are not guessed'+w,"14 rows in 'โหล', total" in o and F(total) not in o)
+sys.path.insert(0,S+'/scripts');import job
+t('job: numbers kept',job.numbers_kept('ลา ๖ วัน 1,200 บาท','6 days, 1200 baht').startswith('Checked by code: all 2'))
+t('job: numbers lost are named','(6)' in job.numbers_kept('ลา 6 วัน 1200 บาท','six days, 1,200 baht'))
+o=run(box('doc.txt'),'doc.txt แปลทั้งไฟล์เป็นอังกฤษ');t('job: says that the whole file is covered','covers the whole file' in o and 'Checked by code' in o)
+desc=open(S+'/SKILL.md').read().split('---')[1]
+t('description: whole-file translating is named','แปลทั้งไฟล์' in desc and len(re.search(r'description: (.*)',desc)[1])<=1024)
 t('not for code: said in the description','code' in open(S+'/SKILL.md').read().split('---')[1])
 sys.path.insert(0,S+'/scripts')
 try:

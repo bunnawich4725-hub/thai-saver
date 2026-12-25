@@ -30,6 +30,19 @@ Up to release `demo`, a formula that could not be read in full was cut down to o
 
 `คงเหลือ`-like fields are found by `STOCK`, scale words by `SCALE`; both lists are short and can miss a word.
 
+## Worked out before Claude reads it (v1.4)
+
+A second round costs about as much as the whole first one, so `ask.py` works out what the question asks for:
+
+- `facts()`: value of the stock (at cost and at the selling price, unless the question says which), profit, sold out, below the reorder point, "field, comparison, number", a formula in brackets, and mixed units (a total per unit; one total only when the question gives the size, such as 1 โหล = 12). Every line names its formula and how many rows it covers.
+- `ask_groups()` / `sum "EXPR" --by FIELD`: totals for every value of a field. A question with a condition or about one item of a group (`PICKED`) does not get them, since a group total would answer something else.
+
+- `numbers_kept()` in `job.py`: compares the numbers of a file with those of its translation, because Haiku kept opening both to check.
+
+Measured on 2026-12-25 against 1.3 with the real Claude, 15 tasks, 2 rounds each (the median per task, summed): tokens -25% on Sonnet 5.6 and on Haiku 5.5, cost -11% and -19%. The 9 tasks that used to need a second round gave all of it on Sonnet (-37% there); 4 control tasks did not move. No wrong answer was found in either version. Another mix of questions gives another figure. Haiku loaded the skill for translating in 4 of 4 runs (1.3: 1 of 4), and none of 14 coding runs loaded it.
+
+The words are found by the short lists at the top of `ask.py`; a wording that is not in them falls back to what 1.3 showed.
+
 ## Known limits
 
 - Windows PowerShell 5.1 turns Thai into ??? in a pipe to a program, so the question goes to `ask.py` in the variable `THAI_SAVER_ASKED`.

@@ -7,6 +7,7 @@ ask.py FILE get NAME [NAME ...]   rows by name
 ask.py FILE top EXPR [--low] [-n 5] [--in TEXT]    highest or lowest
 ask.py FILE where "COND" [--in TEXT]               rows where COND is true, with a count
 ask.py FILE sum EXPR [--in TEXT]                   count, total, average
+ask.py FILE sum EXPR --by FIELD [--in TEXT]        the same for every value of FIELD, such as every supplier
 ask.py big FILE "request"         summarise or translate a very long file in pieces (other models)
 ask.py rows FILE "TASK" ...       one simple job on every row (other models), see rows.py
 With no arguments, the same words are read from stdin. FILE may be left out when it is clear which file is meant.
@@ -31,6 +32,12 @@ WHOLE = int(os.environ.get("ASK_WHOLE", 4500))  # a file this small (tokens) is 
 BULK = r"ทุกแถว|ทีละแถว|ทุกข้อความ|ทุกรีวิว|แยกหมวด|จัดหมวด|แยกรีวิว|แยกความเห็น|ติดป้าย|แปลทุก|แปลทีละ|แต่ละแถว|classify|label|each row|every row"
 TRANSLATE = r"แปล|translate"
 ALL = r"สรุป|ไหนบ้าง|ทั้งไฟล์|ทั้งหมด|ทุก(?:ข้อ|ชุด|หัวข้อ|เรื่อง|บท|ส่วน|หน้า)|กี่(?:ข้อ|ครั้ง|คน|เรื่อง)|เรียบเรียง|summar"
+FIGURE = r"รวม|ยอด|มูลค่า|เฉลี่ย|กี่|นับ|จำนวน|sum|total|average|how many|count"  # asks for figures per group
+# a figure per group does not answer these: a condition on the rows, or one item of the group
+PICKED = (r"ใกล้หมด|ของหมด|หมดสต|หมดแล้ว|ต่ำกว่า|น้อยกว่า|มากกว่า|สูงกว่า|เกิน|ไม่ถึง|ขึ้นไป|ลงมา|ต้องสั่ง|ต้องเติม|ที่ไม่|แพง|ถูก|[<>≤≥]|below|above|under |over |less than|more than"
+          r"|(?:สินค้า|ตัว|อัน|รุ่น|ของ|รายการ|ชิ้น)(?:ไหน|ใด|อะไร)|อะไรบ้าง")
+OUT = r"หมดสต|ของหมด|สินค้าหมด|หมดแล้ว|หมดกี่|หมดเกลี้ยง|(?:ไหน|อะไร|ที่|ตัว|ชิ้น|รายการ)หมด(?!อายุ)|เหลือ\s*(?:เป็น\s*)?(?:0|ศูนย์)(?![\d.,])|sold.?out|out of stock"
+LIMITS = {r"ไม่เกิน|<=|≤": "<=", r"ไม่ต่ำกว่า|ไม่น้อยกว่า|ตั้งแต่|>=|≥": ">=", r"น้อยกว่า|ต่ำกว่า|ไม่ถึง|<|below|under|less than": "<", r"มากกว่า|สูงกว่า|เกิน|>|above|over|more than": ">"}
 OTHER = (".xls", ".pdf", ".docx", ".doc", ".pptx", ".numbers", ".ods")  # known, but not readable here
 
 
@@ -81,11 +88,11 @@ def fmt(x):
 class Table:
     def __init__(self, fields, rows, common, changes):
         self.common, self.changes, self.warn = common, changes, []
-        self.name, self.titles, self.totals, self.base, self.sheetcol = "", [], [], {}, None
+        self.name, self.titles, self.totals, self.base, self.sheetcol, self.first = "", [], [], {}, None, ""
         # move what every row repeats (units, prefixes, identical text) out of the rows
         self.shared, self.fields, self.label, self.rows = [], [], {}, {n: {} for n, _ in rows}
         self.num = {n: {} for n, _ in rows}
-        self.raw, self.zero, self.units, self.why = {}, {}, {}, {}  # by field: cells as written, rows sold out, rows with a unit where others have none, why it can't be calculated
+        self.raw, self.zero, self.units, self.why, self.mixed = {}, {}, {}, {}, {}  # by field: cells as written, rows sold out, rows with a unit where others have none, why it can't be calculated, rows and numbers by unit when units differ
         for f in fields:
             vals = {n: r[f].strip() for n, r in rows if r.get(f, "").strip()}
             self.raw[f] = vals
@@ -142,6 +149,7 @@ class Table:
         if len(named) > 1 or named and units[""] and re.search(SCALE, named[0]):
             say = [f"{c} rows '{u}'" if u else f"{c} rows with no unit" for u, c in units.most_common(6)]
             self.why[f] = "its rows use different units (" + ", ".join(say) + (", ..." if len(units) > 6 else "") + "), which can't be added or compared as they stand"
+            self.mixed[f] = {u: {n: x[1] for n, x in nums.items() if x[2] == u} for u in units}
             return
         if named and units[""]:
             self.units[f] = (named[0], {n for n, x in nums.items() if x[2]})
@@ -236,6 +244,83 @@ class Table:
         v = [(n, get(n)) for n in names]
         return sorted([x for x in v if x[1] is not None], key=lambda x: x[1], reverse=not low), used
 
+    def kinds(self, by, names):
+        """The rows of every value of one field, the first column included: {value: rows}."""
+        out, said = {}, {}
+        for n in names:
+            v = " ".join((self.base.get(n, n) if by == self.first else self.raw[by].get(n, "")).split()) or "(blank)"
+            out.setdefault(said.setdefault(v.lower(), v), []).append(n)
+        return out
+
+    def grouped(self, by, exprs, names, mean=False, most=60):
+        """Count and totals for every value of a field, largest first. Exact: every group is worked out here."""
+        got = [self.value(x) for x in exprs]
+        val = {n: [get(n) for get, _ in got] for n in names}
+
+        def cells(rows):
+            out = [str(len(rows))]
+            for i in range(len(exprs)):
+                v = [val[n][i] for n in rows if val[n][i] is not None]
+                some = f" ({len(v)} of {len(rows)} rows)" if v and len(v) < len(rows) else ""
+                out += [(fmt(sum(v)) if v else "no number") + some] + ([fmt(sum(v) / len(v)) if v else "-"] if mean else [])
+            return "|".join(out)
+        size = lambda rows: sum(val[n][0] or 0 for n in rows) if exprs else len(rows)
+        kinds = sorted(self.kinds(by, names).items(), key=lambda x: -size(x[1]))
+        out = [f"GROUPS by {by}: {len(kinds)}, over {len(names)} rows, largest first",
+               f"{by}|rows" + "".join(f"|total {x}" + (f"|average {x}" if mean else "") for x in exprs)]
+        out += [f"{k}|{cells(rows)}" for k, rows in kinds[:most]]
+        if len(kinds) > most:
+            out.append(f"({len(kinds) - most} more groups together)|" + cells([n for _, rows in kinds[most:] for n in rows]))
+        return out + ["(all)|" + cells(names)] + self.unsaid([f for _, used in got for f in used], names, 12)
+
+    def by(self, name):
+        """The field a person means by this name."""
+        plain = lambda f: norm(re.sub(r"\(.*?\)", "", f))
+        every = list(dict.fromkeys([self.first, *self.raw])) if self.first else list(self.raw)
+        hit = [f for f in every if f.lower() == name.lower()] or [f for f in every if plain(f) == norm(name)]
+        if len(hit) != 1:
+            raise ValueError(f"no single field is called '{name}'. Fields: " + ", ".join(every))
+        return hit[0]
+
+    def asked_by(self, q):
+        """The field whose values the question wants figures for: แยกตามผู้ขาย, แต่ละผู้ขาย, ผู้ขายไหน...มากสุด. Returns it and the words that say so."""
+        if not re.search(FIGURE, q.lower()) or re.search(PICKED, q.lower()) or self.match(q)[0] or "เฉพาะ" in q and not self.group(q)[1]:
+            return None, ""
+        for f in sorted(filter(None, [self.first, *self.raw]), key=len, reverse=True):
+            k = re.escape(re.sub(r"\s*\(.*?\)", "", f).strip().lower())
+            if f in self.numeric or len(k) < 2:
+                continue
+            m = re.search(rf"(?:แยก|แบ่ง|จัดกลุ่ม|แต่ละ|ทุก|ราย|\bper|\bby|\beach)\s*(?:ออก)?\s*(?:ตาม|เป็น)?\s*(?:ราย|แต่ละ|กลุ่ม)?\s*(?:ชื่อ)?{k}|{k}(?:เจ้า|ราย|คน)?(?:ไหน|ใด|แต่ละ).*(?:สุด|รวม)", q.lower())
+            if m and 1 < len(self.kinds(f, self.rows)) <= len(self.rows) * 0.6:
+                return f, m[0]
+        return None, ""
+
+    def formulas(self, q):
+        """Formulas the question writes out in brackets, or the value of the stock when it asks for that."""
+        out = []
+        for x in re.findall(r"\(([^()]+)\)", q):
+            x = re.sub(r"(?<=[\s\u0E00-\u0E7F])[xX](?=[\s\u0E00-\u0E7F])|คูณ(?:ด้วย|กับ)?", "*", x)
+            if re.search(r"[-+*/×÷−]", x):
+                try:
+                    self.value(x)
+                    out.append(" ".join(x.split()))
+                except (ValueError, SyntaxError):
+                    pass
+        if out:
+            return out
+        of = lambda words, but="$^": [f for f in self.numeric if re.search(words, f.lower()) and not re.search(but, f.lower())]
+        one = lambda *sets: next((x[0] for x in sets if len(x) == 1), None)
+        cost, sale = one(of("ทุน|cost")), one(of("ราคาขาย|ขายปลีก|ราคาปลีก"), of("ราคา|price", "ทุน|cost|ส่ง"))
+        left, sold = one(of(STOCK)), one(of("ขายต่อ|ขายได้|จำนวนขาย|sold"))
+        if "มูลค่า" in q and left:  # at cost or at the selling price: both, unless the question says which
+            both = [x for x, w in ((cost, "ทุน"), (sale, "ขาย|ราคาปลีก")) if x and re.search(w, q)]
+            out += [f"{x} * {left}" for x in (both if len(both) == 1 else [cost, sale]) if x]
+        if re.search("กำไร|profit", q.lower()) and cost and sale:
+            out.append(f"{sale} - {cost}")
+            if sold and re.search("รวม|เดือน|ทั้งหมด|month|total", q.lower()):
+                out.append(f"({sale} - {cost}) * {sold}")
+        return out
+
     def match(self, q):
         """Names the question mentions, best first; letters shared by many names count little."""
         k, names = norm(q), list(self.rows)
@@ -262,7 +347,7 @@ class Table:
         kinds = {s: x for s, x in kinds.items() if not any(len(o) > len(s) + 2 and s in o for o in kinds)}
         dims, said = [{n for x in kinds.values() for n in x}], list(kinds)
         for f in self.fields:  # a maker and a kind together mean rows with both
-            if f not in self.numeric:
+            if f not in self.numeric and f not in self.mixed:
                 vals = {v for v in (r.get(f, "") for r in self.rows.values()) if len(norm(v)) > 3 and norm(v) in k}
                 dims.append({n for n in names if self.rows[n].get(f) in vals})
                 said += [v for v in sorted(vals) if v not in said]
@@ -305,7 +390,7 @@ def grid(s):
             base[f"{n} #{seen[n]}"] = n
         out.append((n if seen[n] == 1 else f"{n} #{seen[n]}", dict(zip(head[1:], r[1:]))))
     t = Table(head[1:], out, [], [])
-    t.name, t.titles, t.totals, t.base, t.warn, t.sheetcol, t.parts = s.name, s.titles, s.totals, base, s.warn, getattr(s, "sheetcol", None), s.parts
+    t.name, t.titles, t.totals, t.base, t.warn, t.sheetcol, t.parts, t.first = s.name, s.titles, s.totals, base, s.warn, getattr(s, "sheetcol", None), s.parts, head[0]
     return t
 
 
@@ -409,15 +494,22 @@ def ask_text(parts, q, room=1500):
     return [f"{kind}; best {len(out)} for this question:"] + [t for _, t in sorted(out)]
 
 
-def ask_table(t, q):
-    if len(t.rows) > 30 and re.search(BULK, q.lower()):
-        return [f"{len(t.rows)} rows, fields: " + ", ".join(["(first column)"] + t.fields), "ROW JOB: this is one job on every row; use the rows command, don't read the rows. Samples:"] + [t.row(n)[:200] for n in list(t.rows)[:3]]
-    if tokens("\n".join(t.pack())) <= WHOLE:
-        return t.pack()
-    exact, near, score = t.match(q)
-    rank, k = re.search(RANK, q.lower()), norm(q)
-    kind, members = t.group(q)
-    out = [f"{len(t.rows)} rows in the file; only what matches the question is below."] + t.common + t.about() + [f"every row: {s}" for s in t.shared]
+def ask_groups(t, q, by):
+    """Figures for every value of a field, in place of long lists the reader would have to add up."""
+    k, (kind, members) = norm(q), t.group(q)
+    said = [f for f in t.fields if f in t.calc and norm(re.sub(r"\(.*", "", f)) in k]
+    sums = t.formulas(q)
+    for a, b in WORDS.items():
+        if not sums and re.search(a, q.lower()) and not any(re.search(b, f.lower()) for f in said):
+            said += [f for f in t.numeric if re.search(b, f.lower()) and f not in said]
+    out = [f"figures for the {len(members)} rows of '{kind}' only:"] if members else []
+    out += t.grouped(by, (sums + [f for f in said if f not in sums] or t.numeric)[:4], members or list(t.rows), mean=bool(re.search("เฉลี่ย|average", q.lower())))
+    return out + [f"Another figure per group: sum \"EXPR\" --by \"{by}\""]
+
+
+def wanted(t, q):
+    """Number fields the question is about, and those it names that can't be calculated with."""
+    k = norm(q)
     said = lambda f: norm(f) in k or norm(re.sub(r"\(.*", "", f)) in k
     want = [f for f in t.fields if f in t.calc and said(f)]
     cannot = [f for f in t.why if said(f) and "units" in t.why[f]]
@@ -426,24 +518,123 @@ def ask_table(t, q):
         if re.search(a, q.lower()) and not any(re.search(b, f.lower()) for f in named):
             want += [f for f in t.numeric if re.search(b, f.lower()) and f not in want]
             cannot += [f for f in t.why if re.search(b, f.lower()) and "units" in t.why[f] and f not in cannot]
-    want = (want or ([] if cannot else t.numeric))[:4]
+    return (want or ([] if cannot else t.numeric))[:4], cannot
+
+
+def limits(t, q):
+    """Conditions the question writes as a field, a comparison and a number: คงเหลือไม่ถึง 10."""
+    out = []
+    for f in sorted(t.calc, key=len, reverse=True):
+        k = re.escape(re.sub(r"\s*\(.*?\)", "", f).strip().lower())
+        for m in re.finditer(rf"{k}(?:\s|ที่|รวม|เหลือ|อยู่|มี|ชิ้น|ละ)*({'|'.join(LIMITS)})\s*(หรือเท่ากับ)?\s*({NUM})(?![\d.,]*\d)\s*(%|โหล|ร้อย|พัน|หมื่น|แสน|ล้าน|เท่า|k\b)?", q.lower()):
+            sign = next(v for w, v in LIMITS.items() if re.fullmatch(w, m[1]))
+            if not m[4] and not any(m[0] in q.lower() and m[0] in x[1] for x in out):
+                out.append((f"{f} {sign if not m[2] or '=' in sign else sign + '='} {m[3]}", m[0]))
+    return [x for x, _ in out]
+
+
+def facts(t, q, pool, cannot):
+    """What the question asks to have worked out, done here so that nobody has to call again for it. Every line names its formula."""
+    low, out, used, done = q.lower(), [], [], set()
+    if re.search(OUT, low):
+        for f in [f for f in t.calc if re.search(STOCK, f.lower())][:2]:
+            hit = [n for n in pool if t.num[n].get(f) == 0]
+            out.append(f"{f} = 0: {len(hit)} of {len(pool)} rows" + (f": {few(hit, 80)}" if hit else ""))
+            used, done = used + [f], done | {f}
+    if re.search("ใกล้หมด|ต้องสั่ง|ต้องเติม|ควรสั่ง|ควรเติม|จุดสั่ง|เติมของ|reorder", low):
+        left, point = ([f for f in t.calc if re.search(w, f.lower())] for w in (STOCK, "จุดสั่ง|จุดเติม|ขั้นต่ำ|reorder|minimum"))
+        if len(left) == len(point) == 1 and left != point:
+            a, b = left[0], point[0]
+            rows = [n for n in pool if a in t.num[n] and b in t.num[n]]
+            hit = sorted((n for n in rows if t.num[n][a] < t.num[n][b]), key=lambda n: t.num[n][a] / t.num[n][b])
+            even = [n for n in rows if t.num[n][a] == t.num[n][b]]
+            show = lambda names: few((f"{n} {fmt(t.num[n][a])}/{fmt(t.num[n][b])}" for n in names), 80)
+            out.append(f"{a} < {b}: {len(hit)} rows" + (f", shortest first, written {a}/{b}: {show(hit)}" if hit else ""))
+            out.append(f"{a} = {b}: {len(even)} rows" + (f": {show(even)}" if even else ""))
+            used, done = used + [a, b], done | {a, b}
+    for x in limits(t, q):
+        get, some = t.value(x)
+        hit = sorted((n for n in pool if get(n)), key=lambda n: t.num[n][some[0]], reverse=">" in x)
+        out.append(f"{x}: {len(hit)} rows" + (f": {few((f'{n} {fmt(t.num[n][some[0]])}' for n in hit), 80)}" if hit else ""))
+        used, done = used + some, done | set(some)
+    for x in t.formulas(q):
+        v, some = t.ranked(x, pool)
+        used, done = used + some, done | set(some)
+        if not v:
+            continue
+        line = f"{x}: count {len(v)}, total {fmt(sum(y for _, y in v))}, average {fmt(sum(y for _, y in v) / len(v))}"
+        if re.search(r"สุด|อันดับ|เรียง|ไหน|อะไรบ้าง|most|least|top|highest|lowest|which", low) and len(v) > 1:
+            m = re.search(r"(\d+)\s*(?:อันดับ|ตัว|รายการ|ชิ้น|อย่าง)|(?:อันดับ|top)\s*(\d+)", low)
+            k = min(max(int(m[1] or m[2]) if m else 0, 5), 40)
+            part = lambda n, y: f"{n} {fmt(y)} (" + ", ".join(f"{f} {fmt(t.num[n][f])}" for f in some) + ")"
+
+            def first(rows):
+                same = sum(y == rows[min(k, len(rows)) - 1][1] for _, y in rows[k:])
+                return "; ".join(part(n, y) for n, y in rows[:k]) + (f"; and {same} more rows as high or low as the last one" if same else "")
+            if not re.search("น้อยสุด|น้อยที่สุด|ต่ำสุด|ต่ำที่สุด|least|lowest", low) or re.search("มากสุด|มากที่สุด|สูงสุด|สูงที่สุด", low):
+                line += "; highest: " + first(v)
+            if re.search("น้อยสุด|น้อยที่สุด|ต่ำสุด|ต่ำที่สุด|least|lowest", low):
+                line += "; lowest: " + first(v[::-1])
+        out.append(line)
+    for f in list(cannot):
+        by = {u: [x for n, x in rows.items() if n in set(pool)] for u, rows in t.mixed.get(f, {}).items()}
+        by = {u: v for u, v in by.items() if v}
+        out.append(f"{f}, by unit: " + "; ".join(f"{len(v)} rows " + (f"in '{u}'" if u else "with no unit") + f", total {fmt(sum(v))}" for u, v in by.items()))
+        size = {u: re.search(rf"(?<![\d.])(?:1\s*)?{re.escape(u)}\s*(?:ละ|=|เท่ากับ|เท่า|มี|คือ)\s*({NUM})\s*([^\W\d]*)", low) for u in by if u}
+        small = {u for u in by if u and not size[u]}
+        base = {m[2] for m in size.values() if m}
+        if any(size.values()) and len(base) == 1 and small <= base:  # every other unit is the small one or is unnamed
+            all_ = sum(sum(v) * (num(size[u][1]) if size.get(u) else 1) for u, v in by.items())
+            out.append(f"{f} with " + ", ".join(f"1 {u} = {m[1]}" for u, m in size.items() if m) + f", as the question says{', and rows with no unit as single pieces' if '' in by else ''}: count {sum(map(len, by.values()))}, total {fmt(all_)}")
+            cannot.remove(f)
+            gone = [n for n in pool if not any(n in rows for rows in t.mixed[f].values())]
+            if gone:
+                out.append(f"LEFT OUT: {len(gone)} rows have no number in {f}. Tell the user which: {few(gone, 12)}")
+    return out, list(dict.fromkeys(used)), done
+
+
+def ask_table(t, q):
+    by, words = t.asked_by(q)
+    if by and re.search(BULK, q.lower().replace(words, " ")):
+        by = None
+    if not by and len(t.rows) > 30 and re.search(BULK, q.lower()):
+        return [f"{len(t.rows)} rows, fields: " + ", ".join(["(first column)"] + t.fields), "ROW JOB: this is one job on every row; use the rows command, don't read the rows. Samples:"] + [t.row(n)[:200] for n in list(t.rows)[:3]]
+    small = tokens("\n".join(t.pack())) <= WHOLE
+    if by:
+        about = [] if small else [f"{len(t.rows)} rows in the file; only what the question needs is below."] + t.common + t.about() + [f"every row: {s}" for s in t.shared]
+        return (t.pack() if small else about) + ask_groups(t, q, by) + ([] if small else t.notes(list(t.note)[:20]) + t.warn)
+    exact, near, score = t.match(q)
+    rank, (kind, members) = re.search(RANK, q.lower()), t.group(q)
+    want, cannot = wanted(t, q)
+    pool = exact or members or list(t.rows)
+    plain = lambda f, v: f"{f}: count {len(v)}, total {fmt(sum(v))}, average {fmt(sum(v) / len(v))}"
+    known, used, done = facts(t, q, pool, cannot) if exact or members or rank or score < 0.75 else ([], [], set())
+    if small and len(exact) < 2 and re.search("รวม|เฉลี่ย|total|average", q.lower()):  # no adding up by eye
+        more = [f for f in want if f not in done and any(f in t.num[n] for n in pool)]
+        known, used = known + [plain(f, [t.num[n][f] for n in pool if f in t.num[n]]) for f in more], used + more
+    if known:
+        known.insert(0, f"worked out from {'all ' if len(pool) == len(t.rows) else 'only the '}{len(pool)} rows" + ("" if len(pool) == len(t.rows) else f" of '{', '.join(exact[:5]) if exact else kind}'") + ":")
+    if small:
+        return t.pack() + known + t.unsaid(used, pool, 12)
+    out = [f"{len(t.rows)} rows in the file; only what matches the question is below."] + t.common + t.about() + [f"every row: {s}" for s in t.shared]
     shown = []
     if members:  # the kind is certain even when the rest is spelled another way
         close = [n for n in near if n in members]
         near = [n for n in members if n not in exact] if len(members) <= 12 else close or near
-    told = any(norm(c)[i:i + 5] in k for c in t.common for i in range(max(0, len(norm(c)) - 4)))
+    told = any(norm(c)[i:i + 5] in norm(q) for c in t.common for i in range(max(0, len(norm(c)) - 4)))
     if rank and members and len(members) <= 40 and len(exact) < 2:
         shown = members
         out += [f"all {len(members)} rows for '{kind}':"] + t.table(members)
-    elif exact or near:
+    elif exact or near and not (known and rank and score < 0.75):
         shown = exact + near
         out += ["exact names first, then closest:" if exact and near else "" if exact else "no exact name; the file may spell it differently. Closest:"] + t.table(shown)
+    out += known
     if rank and shown is not members and len(exact) < 2:
-        pool = members or t.rows
+        pool = members or list(t.rows)
         if members:
             out.append(f"figures for the {len(members)} rows of '{kind}' only:")
         less = []
-        if re.search("สั่ง|ใกล้หมด|ต่ำกว่า|น้อยกว่า|below|reorder|หมด", q.lower()):
+        if not known and re.search("สั่ง|ใกล้หมด|ต่ำกว่า|น้อยกว่า|below|reorder|หมด", q.lower()):
             for a in want:
                 for b in want:
                     if a != b and t.label[a].replace(a, "") == t.label[b].replace(b, ""):
@@ -458,12 +649,15 @@ def ask_table(t, q):
             if not v:
                 continue
             line = lambda x: "; ".join(f"{n} {fmt(y)}" for n, y in x)
-            out.append(f"{f}: count {len(v)}, total {fmt(sum(v))}, average {fmt(sum(v) / len(v))}; high to low: " + (line(r) if len(r) <= (150 if full else 24) else line(r[:8]) + f" ... {len(r) - 16} more ... " + line(r[-8:])))
-        out += less + t.unsaid(want, pool, 12)
+            ends = "" if f in done else "; high to low: " + (line(r) if len(r) <= (150 if full else 24) else line(r[:8]) + f" ... {len(r) - 16} more ... " + line(r[-8:]))
+            out.append(plain(f, v) + ends)
+        out += less + t.unsaid(dict.fromkeys([*want, *used]), pool, 12)
         out += t.notes([n for n in t.note if n not in shown][:20])
-    elif not exact and not told and (score < 0.75 and not members or not shown):
-        listed = ", ".join(members or t.rows)
-        out.append(("" if shown else f"no name matches the whole question; names of kind '{kind}': " if members else "no name matches. ") + (f"All names: {listed}" if tokens(listed) <= 1500 else "Fields: " + ", ".join(t.fields)))
+    else:
+        out += t.unsaid(used, pool, 12)
+        if not known and not exact and not told and (score < 0.75 and not members or not shown):
+            listed = ", ".join(members or t.rows)
+            out.append(("" if shown else f"no name matches the whole question; names of kind '{kind}': " if members else "no name matches. ") + (f"All names: {listed}" if tokens(listed) <= 1500 else "Fields: " + ", ".join(t.fields)))
     out += [f"NOT CALCULATED: {f}, because {t.why[f]}. Tell the user" for f in cannot]
     return [l for l in out if l] + t.warn
 
@@ -636,7 +830,9 @@ def command(t, cmd, rest):
             raise ValueError("no such name. All names: " + ", ".join(list(t.rows)[:200]))
         return t.common + t.table(names)
     rest = list(rest)
-    n, only, low = int(flag(rest, "-n", 5)), flag(rest, "--in"), "--low" in rest
+    n, only, low, by = int(flag(rest, "-n", 5)), flag(rest, "--in"), "--low" in rest, flag(rest, "--by")
+    if by and cmd != "sum":
+        raise ValueError('--by goes with sum: sum "EXPR" --by FIELD')
     expr = " ".join(w for w in rest if w != "--low")
     names = t.within(only) if only else list(t.rows)
     if only and not names:
@@ -647,6 +843,8 @@ def command(t, cmd, rest):
             raise ValueError(f"'{expr}' compares nothing. Write it like: คงเหลือ < 5")
         hit = [x for x in names if get(x)]
         return [f"{len(hit)} of {len(names)} rows: {expr}"] + t.unsaid(used, names) + [f"{x}: " + ", ".join(f"{f} {t.rows[x].get(f) or t.raw[f].get(x)}" for f in used) for x in hit] + t.notes(hit)
+    if by:
+        return t.grouped(t.by(by), [expr] if expr else [], names, mean=True)
     r, used = t.ranked(expr, names, low)
     more = t.unsaid(used, names)
     lost = [x for x in names if all(f in t.num[x] for f in used) and x not in dict(r)]

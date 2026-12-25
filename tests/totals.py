@@ -29,12 +29,12 @@ def judge(out, rows, value):
     if "***" in out: return "failed: " + out[-200:]
     got = {(int(c.replace(",", "")), t) for c, t in FIGURE.findall(out)}
     if rows is None:
-        return "" if not got and re.search("NOT CALCULATED|NO DATA", out) else f"should not add up, gave {sorted(got) or 'no reason'}"
+        return "" if not got and re.search("NOT CALCULATED|NO DATA", out) else f"{'WRONG FIGURE' if got else 'no reason given'}: should not add up, gave {sorted(got)}"
     want = (len(rows), fmt(sum(map(value, rows))))
     whole = re.search(r"(?m)^\(all\)\|(\d+)\|(.*)$", out)  # figures per group end with the figure for all of them
     if not got and whole: return "" if int(whole[1]) == want[0] and want[1] in whole[2].split("|") else f"want {want}, groups give {whole[0]}"
-    if want not in got: return f"want {want}, got {sorted(got)[:4]}"
-    return "" if {c for c, _ in got} == {len(rows)} else f"figures for other rows too: {sorted(got)}"
+    if want not in got: return f"{'WRONG FIGURE' if got else 'no figure'}: want {want}, got {sorted(got)[:4]}"
+    return "" if {c for c, _ in got} == {len(rows)} else f"WRONG FIGURE beside the right one: {sorted(got)}"
 
 
 def run(title, head, rows, cases):
@@ -48,7 +48,7 @@ def run(title, head, rows, cases):
 
 if __name__ == "__main__":
     here, total, bad = os.path.dirname(os.path.abspath(__file__)), 0, 0
-    for p in sys.argv[2:] or [os.path.join(here, "questions_dev.py"), os.path.join(here, "questions_new.py")]:
+    for p in sys.argv[2:] or [os.path.join(here, "questions_dev.py"), os.path.join(here, "questions_new.py"), os.path.join(here, "questions_new2.py"), os.path.join(here, "questions_new3.py")]:
         if not os.path.exists(p): continue
         space = {}; exec(compile(open(p, encoding="utf-8").read(), p, "exec"), space)
         for part in space["SETS"]:

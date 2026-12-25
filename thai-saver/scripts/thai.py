@@ -17,6 +17,7 @@ ASKING = sorted("""
 ร้าน เรา ร้านเรา ผม ฉัน ไฟล์ ตาราง ข้อมูล แยก แบ่ง แยกตาม แต่ละ ราย กลุ่ม หมวด หมวดหมู่ ประเภท ชนิด รุ่น ยี่ห้อ แบรนด์ สี ขนาด เจ้า เจ้าไหน สาขา ผู้ขาย คน ฝั่ง ถ้า หาก
 ใกล้หมด ของหมด หมด หมดแล้ว หมดสต็อก เติมของ เติม สั่ง สั่งซื้อ สั่งเพิ่ม จุดสั่งซื้อ จุดสั่ง จุด ถึง กว่า มากกว่า น้อยกว่า สูงกว่า ต่ำกว่า ไม่เกิน ไม่ถึง ไม่ต่ำกว่า ไม่น้อยกว่า ไม่มาก เกิน ตั้งแต่ ขึ้นไป ลงมา ระหว่าง หรือเท่ากับ เท่ากัน ต่างกัน ต่างจาก เทียบ เทียบกับ ศูนย์
 โหล คู่ ลัง กล่อง แพ็ค แพค ห่อ ถุง ขวด กระป๋อง ร้อย พัน หมื่น แสน ล้าน เปอร์เซ็นต์ กิโล กก ลิตร มล กรัม เมตร เล่ม แผ่น ใบ เส้น ม้วน ก้อน
+ผ่าน ทำ ทำได้ ขายไป ออกไป ไปแล้ว เข้า ออก รับ จ่าย โอน ใช้ ใช้ไป ยัง อีก กำลัง น่าจะ คาดว่า พอ ครบ ก่อน หลัง ช่วง ภายใน ผ่านทาง ทาง ช่องทาง ผ่านมา ที่ผ่านมา เปิด ปิด วาง เก็บ พร้อม
 ภาพรวม แต่ ไม่ค่อย ดี เพิ่ม ส่ง ห่วง น่าห่วง ไหม มั้ย หรือเปล่า รึเปล่า ตรวจ เช็ค เช็ก แสดง ลิสต์ พวก เหล่านี้ ทีเดียว ประมาณ โดย ถึง เพราะ ทำไม ยังไง อย่างไร เมื่อ ตอน แต่ละตัว ละ เอง จริง
 the of in is are what which how many much total sum average count number price stock value cost profit all each every per by from and or with for a an to me show give please top highest lowest most least more less than under over below above between low high baht thb qty quantity x items item products product table sheet file
 """.split(), key=len, reverse=True)
@@ -24,6 +25,9 @@ WORD = re.compile("|".join(map(re.escape, dict.fromkeys(map(norm, ASKING)))))
 NOT = re.compile("ไม่ใช่|ที่ไม่ได้มาจาก|ยกเว้น|ไม่รวม(?:ถึง)?|ไม่นับ(?:รวม)?|ไม่เอา|นอกจาก|เว้นแต่|excluding|exclude|except|without|otherthan|notfrom|not")
 ALSO = re.compile("และ|กับ|หรือ|รวมถึง|รวมทั้ง|and|or|[,/+&]")
 OF = re.compile("(?:เฉพาะ|ของ|จาก|ยี่ห้อ|แบรนด์|รุ่น|สี|สาขา|หมวด|ประเภท|ชนิด|กลุ่ม|เจ้า|ผู้ขาย|ที่เป็น|เป็น|of|from|only|for)$")
+
+
+SORT = re.compile("(?:ยี่ห้อ|แบรนด์|รุ่น|สี|สาขา|หมวด|ประเภท|ชนิด|กลุ่ม|brand)$")
 
 
 class Term:
@@ -106,7 +110,7 @@ def scope(q, names, values, fields=(), about=()):
         for (w, f), (rows, place) in found.items():
             for s in places(w, k) or [m.span() for m in re.finditer(re.escape(w), k)]:
                 out.append(Term(w, rows, s, f, place))
-        keep = lambda t: not inside(t.at, fixed) and not inside(t.at, asking) and not any(
+        keep = lambda t: not inside(t.at, fixed) and (not inside(t.at, asking) or t.field and SORT.search(k[:t.at[0]])) and not any(
             o.at != t.at and o.at[0] <= t.at[0] and t.at[1] <= o.at[1] for o in out)
         same, one = {}, []
         for t in filter(keep, out):  # a word that stands in a name and in a field as well
@@ -153,7 +157,7 @@ def scope(q, names, values, fields=(), about=()):
     beside = lambda a, b: any(t.at[1] == a and not t.at[1] in cuts for t in got)
     lost = [w for w, a, b in left if len(w) > 1 and (len(w) > 2 and OF.search(k[:a]) or beside(a, b) or re.search("[a-z]{3}", w))]
     odd = [w for w, a, b in left if len(w) > 2 and w not in lost]
-    lost += [m[0] for m in re.finditer(r"(?:รุ่น|รหัส|เบอร์|สาขา|หมวด|กลุ่ม|โซน)\d+|(?<![\d])\d+(?:กก|กิโล|กรัม|มล|ลิตร|นิ้ว|ซม|เมตร|วัตต์|แอมป์|kg|ml|mm|cm)", k) if not any(t.at[0] < m.end() and m.start() < t.at[1] for t in got) and not inside(m.span(), fixed + aside)]
+    lost += [m[0] for m in re.finditer(r"(?:รุ่น|รหัส|เบอร์|สาขา|หมวด|กลุ่ม|โซน)(?=(\d))\d+|(?<!\d)(?=(\d))\d+(?:กก|กิโล|กรัม|มล|ลิตร|นิ้ว|ซม|เมตร|วัตต์|แอมป์|kg|ml|mm|cm)", k) if not any(t.at[0] <= max(m.start(1), m.start(2)) < t.at[1] for t in got) and not inside(m.span(), fixed + aside)]
 
     for m in NOT.finditer(k):
         if inside(m.span(), [t.at for t in got] + fixed):

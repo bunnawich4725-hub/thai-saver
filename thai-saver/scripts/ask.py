@@ -17,7 +17,7 @@ import datetime, difflib, json, math, os, re, shlex, subprocess, sys
 from collections import Counter
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from reader import FILES, Sheet, norm, read_text, readable, records, split_totals, tables
+from reader import EXCEL, FILES, Sheet, norm, read_text, readable, records, split_totals, tables
 
 NUM = r"-?\d[\d,]*(?:\.\d+)?"
 COMMON, CHANGES = ("ใช้บ่อย", "ข้อมูลร้าน", "เงื่อนไข"), "เปลี่ยนล่าสุด"
@@ -239,7 +239,7 @@ def load(path, sheet=None):
     if found:
         out = [(s.name, grid(s)) for s in found]
         return [(n, d) for n, d in out if d]
-    if path.lower().endswith((".xlsx", ".xlsm")):
+    if path.lower().endswith(EXCEL):
         return []
     data = load_text(read_text(path))
     return [("", data)] if data else []
@@ -650,8 +650,11 @@ if __name__ == "__main__":
         from rows import main
         sys.exit(main(words[1:]))
     if not words:
-        words = split_words(sys.stdin.read().strip().replace("$ARGUMENTS", ""))
+        asked = os.environ.pop("THAI_SAVER_ASKED", None)  # from ts.ps1
+        words = split_words((sys.stdin.read() if asked is None else asked).lstrip("\ufeff").strip().replace("$ARGUMENTS", ""))
     try:
         print("\n".join(run(words)) if words else HELP + "\nไฟล์ในโฟลเดอร์นี้: " + listing([p for p in files_here() if not re.search(MADE, os.path.basename(p))]))
+    except PermissionError as e:
+        print(f"NO DATA: this computer does not let the file be read or written ({e.filename}). Tell the user to close it in Excel, check that it is not locked, and try again; on a Mac also allow Files and Folders for the terminal in System Settings, Privacy & Security")
     except (ValueError, OSError, SyntaxError, subprocess.SubprocessError) as e:
         print(f"NO DATA: {e}")  # exit 0: a failing command would stop the whole skill from loading

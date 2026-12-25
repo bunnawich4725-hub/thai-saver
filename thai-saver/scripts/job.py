@@ -3,7 +3,7 @@
 Translating goes to Haiku, summarising to Sonnet (Haiku when the chat itself runs on Haiku).
 Long files go in pieces, side by side. Uses the signed-in `claude` command, so it works in Claude Code only.
 """
-import concurrent.futures as cf, glob, json, os, re, shutil, subprocess, tempfile, time
+import concurrent.futures as cf, glob, json, os, re, shutil, signal, subprocess, tempfile, time
 
 from ask import Table, log, text_of, tokens
 
@@ -47,25 +47,52 @@ def chat_model():
     return ""
 
 
+def claude():
+    """The claude command: from PATH, or from where the installers and the desktop and editor apps keep it."""
+    home, npm = os.path.expanduser("~"), os.environ.get("APPDATA") or ""
+    places = [shutil.which("claude"), os.environ.get("CLAUDE_CODE_EXECPATH")]
+    if os.name == "nt":
+        places += [os.path.join(home, ".local", "bin", "claude.exe"), npm and os.path.join(npm, "npm", "claude.cmd")]
+    else:
+        places += [os.path.join(home, ".local", "bin", "claude"), "/opt/homebrew/bin/claude", "/usr/local/bin/claude"]
+    for p in places:
+        if p and os.path.isfile(p) and re.match(r"claude(?:\.\w+)?$", os.path.basename(p).lower()):
+            return p
+    raise ValueError("the claude command is not on this computer's PATH")
+
+
+def ask_claude(command, prompt, timeout, folder):
+    """Runs the command and returns what it wrote. When time is up everything it started ends too, or Windows waits on for the rest."""
+    more = {} if os.name == "nt" else {"start_new_session": True}
+    p = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, encoding="utf-8", errors="replace", cwd=folder, **more)
+    try:
+        return p.communicate(prompt, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        if os.name == "nt":
+            subprocess.run(["taskkill", "/T", "/F", "/PID", str(p.pid)], capture_output=True)
+        else:
+            os.killpg(p.pid, signal.SIGKILL)
+        p.communicate()
+        raise
+
+
 def call(model, system, prompt, timeout):
     """One call to another model with no tools. Returns the answer, tokens and cost; raises ValueError when it gives none."""
-    exe = shutil.which("claude")
-    if not exe:
-        raise ValueError("the claude command is not on this computer's PATH")
+    exe = claude()
     with tempfile.TemporaryDirectory() as d:  # in a file: Windows mangles long arguments
         with open(os.path.join(d, "system.txt"), "w", encoding="utf-8") as f:
             f.write(system)
         try:
-            r = subprocess.run([exe, "-p", "--model", model, "--output-format", "json", "--tools", "", "--strict-mcp-config", "--setting-sources", "", "--no-session-persistence",
-                                "--system-prompt-file", os.path.join(d, "system.txt")], input=prompt, capture_output=True, encoding="utf-8", errors="replace", timeout=max(1, timeout), cwd=d)
+            wrote, error = ask_claude([exe, "-p", "--model", model, "--output-format", "json", "--tools", "", "--strict-mcp-config", "--setting-sources", "", "--no-session-persistence",
+                                "--system-prompt-file", os.path.join(d, "system.txt")], prompt, max(1, timeout), d)
         except subprocess.TimeoutExpired:
             raise ValueError(f"{model} took too long")
     try:
-        x = json.loads(r.stdout)
+        x = json.loads(wrote)
         x = x[-1] if isinstance(x, list) else x
         u, text = x["usage"], (x.get("result") or "").strip()
     except (ValueError, KeyError, IndexError, TypeError):
-        raise ValueError(f"{model} did not answer: {(r.stderr or r.stdout).strip()[-200:]}")
+        raise ValueError(f"{model} did not answer: {(error or wrote).strip()[-200:]}")
     if x.get("is_error") or not text:
         raise ValueError(f"{model} did not answer: {text[:200]}")
     if x.get("stop_reason") == "max_tokens":
@@ -113,8 +140,7 @@ def job(path, data, task, cheap=False, ask_big=True):
     whole = "\n".join(text_of(d) for _, d in data)
     size, change = tokens(whole), bool(re.search(r"แปล|translate", task.lower()))
     model = "haiku" if change or cheap or "haiku" in chat_model().lower() else "sonnet"
-    if not shutil.which("claude"):
-        raise ValueError("the claude command is not on this computer's PATH")
+    claude()
     limit = PIECE[change]
     texts = pieces(data, limit) if size > (limit if change else ONCE[False]) else [whole]
     if size > ONCE[change] and ask_big:

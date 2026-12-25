@@ -1,9 +1,10 @@
-"""Reads .csv .tsv .xlsx .xlsm .txt .md .json .jsonl with the standard library only."""
-import csv, datetime, io, json, os, re, statistics, unicodedata, zipfile
+"""Reads .csv .tsv .xlsx .xlsm .xlsb .txt .md .json .jsonl with the standard library only."""
+import csv, datetime, io, json, os, re, statistics, struct, unicodedata, zipfile
 import xml.etree.ElementTree as ET
 from collections import Counter
 
-FILES = (".md", ".csv", ".tsv", ".txt", ".xlsx", ".xlsm", ".jsonl", ".json")
+EXCEL = (".xlsx", ".xlsm", ".xlsb")
+FILES = (".md", ".csv", ".tsv", ".txt") + EXCEL + (".jsonl", ".json")
 TOTAL = {"รวม", "รวมทั้งหมด", "รวมทั้งสิ้น", "ยอดรวม", "ยอดรวมทั้งหมด", "รวมเงิน", "total", "grandtotal", "sum", "subtotal"}
 SHEET = "ชีต"
 
@@ -26,7 +27,7 @@ def read_text(path):
         return decode(f.read())
 
 
-# ---------------------------------------------------------------- xlsx
+# ---------------------------------------------------------------- Excel
 
 def tag(e):
     return e.tag.rsplit("}", 1)[-1]
@@ -58,16 +59,58 @@ def date_text(x, base):
     return f"{d:%Y-%m-%d}" if (d.hour, d.minute, d.second) == (0, 0, 0) else f"{d:%Y-%m-%d %H:%M}"
 
 
+def number(x, style, dates, base):
+    """A cell's number as text; a date or a time when its style says so."""
+    if style in dates and x >= 0:
+        return date_text(x, base) or format(x, ".15g")
+    return str(int(x)) if x == int(x) and abs(x) < 1e15 else format(x, ".15g")
+
+
+def date_style(k, codes):
+    return 14 <= k <= 22 or 45 <= k <= 47 or k in codes and is_date(codes[k])
+
+
 def workbook(path):
     """[(sheet name, hidden, rows, number of formulas with no saved value)]"""
+    broken = f"{os.path.basename(path)} is not a readable Excel file (locked with a password, damaged, or an old .xls); save it again as .xlsx or .csv"
     try:
         z = zipfile.ZipFile(path)
-        parts = {n.lower(): n for n in z.namelist()}
-        xml = lambda n: ET.fromstring(z.read(parts[n.lower()]))
-        book = xml("xl/workbook.xml")
-        rels = {attr(r, "Id"): attr(r, "Target") for r in xml("xl/_rels/workbook.xml.rels")}
-    except (zipfile.BadZipFile, KeyError, ET.ParseError, RuntimeError):
-        raise ValueError(f"{os.path.basename(path)} is not a readable Excel file (locked with a password, damaged, or an old .xls); save it again as .xlsx or .csv")
+    except zipfile.BadZipFile:
+        raise ValueError(broken)
+    with z:
+        try:
+            parts = {n.lower(): n for n in z.namelist()}
+            found = (binary if "xl/workbook.bin" in parts else plain)(z, parts)
+            return [(name, hidden, table(grid, merges), empty) for name, hidden, grid, merges, empty in found]
+        except (zipfile.BadZipFile, KeyError, IndexError, struct.error, ET.ParseError, RuntimeError):
+            raise ValueError(broken)
+
+
+def targets(z, parts, rels):
+    """Relation id: the part of the package it points to, in small letters."""
+    out = {}
+    for r in ET.fromstring(z.read(parts[rels])):
+        t = (attr(r, "Target") or "").replace("\\", "/")
+        out[attr(r, "Id")] = (t.lstrip("/") if t.startswith("/") else "xl/" + t).lower()
+    return out
+
+
+def table(grid, merges):
+    """{row: {column: text}} as rows of equal length."""
+    last = max(grid, default=0)
+    for top, end, left, right in merges:  # a cell merged downwards belongs to every row it covers
+        if left == right:
+            for k in range(top + 1, min(end, last) + 1):
+                if k in grid:
+                    grid[k][left] = grid.get(top, {}).get(left, "")
+    width = max((max(l, default=-1) + 1 for l in grid.values()), default=0)
+    return [[l.get(i, "") for i in range(width)] for _, l in sorted(grid.items())]
+
+
+def plain(z, parts):
+    """The sheets of an .xlsx or .xlsm file."""
+    xml = lambda n: ET.fromstring(z.read(parts[n.lower()]))
+    book, rels = xml("xl/workbook.xml"), targets(z, parts, "xl/_rels/workbook.xml.rels")
     strings, dates = [], set()
     if "xl/sharedstrings.xml" in parts:
         for si in xml("xl/sharedStrings.xml"):
@@ -76,10 +119,7 @@ def workbook(path):
         st = xml("xl/styles.xml")
         codes = {int(attr(f, "numFmtId")): attr(f, "formatCode") or "" for f in st.iter() if tag(f) == "numFmt"}
         xfs = next((x for x in st if tag(x) == "cellXfs"), [])
-        for i, x in enumerate(xfs):
-            k = int(attr(x, "numFmtId") or 0)
-            if 14 <= k <= 22 or 45 <= k <= 47 or k in codes and is_date(codes[k]):
-                dates.add(i)
+        dates = {i for i, x in enumerate(xfs) if date_style(int(attr(x, "numFmtId") or 0), codes)}
     old = any(attr(p, "date1904") in ("1", "true") for p in book if tag(p) == "workbookPr")
     base = datetime.datetime(1904, 1, 1) if old else datetime.datetime(1899, 12, 30)
 
@@ -97,41 +137,134 @@ def workbook(path):
             return ("TRUE" if text == "1" else "FALSE"), False
         if kind in ("str", "e", "d"):
             return text, False
-        x = float(text)
-        if int(c.get("s") or 0) in dates and x >= 0:
-            return date_text(x, base) or text, False
-        return (str(int(x)) if x == int(x) and abs(x) < 1e15 else format(x, ".15g")), False
+        return number(float(text), int(c.get("s") or 0), dates, base), False
 
     out = []
     for s in next(x for x in book if tag(x) == "sheets"):
-        target = rels.get(attr(s, "id")) or ""
-        name = target.lstrip("/") if target.startswith("/") else "xl/" + target
-        if name.lower() not in parts or "chartsheet" in name.lower():
+        name = rels.get(attr(s, "id")) or ""
+        if name not in parts or "chartsheet" in name:
             continue
         grid, empty, merges = {}, 0, []
         r = -1
-        for _, e in ET.iterparse(z.open(parts[name.lower()])):
-            if tag(e) == "row":
-                r = int(e.get("r")) - 1 if e.get("r") else r + 1
-                line, i = {}, -1
-                for c in e:
-                    if tag(c) == "c":
-                        i = col(c.get("r")) if c.get("r") else i + 1
-                        line[i], blank = value(c)
-                        empty += blank
-                grid[r] = line
-                e.clear()
-            elif tag(e) == "mergeCell":
-                merges.append(e.get("ref"))
-        for m in merges:  # a cell merged downwards belongs to every row it covers
-            a, _, b = (m or "").partition(":")
-            if b and col(a) == col(b):
-                top, end = (int(re.sub(r"\D", "", x)) - 1 for x in (a, b))
-                for k in range(top + 1, min(end, max(grid, default=0)) + 1):
-                    if k in grid:
-                        grid[k][col(a)] = grid.get(top, {}).get(col(a), "")
-        width = max((max(l, default=-1) + 1 for l in grid.values()), default=0)
-        out.append((attr(s, "name"), (attr(s, "state") or "visible") != "visible", [[l.get(i, "") for i in range(width)] for _, l in sorted(grid.items())], empty))
+        with z.open(parts[name]) as f:
+            for _, e in ET.iterparse(f):
+                if tag(e) == "row":
+                    r = int(e.get("r")) - 1 if e.get("r") else r + 1
+                    line, i = {}, -1
+                    for c in e:
+                        if tag(c) == "c":
+                            i = col(c.get("r")) if c.get("r") else i + 1
+                            line[i], blank = value(c)
+                            empty += blank
+                    grid[r] = line
+                    e.clear()
+                elif tag(e) == "mergeCell":
+                    a, _, b = (e.get("ref") or "").partition(":")
+                    if b:
+                        top, end = (int(re.sub(r"\D", "", x)) - 1 for x in (a, b))
+                        merges.append((top, end, col(a), col(b)))
+        out.append((attr(s, "name"), (attr(s, "state") or "visible") != "visible", grid, merges, empty))
+    return out
+
+
+# .xlsb holds the same parts as .xlsx, each one a run of records: number, length, content (Microsoft's MS-XLSB document)
+ERRORS = {0: "#NULL!", 7: "#DIV/0!", 15: "#VALUE!", 23: "#REF!", 29: "#NAME?", 36: "#NUM!", 42: "#N/A", 43: "#GETTING_DATA"}
+
+
+def bits(data):
+    """The records of one part as (number, content)."""
+    i, end = 0, len(data)
+    while i < end:
+        kind = data[i]
+        i += 1
+        if kind & 0x80:
+            kind = kind & 0x7F | (data[i] & 0x7F) << 7
+            i += 1
+        size = 0
+        for k in range(4):
+            b = data[i]
+            i += 1
+            size |= (b & 0x7F) << 7 * k
+            if not b & 0x80:
+                break
+        yield kind, data[i:i + size]
+        i += size
+
+
+def wide(b, i=0):
+    """The text at place i and the place after it."""
+    n = struct.unpack_from("<I", b, i)[0]
+    if n == 0xFFFFFFFF:
+        return "", i + 4
+    return b[i + 4:i + 4 + 2 * n].decode("utf-16-le", "replace"), i + 4 + 2 * n
+
+
+def rk(b, i):
+    """A number packed in four bytes."""
+    n = struct.unpack_from("<i", b, i)[0]
+    x = float(n >> 2) if n & 2 else struct.unpack("<d", b"\0\0\0\0" + struct.pack("<i", n & ~3))[0]
+    return x / 100 if n & 1 else x
+
+
+def binary(z, parts):
+    """The sheets of an .xlsb file."""
+    rels, strings, codes, dates = targets(z, parts, "xl/_rels/workbook.bin.rels"), [], {}, set()
+    if "xl/sharedstrings.bin" in parts:
+        strings = [wide(b, 1)[0] for k, b in bits(z.read(parts["xl/sharedstrings.bin"])) if k == 19]
+    if "xl/styles.bin" in parts:
+        inside, i = False, 0
+        for k, b in bits(z.read(parts["xl/styles.bin"])):
+            if k == 44:
+                codes[struct.unpack_from("<H", b)[0]] = wide(b, 2)[0]
+            elif k in (617, 618):  # the start and end of the cell styles
+                inside = k == 617
+            elif k == 47 and inside:
+                if date_style(struct.unpack_from("<H", b, 2)[0], codes):
+                    dates.add(i)
+                i += 1
+    base, sheets = datetime.datetime(1899, 12, 30), []
+    for k, b in bits(z.read(parts["xl/workbook.bin"])):
+        if k == 153 and b[0] & 1:
+            base = datetime.datetime(1904, 1, 1)
+        elif k == 156:
+            rel, i = wide(b, 8)
+            if rel not in rels:  # files from the first Excel 2007 versions have one more number here
+                rel, i = wide(b, 12)
+            sheets.append((wide(b, i)[0], struct.unpack_from("<I", b)[0] != 0, rels.get(rel, "")))
+    out = []
+    for name, hidden, part in sheets:
+        if part not in parts or "chartsheet" in part:
+            continue
+        grid, merges, line, c = {}, [], {}, -1
+        for k, b in bits(z.read(parts[part])):
+            if k == 0:
+                line, c = grid.setdefault(struct.unpack_from("<I", b)[0], {}), -1
+            elif 1 <= k <= 18 or k == 62:
+                if 12 <= k <= 18:  # short cells leave out the column: it is the next one
+                    c, i, k = c + 1, 4, k - 11
+                else:
+                    c, i = struct.unpack_from("<I", b)[0], 8
+                style = int.from_bytes(b[i - 4:i - 1], "little")
+                if k == 1:
+                    v = ""
+                elif k == 2:
+                    v = number(rk(b, i), style, dates, base)
+                elif k in (3, 11):
+                    v = ERRORS.get(b[i], "#ERROR!")
+                elif k in (4, 10):
+                    v = "TRUE" if b[i] else "FALSE"
+                elif k in (5, 9):
+                    v = number(struct.unpack_from("<d", b, i)[0], style, dates, base)
+                elif k in (6, 8):
+                    v = wide(b, i)[0]
+                elif k == 7:
+                    v = strings[struct.unpack_from("<I", b, i)[0]]
+                else:
+                    v = wide(b, i + 1)[0]
+                line[c] = v
+            elif k == 176:
+                merges.append(struct.unpack_from("<4I", b))
+        out.append((name, hidden, grid, merges, 0))
     return out
 
 
@@ -210,7 +343,7 @@ def readable(x):
 
 def tables(path, sheet=None):
     """Every table in the file as Sheets, sheets with the same headings joined into one; None when it is not a table."""
-    if path.lower().endswith((".xlsx", ".xlsm")):
+    if path.lower().endswith(EXCEL):
         found = workbook(path)
         if sheet:
             pick = [x for x in found if norm(x[0]) == norm(sheet)] or [x for x in found if norm(sheet) in norm(x[0])]

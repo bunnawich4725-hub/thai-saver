@@ -1,0 +1,35 @@
+# HANDOFF: thai saver Demo on Windows and Mac, and .xlsb
+
+Released as `demo` from `main`. Release V.1 is unchanged. The licence is the owner's to decide.
+
+## Tested
+
+`.github/workflows/check.yml` runs on every push to the branch `windows-mac`: `tests/check.py` and `tests/block.py` on Linux, Mac and Windows (Git Bash, PowerShell 5.1, PowerShell 7), and `tests/e2e.py` in the real Claude Code on Mac and on Windows with and without Git Bash. The model is a stand-in: real answers and real token use are untested.
+
+The .xlsb reader gave the same cells as the .xlsx twins of 19 public pandas sample files.
+
+## Windows without Git Bash
+
+Claude Code uses PowerShell there. Its permission check did not let a skill start its own `ts.ps1` while loading, with any of the `allowed-tools` rules tried (2.1.358). So the skill loads, prints `NOT RUN YET` with the request, and Claude runs `ts.ps1` through the PowerShell tool after the user allows it. That is one more round.
+
+The command block in `SKILL.md` is read by both shells: PowerShell sees the bash half as a comment, bash skips the PowerShell half as a heredoc.
+
+## Known limits
+
+- Windows PowerShell 5.1 turns Thai into ??? in a pipe to a program, so the question goes to `ask.py` in the variable `THAI_SAVER_ASKED`.
+- A Group Policy can still block `ts.ps1`.
+- Without Git Bash, a request with `#>` or a line that starts with `'@` breaks the command block.
+- Claude Code refuses a question with a quote right after `{`, and does not run the block when the arguments were piped in.
+- Claude Code 2.0.42, 2.1.38 and 2.1.122 gave no usable result in a quick try. Cause not looked into.
+- An .xlsb whose formulas were never calculated gets no warning (an .xlsx does).
+
+## Run the checks
+
+    python -m pip install openpyxl
+    PYTHONUTF8=1 python tests/mk.py /tmp/fx
+    python tests/check.py thai-saver /tmp/fx sh          # or powershell, or pwsh
+    python tests/block.py thai-saver sh                      # or powershell, or pwsh
+    python tests/e2e.py thai-saver /tmp/fx mylabel       # needs the claude command, no sign-in
+    python tests/compare_xlsx.py thai-saver/scripts FOLDER   # FOLDER holds .xlsb files with .xlsx twins
+
+In PowerShell set `$env:PYTHONUTF8 = '1'` first. All test data is made up.

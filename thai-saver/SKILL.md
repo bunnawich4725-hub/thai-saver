@@ -1,0 +1,26 @@
+---
+name: thai-saver
+description: thai saver v.1 - answers, summarises or translates from a data file or long document (price list, stock, menu, contacts, manual, chat log; .csv .tsv .xlsx .txt .md .jsonl) without reading it here, and runs one simple job over many rows with small models. Use this first, before opening, listing, searching or measuring the file, whenever the user asks in Thai about a file or wants many rows labelled, sorted, translated or extracted (แยกหมวด ติดป้าย แปลทีละแถว). It finds the file and checks the size itself. Arguments - the file path if known, then the user's exact request. Not for Thai chat or writing with no data file.
+compatibility: Claude Code with Python 3.8+ (Windows also needs Git Bash)
+allowed-tools: Bash(sh "${CLAUDE_SKILL_DIR}/scripts/ts.sh" *)
+metadata:
+  version: "1"
+---
+
+Code has already handled the request. The result:
+
+```!
+sh "${CLAUDE_SKILL_DIR}/scripts/ts.sh" <<'THAI_SAVER_Q'
+$ARGUMENTS
+THAI_SAVER_Q
+```
+
+- Data above: answer from it now, with no more tools. Every further step resends the whole conversation (10,000+ tokens). Look further only for something it lacks.
+- `JOB DONE`: a cheaper model read the whole file and saved its result. Give the answer or say in one line what the file holds, with the file name. Do not open, check or redo it.
+- A line in capitals (`INCOMPLETE`, `WARNING`, `BIG FILE`, `NO DATA`...): do what it says and never hide what is missing. Brackets after `FILE` mean the file was guessed: name it in the answer.
+- A command above instead of its result: run it once yourself.
+- `ROW JOB`, one simple job on every row (label, sort, translate, extract): run `sh "${CLAUDE_SKILL_DIR}/scripts/ts.sh" rows FILE "TASK IN ENGLISH" --labels a,b,c`, then conclude from the counts and samples it prints and name the saved file. No `--labels` for free answers; two labels per row become one (`ส่ง-แย่`). Above 500 rows run `--dry` first and tell the user the estimate.
+
+More from the same file: `sh "${CLAUDE_SKILL_DIR}/scripts/ts.sh" FILE` with `"question"`, `table` (whole file, compact), `top "EXPR" [--low] [-n 5]`, `where "COND"` or `sum "EXPR"`, the last three with optional `--in TEXT`. EXPR uses field names: `(ราคาขาย - ต้นทุน) * ขายต่อเดือน`.
+
+Answer in Thai: the answer first, no greeting, restated question or closing offer. Keep numbers with units, conditions and real doubt. `NOT YET APPLIED`: work that change into the number. Health, food, electricity, gas, law: keep the safety limits.

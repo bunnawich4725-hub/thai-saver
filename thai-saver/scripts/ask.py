@@ -65,6 +65,8 @@ BAHT, MONEY = {"฿", "บาท", "บ.", "บ", "thb", "baht", ".-", "-"}, "�
 # next to a bare number these change what it means, so "24" and "2 โหล" are never added up
 SCALE = r"โหล|คู่|กุรุส|ลัง|กล่อง|แพ็?[คก]|ห่อ|มัด|พาเลท|กระสอบ|ร้อย|พัน|หมื่น|แสน|ล้าน|%|เปอร์เซ็นต์|^k$|^m$|dozen|pair|box|pack|case|carton|percent|thousand|million"
 
+ONE = {"ชิ้น", "อัน", "ตัว", "pcs", "pcs.", "pc", "pc.", "piece", "pieces"}  # words for one single piece: these count alike
+
 
 def cell(text, sold_out=False):
     """What one cell holds: ("number", value, unit), ("zero",), ("none",) when nothing was filled in, or ("words",)."""
@@ -162,13 +164,13 @@ class Table:
             self.why[f] = "it holds words, not numbers" if words else "it has no numbers"
             return
         named = [u for u in units if u]
-        if len(named) > 1 or named and units[""] and re.search(SCALE, named[0]):
+        if len(named) > 1 and not ONE.issuperset(named) or named and units[""] and re.search(SCALE, named[0]):
             say = [f"{c} rows '{u}'" if u else f"{c} rows with no unit" for u, c in units.most_common(6)]
             self.why[f] = "its rows use different units (" + ", ".join(say) + (", ..." if len(units) > 6 else "") + "), which can't be added or compared as they stand"
             self.mixed[f] = {u: {n: x[1] for n, x in nums.items() if x[2] == u} for u in units}
             return
-        if named and units[""]:
-            self.units[f] = (named[0], {n for n, x in nums.items() if x[2]})
+        if len(units) > 1:
+            self.units[f] = {n: x[2] for n, x in nums.items()}
         self.zero[f] = zero
         for n in vals:
             if n in nums or n in zero:
@@ -182,16 +184,25 @@ class Table:
             names = list(every) if f in asked and every else some
             gone = [x for x in names if f not in self.num[x]]
             zero = [x for x in names if x in self.zero.get(f, ())]
-            unit, with_ = self.units.get(f, ("", ()))
-            with_ = [x for x in names if x in with_]
+            units = self.units.get(f, {})
+            with_ = [x for x in names if units.get(x)]
+            named = Counter(units[x] for x in with_)
             if gone:
-                kinds = Counter(self.raw[f].get(x) or "blank" for x in gone)
-                out.append(f"LEFT OUT: {len(gone)} of {len(names)} rows have no number in {f} ({few((f'{k}: {c}' for k, c in kinds.most_common()), 5)}). They are not in the figures and were not taken as 0. Tell the user this and which: {few(gone, n)}")
+                out.append(self.gone(f, gone, names, n))
             if zero:
                 out.append(f"COUNTED AS 0: {len(zero)} rows where {f} says sold out (หมด): {few(zero, n)}")
-            if 0 < len(with_) < len([x for x in names if f in self.num[x]]) - len(zero):
-                out.append(f"UNIT: {f} is written with '{unit}' in {len(with_)} rows and with no unit in the others; all were read as the same unit. Say so: {few(with_, n)}")
+            bare = [x for x in names if units.get(x) == ""]
+            if len(named) > 1:
+                each = [f"'{u}' {c} rows, total {fmt(sum(self.num[x][f] for x in with_ if units[x] == u))}" for u, c in named.most_common()]
+                each += [f"no unit {len(bare)} rows, total {fmt(sum(self.num[x][f] for x in bare))}"] if bare else []
+                out.append(f"UNIT: {f} is written in different words ({'; '.join(each)}); all were counted as single pieces and added together. Say so")
+            elif with_ and bare:
+                out.append(f"UNIT: {f} is written with '{next(iter(named))}' in {len(with_)} rows and with no unit in the others; all were read as the same unit. Say so: {few(with_, n)}")
         return out
+
+    def gone(self, f, gone, names, n):
+        kinds = Counter(self.raw[f].get(x) or "blank" for x in gone)
+        return f"LEFT OUT: {len(gone)} of {len(names)} rows have no number in {f} ({few((f'{k}: {c}' for k, c in kinds.most_common()), 5)}). They are not in the figures and were not taken as 0. Tell the user this and which: {few(gone, n)}"
 
     def head(self):
         return "ชื่อ|" + "|".join(self.label[f] for f in self.fields)
@@ -537,6 +548,7 @@ def ask_groups(t, q, by):
             said += [f for f in t.numeric if re.search(b, f.lower()) and f not in said]
     out = [f"figures for the {len(members)} rows of '{kind}' only:"] if members else []
     out += t.grouped(by, (sums + [f for f in said if f not in sums] or t.numeric)[:4], members or list(t.rows), mean=bool(re.search("เฉลี่ย|average", q.lower())))
+    out += [f"NOT CALCULATED: {f}, because {t.why[f]}. Tell the user" for f in wanted(t, q)[1]]
     return out + [f"Another figure per group: sum \"EXPR\" --by \"{by}\""]
 
 
@@ -547,8 +559,9 @@ def wanted(t, q):
     want = [f for f in t.fields if f in t.calc and said(f) and not re.search(KINDS, f.lower())]
     cannot = [f for f in t.why if said(f) and "units" in t.why[f]]
     named = list(want)
+    low = q.lower() if not (want or cannot) or "ขาย" in q else re.sub("เท่าไ", " ", q.lower())  # "how much" is about the price only when no field is named
     for a, b in WORDS.items():
-        if re.search(a, q.lower()) and not any(re.search(b, f.lower()) for f in named):
+        if re.search(a, low) and not any(re.search(b, f.lower()) for f in named):
             want += [f for f in t.numeric if re.search(b, f.lower()) and f not in want]
             cannot += [f for f in t.why if re.search(b, f.lower()) and "units" in t.why[f] and f not in cannot]
     return (want or ([] if cannot else t.numeric))[:4], cannot
@@ -626,16 +639,16 @@ def facts(t, q, pool, cannot):
         by = {u: [x for n, x in rows.items() if n in set(pool)] for u, rows in t.mixed.get(f, {}).items()}
         by = {u: v for u, v in by.items() if v}
         out.append(f"{f}, by unit: " + "; ".join(f"{len(v)} rows " + (f"in '{u}'" if u else "with no unit") + f", total {fmt(sum(v))}" for u, v in by.items()))
-        size = {u: re.search(rf"(?<![\d.])(?:1\s*)?{re.escape(u)}\s*(?:ละ|=|เท่ากับ|เท่า|มี|คือ)\s*({NUM})\s*([^\W\d]*)", low) for u in by if u}
+        size = {u: re.search(rf"(?<![\d.])(?:1\s*)?{re.escape(u)}\s*(?:ละ|=|เท่ากับ|เท่า|มี|คือ)\s*({NUM})\s*([\u0E00-\u0E7Fa-z]*)", low) for u in by if u}
         small = {u for u in by if u and not size[u]}
         base = {m[2] for m in size.values() if m}
         if any(size.values()) and len(base) == 1 and small <= base:  # every other unit is the small one or is unnamed
             all_ = sum(sum(v) * (num(size[u][1]) if size.get(u) else 1) for u, v in by.items())
             out.append(f"{f} with " + ", ".join(f"1 {u} = {m[1]}" for u, m in size.items() if m) + f", as the question says{', and rows with no unit as single pieces' if '' in by else ''}: count {sum(map(len, by.values()))}, total {fmt(all_)}")
             cannot.remove(f)
-            gone = [n for n in pool if not any(n in rows for rows in t.mixed[f].values())]
-            if gone:
-                out.append(f"LEFT OUT: {len(gone)} rows have no number in {f}. Tell the user which: {few(gone, 12)}")
+        gone = [n for n in pool if not any(n in rows for rows in t.mixed.get(f, {}).values())]
+        if gone:
+            out.append(t.gone(f, gone, pool, 12))
     rest = low
     for _, words in found:
         rest = rest.replace(words, " ")
@@ -694,8 +707,9 @@ def ask_table(t, q):
         known.insert(0, f"worked out from {'all ' if len(base) == len(t.rows) else 'only the '}{len(base)} rows" + ("" if len(base) == len(t.rows) else f" of '{few(dict.fromkeys(t.base.get(n, n) for n in exact), 5) if exact else kind}'") + ":")
     if missed and (known or rank):
         check.append(f"NOT APPLIED: '{', '.join(dict.fromkeys(missed))}' in the question. The totals here also cover rows that do not meet it. Use where \"COND\", or tell the user")
+    cant = [f"NOT CALCULATED: {f}, because {t.why[f]}. Tell the user" for f in cannot]
     if small:
-        return t.pack() + known + t.unsaid(used, pool, 12, done, base) + (check if known else [])
+        return t.pack() + known + t.unsaid(used, pool, 12, done, base) + (cant + check if known else [])
     out, shown = list(top), []
     if members:  # the kind is certain even when the rest is spelled another way
         close = [n for n in near if n in members]
@@ -738,7 +752,7 @@ def ask_table(t, q):
         if not known and not exact and not told and (score < 0.75 and not members or not shown):
             names = ", ".join(members or t.rows)
             out.append(("" if shown else f"no name matches the whole question; names of kind '{kind}': " if members else "no name matches. ") + (f"All names: {names}" if tokens(names) <= 1500 else "Fields: " + ", ".join(t.fields)))
-    out += [f"NOT CALCULATED: {f}, because {t.why[f]}. Tell the user" for f in cannot]
+    out += cant
     return [l for l in out if l] + (check if known or rank else []) + t.warn
 
 

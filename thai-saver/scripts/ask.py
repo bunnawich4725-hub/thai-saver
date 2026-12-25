@@ -37,7 +37,7 @@ FIGURE = r"รวม|ยอด|มูลค่า|เฉลี่ย|กี่|�
 # a figure per group does not answer these: a condition on the rows, or one item of the group
 PICKED = (r"ใกล้หมด|ของหมด|หมดสต|หมดแล้ว|ต่ำกว่า|น้อยกว่า|มากกว่า|สูงกว่า|เกิน|ไม่ถึง|ขึ้นไป|ลงมา|ต้องสั่ง|ต้องเติม|ที่ไม่(?!ใช่)|แพง|ถูก|[<>≤≥]|below|above|under |over |less than|more than"
           r"|(?:สินค้า|ตัว|อัน|รุ่น|ของ|รายการ|ชิ้น)(?:ไหน|ใด|อะไร)|อะไรบ้าง")
-OUT = r"หมดสต|ของหมด|สินค้าหมด|หมดแล้ว|หมดกี่|หมดเกลี้ยง|(?:ไหน|อะไร|ที่|ตัว|ชิ้น|รายการ)หมด(?!อายุ)|เหลือ\s*(?:เป็น\s*)?(?:0|ศูนย์)(?![\d.,])|sold.?out|out of stock"
+OUT = r"หมดสต|ของหมด|สินค้าหมด|(?<!ทั้ง)หมด(?:แล้ว|กี่|เกลี้ยง)|(?:ไหน|อะไร|ที่|ตัว|ชิ้น|รายการ)หมด(?!อายุ)|เหลือ\s*(?:เป็น\s*)?(?:0|ศูนย์)(?![\d.,])|sold.?out|out of stock"
 LIMITS = {r"ไม่เกิน|<=|≤": "<=", r"ไม่ต่ำกว่า|ไม่น้อยกว่า|ตั้งแต่|>=|≥": ">=", r"น้อยกว่า|ต่ำกว่า|ไม่ถึง|<|below|under|less than": "<", r"มากกว่า|สูงกว่า|เกิน|>|above|over|more than": ">"}
 # conditions that limits() may miss: they must not be passed over in silence
 CONDITION = (r"ไม่เกิน|ไม่ต่ำกว่า|ไม่น้อยกว่า|ไม่ถึง|น้อยกว่า|ต่ำกว่า|มากกว่า|สูงกว่า|เกิน|ขึ้นไป|ลงมา|ระหว่าง|หมดอายุ|วันที่|<=|>=|[<>≤≥]|(?:below|above|under|over|less than|more than|between)(?![a-z])"
@@ -527,7 +527,7 @@ def wanted(t, q):
     """Number fields the question is about, and those it names that can't be calculated with."""
     k = norm(q)
     said = lambda f: norm(f) in k or norm(re.sub(r"\(.*", "", f)) in k
-    want = [f for f in t.fields if f in t.calc and said(f)]
+    want = [f for f in t.fields if f in t.calc and said(f) and not re.search(KINDS, f.lower())]
     cannot = [f for f in t.why if said(f) and "units" in t.why[f]]
     named = list(want)
     for a, b in WORDS.items():
@@ -652,6 +652,8 @@ def ask_table(t, q):
         exact, near = [], []
     elif exact and members:  # a name and a branch, say: the rows of both
         exact = [n for n in exact if n in s.rows] or exact
+        if any(not x & set(exact) for x in s.each):  # and another name, which is not written in full
+            exact = []
     stop = s.stop if not exact or NOT.search(norm(q)) else ""
     check = [f"CHECK: '{', '.join(s.odd)}' in the question was not used to choose rows. If it is a condition, tell the user it was not applied"] if s.odd and not exact else []
     top = [] if small else [f"{len(t.rows)} rows in the file; only what matches the question is below."] + t.common + t.about() + [f"every row: {x}" for x in t.shared]

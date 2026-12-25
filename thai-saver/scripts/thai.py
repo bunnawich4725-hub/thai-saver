@@ -34,7 +34,8 @@ class Term:
 
 class Scope:
     """rows: those meant, or None for all; said: the words that say so; stop: why the rows can't be told; odd: words left over."""
-    def __init__(self, rows=None, said="", stop="", odd=(), left_out=False):
+    def __init__(self, rows=None, said="", stop="", odd=(), left_out=False, each=()):
+        self.each = each  # the rows of every word
         self.rows, self.said, self.stop, self.odd, self.left_out = rows, said, stop, list(odd), left_out
 
 
@@ -88,6 +89,8 @@ def scope(q, names, values, fields=(), about=()):
         for i, w in enumerate(words):
             if len(w) > 2 and says(w):
                 add(w, n, "", i)
+            if w.isdigit() and i + 1 < len(words) and says(w + words[i + 1]):  # a size: 5 กก.
+                add(w + words[i + 1], n, "", i)
     for f, cells in values.items():
         short = re.escape(re.sub(r"\s*\(.*?\)", "", f).strip().lower())
         after = {}
@@ -150,7 +153,7 @@ def scope(q, names, values, fields=(), about=()):
     beside = lambda a, b: any(t.at[1] == a and not t.at[1] in cuts for t in got)
     lost = [w for w, a, b in left if len(w) > 1 and (len(w) > 2 and OF.search(k[:a]) or beside(a, b) or re.search("[a-z]{3}", w))]
     odd = [w for w, a, b in left if len(w) > 2 and w not in lost]
-    lost += [m[0] for m in re.finditer(r"(?:รุ่น|รหัส|เบอร์|สาขา|หมวด|กลุ่ม|โซน)\d+", k) if not any(t.at[0] < m.end() and m.start() < t.at[1] for t in got) and not inside(m.span(), fixed + aside)]
+    lost += [m[0] for m in re.finditer(r"(?:รุ่น|รหัส|เบอร์|สาขา|หมวด|กลุ่ม|โซน)\d+|(?<![\d])\d+(?:กก|กิโล|กรัม|มล|ลิตร|นิ้ว|ซม|เมตร|วัตต์|แอมป์|kg|ml|mm|cm)", k) if not any(t.at[0] < m.end() and m.start() < t.at[1] for t in got) and not inside(m.span(), fixed + aside)]
 
     for m in NOT.finditer(k):
         if inside(m.span(), [t.at for t in got] + fixed):
@@ -200,4 +203,4 @@ def scope(q, names, values, fields=(), about=()):
         said = (said + " " if said else "") + "without " + ", ".join(dict.fromkeys(t.text for t in some))
     if got and not rows:
         return Scope(stop=f"no row fits all of: {said}", odd=odd)
-    return Scope(rows if rows != every else None, said, odd=odd, left_out=bool(some))
+    return Scope(rows if rows != every else None, said, odd=odd, left_out=bool(some), each=[t.rows for t in got if not t.out])

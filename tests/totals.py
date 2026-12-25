@@ -31,6 +31,8 @@ def judge(out, rows, value):
     if rows is None:
         return "" if not got and re.search("NOT CALCULATED|NO DATA", out) else f"should not add up, gave {sorted(got) or 'no reason'}"
     want = (len(rows), fmt(sum(map(value, rows))))
+    whole = re.search(r"(?m)^\(all\)\|(\d+)\|(.*)$", out)  # figures per group end with the figure for all of them
+    if not got and whole: return "" if int(whole[1]) == want[0] and want[1] in whole[2].split("|") else f"want {want}, groups give {whole[0]}"
     if want not in got: return f"want {want}, got {sorted(got)[:4]}"
     return "" if {c for c, _ in got} == {len(rows)} else f"figures for other rows too: {sorted(got)}"
 

@@ -257,6 +257,17 @@ import paper as P
 for q in ("ค่าจ้างรวมทุกชั้นเดือนละเท่าไร", "ค่าจ้างรวมทุกชั้นเท่าไร"):
     out = ask.answer(["floors.csv", q]); check("ทุกชั้น leaves no row out: " + q, "350" in out or "of 'ชั้น'" not in out, out)
 shop = docx("shop.docx", para(r("ทะเบียนของ"), style("H1")) + "".join(para(r(f"ของชิ้นที่ {n} " + "มีเรื่องเล่าต่อกันมาหลายรุ่นในหมู่บ้านและยังใช้งานได้ดี " * 20)) for n in range(1, 14)) + para(r("บัญชี"), style("H1")) + "<w:tbl>" + "".join(tr(*map(tc, x)) for x in [["ชื่อวัตถุ", "ปี พ.ศ.", "สภาพ", "ประเมิน (บาท)"], ["กลอง", "2470", "ดี", "9,000"], ["เรือ", "2399", "ชำรุด", "40,000"], ["หีบ", "2501", "ดี", "1,500"], ["ไห", "2480", "ชำรุด", "700"]]) + "</w:tbl>")
+ROWS = [["ชื่อ", "ปี พ.ศ.", "สภาพ", "ราคา (บาท)"]] + [[f"ชิ้น{c}", str(2400 + i), "ดี" if i % 2 else "ชำรุด", f"{1000 + i * 10:,}"] for i, c in enumerate("กขคงจฉชซฌญฎฏฐฑฒณดตถท")]
+def told(rows, q):
+    p = paper.Part(["บัญชี"], rows=rows, first=1)
+    return "\n".join(paper.show_table(paper.Paper("x.docx", [p], [(1, "บัญชี", 1)], [], 1), p, q, ask.kit()))
+note = lambda n: f"บันทึกของ{n} โดยเจ้าหน้าที่ห้องทะเบียนกลางและผู้ช่วยอีกหลายคน"
+big = [r + [note(r[0]) if i else "บันทึก"] for i, r in enumerate(ROWS)]  # too long to be shown whole
+out = told(big, "ของเก่าที่สุดคืออะไร"); check("the oldest has the lowest year", "the least in ปี พ.ศ.: ชิ้นก 2400" in out, out[:600])
+out = told([r + (["อายุ (ปี)"] if not i else [str(90 - i)]) for i, r in enumerate(big)], "ของเก่าที่สุดคืออะไร"); check("with an age beside the year code does not choose, and says so", "the least in ปี" not in out and "CHECK: 'เก่า'" in out, out[:600])
+out = told(big + [["รวม", "", "", "21,900", ""]], "ทั้งห้องราคารวมเท่าไร"); check("a total row is not added twice", "21,900" in out and "43,800" not in out, out[:600])
+out = told([["ร้าน", "ยอด (บาท)", "หมายเหตุ"]] + [[n, str(100 * i), note(n)] for i, n in enumerate(["บ้านเก่า", "ทั้งสาย", "ร้านใหม่", "ก้อง", "แจน", "เอ", "บี", "ซี", "ดี", "อี", "เอฟ", "จี"], 1)], "ยอดของทั้งสายเท่าไร")
+check("a name that holds ทั้ง still chooses its row", "ทั้งสาย|200" in out and "ก้อง" not in out, out[:600])
 for q, want in (("ของที่เก่าที่สุดคืออะไร", "least เรือ 2399"), ("มีของพังรอซ่อมกี่ชิ้น", "ชำรุด 2"), ("ชิ้นไหนแพงสุด", "เรือ 40,000")):
     out = ask.answer([shop, q]); check("a figure over a whole table, asked in other words: " + q, want in out and "can't tell which is the most" not in out, out)
 rank = ["คงเหลือ (ต้น): count 9, total 45, average 5; low to high: ก 1; ข 1; ค 3; ง 4; จ 5; ฉ 6; ช 7"]

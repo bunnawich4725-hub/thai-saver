@@ -457,7 +457,7 @@ def card(paper, p, kit):
             show = lambda x: f"{x:,.2f}".rstrip("0").rstrip(".") if not float(x).is_integer() else f"{int(x):,}" if not re.search(r"ปี|พ\.ศ|ค\.ศ|year", f.lower()) else str(int(x))
             ends = lambda x: ", ".join([n for n, y in r if y == x][:3]) + " " + show(x)
             add = not re.search(r"ปี|พ\.ศ|ค\.ศ|อายุ|ร้อยละ|%|อัตรา|เวลา|วันที่|year|age|rate", f.lower())
-            out.append(f"- {f}: " + (f"total {show(sum(v))}, average {show(round(sum(v) / len(v), 2))}, " if add else "") + f"most {ends(v[0])}, least {ends(v[-1])}")
+            out.append(f"- {f}: " + (f"total {show(sum(v))}, " if add else "") + f"most {ends(v[0])}, least {ends(v[-1])}")
         else:
             said = [x.strip() for x in map(str, t.raw[f].values()) if x.strip()]
             kinds = sorted(set(said), key=lambda x: (-said.count(x), x))
@@ -487,7 +487,12 @@ def show_table(paper, p, q, kit):
     about += norm(paper.outline[0][1] if paper.outline else "")
     for _ in range(3):  # words that name the document or this part of it (ทัวร์ไหนแพงสุด in a book of tours) choose no rows either
         m = re.search(r"matches '(.+?)'", t.scope(q).stop or "")
-        words = [w for w in m[1].split(", ") if len(norm(w)) > 2 and norm(w) in about and w in q] if m else []
+        words = [w for w in m[1].split(", ") if w in q and (len(norm(w)) > 2 and norm(w) in about or w == "ทั้ง")] if m else []  # ทั้งศูนย์: all of it, unless a name or value holds the word
+        years = [f for f in t.raw if re.search(r"ปี|พ\.ศ|ค\.ศ|year", f.lower())]
+        old = re.search(r"(เก่า(?:แก่)?|ใหม่)(?:ที่)?สุด", q)
+        if m and not words and old and m[1] in old[0] and len(years) == 1 and years[0] in t.numeric and not any("อายุ" in f for f in t.raw):  # the oldest has the lowest year; with an age beside it, that is not for code to say
+            q = q.replace(old[0], f" {years[0]} {'มากที่สุด' if old[1] == 'ใหม่' else 'น้อยที่สุด'}")
+            continue
         if not words:
             break
         for w in words:
@@ -496,6 +501,11 @@ def show_table(paper, p, q, kit):
     out = [l for l in out if l not in ("# START", "# MIDDLE", "# END")]
     if any(l.startswith("NOT CALCULATED") for l in out) and size <= 350:
         out = [l for l in out if l.startswith("NOT CALCULATED")][:1] + [kit.quiet("\n".join("|".join(r) for r in p.rows))]
+    if any(l.startswith("NOT CALCULATED") for l in out) and FIGURE.search(q):  # code can't tell which column is meant: the figures of each, by name
+        brief = card(paper, p, kit)
+        if brief:
+            word = next(re.search(r"'(.+?)'", l) for l in out if l.startswith("NOT CALCULATED"))
+            out = [f"CHECK: {word[0] if word else 'part of the question'} is in no name or value of this table, so it chose no rows. If it only means all of them, or how much of something, use the figure of the column that fits below and name that column; if it names a thing, say that the table does not have it"] + [l for l in out if not l.startswith("NOT CALCULATED")] + brief
     return title + first_of(out, q) + pages_of(p, t, out)
 
 

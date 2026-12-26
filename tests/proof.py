@@ -118,4 +118,15 @@ s = see("ก.ย. 9,000 บาท\nQUOTE: ก.ย.|9,000", "เดือนไ�
 s = see("รวม 700 บาท\nQUOTE: - ค่าจ้าง (บาท): total 700, most จิ๊บ 400, least กร 300", "จ่ายค่าจ้างพนักงานรวมเท่าไร", SALES); t("a total asked in other words than the column is not missing", UNSURE not in s, s)
 for x in ("ข้อความที่ให้มาไม่มีคำตอบของคำถามนี้", "ไม่มีคำตอบในเอกสาร", "เอกสารไม่มีเรื่องนี้", "ไม่พบคำตอบในเอกสาร", "ในเอกสารไม่มีข้อมูลเรื่องนี้"): t("a way of saying not found: " + x, proof.MISSED.search(x))
 for x in ("ไม่มีค่าจอดรถ [หมวด 2]", "ไม่มีที่จอดรถให้ลูกค้า", "ห้องพักไม่มีเครื่องปรับอากาศ", "ลาได้โดยไม่มีเอกสาร", "ผู้เช่าไม่มีสิทธิ์จ้างช่วง"): t("a real answer with ไม่มี is not one: " + x, not proof.MISSED.search(x))
+# round five, 26 Dec 2026: a quote that stops before the end of its paragraph hides the condition after it
+LOST = HEAD + ["[บทที่ 2 งานแม่บ้าน] ของที่แขกลืมไว้ให้ติดป้ายวันที่ ส่งห้องเก็บของภายในวันเดียวกัน เก็บไว้ 60 วันแล้วบริจาค ของมีค่าส่งผู้จัดการทันที\nผ้าที่ซักไม่ออกคิดผืนละ 550 บาท"]
+s = see("ติดป้ายวันที่ ส่งห้องเก็บของ เก็บไว้ 60 วันแล้วบริจาค\nQUOTE: ของที่แขกลืมไว้ให้ติดป้ายวันที่ ส่งห้องเก็บของภายในวันเดียวกัน เก็บไว้ 60 วันแล้วบริจาค", "แขกลืมมือถือไว้ต้องทำยังไง", LOST)
+t("what the paragraph says after the quote is shown", "เอกสารเขียนต่อว่า: “ของมีค่าส่งผู้จัดการทันที”" in s and "550" not in s and UNSURE not in s, s)
+s = see("ติดป้ายวันที่ ส่งห้องเก็บของ เก็บไว้ 60 วันแล้วบริจาค ของมีค่าส่งผู้จัดการทันที\nQUOTE: เก็บไว้ 60 วันแล้วบริจาค", "แขกลืมมือถือไว้ต้องทำยังไง", LOST)
+t("nothing is added when the answer already tells it", "เขียนต่อ" not in s, s)
+s = see("550 บาท\nQUOTE: ผ้าที่ซักไม่ออกคิดผืนละ 550 บาท", "ผ้าเลอะคิดเท่าไร", LOST); t("a quote up to the end of its paragraph has no rest", "เขียนต่อ" not in s, s)
+LONGER = HEAD + ["[ข้อ 5 การลา] ลาพักร้อนได้ปีละ 10 วัน " + "ให้ยื่นใบลาต่อหัวหน้างานตามแบบ " * 12 + "ยกเว้นพนักงานทดลองงานที่ยังลาไม่ได้ " + "และแจ้งฝ่ายบุคคลด้วย " * 12]
+s = see("ปีละ 10 วัน\nQUOTE: ลาพักร้อนได้ปีละ 10 วัน", "ลาพักร้อนได้กี่วัน", LONGER); r = s.partition("เขียนต่อ")[2]
+t("a long rest is cut short, but its exception is kept", 0 < len(r) < 330 and "ยกเว้นพนักงานทดลองงาน" in r and "…" in r, s)
+
 print("proof", good, "ok", bad, "bad"); sys.exit(bad > 0)

@@ -238,6 +238,11 @@ for q, want in (("มอเตอร์ไซค์คันที่สอง�
 many = docx("m.docx", "".join(para(r(f"โครงการ{n}"), style("H1")) + para(r(f"โครงการ{n}ใช้เงินไป {m} บาท และทำกับชุมชนริมน้ำมาตั้งแต่ต้นปี " + "มีคนในหมู่บ้านมาช่วยกันทุกวันเสาร์ " * 6)) for n, m in (("ปลาบึก", 900), ("กุ้งฝอย", 4200), ("หอยขม", 310), ("ปูนา", 7000), ("เต่านา", 1500), ("กบนา", 880), ("นกยาง", 640))))
 out = ask.answer([many, "โครงการไหนใช้เงินมากที่สุด"])
 check("the most of all, from only some passages, is told", "can't tell which is the most" in out, out)
+os.chdir(os.path.join(HERE, "typhoon", "files2"))
+out = ask.answer(["schools.docx", "โรงเรียนที่มีนักเรียนไม่ถึง 100 คนมีกี่แห่ง"]); check("a count with a limit goes to the table", "นักเรียน (คน) < 100: 4 rows" in out, out)
+out = ask.answer(["coffee.pdf", "ไฟแดงกระพริบแปลว่าอะไร"]); check("what a word means is no translating", "ยังไม่" not in out and "อ่านให้จบก่อน" not in out and "เครื่องร้อนเกิน" in out, out)
+out = ask.answer(["../files/coop.docx", "อยากกู้ด่วนโดยไม่ต้องหาคนค้ำ กู้ได้สูงสุดเท่าไร"]); check("the limit of one thing is no ranking", "can't tell which is the most" not in out, out)
+os.chdir(TMP)
 clauses = [(60, 780, 16, "หมวด 3 การชำระเงิน"), (60, 750, 12, "3.1 ค่าเช่าชำระภายในวันที่ 5"), (60, 730, 12, "ผู้เช่าเก็บสำเนาไว้"), (60, 700, 12, "3.2 จ่ายช้ากว่ากำหนดคิดค่าปรับวันละ 50 บาท แต่รวมกันแล้วไม่เกิน 1,000 บาทต่อเดือน"), (60, 680, 12, "ผู้เช่าเก็บสำเนาไว้"), (60, 650, 12, "3.3 ค้างเกิน 15 วันตัดไฟ"), (60, 630, 12, "ผู้เช่าเก็บสำเนาไว้"), (60, 600, 12, "3.4 ผู้เช่าขอผ่อนชำระค่าเช่าที่ค้างได้ไม่เกินสามงวดโดยทำหนังสือกับสำนักงาน"), (60, 580, 12, "ผู้เช่าเก็บสำเนาไว้")]
 p = paper.read(write("t8.pdf", ["".join(lines([t], x, y, size=z) for x, y, z, t in clauses)]))
 check("short clauses among long ones are no headings", [t for _, t, _ in p.outline] == ["หมวด 3 การชำระเงิน"], p.outline)

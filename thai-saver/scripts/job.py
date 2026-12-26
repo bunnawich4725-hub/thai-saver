@@ -71,7 +71,7 @@ def numbers_kept(source, result):
 
 def job(path, data, task, cheap=False, ask_big=True):
     whole = "\n".join(text_of(d) for _, d in data)
-    size, change = tokens(whole), bool(re.search(r"แปล|translate", task.lower()))
+    size, change = tokens(whole), bool(re.search(r"แปล(?!ว่า|ก|ง)|translate", task.lower()))
     if API:
         model, limit = API.model, API.piece(change)
     else:

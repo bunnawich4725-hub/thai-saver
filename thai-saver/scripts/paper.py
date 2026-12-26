@@ -480,7 +480,7 @@ def choose(paper, q, pool):
     out, low, counts = [], q.lower(), set()
     unit = re.search(r"กี่\s*([ก-ฮเ-ไ][ก-๙]*)", low)
     figure = re.search(r"รวม|เฉลี่ย|ทั้งหมด|ทุก|สุด|กี่|total|average", low)
-    over = re.search(r"ไหนบ้าง|อะไรบ้าง|ใดบ้าง|ใครบ้าง|รายชื่อ|รวม\S{0,8}กี่|กี่\S{0,20}(?:ที่|ซึ่ง)|ทั้งหมด|ทุก|สุด(?!ท้าย)|เฉลี่ย|(?:กี่|ไหน|ใด|อะไร).*(?:เกิน|มากกว่า|น้อยกว่า|ต่ำกว่า|สูงกว่า|ไม่ถึง|ตั้งแต่)|most|least|highest|lowest|average|total", low)  # over all rows: only a table can tell
+    over = re.search(r"ไหนบ้าง|อะไรบ้าง|ใดบ้าง|ใครบ้าง|รายชื่อ|รวม\S{0,8}กี่|กี่\S{0,20}(?:ที่|ซึ่ง)|ทั้งหมด|ทุก|สุด(?!ท้าย)|เฉลี่ย|(?:กี่|ไหน|ใด|อะไร).*(?:เกิน|มากกว่า|น้อยกว่า|ต่ำกว่า|สูงกว่า|ไม่ถึง|ตั้งแต่)|(?:เกิน|มากกว่า|น้อยกว่า|ต่ำกว่า|สูงกว่า|ไม่ถึง|ตั้งแต่)\s*[\d๐-๙].*(?:กี่|ไหน|ใด|อะไร)|most|least|highest|lowest|average|total", low)  # over all rows: only a table can tell
     for p in pool:
         a, h = docs[id(p)]
         s = sum(x * (1 if g in a else 0.8) for g, x in w.items() if g in a or g in h)
@@ -564,7 +564,7 @@ def answer(paper, q, kit, room=1100):
         lost = [clean.strip()]
     out = list(note)
     out += [f"CHECK: '{', '.join(lost)}' is not in the document in these words. If the parts below do not answer the question, say that you did not find it and that the document may use another word for it; never say that the document does not have it"] if lost else []
-    if MOST.search(q) and not any(p.rows for p in picked) and len(paper.parts) > len(picked):
+    if MOST.search(q) and re.search("ไหน|ใคร|ใด|อะไร|which|who", q.lower()) and not any(p.rows for p in picked) and len(paper.parts) > len(picked):
         out.append(f"CHECK: only {len(picked)} of {len(paper.parts)} passages are below, so they can't tell which is the most or the least of all. Say so, and name none as the most or the least unless a passage itself says it")
     for p in sorted(picked, key=paper.parts.index):
         out += show_table(paper, p, rest, kit) if p.rows else [f"[{paper.place(p)}] {kit.quiet(p.text)}"]

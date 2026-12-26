@@ -136,9 +136,10 @@ def go(out, *words, **env):
     return r.returncode, r.stdout + r.stderr
 DOC = os.path.join(os.path.dirname(ROUND), "files", "camp.pdf")
 a = new([("ไม่พบข้อมูลเรื่องนี้ในเอกสาร", "stop"), ("7, 99", "stop"), "echo"]); text = wrap.respond([DOC, "ปิ้งย่างด้วยถ่านได้ไหม"], a)[0]
-t("nothing found in a document: the AI picks a heading and gets what stands below it", len(LOG) == 3 and "7. ไฟ" in LOG[1][2]["messages"][1]["content"] and "ห้ามก่อไฟทุกชนิด" in text and "INCOMPLETE" not in text, [x[2]["messages"][1]["content"][-300:] for x in LOG])
+t("nothing found in a document: the AI picks a heading and gets what stands below it", len(LOG) == 3 and "7. ไฟ" in LOG[1][2]["messages"][1]["content"] and "ห้ามก่อไฟทุกชนิด" in text and "INCOMPLETE" not in text and "ลานหินกว้าง" in text, [x[2]["messages"][1]["content"][-300:] for x in LOG])
 a = new([("ไม่พบข้อมูลเรื่องนี้ในเอกสาร", "stop"), ("0", "stop")]); text = wrap.respond([DOC, "มีรถรับส่งจากสนามบินไหม"], a)[0]
-t("no heading fits: the first answer stands", len(LOG) == 2 and text == "ไม่พบข้อมูลเรื่องนี้ในเอกสาร", text)
+t("no heading fits: the first answer stands, and says that only parts were read", len(LOG) == 2 and text.startswith("ไม่พบข้อมูลเรื่องนี้ในเอกสาร") and "ยังไม่ได้อ่านทั้งเอกสาร" in text, text)
+a = new([("เล่นน้ำได้ถึง 17.00 น.\nเอกสารไม่ได้ระบุเรื่องอื่น", "stop")]); wrap.respond([DOC, "เล่นน้ำได้ถึงกี่โมง"], a); t("an answer with a remark after it needs no second look", len(LOG) == 1, len(LOG))
 a = new([("ไม่พบสินค้านี้ในไฟล์", "stop")]); wrap.respond(["stock.csv", "คงเหลือรวมของหมวดน้ำ"], a); t("a data file is asked about once", len(LOG) == 1)
 ASKED, wrap.PATIENCE = ["stock.csv", "คงเหลือรวมของหมวดน้ำเท่าไหร่"], 0.4
 spare = lambda: api.Api(URL, "sealion-test", 8192, KEY, sleep=lambda s: None)

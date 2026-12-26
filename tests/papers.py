@@ -396,6 +396,44 @@ clauses = [(60, 780, 16, "หมวด 3 การชำระเงิน"), (6
 p = paper.read(write("t8.pdf", ["".join(lines([t], x, y, size=z) for x, y, z, t in clauses)]))
 check("short clauses among long ones are no headings", [t for _, t, _ in p.outline] == ["หมวด 3 การชำระเงิน"], p.outline)
 
+# ---------------------------------------------------------------- page heads and feet
+REL = 'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"'
+fld = lambda how, shown: f'<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> {how} </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r>{r(shown)}<w:r><w:fldChar w:fldCharType="end"/></w:r>'
+
+
+def edged(name, body, edges, settings="", title=True):
+    """edges: [(header or footer, type, section, xml)]; body: the xml of each section."""
+    refs = [""] * len(body); more = [("word/settings.xml", f"<w:settings {W}>{settings}</w:settings>")]; rels = ""
+    for i, (kind, when, section, x) in enumerate(edges):
+        refs[section] += f'<w:{kind}Reference {REL} w:type="{when}" r:id="rId{i}"/>'
+        rels += f'<Relationship Id="rId{i}" Type="http://x/{kind}" Target="{kind}{i}.xml"/>'
+        more.append((f"word/{kind}{i}.xml", f'<w:{"hdr" if kind == "header" else "ftr"} {W}>{x}</w:{"hdr" if kind == "header" else "ftr"}>'))
+    more.append(("word/_rels/document.xml.rels", f'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">{rels}</Relationships>'))
+    sect = lambda i: f'<w:sectPr>{refs[i]}{"<w:titlePg/>" if title else ""}</w:sectPr>'
+    return docx(name, "".join(b + (para("", sect(i)) if i < len(body) - 1 else sect(i)) for i, b in enumerate(body)), more)
+
+
+LEAVE = para(r("ระเบียบการลา"), style("H1")) + para(r("พนักงานลากิจได้ปีละ 3 วัน"))
+EDGES = [("header", "default", 0, para(r("เลขที่เอกสาร HR-2569/014")) + para(r("หน้า ") + fld("PAGE", "1") + r(" จาก ") + fld("NUMPAGES", "9"))),
+         ("footer", "default", 0, para(r("มีผลบังคับใช้ 1 มกราคม 2570")) + para(r("- ") + fld("PAGE \\* MERGEFORMAT", "1") + r(" -"))),
+         ("header", "first", 0, para(r("ฉบับลับ ห้ามถ่ายสำเนา"))), ("header", "even", 0, para(r("ฝ่ายบุคคล บริษัทสมมติ"))),
+         ("header", "default", 1, para(r("เลขที่เอกสาร HR-2569/014"))), ("footer", "default", 1, "<w:tbl>" + tr(tc("ภาคผนวก"), tc("แก้ไขครั้งที่ 3")) + tr(tc("ผู้อนุมัติ"), tc("สมมติ ใจดี")) + "</w:tbl>")]
+f = edged("edge.docx", [LEAVE, para(r("แบบฟอร์มใบลา"))], EDGES, "<w:evenAndOddHeaders/>")
+p = paper.read(f); at = {x.heads[0]: x.text for x in p.parts if x.heads and x.heads[0].endswith("กระดาษ")}
+check("the head and the foot of the pages are read: every kind, every section, each text once, no page numbers", at == {"หัวกระดาษ": "เลขที่เอกสาร HR-2569/014\nฉบับลับ ห้ามถ่ายสำเนา\nฝ่ายบุคคล บริษัทสมมติ", "ท้ายกระดาษ": "มีผลบังคับใช้ 1 มกราคม 2570\nภาคผนวก | แก้ไขครั้งที่ 3\nผู้อนุมัติ | สมมติ ใจดี"}, at)
+check("they are no headings of the document, and stand after its text", [t for _, t, _ in p.outline] == ["ระเบียบการลา"] and p.parts[0].text.startswith("พนักงาน"), p.outline)
+for q, want in (("เลขที่เอกสารอะไร", "[หัวกระดาษ] เลขที่เอกสาร HR-2569/014"), ("มีผลบังคับใช้วันไหน", "[ท้ายกระดาษ] มีผลบังคับใช้ 1 มกราคม 2570")): check("asked: " + q, want in ask.answer([f, q]), ask.answer([f, q]))
+f = edged("edge2.docx", [LEAVE], EDGES[:4], title=False); p = paper.read(f); out = ask.answer([f, "ลากิจได้กี่วัน"])
+check("one that the file does not show on any page is told of, not mixed in", "ฉบับลับ" not in "".join(x.text for x in p.parts) and "ฝ่ายบุคคล" not in "".join(x.text for x in p.parts) and any("not shown" in w and "ฉบับลับ" in w and "ฝ่ายบุคคล" in w for w in p.warn), p.warn)
+f = edged("edge3.docx", [LEAVE], [("footer", "default", 0, para(fld("PAGE", "1"))), ("header", "default", 0, para("")), ("header", "first", 0, para(r("หน้า 1/2")))]); check("only page numbers: nothing is added", len(paper.read(f).parts) == 1 and not paper.read(f).warn, [x.text for x in paper.read(f).parts])
+long = "".join(para(r(f"หมวด {i} เรื่องที่ {i}"), style("H1")) + para(r(f"ข้อความของเรื่องที่ {i} " + "รายละเอียดตามที่ประกาศไว้ที่หน้าหน่วยงาน " * 12 + f"ค่าธรรมเนียม {i * 10} บาท")) for i in range(1, 90))
+a = paper.read(edged("edge4.docx", [long], [("header", "default", 0, para(r("ค่าธรรมเนียม เรื่องที่ หมวด รายละเอียด หน่วยงาน")))])); b = paper.read(docx("edge5.docx", long)); same = lambda d, q: [x.text for _, x in paper.order(d, q)[2][:5]]
+check("a long document: a head full of its words does not push a passage out", all(same(a, f"ค่าธรรมเนียมของเรื่องที่ {i} กี่บาท") == same(b, f"ค่าธรรมเนียมของเรื่องที่ {i} กี่บาท") for i in (3, 27, 61)), same(a, "ค่าธรรมเนียมของเรื่องที่ 27 กี่บาท"))
+foot = lambda top, bottom: lines([top], y=770) + lines([bottom], y=30)
+p = paper.read(write("edge.pdf", [lines(LONG) + foot("เลขที่เอกสาร HR-2569/014", f"มีผลบังคับใช้ 1 มกราคม 2570 หน้า {i}") for i in range(1, 6)]))
+at = {x.heads[0]: x.text for x in p.parts if x.heads and x.heads[0].endswith("กระดาษ")}; check("PDF: a line at the edge of every page is kept once, without its page number", at == {"หัวกระดาษ": "เลขที่เอกสาร HR-2569/014", "ท้ายกระดาษ": "มีผลบังคับใช้ 1 มกราคม 2570"}, at)
+p = paper.read(write("edge2.pdf", [lines(LONG) + foot(f"สัญญาเลขที่ {n}", f"{i} / 6") for i, n in enumerate((71, 71, 71, 85, 85, 85), 1)])); at = {x.heads[0]: x.text for x in p.parts if x.heads and x.heads[0].endswith("กระดาษ")}; check("PDF: a number that is not the page number is kept, each one", at == {"หัวกระดาษ": "สัญญาเลขที่ 71\nสัญญาเลขที่ 85"}, at)
+
 paper.ROOM = 6000
 
 # ---------------------------------------------------------------- files of real PDF programs

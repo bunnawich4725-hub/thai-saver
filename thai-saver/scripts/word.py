@@ -3,6 +3,7 @@ import os, re, zipfile
 import xml.etree.ElementTree as ET
 from collections import defaultdict
 
+PAGES = re.compile(r"\s*(?:PAGE|NUMPAGES|SECTIONPAGES)\b", re.I)
 THAI_LETTERS = "กขคงจฉชซฌญฎฏฐฑฒณดตถทธนบปผฝพฟภมยรลวศษสหฬอฮ"
 
 
@@ -115,6 +116,18 @@ class Numbers:
         return re.sub(r"%(\d)", one, attr(kid(l, "lvlText"), "val", "") or "")
 
 
+PAGE = "\ue000"  # stands for a page number while the head and foot of the pages are read
+
+
+def unpaged(line):
+    """A line at the edge of the page without its page number: หน้า 3 จาก 9, 3/9 or - 3 -."""
+    n = rf"(?:{PAGE}|[\d๐-๙]+)"
+    if re.fullmatch(rf"\W*(?:(?:หน้า|page|p\.?)\s*(?:ที่)?\s*)?[-–—\s(\[]*{n}(?:\s*(?:/|จาก|ของ|of)\s*(?:ทั้งหมด\s*)?{n})?(?:\s*หน้า)?\W*", line, re.I):
+        return ""
+    line = re.sub(rf"(?:(?:หน้า|page)\s*(?:ที่)?\s*)?{PAGE}(?:\s*(?:/|จาก|ของ|of)\s*(?:ทั้งหมด\s*)?{n})?(?:\s*หน้า)?", "", line, flags=re.I)
+    return re.sub(r"\s{2,}", "  ", line).strip(" |-–—\t")
+
+
 class Reader:
     def __init__(self, z):
         parts = {n.lower(): n for n in z.namelist()}
@@ -127,13 +140,44 @@ class Reader:
         if not main:
             raise KeyError("word/document.xml")
         self.styles, self.numbers = Styles(xml("word/styles.xml")), Numbers(xml("word/numbering.xml"))
-        self.foot = {}
+        self.foot, self.fields = {}, None
         for n in "footnote", "endnote":
             for e in xml(f"word/{n}s.xml") or ():
                 if attr(e, "type") is None:
                     self.foot[n, attr(e, "id")] = " ".join(filter(None, (self.text(p)[0].strip() for p in e.iter() if tag(p) == "p")))
         self.changed, self.out, self.notes, self.pictures = 0, [], [], 0
-        self.walk(kid(ET.fromstring(z.read(main)), "body"))
+        self.edges, self.unshown = [], []
+        body = kid(ET.fromstring(z.read(main)), "body")
+        self.walk(body)
+        folder, _, name = main.rpartition("/")
+        self.margins(body, xml, folder.lower() + "/", xml(f"{folder}/_rels/{name}.rels".lower()))
+
+    def margins(self, body, xml, folder, rels):
+        """The writing at the head and the foot of the pages, each text once: self.edges, and self.unshown for what no page shows."""
+        at = {attr(r, "Id"): (attr(r, "Target") or "") for r in rels if attr(r, "TargetMode") != "External"} if rels is not None else {}
+        evens = on(kid(xml(folder + "settings.xml"), "evenAndOddHeaders"))
+        keep, seen = (self.out, self.pictures), {}
+        for sect in [e for e in body.iter() if tag(e) == "sectPr"] if body is not None else ():
+            for ref in sect:
+                if tag(ref) not in ("headerReference", "footerReference"):
+                    continue
+                target = at.get(attr(ref, "id"), "").lower()
+                root = xml(target.lstrip("/") if target.startswith("/") else folder + target)
+                if root is None:
+                    continue
+                when, side = attr(ref, "type", "default"), "หัวกระดาษ" if tag(ref) == "headerReference" else "ท้ายกระดาษ"
+                shown = evens if when == "even" else on(kid(sect, "titlePg")) if when == "first" else True
+                self.out, self.fields = [], []
+                self.walk(root)
+                for kind, _, x in self.out:
+                    for line in ([" | ".join(dict.fromkeys(filter(None, r))) for r in x] if kind == "t" else x.split("\n")):
+                        line = line.strip()
+                        if re.search(r"[A-Za-z\u0E01-\u0E2E\d\u0E50-\u0E59]", unpaged(line)):
+                            seen[side, unpaged(line)] = seen.get((side, unpaged(line)), False) or shown
+        self.out, self.pictures = keep
+        self.fields = None
+        for (side, line), shown in seen.items():
+            (self.edges if shown else self.unshown).append((side, line))
 
     def text(self, p, boxes=None):
         """The words of a paragraph, and whether all of them are bold."""
@@ -142,6 +186,22 @@ class Reader:
         def go(e, hide=False):
             for k in e:
                 t = tag(k)
+                if self.fields is not None and t in ("fldSimple", "fldChar", "instrText"):  # page numbers are fields: what they showed when the file was saved is not kept
+                    if t == "fldSimple":
+                        if PAGES.match(attr(k, "instr") or ""):
+                            out.append(PAGE)
+                        else:
+                            go(k)
+                    elif t == "instrText":
+                        if self.fields:
+                            self.fields[-1][0] += k.text or ""
+                    elif attr(k, "fldCharType") == "begin":
+                        self.fields.append(["", len(out)])
+                    elif attr(k, "fldCharType") == "end" and self.fields:
+                        how, start = self.fields.pop()
+                        if PAGES.match(how):
+                            out[start:] = [PAGE]
+                    continue
                 if t in ("del", "moveFrom"):
                     self.changed = getattr(self, "changed", 0) + 1
                 elif t in ("pPr", "rPr", "Fallback", "instrText", "sdtPr"):
@@ -289,4 +349,6 @@ def blocks(path):
     warn = []
     if r.changed:
         warn.append(f"WARNING: this Word file has {r.changed} tracked changes that nobody accepted yet. The text below takes them as accepted (new words in, deleted words out). Tell the user")
-    return r.out, warn, r.pictures
+    if r.unshown:
+        warn.append("WARNING: writing at the head or foot of the pages is in this file but not shown on any page, so it is not used here: " + "; ".join(f"'{x[:80]}'" for _, x in r.unshown[:5]) + (f" and {len(r.unshown) - 5} more" if len(r.unshown) > 5 else "") + ". Tell the user if the question is about it")
+    return r.out + [("e", side, x) for side, x in r.edges], warn, r.pictures

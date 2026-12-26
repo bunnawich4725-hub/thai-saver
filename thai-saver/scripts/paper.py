@@ -157,9 +157,19 @@ def read(path):
     return paper
 
 
+EDGES = "หัวกระดาษ", "ท้ายกระดาษ"
+
+
+def margin_parts(parts, edges):
+    """What stands at the head and the foot of the pages, as one passage each after all the others; not what the text says anyway. A file of nothing else gets it only when it holds no pictures of pages."""
+    text = norm("|".join([p.text if p.rows is None else p.title + "|".join(map("|".join, p.rows)) for p in parts] + [h for p in parts for h in p.heads]))
+    found = [(side, [x for s, x in edges if s == side and norm(x) not in text]) for side in EDGES]
+    return [Part([side], "\n".join(some)) for side, some in found if some]
+
+
 def from_word(path):
     found, warn, pictures = word.blocks(path)
-    b, body = Build(), [x for x in found if x[0] in "hb"]
+    b, body, edges = Build(), [x for x in found if x[0] in "hb"], []
     named = any(x[0] == "h" and x[1] for x in body)
     for kind, level, x in found:
         if kind == "h":
@@ -171,11 +181,14 @@ def from_word(path):
                 b.head(x, 10 + deep(x), None)
         elif kind == "t":
             b.table(x, None)
+        elif kind == "e":
+            edges.append((level, x))
         elif not named and TITLE.match(x) and len(x) < 80:
             b.head(x, 10 + deep(x), None)
         else:
             b.para(x, None)
-    return Paper(os.path.basename(path), [p for p in b.parts if p.rows or p.text], b.outline, warn, -1 if pictures and not b.parts else 0)
+    parts = [p for p in b.parts if p.rows or p.text]
+    return Paper(os.path.basename(path), parts + margin_parts(parts, edges), b.outline, warn, -1 if pictures and not b.parts else 0)
 
 
 # ---------------------------------------------------------------- PDF
@@ -208,6 +221,17 @@ def margins(sheets):
                         numbers[i + 1 - int(m[0])] += 1
     best = numbers.most_common(1)
     return said, best[0][0] if best and best[0][1] >= max(2, len(sheets) * 0.4) and 0 < best[0][0] < len(sheets) else 0
+
+
+def same_line(some):
+    """The texts one repeated line at the edge of the pages really has. some: [(page, text)]. A number that goes up with the pages is the page number and left out; other numbers are kept, each text once."""
+    split = [(n, re.split(r"([\d๐-๙]+)", t)) for n, t in some]
+    for k in range(1, len(split[0][1]), 2):
+        away = Counter(int(arabic(t[k])) - n for n, t in split)
+        if len(some) > 1 and away.most_common(1)[0][1] > len(some) / 2 or len(some) > 2 and [int(arabic(t[k])) for _, t in split] == list(range(int(arabic(split[0][1][k])), int(arabic(split[0][1][k])) + len(some))):
+            for _, t in split:
+                t[k] = word.PAGE
+    return [t for t in dict.fromkeys(word.unpaged("".join(t)) for _, t in split) if re.search(r"[A-Za-z\u0E01-\u0E2E\d\u0E50-\u0E59]", t)]
 
 
 def from_pdf(path):
@@ -286,10 +310,13 @@ def from_pdf(path):
     dotted = [l for l in lines if STEPS.match(l.text) and "." in STEPS.match(l.text)[1].strip(".")]
     if sum(len(l.text) >= 60 for l in dotted) > max(1, 0.15 * len(dotted)):  # some of the numbers begin whole sentences: they are clauses, and the short ones among them too
         steps_only = set()
-    every = []
+    every, edges = [], {}
     for i, s in enumerate(sheets):
         here = [Line(x[1], i + 1) if x[0] == "line" else x for x in s.blocks]
-        every.append([x for x in here if not (isinstance(x, Line) and (x.y > s.high * 0.88 or x.y < s.high * 0.12) and not (i == 0 and x.size > body * 1.1) and re.sub(r"[\d๐-๙]+", "#", norm(x.text)) in said)])
+        drop = [x for x in here if isinstance(x, Line) and (x.y > s.high * 0.88 or x.y < s.high * 0.12) and not (i == 0 and x.size > body * 1.1) and re.sub(r"[\d๐-๙]+", "#", norm(x.text)) in said]
+        every.append([x for x in here if x not in drop])
+        for x in drop:
+            edges.setdefault((EDGES[x.y < s.high / 2], re.sub(r"[\d๐-๙]+", "#", norm(x.text))), []).append((i + 1, x.text))
     for here, then in zip(every, every[1:]):  # the first rows of a table without lines, left alone at the foot of the page before
         if then and not isinstance(then[0], Line):
             n, k = len(then[0][1][0]), len(here)
@@ -354,6 +381,7 @@ def from_pdf(path):
     if wrong > 1:
         warn.append(f"WARNING: the program that made this PDF stored some Thai marks wrongly ({wrong} places), so some words may read oddly. Tell the user to check names against the page")
     rank = {v: i for i, v in enumerate(sorted({l for l, _, _ in b.outline}))}
+    parts += margin_parts(parts, [(side, x) for (side, _), some in edges.items() for x in same_line(some)])
     return Paper(name, parts, [(rank[l], t, p) for l, t, p in b.outline], warn, len(sheets), printed)
 
 
@@ -822,6 +850,7 @@ def choose(paper, q, pool, also=""):
             if unit and any(norm(m) == norm(unit[1][:len(m)]) for c in p.rows[0] for m in re.findall(r"\((.+?)\)", c)):
                 counts.add(id(p))  # and the column counts what the question counts: พนักงาน (คน)
         out.append((s / (1 + min(len(a), 3000) / 4000), p))
+    out = [(s * (0.7 if p.heads in ((EDGES[0],), (EDGES[1],)) else 1), p) for s, p in out]  # shown on every page, so its words tell little about where to look
     names = called(paper, q) if len(paper.parts) > MANY else {}
     if names:
         out = [(s * (NAMED if any(h in names for h in p.heads) else 1), p) for s, p in out]

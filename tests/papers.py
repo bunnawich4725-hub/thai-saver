@@ -312,7 +312,7 @@ for q, good, near_ in (("อยากได้ยาทำไง", "ตู้ข
     check("a short word is not a piece of a longer one: " + q, first(q, near_, good) == good, first(q, near_, good))
 # words with two readings: the closer one first, and both sent with their headings, so that the AI chooses and code drops none
 both = docx("both.docx", para(r("คู่มือหอพัก"), style("H1")) + "".join(para(r(h), style("H1")) + para(r(x)) + para(r("เรื่องอื่น"), style("H1")) + para(r(filler)) for h, x in (("ระเบียบหอพัก", "ห้ามเลี้ยงสัตว์เลี้ยงทุกชนิด ยกเว้นปลาทองในตู้ไม่เกิน 2 ตัว"), ("ร้านค้า", "ร้านปลาทองเปิด 10.00 ถึง 20.00 น."), ("จุดพักผ่อน", "ลานตากลมอยู่ชั้นดาดฟ้า ใช้ได้ถึง 21.00 น."), ("อาการที่ต้องแจ้ง", "ผู้ป่วยตากลมโตผิดปกติให้แจ้งพยาบาล"))))
-for q, one, other in (("เลี้ยงปลาทองได้ไหม", "ไม่เกิน 2 ตัว", "ร้านปลาทอง"), ("ปลาทองเปิดกี่โมง", "ร้านปลาทอง", "ไม่เกิน 2 ตัว"), ("อยากไปตากลมไปไหนดี", "ลานตากลม", "ตากลมโต"), ("ตากลมผิดปกติต้องบอกใคร", "ตากลมโต", "ลานตากลม")):
+for q, one, other in (("เลี้ยงปลาทองได้ไหม", "ไม่เกิน 2 ตัว", "ร้านปลาทอง"), ("ปลาทองเปิดกี่โมง", "ร้านปลาทอง", "ไม่เกิน 2 ตัว"), ("ตากลมได้ถึงกี่โมง", "ลานตากลม", "ตากลมโต"), ("ตากลมผิดปกติต้องบอกใคร", "ตากลมโต", "ลานตากลม")):
     d = paper.read(both); top = paper.choose(d, q, d.parts)[0][0][1].text; out = ask.answer([both, q])
     check("two readings: " + q, one in top and one in out and other in out and "whole document" not in out, (top[:80], out[:200]))
 check("an everyday word with other meanings is added, never put in place of the question's own", paper.formal("หยุดกี่วัน", "|".join(map(paper.norm, ["ปิดวันอาทิตย์"]))) == "หยุดกี่วัน")

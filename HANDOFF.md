@@ -161,3 +161,21 @@ None of these modules know anything of Claude. Exams, each run once on code that
 - **Ties in a long document** (`facts()`): "the least in X: …" and "…; low to high: …" are read like the short line of both ends, so an answer that names one of several tied rows gets the others added. Not when the list stops before another value (`...`, `44 more`) or the table was cut to some rows. `in_thai()` shows such a quote in Thai.
 - Known: when more rows tie than the ranking shows (14 at 10 baht), nothing is added; only the AI is told how many.
 - **FROZEN here for the last round with a real AI.** Only a wrong answer in that round is a reason to change the code of step 4.
+
+## Step 4 closed: round six (26 Dec, 4792720, version 1.7, not released)
+36 questions unseen by the coder, every answer read by eye by the coordinator. Passed: SEA-LION 36 right (3 of them doubted), no silent wrong.
+
+| | right (doubted) | wrong, warned | silent wrong | no answer | tokens | median seconds |
+|---|---|---|---|---|---|---|
+| SEA-LION v5 27B | 36 (3) | 0 | 0 | 0 | 68,373 | 3.3 |
+| Gemini 3.5 Flash-Lite | 34 (4) | 2 | 0 | 0 | 85,201 | 1.3 |
+| Typhoon 2.5 30B | 31 (9) | 2 | 1 | 2 | 86,245 | 12.5 |
+
+Whole files: 206,252 by our estimate; the services count their own.
+
+Left for step 6 (checking answers):
+- Doubts on right answers, 16 of 101. The most in a table on another page than its heading ("คนละหัวข้อกับที่ถาม", all three AIs); วันจันทร์ไปได้ไหม against หยุดวันจันทร์; "2 รอบ" is not matched with ครั้งละ; a count of the list beside a right "ไม่พบ".
+- An answer to half of the question (the deposit without the hire) passes when the quote is true.
+- Quotes of other lines of code still show English (total, most, least, all 8 rows for), and 08.30 is shown as 8.3.
+
+For step 5: a document of 1,600 tokens costs as much as the whole file or more (18,252 to 24,792 against 19,404 over its questions).

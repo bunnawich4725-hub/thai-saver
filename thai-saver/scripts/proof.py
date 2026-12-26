@@ -7,7 +7,7 @@ A true line that the AI understood wrongly in another way still passes: this is 
 import math, re
 
 ASK = "\n- After the answer write one more line that starts with QUOTE: and holds the words of RESULT that show it, copied letter by letter, at most 25 words. Write a second QUOTE: line only when the answer rests on two places. When RESULT does not hold the answer, say that you did not find it and write no QUOTE line."
-LINE = re.compile(r"(?mi)^[ \t*>-]*QUOTE[ \t*]*:[ \t*]*(.*)$")
+LINE = re.compile(r"(?mi)^[ \t*>-]*QUOTES?[ \t*]*:[ \t*]*(.*)$")
 DOCUMENT = re.compile("The parts closest to|The whole document is|Say in the answer which")
 WHOLE = re.compile("The whole document is")
 MISSED = re.compile(r"ไม่พบ|ไม่เจอ|ไม่(?:ได้)?(?:มีการ)?(?:ระบุ|บอก|กล่าว)|ไม่มีข้อมูล|ไม่สามารถ(?:ระบุ|บอก|ตอบ)|ไม่ปรากฏ|หาไม่|ไม่มีคำตอบ|(?:เอกสาร|ข้อความ|ไฟล์)(?:นี้|ที่ให้มา)?ไม่มี(?:เรื่อง|เนื้อหา|ส่วนที่|ข้อความ)")
@@ -49,13 +49,48 @@ def passages(lines):
             out.append([m[1], m[2], False])
         elif out:
             out[-1][1] += "\n" + l
-            out[-1][2] |= " rows in the file; " in l or l.startswith("WORKED OUT")
+            out[-1][2] |= " rows in the file; " in l or l.startswith(("WORKED OUT", "worked out from ", "total row written in the file"))
     return out
 
 
 def worked(p):
     """The lines of a passage that code worked out from its table."""
     return "\n".join(re.findall(r"(?m)^(?:WORKED OUT|- ).*$", p[1])) if "WORKED OUT" in p[1] else ""
+
+
+ENDS_OF = re.compile(r"- (.+?): (?:total [\d,.]+, )?most (.+?) (-?[\d,.]+)(?: \(\d+ rows share it\))?, least (.+?) (-?[\d,.]+)(?: \(\d+ rows share it\))?$")
+MOST = re.compile("(เร็ว|ไว|ช้า|นาน|ถูก|แพง|มาก|เยอะ|สูง|น้อย|ต่ำ)(?:ที่)?สุด")
+
+
+def ends(question, parts):
+    """[(column, "มากสุด" or "น้อยสุด", names, value, whether the question plainly means it, the passage)] of tables that code worked out, for a question that asks for the most or the least of all the rows; nothing when it asks about some of them."""
+    ask, asked, out = MOST.search(question), plain(question), []
+    if not ask or re.search(r"\d", question.translate(DIGITS)):
+        return []
+    for p in parts:
+        table = [l.split("|") for l in p[1].split("\n") if "|" in l and not l.startswith("- ")]
+        cells = {plain(c) for r in table[1:] for c in r if re.search("[^\\W\\d]", c)}
+        lines = [m for m in map(ENDS_OF.match, p[1].split("\n")) if m and " more rows, " not in m[0]]
+        if not lines or any(len(c) > 2 and c in asked for c in cells):
+            continue
+        time = [m[1] for m in lines if re.search("วัน(?!ที่)|นาที|ชั่วโมง|เวลา|เดือน|สัปดาห์", m[1]) and not re.search(r"/|ต่อ|ละ|ปี|พ\.ศ|อายุ", m[1])]
+        price = [m[1] for m in lines if re.search("บาท|ราคา|ค่า", m[1])]
+        named = [m[1] for m in lines if len(plain(re.sub(r"\(.*?\)", "", m[1]))) > 3 and plain(re.sub(r"\(.*?\)", "", m[1])) in asked]
+        fit = named or (time if ask[1] in "เร็ว ไว ช้า นาน" else price if ask[1] in "ถูก แพง" else [])
+        for m in lines:
+            for way, names, value in (("มากสุด", m[2], m[3]), ("น้อยสุด", m[4], m[5])):
+                out.append((m[1], way, names.split(", "), value, fit == [m[1]] and (way == "น้อยสุด") == (ask[1] in "เร็ว ไว ถูก น้อย ต่ำ"), p))
+    return out
+
+
+def tied(text, question, parts):
+    """A line that names every row with the most or the least, when the answer names only some of those that share it."""
+    said, figures = plain(re.sub(r"\[.*?\]", "", text)), numbers(text)
+    for column, way, names, value, meant, _ in sorted(ends(question, parts), key=lambda x: not x[4]):
+        has = [n for n in names if plain(n) in said]
+        if has and len(has) < len(names) and (meant or numbers(value) <= figures):
+            return f"\n\nโค้ดคิดจากทั้งตาราง: {column} {way}เท่ากัน {len(names)} รายการ คือ {', '.join(names)} {value}"
+    return ""
 
 
 def split(text):
@@ -151,28 +186,33 @@ def missing(question, parts):
     return ""
 
 
-def far(question, quotes, parts):
-    """(place, line) when another line of what was sent stands much closer to the question than every line that was quoted: by the rare letter groups they share, everyday words read as the document's."""
+def weighed(question, parts):
+    """The lines of what was sent as (letters, letters of heading and table head, plain, place, line), a function that weighs one by the rare letter groups it shares with the question, everyday words read as the document's; the lines that hold the kind of thing asked for, the weight of all of the question, and its words."""
     from paper import ASKING, grams, other_words
     from thai import norm
     lines = [(norm(l), norm(p[0] + " " + head), plain(l), p[0], l) for p in parts for l, head in rows(p[1])]  # a row counts with the head of its table
-    if len(lines) < 4:
-        return None
     words = (COMMON.sub(" ", ASKING.sub(" ", question)) + " " + other_words(question, norm(" ".join(p[0] + " " + p[1] for p in parts)))).split()
     asked = set().union(set(), *map(grams, words))
     count = {g: sum(g in a or g in h for a, h, *_ in lines) for g in asked}
     weight = {g: math.log((len(lines) + 1) / (n + 0.5)) for g, n in count.items()}
-    score = lambda a, h: sum(w * (1 if g in a else 0.8 if g in h else 0) for g, w in weight.items())
+    score = lambda x: sum(w * (1 if g in x[0] else 0.8 if g in x[1] else 0) for g, w in weight.items())
+    kind = next((holds for ask, holds, _ in KINDS if ask.search(question)), None)
+    return lines, score, [x for x in lines if not kind or kind.search((x[4] + " " + x[1]).translate(DIGITS))], sum(weight.values()), words
+
+
+def far(question, quotes, parts):
+    """(place, line) when another line of what was sent stands much closer to the question than every line that was quoted."""
+    from thai import norm
+    lines, score, fit, whole, words = weighed(question, parts)
+    if len(lines) < 4:
+        return None
     bits = [plain(b) for q in quotes for b in re.split(r"\.{2,}|…", re.sub(r"^\[.*?\]\s*", "", q)) if plain(b)]
     home = [x for x in lines if any(b in x[2] or x[2] in b for b in bits)]
-    own = [score(a, h) for a, h, *_ in home]
-    kind = next((holds for ask, holds, _ in KINDS if ask.search(question)), None)
-    fit = [x for x in lines if not kind or kind.search((x[4] + " " + x[1]).translate(DIGITS))]
-    best = max(fit or lines, key=lambda x: score(x[0], x[1]))
-    top = score(best[0], best[1]) if fit else 0
-    if not own or any(x[3] == best[3] and "|" not in x[4] for x in home) or not any(norm(w)[i:i + 5] in best[0] + "|" + best[1] for w in words for i in range(len(norm(w)) - 4)):
+    best = max(fit or lines, key=score)
+    top = score(best) if fit else 0
+    if not home or any(x[3] == best[3] and "|" not in x[4] for x in home) or not any(norm(w)[i:i + 5] in best[0] + "|" + best[1] for w in words for i in range(len(norm(w)) - 4)):
         return None  # both stand in one passage, or the other line only shares a short everyday word
-    return best[3:] if max(own) < (NEAR if top >= CLEAR * sum(weight.values()) else BARE) * top else None
+    return best[3:] if max(map(score, home)) < (NEAR if top >= CLEAR * whole else BARE) * top else None
 
 
 def another(question, quotes, parts):
@@ -205,6 +245,11 @@ def doubts(text, quotes, lines, question):
         m = re.match(r"the (?:most|least) in (.+?): (.+)", l)
         if m and not any(plain(r.rsplit(" ", 1)[0]) in plain(text) for r in m[2].split("; ")):
             return "คำตอบไม่ตรงกับแถวที่โค้ดเรียงไว้", [p for p in parts if l in p[1]]
+    said = plain(re.sub(r"\[.*?\]", "", text))
+    for column, way, names, value, meant, p in ends(question, parts):
+        others = [l.split("|")[0] for l in p[1].split("\n") if "|" in l and not l.startswith("- ")][1:]
+        if meant and not any(plain(n) in said for n in names) and any(len(plain(n)) > 1 and plain(n) in said for n in others):
+            return f"โค้ดคิดจากทั้งตารางได้ว่า {column} {way}คือ {', '.join(names)} {value}", [p]
     if re.search("กี่โมง|กี่ทุ่ม|เวลาไหน|เวลาใด", question) and not re.search(r"\d{1,2}[.:]\d\d|\d\s*น\.|โมง|ทุ่ม|เที่ยง|ตี[สหน]", text.translate(DIGITS)):
         return "ถามเวลา แต่คำตอบไม่มีเวลา", []
     if re.search("เท่าไห?ร่?|เท่าใด|กี่(?!โมง|ทุ่ม)", question) and not re.search(r"\d|ครึ่ง|หนึ่ง|สอง|สาม|สี่|ห้า|หก|เจ็ด|แปด|เก้า|สิบ|ร้อย|พัน|ฟรี|ไม่เสีย|ไม่คิด|ไม่มี|ไม่ได้", re.sub(r"\[.*?\]", "", text).translate(DIGITS)):
@@ -323,7 +368,7 @@ def shown(text, lines, question, refused=False):
     if not why:
         real = [(p[0], q) for p, q in zip(rests, quotes) if "|" not in q and "WORKED OUT" not in q and q not in worked(p)]
         rest = {q: after(p, q, text + " " + " ".join(quotes)) for p, q in zip(rests, quotes)}
-        return text + "".join(f"\n\nข้อความในเอกสาร [{a}]: “{q}”" + (f"\nเอกสารเขียนต่อว่า: “{rest[q]}”" if rest[q] else "") for a, q in real[:2])
+        return text + tied(text, question, passages(lines)) + "".join(f"\n\nข้อความในเอกสาร [{a}]: “{q}”" + (f"\nเอกสารเขียนต่อว่า: “{rest[q]}”" if rest[q] else "") for a, q in real[:2])
     place, words = (rests[0][0], "" if rests[0][2] else quotes[0]) if rests and quotes else (rests[0][0], "") if rests else close(text + " " + question, passages(lines))
     look = f" ให้ดูที่ [{place}]" + (f": “{words[:300]}”" if words else "") if place and "“" not in why else ""
     return f"ยังไม่แน่ใจคำตอบนี้: {why}{look}\n\n{text}"

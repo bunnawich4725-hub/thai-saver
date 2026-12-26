@@ -129,4 +129,23 @@ LONGER = HEAD + ["[ข้อ 5 การลา] ลาพักร้อนไ�
 s = see("ปีละ 10 วัน\nQUOTE: ลาพักร้อนได้ปีละ 10 วัน", "ลาพักร้อนได้กี่วัน", LONGER); r = s.partition("เขียนต่อ")[2]
 t("a long rest is cut short, but its exception is kept", 0 < len(r) < 330 and "ยกเว้นพนักงานทดลองงาน" in r and "…" in r, s)
 
+s = see("ไม่รับบัตรเครดิต\nQUOTES: ห้ามจ้างช่วงต่อไม่ว่าบางส่วนหรือทั้งหมด", "จ้างช่วงต่อได้ไหม"); t("a label written QUOTES is a quote too", "QUOTES" not in s and proof.split("ก\nQUOTES: ห้ามจ้างช่วงต่อ")[1] == ["ห้ามจ้างช่วงต่อ"], s)
+s = see("ไม่พบเรื่องที่จอดรถในเอกสาร\nQUOTES:", "ที่จอดรถอยู่ไหน"); t("an empty label never reaches the reader, also after not found", "QUOTE" not in s, s)
+# ties and the most or the least of a table, held against what code worked out
+ROOMS = HEAD + ["[บทที่ 6 สรุปห้องพัก] ตารางห้องพัก", "ชื่อ|แบบ|จำนวนผู้พัก (คน)|ราคาต่อคืน (บาท)|พื้นที่ (ตร.ม.)", "ลำดวน|ริมน้ำ|2|1,400|18", "พะยอม|สวน|3|3,200|25", "พิกุล|สวน|5|1,400|36", "กาหลง|เนินเขา|4|3,100|32", "นางแย้ม|เนินเขา|2|3,200|20", "พวงคราม|เนินเขา|5|2,900|18",
+                "WORKED OUT by code from all 6 rows of this table, use these for a total, the most, the least or how many:", "- จำนวนผู้พัก (คน): total 21, most พิกุล, พวงคราม 5 (2 rows share it), least ลำดวน, นางแย้ม 2 (2 rows share it)",
+                "- ราคาต่อคืน (บาท): total 15,200, most พะยอม, นางแย้ม 3,200 (2 rows share it), least ลำดวน, พิกุล 1,400 (2 rows share it)", "- พื้นที่ (ตร.ม.): total 149, most พิกุล 36, least ลำดวน, พวงคราม 18 (2 rows share it)"]
+s = see("เรือนลำดวนถูกสุด คืนละ 1,400 บาท\nQUOTE: ลำดวน|ริมน้ำ|2|1,400|18", "ห้องไหนถูกสุด", ROOMS); t("one of two rows that tie: the other is added", "ลำดวน, พิกุล 1,400" in s and "เท่ากัน" in s and "พวงคราม" not in s, s)
+s = see("ลำดวนและพิกุล คืนละ 1,400 บาท\nQUOTE: least ลำดวน, พิกุล 1,400", "ห้องไหนถูกสุด", ROOMS); t("both named: nothing is added", "เท่ากัน" not in s and UNSURE not in s, s)
+s = see("เรือนลำดวน คืนละ 1,400 บาท\nQUOTE: ลำดวน|ริมน้ำ|2|1,400|18", "ห้องริมน้ำห้องไหนถูกสุด", ROOMS); t("a question about some rows only: the tie of the whole table is not added", "พิกุล" not in s and UNSURE not in s, s)
+s = see("เรือนลำดวน คืนละ 1,400 บาท\nQUOTE: ลำดวน|ริมน้ำ|2|1,400|18", "เรือนลำดวนคืนละเท่าไหร่", ROOMS); t("no most or least asked for: no tie", "พิกุล" not in s, s)
+GOODS = HEAD + ["[ส่วนที่ 2 สินค้า] ตารางสินค้าขายดี", "สินค้า|จำนวนที่ขาย (พันหน่วย)|วันหมุนเวียนสินค้าเฉลี่ย", "ข้าวสาร|1,480|42", "นมกล่อง|960|31", "เครื่องเขียน|640|72", "ไข่ไก่|1,210|18",
+                "WORKED OUT by code from all 4 rows of this table, use these for a total, the most, the least or how many:", "- จำนวนที่ขาย (พันหน่วย): total 4,290, most ข้าวสาร 1,480, least เครื่องเขียน 640", "- วันหมุนเวียนสินค้าเฉลี่ย: total 163, most เครื่องเขียน 72, least ไข่ไก่ 18"]
+s = see("ข้าวสารขายออกเร็วสุด\nQUOTE: ข้าวสาร|1,480|42", "ของอะไรขายออกเร็วสุด", GOODS); t("the fastest is the least time, not the most sold", s.startswith(UNSURE) and "ไข่ไก่ 18" in s, s)
+s = see("ไข่ไก่ เฉลี่ย 18 วัน\nQUOTE: ไข่ไก่|1,210|18", "ของอะไรขายออกเร็วสุด", GOODS); t("the right row is not doubted", UNSURE not in s, s)
+s = see("ข้าวสาร 1,480\nQUOTE: ข้าวสาร|1,480|42", "จำนวนที่ขายมากสุดคืออะไร", GOODS); t("the column the question names", UNSURE not in s, s)
+s = see("นมกล่อง 960\nQUOTE: นมกล่อง|960|31", "จำนวนที่ขายน้อยสุดคืออะไร", GOODS); t("another row than the least of the column the question names", s.startswith(UNSURE) and "เครื่องเขียน 640" in s, s)
+s = see("นมกล่อง\nQUOTE: นมกล่อง|960|31", "ของอะไรคุ้มสุด", GOODS); t("a most or least that no column plainly tells is left alone", UNSURE not in s, s)
+s = see("ห้ามจ้างช่วงต่อ\nQUOTE: ห้ามจ้างช่วงต่อไม่ว่าบางส่วนหรือทั้งหมด", "ข้อไหนเข้มงวดสุด", DOC + GOODS[2:]); t("a question that is not about the table", UNSURE not in s or "โค้ด" not in s, s)
+
 print("proof", good, "ok", bad, "bad"); sys.exit(bad > 0)

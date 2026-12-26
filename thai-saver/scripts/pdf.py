@@ -797,7 +797,7 @@ def ruled(page):
         elif abs(a - c) < 1 and abs(b - d) > 4:
             down.append((min(b, d), max(b, d), (a + c) / 2))
     across, down = list(dict.fromkeys(tuple(round(x, 1) for x in l) for l in across))[:6000], list(dict.fromkeys(tuple(round(x, 1) for x in l) for l in down))[:6000]
-    if len(across) < 3 or len(down) < 3:
+    if len(across) < 2 or len(down) < 3:
         return [], page.letters
     # lines that touch make one table
     up = list(range(len(across) + len(down)))
@@ -818,7 +818,7 @@ def ruled(page):
     for g in groups.values():
         h, v = [across[i] for i in g if i < len(across)], [down[i - len(across)] for i in g if i >= len(across)]
         xs, ys = near_values(x for _, _, x in v), near_values((y for _, _, y in h))[::-1]
-        if len(xs) < 3 or len(ys) < 3 or len(xs) > 60:
+        if len(xs) < 3 or len(ys) < 2 or len(ys) == 2 and len(xs) < 4 or len(xs) > 60:  # one row of three cells or more may be the end of a table from the page before
             continue
         inside = [l for l in letters if xs[0] - 1 < (l.x + l.end) / 2 < xs[-1] + 1 and ys[-1] - 1 < l.y + 0.25 * l.size < ys[0] + 1]
         if not inside:
@@ -845,7 +845,7 @@ def ruled(page):
         rows = [r for r in rows if any(r)]
         full = [c for c in range(m) if any(r[c] for r in rows)]
         rows = [[r[c] for c in full] for r in rows]
-        if len(rows) < 2 or len(full) < 2:
+        if len(full) < 2 or len(rows) < 2 and len(full) < 3:
             continue
         out.append((xs[0], ys[-1], xs[-1], ys[0], rows))
         gone = set(map(id, inside))

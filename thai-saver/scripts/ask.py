@@ -442,8 +442,26 @@ class Table:
             values = {f: v for f, v in self.raw.items() if f in self.why and f not in self.mixed or re.search(KINDS, f.lower())}
             bare = [re.sub(r"\(.*?\)", "", f) for f in self.raw]
             about = [self.name, self.file, *self.parts, *(w for t in self.titles for w in t.split())]
-            self.asked = q, scope(q, {n: "" if self.by_date() else self.base.get(n, n) for n in self.rows}, values, [self.first, *self.raw, *bare], about)
+            self.asked = q, scope(q, {n: "" if self.by_date() else self.base.get(n, n) for n in self.rows}, values, [self.first, *self.raw, *bare], about, self.noun())
         return self.asked[1]
+
+    def noun(self):
+        """What every row is, when the first heading says it: อู่ in ชื่ออู่. The word chooses no rows, though some names begin with it."""
+        m = re.match(r"(?:ราย)?ชื่อ\s*(.{2,})|(.{2,}?)\s*name$", re.sub(r"\(.*?\)", "", self.first or "").strip().lower())
+        return (m[1] or m[2]).strip() if m else ""
+
+    def yes_no(self, q):
+        """The rows a question means by a column of มี and ไม่มี: อู่ที่มีรถให้ยืม. Returns (rows, what to say, the question without it), or None."""
+        for f, v in self.raw.items():
+            said = {norm(x) for x in v.values()}
+            if len(said) == 2 and any(a in said and "ไม่" + a in said for a in ("มี", "ได้", "ใช่", "ผ่าน", "เป็น")) and len(norm(f)) > 3:
+                yes = min(said, key=len)
+                m = re.search(rf"(ไม่\s*)?(?:{yes}|มี|เป็น)?\s*{re.escape(re.sub(r'[(].*?[)]', '', f).strip())}(\s*ไม่{yes})?", q)
+                if m and re.match(rf"(?:ไม่\s*)?(?:{yes}|มี|เป็น)", m[0]) or m and m[2]:
+                    want = "ไม่" + yes if m[1] or m[2] else yes
+                    keep = {n for n in self.rows if norm(v.get(n, "")) == want}
+                    return keep, f"{f} = {want}", q[:m.start()] + " " + q[m.end():]
+        return None
 
     def group(self, q):
         """The words that name some of the rows, and those rows; nothing when the question means all of them or can't be read."""
@@ -736,6 +754,13 @@ def lost(t, q, why):
 def ask_table(t, q):
     q, zero, odd = explained(q.translate(DIGITS))
     t.told(zero, q)
+    chosen = t.yes_no(q) if not re.search(BULK, q.lower()) else None
+    if chosen and chosen[0]:
+        keep, say, q = chosen
+        first = [f"only the {len(keep)} of {len(t.rows)} rows where {say}. Every figure below is about these:"]
+        t.cut(keep)
+        t.asked = None, None
+        return first + ask_table(t, q)
     out = averages(t, q, with_conditions(t, q), fmt)
     return out + [f"NOT APPLIED: '{', '.join(dict.fromkeys(odd))}' in the question. Go by it when you answer"] if odd else out
 

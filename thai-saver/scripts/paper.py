@@ -96,8 +96,9 @@ class Build:
         if joined and prev is not None and prev.rows and len(prev.rows[0]) == len(rows[0]):
             same = lambda a, b: [norm(c) for c in a] == [norm(c) for c in b]
             more = rows[1:] if same(rows[0], prev.rows[0]) else rows
-            if more and not more[0][0] and prev.rows[-1][0] and sum(map(bool, more[0])) < len(more[0]):  # the rest of a row cut by the page
-                prev.rows[-1] = [f"{a} {b}".strip() for a, b in zip(prev.rows[-1], more[0])]
+            few = more and sum(map(bool, more[0]))
+            if more and len(more[0]) > 2 and all(prev.rows[-1]) and few < len(more[0]) and (not more[0][0] or few <= len(more[0]) / 2 and not any(re.search(r"\d", c) for c in more[0])):  # the rest of a row cut by the page
+                prev.rows[-1] = [a + ("" if re.search(r"[ก-๙]$", a) and re.match(r"[ก-๙]", z) else " " if z else "") + z for a, z in zip(prev.rows[-1], more[0])]
                 more = more[1:]
             prev.rows += more
             prev.on += [page] * len(more)
@@ -218,7 +219,7 @@ def from_pdf(path):
 
     def is_head(l, right):
         t = l.text
-        if len(t) > 110 or ITEM.match(t) and not STEPS.match(t) or CAPTION.match(t) or CLAUSE.match(t) and len(t) > 60:
+        if len(t) > 110 or ITEM.match(t) and not STEPS.match(t) or CAPTION.match(t) and l.size <= body * 1.1 or CLAUSE.match(t) and len(t) > 60:
             return False
         if not re.search(r"[A-Za-z\u0E01-\u0E2E]", t):
             return False
@@ -228,7 +229,7 @@ def from_pdf(path):
         return big or l.bold and not much_bold and len(t) < 90 and not t.endswith((":", ",")) and l.end < right - body or bool(TITLE.match(t)) and len(t) < 80 and l.end < right - 2 * body
 
     after_table = False
-    numbers_seen = set()
+    numbers_seen, tail_rows = set(), []
 
     def follows(text, prev, right):
         """Does a number at the start of a line begin something new? In the middle of a paragraph only when it comes after the one before it: 1.80 เมตร and ตามข้อ 5 do not."""
@@ -248,9 +249,18 @@ def from_pdf(path):
 
     # "3.2 น้ำและไฟฟ้า" on a short line before a line without a number is a heading, also in plain letters
     steps_only = {a.text for a, z in zip(lines, lines[1:]) if STEPS.match(a.text) and not STEPS.match(z.text)}
+    every = []
     for i, s in enumerate(sheets):
         here = [Line(x[1], i + 1) if x[0] == "line" else x for x in s.blocks]
-        here = [x for x in here if not (isinstance(x, Line) and (x.y > s.high * 0.88 or x.y < s.high * 0.12) and not (i == 0 and x.size > body * 1.1) and re.sub(r"[\d๐-๙]+", "#", norm(x.text)) in said)]
+        every.append([x for x in here if not (isinstance(x, Line) and (x.y > s.high * 0.88 or x.y < s.high * 0.12) and not (i == 0 and x.size > body * 1.1) and re.sub(r"[\d๐-๙]+", "#", norm(x.text)) in said)])
+    for here, then in zip(every, every[1:]):  # the first rows of a table without lines, left alone at the foot of the page before
+        if then and not isinstance(then[0], Line):
+            n, k = len(then[0][1][0]), len(here)
+            while n > 2 and k and isinstance(here[k - 1], Line) and len(here[k - 1].bits) == n:
+                k -= 1
+            if k < len(here):
+                here[k:] = [("table", [[b.text for b in l.bits] for l in here[k:]])]
+    for i, here in enumerate(every):
         text = [x for x in here if isinstance(x, Line)]
         right = max((l.end for l in text), default=0)
         for x in here:
@@ -262,6 +272,14 @@ def from_pdf(path):
             if CONTENTS.match(x.text):
                 flush()
                 continue
+            whole = b.parts[-1] if after_table and b.parts and b.parts[-1].rows else None
+            if whole and (whole.last < i + 1 or tail_rows and tail_rows[-1].page == i + 1):  # the page begins with what may be the last rows of the table
+                if len(x.bits) == len(whole.rows[0]):
+                    b.table([[k.text for k in x.bits]], i + 1, True)
+                    tail_rows.append(x)
+                    continue
+                if len(x.bits) > 1 and not is_head(x, right):
+                    warn.append(f"WARNING: page {i + 1} begins with a line that may belong to the table before it but does not fit its columns: '{x.text[:80]}'. It is not in the totals. Tell the user to check them")
             if after_table:
                 after_table = False
             prev = open_[-1] if open_ else None
@@ -290,6 +308,9 @@ def from_pdf(path):
             open_.append(x)
         # a paragraph may go on over the page
     flush()
+    for p in b.parts:
+        if p.rows and len(p.rows) == 1:  # one row alone is no table
+            p.text, p.rows = " ".join(filter(None, p.rows[0])), None
     parts = [p for p in b.parts if p.rows or p.text]
     text = "\n".join(p.text if p.rows is None else "\n".join(map("|".join, p.rows)) for p in parts)
     wrong = len(re.findall("[่้๊๋]{2}|[ิีึืุู][่้๊๋]?า|[ะาำ][ิีึืุูั]|(?<![ก-ฮัิีึืฺุู็])[ัิีึืุู]", text))
@@ -395,14 +416,13 @@ def show_table(paper, p, q, kit):
             q = q.replace(m, " ")
     about += norm(paper.outline[0][1] if paper.outline else "")
     for _ in range(3):  # words that name the document or this part of it (ทัวร์ไหนแพงสุด in a book of tours) choose no rows either
-        out = kit.ask_table(t, q)
-        m = next((re.search(r"no name or value in the file matches '(.+?)'", l) for l in out if l.startswith("NOT CALCULATED: no name")), None)
+        m = re.search(r"matches '(.+?)'", t.scope(q).stop or "")
         words = [w for w in m[1].split(", ") if len(norm(w)) > 2 and norm(w) in about and w in q] if m else []
         if not words:
             break
         for w in words:
             q = q.replace(w, " ")
-        t = table_of(paper, p, kit)
+    out = kit.ask_table(t, q)
     out = [l for l in out if l not in ("# START", "# MIDDLE", "# END")]
     if any(l.startswith("NOT CALCULATED") for l in out) and size <= 350:
         out = [l for l in out if l.startswith("NOT CALCULATED")][:1] + [kit.quiet("\n".join("|".join(r) for r in p.rows))]
@@ -419,7 +439,7 @@ def choose(paper, q, pool):
     out, low, counts = [], q.lower(), set()
     unit = re.search(r"กี่\s*([ก-ฮเ-ไ][ก-๙]*)", low)
     figure = re.search(r"รวม|เฉลี่ย|ทั้งหมด|ทุก|สุด|กี่|total|average", low)
-    over = re.search(r"ไหนบ้าง|อะไรบ้าง|ใดบ้าง|ใครบ้าง|รายชื่อ|กี่\S{0,20}(?:ที่|ซึ่ง)|ทั้งหมด|ทุก|สุด(?!ท้าย)|เฉลี่ย|(?:กี่|ไหน|ใด|อะไร).*(?:เกิน|มากกว่า|น้อยกว่า|ต่ำกว่า|สูงกว่า|ไม่ถึง|ตั้งแต่)|most|least|highest|lowest|average|total", low)  # over all rows: only a table can tell
+    over = re.search(r"ไหนบ้าง|อะไรบ้าง|ใดบ้าง|ใครบ้าง|รายชื่อ|รวม\S{0,8}กี่|กี่\S{0,20}(?:ที่|ซึ่ง)|ทั้งหมด|ทุก|สุด(?!ท้าย)|เฉลี่ย|(?:กี่|ไหน|ใด|อะไร).*(?:เกิน|มากกว่า|น้อยกว่า|ต่ำกว่า|สูงกว่า|ไม่ถึง|ตั้งแต่)|most|least|highest|lowest|average|total", low)  # over all rows: only a table can tell
     for p in pool:
         a, h = docs[id(p)]
         s = sum(x * (1 if g in a else 0.8) for g, x in w.items() if g in a or g in h)
@@ -429,6 +449,8 @@ def choose(paper, q, pool):
             s *= 1.4  # a figure over a column of this table
             if over:
                 counts.add(id(p))
+        if figure and p.rows and len(p.rows) > 3 and any(len(c) > 3 and c in norm(q) for r in p.rows[1:] for c in map(norm, r)):
+            counts.add(id(p))  # a figure for the rows that hold this very word: ครุภัณฑ์ที่ชำรุดรวมกี่ชิ้น
             if unit and any(norm(m) == norm(unit[1][:len(m)]) for c in p.rows[0] for m in re.findall(r"\((.+?)\)", c)):
                 counts.add(id(p))  # and the column counts what the question counts: พนักงาน (คน)
         out.append((s / (1 + min(len(a), 3000) / 4000), p))
@@ -496,12 +518,16 @@ def answer(paper, q, kit, room=1100):
     g = set().union(set(), *(grams(w) for w in clean.split()))
     weight = lambda x: math.log((len(docs) + 1) / (sum(x in a or x in h for a, h in docs.values()) + 0.5))
     held = sum(weight(x) for x in g if any(x in t for t in docs[id(picked[0])])) if g else 1
-    if not lost and not pool and picked[0].rows is None and g and held < 0.3 * sum(map(weight, g)):
+    if not lost and not pool and not any(p.rows for p in picked) and g and held < 0.3 * sum(map(weight, g)):
         lost = [clean.strip()]
     out = list(note)
     out += [f"CHECK: '{', '.join(lost)}' is not in the document in these words. If the parts below do not answer the question, say that the document does not tell"] if lost else []
     for p in sorted(picked, key=paper.parts.index):
         out += show_table(paper, p, rest, kit) if p.rows else [f"[{paper.place(p)}] {kit.quiet(p.text)}"]
+    if lost and len(paper.outline) > 1:  # other words than the document's: its headings may tell where to look
+        top = sorted({l for l, _, _ in paper.outline})
+        level = next((x for x in reversed(top) if sum(l <= x for l, _, _ in paper.outline) <= 20), top[0])
+        out.append("Headings, to ask once more with the right one if the parts above do not answer: " + "; ".join(short(t, 30) for l, t, _ in paper.outline if l <= level)[:700])
     return out
 
 

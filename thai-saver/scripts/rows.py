@@ -10,8 +10,8 @@ Every row carries a tag that its answer has to repeat: a small model can slip an
 import argparse, concurrent.futures as cf, csv, random, re
 from collections import Counter
 
-from ask import find
 from figures import tokens
+from files import find
 from job import call, new_path
 from reader import read_text, readable, records, tables
 import job

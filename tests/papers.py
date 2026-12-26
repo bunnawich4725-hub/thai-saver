@@ -4,7 +4,7 @@
 import glob, importlib, io, os, re, sys, tempfile, zipfile, zlib
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [os.path.join(os.path.abspath(sys.argv[1]), "scripts"), os.path.join(HERE, "docs")]
-import ask, paper, pdf, word, figures
+import ask, paper, pdf, word, figures, lookup
 for f in (sys.stdout, sys.stderr):
     f.reconfigure(encoding="utf-8", errors="replace")
 bad = done = 0
@@ -372,7 +372,7 @@ shop = docx("shop.docx", para(r("ทะเบียนของ"), style("H1")) 
 ROWS = [["ชื่อ", "ปี พ.ศ.", "สภาพ", "ราคา (บาท)"]] + [[f"ชิ้น{c}", str(2400 + i), "ดี" if i % 2 else "ชำรุด", f"{1000 + i * 10:,}"] for i, c in enumerate("กขคงจฉชซฌญฎฏฐฑฒณดตถท")]
 def told(rows, q):
     p = paper.Part(["บัญชี"], rows=rows, first=1)
-    return "\n".join(paper.show_table(paper.Paper("x.docx", [p], [(1, "บัญชี", 1)], [], 1), p, q, ask.kit()))
+    return "\n".join(paper.show_table(paper.Paper("x.docx", [p], [(1, "บัญชี", 1)], [], 1), p, q, lookup.kit()))
 note = lambda n: f"บันทึกของ{n} โดยเจ้าหน้าที่ห้องทะเบียนกลางและผู้ช่วยอีกหลายคน"
 big = [r + [note(r[0]) if i else "บันทึก"] for i, r in enumerate(ROWS)]  # too long to be shown whole
 out = told(big, "ของเก่าที่สุดคืออะไร"); check("the oldest has the lowest year", "the least in ปี พ.ศ.: ชิ้นก 2400" in out, out[:600])

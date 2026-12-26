@@ -17,7 +17,7 @@ If that brings no answer either, what the code found is shown as it is.
 import os, re, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import ask, job, paper, proof
+import ask, files, job, lookup, paper, proof
 from api import Api, KNOWN, Silent, estimate, known
 from proof import numbers
 
@@ -36,7 +36,7 @@ READ = {}
 LABEL = re.compile(r"[ \t*-]*(NOT CALCULATED|NOT APPLIED|NO DATA|NO FIGURE|LEFT OUT|READ AS|INCOMPLETE|COUNTED AS 0|WARNING|CHECK|UNIT|TOTAL)\b")
 PATIENCE = 30  # seconds for one request, before it is given up
 AGAIN = 6000  # tokens: up to here a document goes whole before "not found" is believed
-WHOLE = ask.WHOLE
+WHOLE = lookup.WHOLE
 CHECK = True  # the short YES or NO request about an answer from a document; a round of tests switches it off to see what it is worth
 ANSWER = 1000  # tokens kept free for the answer
 
@@ -73,7 +73,7 @@ def free(api):
 
 def prepare(words, api):
     """What the code found: (lines for the AI, None), or (None, what to tell the user without asking any AI)."""
-    ask.WHOLE = min(WHOLE, round(api.room * 0.3))
+    lookup.WHOLE = min(WHOLE, round(api.room * 0.3))
     paper.LEFT = free(api) - 200  # a document is cut to the room by what is closest, not from its end
     lines = ask.answer(words).split("\n")
     first = next((l for l in lines if l.startswith(("NO DATA", "BIG FILE", "JOB DONE", "ROW JOB", "HELP", "NO TIME"))), "")
@@ -140,7 +140,7 @@ def question(words):
 def loaded(words):
     """(the document, the question) when the request is for a Word or PDF file, else (None, ""). Read once for all that one question needs."""
     try:
-        path, rest, _ = ask.find(list(words))
+        path, rest, _ = files.find(list(words))
         if not path.lower().endswith(paper.DOCS):
             return None, ""
         if path not in READ:
@@ -175,7 +175,7 @@ def again(words, talk, lines):
     if len(heads) > 80:  # a long document: the headings above what stands closest, in their order
         close = list(dict.fromkeys(h for _, p in paper.order(doc, question(words[1:]))[2][:120] for h in p.heads))[:80]
         heads = [h for h in dict.fromkeys(heads) if h in close] or heads[:80]
-    kit = ask.kit()
+    kit = lookup.kit()
     full = paper.laid(doc, doc.parts, kit)
     if kit.tokens("\n".join(full)) <= min(AGAIN, free(talk.api) - 100):  # it fits: then "not found" is true of all of it
         return [paper.ALL] + full

@@ -150,15 +150,17 @@ def respond(words, api, backup=None, talk=None):
     except Silent:
         return f"{first.model}{' และ ' + backup.model if backup else ''} ยังไม่ตอบ จึงแสดงสิ่งที่โค้ดหาได้จากไฟล์โดยไม่มี AI เรียบเรียง:\n\n" + bare(lines), lines
     try:
-        more = again(words, talk, lines) if MISSED.search(text) else []
+        more = again(words, talk, lines) if MISSED.search(text.split("\n")[0]) else []
     except Silent:
         more = []
     if more:
-        lines = fit(lines[:2] + more, api.room - estimate(RULES + NOTES) - ANSWER - 100)
+        lines = fit(lines[:2] + more + [l for l in lines[2:] if l not in more and not l.startswith(("CHECK", "Headings,"))], api.room - estimate(RULES + NOTES) - ANSWER - 100)
         try:
             text = ask_for()
         except Silent:
             text += "\n\nส่วนที่ AI เลือกให้ดูเพิ่ม แต่ยังไม่ได้เรียบเรียง:\n" + bare(lines[2:])
+    if lines[1:2] and lines[1].startswith("The parts closest to") and MISSED.search(text.split("\n")[0]):  # only some parts were looked at, so "not there" is more than anyone knows
+        text += "\n\n(ค้นจากส่วนที่ใกล้คำถามที่สุด ยังไม่ได้อ่านทั้งเอกสาร ลองถามด้วยคำที่เอกสารใช้ หรือบอกหัวข้อ)"
     odd = sorted(numbers(re.sub(r"(?m)^\s*\d+[.)]\s", "", text)) - numbers("\n".join(lines) + " " + question(words)))
     if odd:  # the AI wrote a figure that code did not give it
         text += f"\n\nคำเตือน: ตัวเลข {', '.join(odd[:8])} ไม่มีในผลที่คำนวณจากไฟล์ ตรวจกับไฟล์ก่อนใช้"

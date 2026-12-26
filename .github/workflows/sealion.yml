@@ -1,0 +1,35 @@
+name: sealion round
+# Asks the real SEA-LION service 60 questions about made-up Word and PDF files. It runs only when someone pushes to the branch sealion-run,
+# and only with the secret SEALION_API_KEY, which the owner of this repository sets in its settings.
+on:
+  push:
+    branches: [sealion-run]
+permissions:
+  contents: read
+env:
+  PYTHONUTF8: "1"
+  PYTHONDONTWRITEBYTECODE: "1"
+jobs:
+  ask:
+    if: github.repository == 'bunnawich4725-hub/thai-saver'
+    runs-on: ubuntu-latest
+    timeout-minutes: 80
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13"}
+      - run: python tests/typhoon/probe.py
+        env:
+          SEALION_API_KEY: ${{ secrets.SEALION_API_KEY }}
+      - run: python tests/typhoon/documents.py thai-saver out sealion
+        env:
+          SEALION_API_KEY: ${{ secrets.SEALION_API_KEY }}
+      - run: python tests/typhoon/documents.py thai-saver out new sealion
+        env:
+          SEALION_API_KEY: ${{ secrets.SEALION_API_KEY }}
+      - run: base64 -w 180 out/sealion-documents.json
+      - run: base64 -w 180 out/sealion-documents-new.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: sealion-results, path: out, if-no-files-found: ignore}

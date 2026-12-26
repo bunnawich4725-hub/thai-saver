@@ -1,7 +1,7 @@
 name: check
 on:
   push:
-    branches: [main, windows-mac, claude/v2-phase1-correct-totals, claude/v2-step2-thai, claude/v2-step3-any-ai]
+    branches: [main, windows-mac, claude/v2-phase1-correct-totals, claude/v2-step2-thai, claude/v2-step3-any-ai, claude/v2-step4-documents]
   workflow_dispatch:
 permissions:
   contents: read
@@ -40,6 +40,9 @@ jobs:
       - name: another AI than Claude, against a stand-in service
         if: always()
         run: python tests/wrap.py thai-saver
+      - name: Word and PDF files
+        if: always()
+        run: python tests/papers.py thai-saver
       - name: the command block of SKILL.md
         if: always()
         run: python tests/block.py thai-saver ${{ matrix.shell }}

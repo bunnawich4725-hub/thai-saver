@@ -15,6 +15,7 @@ SIGNS = [("<=", "ไม่เกิน(?:กว่า)?|ไม่มากกว
 SIGN = "|".join(w for _, w in SIGNS)
 AFTER = {"ขึ้นไป": ">=", "หรือมากกว่า": ">=", "เป็นต้นไป": ">=", "ลงมา": "<=", "ลงไป": "<=", "หรือน้อยกว่า": "<="}
 NOT_COUNT = r"(?!\s*(?:อันดับ|วัน|เดือน|ปี|แถว|%|เปอร์เซ็นต์|เท่า|โหล|นาที|ชั่วโมง|ครั้ง|\d|[./]\d))"
+LASTING = "วัน|คืน|ชั่วโมง|นาที|เดือน|ปี|ครั้ง"  # a count of these is a condition only where one field counts them
 GLUE = r"(?:ที่|ซึ่ง|อยู่|มี|ใน|ช่วง|เป็น|ของ|ละ|รวม|ทั้งหมด|จำนวน|ต่อชิ้น|ต่อหน่วย|ประมาณ|แค่|คือ|is|are|of|\s|:)*$"
 
 
@@ -60,6 +61,8 @@ def field_for(t, q, at, sign, unit, before):
         for f in names:
             if bare(f) == unit:
                 return f
+        if unit in lasting(t):
+            return lasting(t)[unit]
     if before:
         return before
     near = re.search(r"(ราคา|ทุน|เหลือ|สต็?๊?[อ็]?[กค]|price|cost|stock)(?:ที่|ซึ่ง|อยู่|มี|ใน|ช่วง|เป็น|ของ|ละ|\s)*$", head)
@@ -76,13 +79,26 @@ def field_for(t, q, at, sign, unit, before):
     return named[0] if len(named) == 1 else None
 
 
+def lasting(t):
+    """{"วัน": "จำนวนวัน"}: the one field that counts days, months or times; ขายต่อเดือน is a rate and counts none."""
+    out = {}
+    for w in LASTING.split("|"):
+        some = [f for f in t.numeric if w in f and not re.search(rf"(?:ต่อ|ราย|ละ|/)\s*{w}|{w}(?:ที่|เกิด|ละ)", f)]
+        if len(some) == 1:
+            out[w] = some[0]
+    return out
+
+
 def ranges(t, q, skip):
     """Every condition on a number: (rest of the question, [(field, sign, number)], conditions that no field fits)."""
-    units = "|".join(sorted((re.escape(bare(f)) for f in t.numeric if len(bare(f)) > 1), key=len, reverse=True))
+    units = "|".join(sorted([re.escape(bare(f)) for f in t.numeric if len(bare(f)) > 1] + list(lasting(t)), key=len, reverse=True))
+    not_count = NOT_COUNT
+    for w in lasting(t):
+        not_count = not_count.replace(f"|{w}", "")
     U_ = U.replace("(?P<{0}>", "(?P<{0}>" + (units + "|" if units else ""))
     lead = r"(?P<lead>ระหว่าง|ตั้งแต่|ช่วง|จาก|between|from)?\s*"
-    both = rf"{lead}(?P<a>{N}){U_.format('u')}\s*(?P<j>ถึง|-|–|—|กับ|และ|to|and)\s*(?P<b>{N}){NOT_COUNT}{U_.format('v')}"
-    one = rf"(?P<s>{SIGN})\s*(?P<eq>หรือเท่ากับ|หรือเท่า)?\s*(?P<c>{N}){NOT_COUNT}{U_.format('w')}(?P<up>\s*(?:ขึ้นไป|เป็นต้นไป))?"
+    both = rf"{lead}(?P<a>{N}){U_.format('u')}\s*(?P<j>ถึง|-|–|—|กับ|และ|to|and)\s*(?P<b>{N}){not_count}{U_.format('v')}"
+    one = rf"(?P<s>{SIGN})\s*(?P<eq>หรือเท่ากับ|หรือเท่า)?\s*(?P<c>{N}){not_count}{U_.format('w')}(?P<up>\s*(?:ขึ้นไป|เป็นต้นไป))?"
     tail = rf"(?P<d>{N}){U_.format('x')}\s*(?P<t>{'|'.join(AFTER)})"
     out, cut, odd, before = [], [], [], None
     for m in re.finditer(f"(?:{both})|(?:{one})|(?:{tail})", q, flags=re.I):
@@ -171,6 +187,7 @@ def narrow(t, q, simple):
         return chr(0xE200 + len(kept) - 1)
     back = lambda x: re.sub("[\ue200-\uefff]", lambda m: kept[ord(m[0]) - 0xE200], x)
     rest = re.sub("|".join(map(re.escape, words)), hide, q, flags=re.I) if words and len(q) < 3000 else q
+    rest = re.sub(r"(?:ไม่เกิน|ภายใน)\s*(?=\d+\s*(?:วัน|สัปดาห์|อาทิตย์|เดือน|ปี)\s*(?:ที่|ที่)?(?:ผ่านมา|ล่าสุด|หลังสุด))", "", rest)  # within the last 30 days is the last 30 days
     if days:
         for word, of in EVERY.items():
             if word not in t.raw and re.search(BY.format(word), rest):

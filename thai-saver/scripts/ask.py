@@ -14,12 +14,13 @@ With no arguments, the same words are read from stdin. FILE may be left out when
 EXPR and COND use field names: (ราคาขาย - ต้นทุน) * ขายต่อเดือน, คงเหลือ < จุดสั่งซื้อ
 --in keeps only rows that contain TEXT, such as a kind of item, a group or a supplier. --sheet NAME reads one Excel sheet. --haiku summarises with the cheapest model.
 """
-import datetime, difflib, json, math, os, re, shlex, subprocess, sys
+import datetime, difflib, json, math, os, re, shlex, subprocess, sys, types
 from collections import Counter
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from query import averages, counted, narrow
-from reader import EXCEL, FILES, Sheet, read_text, readable, records, split_totals, tables
+from reader import EXCEL, FILES, Sheet, clean, read_text, readable, records, split_totals, tables
+from paper import DOCS, Paper, WHOLE as WHOLE_PAPER, answer as ask_paper, read as read_paper, table_of
 from dates import cell_date, column, today
 from marks import DASH, explained
 from spell import closest, split
@@ -54,7 +55,7 @@ LISTS = (r"อะไร|ไหน|ใด|บ้าง|ใคร|รายชื�
 KINDS = r"สาขา|หมวด|กลุ่ม|ประเภท|ชั้น|โซน|branch|group|category|zone"  # fields whose numbers are names
 # the skill's own lines start with these; a line of the file that does gets a mark in front
 OURS = re.compile(r"(?m)^(?=[ \t]*(?:FILE|HELP|REQUEST|CHECK|UNIT|WARNING|INCOMPLETE|BIG FILE|NO DATA|NO FIGURE|READ AS|ROW JOB|JOB DONE|LEFT OUT|COUNTED AS 0|SHEETS NOT|NOT [A-Z]{2,})\b)")
-OTHER = (".xls", ".pdf", ".docx", ".doc", ".pptx", ".numbers", ".ods")  # known, but not readable here
+OTHER = (".xls", ".doc", ".rtf", ".odt", ".pptx", ".numbers", ".ods")  # known, but not readable here
 
 
 def tokens(s):  # fitted to measured counts; Thai letters cost about three times Latin ones
@@ -473,6 +474,9 @@ def grid(s):
         return [(f"row {i + 1}", r[0]) for i, r in enumerate(rows)]
     # a running number or a code says nothing in a question; the name column goes first
     named = next((i for i, h in enumerate(head) if i and re.search(r"^(?:ชื่อ|รายการ|สินค้า|รายละเอียด|name|item|product|description)", h.lower())), None)
+    if not named and re.match(r"(?:ลำดับ|ที่|no\.?|#)$", head[0].lower()):  # only a running number in front: the first column of words that tells the rows apart
+        named = next((k for k in range(1, len(head)) if len({r[k] for r in rows}) > len(rows) * 0.9 and sum(bool(re.search(r"[^\W\d_]", r[k])) for r in rows) > len(rows) * 0.9
+                      and not re.search(r"วัน|เดือน|เวลา|date|time", head[k].lower())), None)
     if re.match(r"(?:ลำดับ|ที่$|no\.?$|#$|รหัส|sku|code|barcode|บาร์โค้ด|(?:item |product )?(?:id|code)$)", head[0].lower()) and named or named and len({r[0] for r in rows}) < len(rows) * 0.6:
         order = [named] + [i for i in range(len(head)) if i != named]
         head, rows = [head[i] for i in order], [[r[i] for i in order] for r in rows]
@@ -500,6 +504,8 @@ def joined(parts):
 
 def load(path, sheet=None):
     """[(sheet name, Table or list of text parts)]; the name is empty unless the file has several tables."""
+    if path.lower().endswith(DOCS):
+        return [("", read_paper(path))]
     found = tables(path, sheet)
     if found:
         out = [(s.name, grid(s)) for s in found]
@@ -1003,7 +1009,7 @@ def find(words):
         if len(same) == 1:
             return same[0], [w for w in drop(same[0]) if w not in typed], ""
         if typed[0].lower().endswith(OTHER):
-            raise ValueError(f"cannot read {os.path.splitext(typed[0])[1]} files. Readable: {' '.join(FILES)}. An old .xls: save it as .xlsx in Excel first")
+            raise ValueError(f"cannot read {os.path.splitext(typed[0])[1]} files. Readable: {' '.join(FILES)}. An old .xls, .doc or .ppt: save it as .xlsx, .docx or .pdf first")
         if not same and not os.path.dirname(typed[0]):
             for d in ("Downloads", "Desktop", "Documents"):
                 p = os.path.join(os.path.expanduser("~"), d, typed[0])
@@ -1049,6 +1055,18 @@ thai saver Demo: ถามเรื่องในไฟล์ โดยไม�
 - /thai-saver คู่มือ.txt สรุปทั้งไฟล์ --haiku  (ใช้รุ่นที่ถูกที่สุด)
 - /thai-saver review.csv แยกหมวดทุกแถว สินค้า ราคา จัดส่ง
 ไม่ต้องพิมพ์ชื่อไฟล์ ถ้าในโฟลเดอร์มีไฟล์เดียวหรือชื่อสินค้าอยู่แค่ในไฟล์เดียว"""
+
+
+def kit():
+    """What paper.py needs from here."""
+    def of_document(t, q):  # a table there is one of many things to send, so only a small one goes whole
+        global WHOLE
+        keep, WHOLE = WHOLE, min(WHOLE, 500)
+        try:
+            return ask_table(t, q)
+        finally:
+            WHOLE = keep
+    return types.SimpleNamespace(tokens=tokens, clean=clean, grid=grid, ask_table=of_document, quiet=quiet, Table=Table)
 
 
 def flag(words, name, default=None):
@@ -1121,8 +1139,15 @@ def run(words):
     for _, d in data:
         if isinstance(d, Table):
             d.file = os.path.splitext(os.path.basename(path))[0]
+    paper = data[0][1] if isinstance(data[0][1], Paper) else None
+    if paper:
+        first += f", {paper.count} pages" if paper.count > 0 else ""
+        if cmd in ("get", "top", "where", "sum"):  # figures: from the tables of the document
+            data = [(f"{i + 1} [{paper.place(p)}] {p.title}".strip(), t) for i, (p, t) in enumerate((p, table_of(paper, p, kit())) for p in paper.parts if p.rows) if t]
+            if not data:
+                raise ValueError(f"{paper.name} has no table to calculate with")
     rest = words[1:] if cmd != "ask" else words
-    q, warn = " ".join(rest), [w for _, d in data if isinstance(d, Table) for w in d.warn]
+    q, warn = " ".join(rest), [w for _, d in data if isinstance(d, Table) for w in d.warn] + (paper.warn if paper else [])
     text, many = all(isinstance(d, list) for _, d in data), len(data) > 1
     if cmd == "ask":
         q = unnamed(q, path)
@@ -1150,7 +1175,7 @@ def run(words):
     elif text:
         whole = "\n".join(text_of(d) for _, d in data)
         size, change = tokens(whole), bool(re.search(TRANSLATE, q.lower()))
-        every, why = change or bool(re.search(ALL, q.lower())), ""
+        every, why = change or bool(WHOLE_PAPER.search(q.lower()) if paper else re.search(ALL, q.lower())), ""
         if every and size > (800 if change else WHOLE):  # needs every part: a cheaper model reads it, not this chat
             try:
                 from job import job
@@ -1158,8 +1183,10 @@ def run(words):
             except (ValueError, OSError, subprocess.SubprocessError) as e:
                 why = str(e)
         parts = [p for _, d in data for p in d]
-        if size <= (WHOLE if every else 1500):
+        if size <= (WHOLE if every else 0 if paper else 1500):
             out = [quiet(whole)]
+        elif paper:
+            out = ask_paper(paper, q, kit())
         else:
             out = ask_text(parts, q)
             if every:

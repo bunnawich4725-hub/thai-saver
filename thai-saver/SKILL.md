@@ -1,10 +1,10 @@
 ---
 name: thai-saver
-description: thai saver Demo - answers questions, works out figures (รวมยอด แยกตามกลุ่ม มูลค่า กำไร), summarises or translates from a data file or long document (price list, stock, menu, contacts, manual, chat log; .csv .tsv .xlsx .xlsb .txt .md .jsonl) without reading it here, and runs one simple job over many rows with small models. Use this first, before opening, listing, searching or measuring the file, whenever the user asks in Thai about a file, even for one figure or one rule in it, wants a whole file translated or summarised (แปลทั้งไฟล์ สรุปทั้งไฟล์), or wants many rows labelled, sorted, translated or extracted (แยกหมวด ติดป้าย แปลทีละแถว). It finds the file and checks the size itself. Arguments - the file path if known, then the user's exact request. Not for writing or fixing code or scripts, even ones that will read a data file, and not for Thai chat or writing with no data file.
+description: thai saver Demo - answers questions, works out figures (รวมยอด แยกตามกลุ่ม มูลค่า กำไร), summarises or translates from a data file or long document (price list, stock, menu, contacts, manual, contract, chat log; .csv .tsv .xlsx .xlsb .docx .pdf .txt .md .jsonl) without reading it here, and runs one simple job over many rows with small models. Use this first, before opening, listing, searching or measuring the file, whenever the user asks in Thai about a file, even for one figure or one rule in it, wants a whole file translated or summarised (แปลทั้งไฟล์ สรุปทั้งไฟล์), or wants many rows labelled, sorted, translated or extracted (แยกหมวด ติดป้าย แปลทีละแถว). It finds the file and checks the size itself. Arguments - the file path if known, then the user's exact request. Not for writing or fixing code or scripts, even ones that will read a data file, and not for Thai chat or writing with no data file.
 compatibility: Claude Code with Python 3.8+ on Windows, Mac or Linux
 allowed-tools: Bash(sh "${CLAUDE_SKILL_DIR}/scripts/ts.sh" *)
 metadata:
-  version: "1.6"
+  version: "1.7"
 ---
 
 Code has already handled the request. The result:

@@ -818,6 +818,59 @@ def called(paper, q):
     return out
 
 
+# a number that names a thing (ห้องหมายเลข 17, แบบ 3) against one that counts, measures or dates it (3 วัน, ปี 2570, อายุ 17)
+NUMBER = re.compile(r"(?<![A-Za-z\d.,/:-])\d+(?:[./-]\d+)*(?![A-Za-z\d%]|[.,/:-]\d)")
+NAMES = r"(?:หมายเลข|เลขที่|เบอร์|รหัส|ห้อง|โต๊ะ|เครื่อง|อาคาร|ตึก|ประตู|ช่อง[ก-๙]*|แผง|โซน|ล็อก|ล็อค|แปลง|ซอย|สาย|รุ่น|คันที่|ครั้งที่|ลำดับ|แบบฟอร์ม|ฉบับที่|ข้อ|หมวด|บทที่|ส่วนที่|ตอนที่|มาตรา|no\.?|number|room|form)"
+NAMED_BY = re.compile(r"(" + NAMES + r")\s*(?:ที่|เลขที่|หมายเลข|เบอร์)?\s*$", re.I)
+AMOUNT = re.compile(r"\s*(?:วินาที|นาที|ชั่วโมง|ชม|วัน|คืน|สัปดาห์|อาทิตย์|เดือน|ปี|บาท|สตางค์|ตังค์?|คน|ราย|ท่าน|ครั้ง|รอบ|ชิ้น|อัน|ตัว|ใบ|เล่ม|แผ่น|หน้า|ชุด|กล่อง|ขวด|ถุง|ห้อง|หลัง|คัน|เครื่อง|ที่นั่ง|ข้อ|ชั้น|กม|กิโล|เมตร|ซม|มม|ตร|ไร่|งาน|วา|กก|กรัม|ลิตร|มล|ตัน|องศา|เปอร์|%|เท่า|ส่วน|ล้าน|แสน|หมื่น|พัน|ร้อย|โมง|ทุ่ม|น\.|นาฬิกา|ขวบ|มกรา|กุมภา|มีนา|เมษา|พฤษภา|มิถุนา|กรกฎา|สิงหา|กันยา|ตุลา|พฤศจิกา|ธันวา|[มกพสตธ]\.[คพยจ]\.|ฉบับ|รายการ|แห่ง|สาขา|ห่อ|แพ็ค|โหล|kg|km|cm|days?|hours?|baht|people|ถึง|-)")
+BEFORE = re.compile(r"(?:ปี|พ\.ศ\.?|ค\.ศ\.?|วันที่|อายุ|ราคา|เกิน|กว่า|ถึง|ประมาณ|ราว|เกือบ|อย่างน้อย|อย่างมาก|เวลา|เพียง|แค่|อีก|ทุก|ร้อยละ|เหลือ|มี|ได้|จำนวน|รวม|ละ|เท่ากับ|฿)\s*$")
+
+
+def label(front):
+    """The word a number stands behind: ห้อง in ห้องที่ 17 and ห้องเบอร์ 17, หมายเลข in ห้องประชุมหมายเลข 17."""
+    m = NAMED_BY.search(front)
+    return norm(m[1] if m else (re.findall(r"[ก-๙A-Za-z]+", front[-40:]) or [""])[-1])[-6:]
+
+
+def named_numbers(q):
+    """[(number, the word in front of it, what the question calls it)] for the numbers that name a thing."""
+    out, k = [], arabic(q)
+    for m in NUMBER.finditer(k):
+        front, sure = k[:m.start()], NAMED_BY.search(k[:m.start()])
+        if BEFORE.search(front) and not sure or AMOUNT.match(k, m.end()) and not (sure and not re.match(r"แบบ|ข้อ", sure[0])):
+            continue
+        if not sure and re.fullmatch(r"(?:1[89]|2[0456])\d\d", m[0]):  # a year, most likely
+            continue
+        out.append((m[0], label(front), f"{sure[0].strip()} {m[0]}" if sure else ""))
+    return out
+
+
+def holds_number(text, n, word):
+    """2 when the text has the number as the name of such a thing, 1 when it has it as a name of something, 0 when only as an amount or not at all. text: with Arabic digits."""
+    best = 0
+    for m in re.finditer(rf"(?<![A-Za-z\d.,/:-]){re.escape(n)}(?![A-Za-z\d%]|[.,/:-]\d)", text):
+        front = text[max(0, m.start() - 40):m.start()]
+        if len(word) > 1 and label(front).endswith(word[-4:]):
+            return 2
+        if NAMED_BY.search(front) or not (AMOUNT.match(text, m.end()) or BEFORE.search(front)):
+            best = 1
+    return best
+
+
+def missing_number(paper, q):
+    """What the question calls by a number that the document does not have, though it numbers such things: a line for the AI, or none."""
+    text = arabic("\n".join(" ".join(p.heads) + " " + p.clause + "\n" + paper.words(p) for p in paper.parts))
+    out = []
+    for n, word, said in named_numbers(q):
+        if not said or len(word) < 2 or re.search(rf"(?<![\d.,/]){re.escape(n)}(?![\d]|[.,/]\d)", text):
+            continue
+        others = [x[1] for x in re.finditer(rf"{re.escape(re.sub(r'[^ก-๙A-Za-z]', '', said))}\s*(\d+(?:[./-]\d+)*)", text)]
+        others = sorted(set(others), key=lambda x: (len(x), x))
+        if len(others) >= 3:
+            out.append(f"CHECK: '{said}' is not in the document; the numbers it has there are {', '.join(others[:8])}{f' and {len(others) - 8} more, up to {others[-1]}' if len(others) > 8 else ''}. Tell the user, and answer with no other number in its place")
+    return out
+
+
 def choose(paper, q, pool, also=""):
     """[(score, part)] from the best down, by the rarest letter groups the question shares with it. also: words that count half."""
     clean = ASKING.sub(" ", q)
@@ -839,9 +892,17 @@ def choose(paper, q, pool, also=""):
     answers = [holds for asks, holds in ANSWERS if asks.search(low)]
     figure = re.search(r"รวม|เฉลี่ย|ทั้งหมด|ทุก|สุด|กี่|total|average", low)
     over = re.search(r"ไหนบ้าง|อะไรบ้าง|ใดบ้าง|ใครบ้าง|รายชื่อ|รวม\S{0,8}กี่|กี่\S{0,20}(?:ที่|ซึ่ง)|ทั้งหมด|ทุก|สุด(?!ท้าย)|เฉลี่ย|(?:กี่|ไหน|ใด|อะไร).*(?:เกิน|มากกว่า|น้อยกว่า|ต่ำกว่า|สูงกว่า|ไม่ถึง|ตั้งแต่)|(?:เกิน|มากกว่า|น้อยกว่า|ต่ำกว่า|สูงกว่า|ไม่ถึง|ตั้งแต่)\s*[\d๐-๙].*(?:กี่|ไหน|ใด|อะไร)|most|least|highest|lowest|average|total", low)  # over all rows: only a table can tell
+    numbers = []
+    for n, word, _ in named_numbers(q):
+        has = {id(p): holds_number(arabic(" ".join(p.heads[-2:]) + "\n" + p.clause + "\n" + paper.words(p)), n, word) for p in paper.parts}
+        top = max(has.values(), default=0)
+        if top:  # the number as the name of the very thing asked for, wherever there is one; else as any name
+            v = 10 * idf(sum(x == top for x in has.values()))
+            numbers.append({i: v for i, x in has.items() if x == top})
     for p in pool:
         a, h = docs[id(p)]
-        s = sum(x * (1 if g in a else 0.8 if g in h else ABOVE) for g, x in w.items() if g in a or g in h or g in above[id(p)])
+        s = sum(x.get(id(p), 0) for x in numbers)
+        s += sum(x * (1 if g in a else 0.8 if g in h else ABOVE) for g, x in w.items() if g in a or g in h or g in above[id(p)])
         s += sum(6 * v for x, v in alone.items() if x.search(p.text if p.rows is None else raw[id(p)])) + sum(0.5 * v for g, v in tones.items() if g in raw[id(p)])
         if unit and p.rows is None and any(re.search(rf"(?:[\d๐-๙]|หนึ่ง|สอง|สาม|ครึ่ง)\s*{re.escape(unit[1][:n])}", p.text) for n in range(len(unit[1]), min(len(unit[1]), 2) - 1, -1)):
             s *= 1.3  # "how many people": a passage that says a number of people
@@ -896,6 +957,12 @@ def order(paper, q, rest=None, pool=None, hint=""):
 
 
 def answer(paper, q, kit, room=1100, hint=""):
+    out = lines_for(paper, q, kit, room, hint)
+    gone = missing_number(paper, q) if len(out) > 1 and not out[0].startswith("NO DATA") else []
+    return out[:1] + gone + out[1:]
+
+
+def lines_for(paper, q, kit, room=1100, hint=""):
     """The lines a question needs, each passage with its place in front."""
     if not any(p.rows for p in paper.parts) and kit.tokens("\n".join(b for _, b in paper)) <= 600 and not asked_place(paper, q)[0]:
         return ["Say in the answer which page or heading, in [ ], it comes from."] + shown(paper, paper.parts, kit)

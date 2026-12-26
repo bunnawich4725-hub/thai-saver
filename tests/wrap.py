@@ -6,7 +6,7 @@
 import http.server, json, os, subprocess, sys, tempfile, threading, time
 
 S = os.path.join(os.path.abspath(sys.argv[1]), "scripts")
-ROUND = os.path.join(os.path.dirname(os.path.abspath(__file__)), "typhoon", "round.py")
+HERE = os.path.dirname(os.path.abspath(__file__)); ROUND = os.path.join(HERE, "typhoon", "round.py")
 KEY = "made-up-key-for-tests"
 sys.path.insert(0, S); sys.dont_write_bytecode = True
 for x in (sys.stdout, sys.stderr): x.reconfigure(encoding="utf-8")
@@ -133,6 +133,12 @@ t("the skill itself never uses the key", not LOG and "คงเหลือ" in 
 def go(out, *words, **env):
     r = subprocess.run([sys.executable, ROUND, os.path.dirname(S), out, *words], capture_output=True, encoding="utf-8", env={**os.environ, "PYTHONUTF8": "1", "TYPHOON_API_KEY": "", "THAI_SAVER_KEY": "", **env}, timeout=200)
     return r.returncode, r.stdout + r.stderr
+DOC = os.path.join(os.path.dirname(ROUND), "files", "camp.pdf")
+a = new([("ไม่พบข้อมูลเรื่องนี้ในเอกสาร", "stop"), ("7, 99", "stop"), "echo"]); text = wrap.respond([DOC, "ปิ้งย่างด้วยถ่านได้ไหม"], a)[0]
+t("nothing found in a document: the AI picks a heading and gets what stands below it", len(LOG) == 3 and "7. ไฟ" in LOG[1][2]["messages"][1]["content"] and "ห้ามก่อไฟทุกชนิด" in text and "INCOMPLETE" not in text, [x[2]["messages"][1]["content"][-300:] for x in LOG])
+a = new([("ไม่พบข้อมูลเรื่องนี้ในเอกสาร", "stop"), ("0", "stop")]); text = wrap.respond([DOC, "มีรถรับส่งจากสนามบินไหม"], a)[0]
+t("no heading fits: the first answer stands", len(LOG) == 2 and text == "ไม่พบข้อมูลเรื่องนี้ในเอกสาร", text)
+a = new([("ไม่พบสินค้านี้ในไฟล์", "stop")]); wrap.respond(["stock.csv", "คงเหลือรวมของหมวดน้ำ"], a); t("a data file is asked about once", len(LOG) == 1)
 new(); code, out = go("none"); t("the round without a key sends nothing", code == 0 and "NOT RUN" in out and not os.path.exists("none"), out)
 new(); ELSE[0] = "echo"; code, out = go("some", *to, **env); ELSE[0] = "ok"
 got = json.load(open("some/results.json", encoding="utf-8")) if os.path.exists("some/results.json") else []

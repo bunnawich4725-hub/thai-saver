@@ -317,6 +317,19 @@ BRANCH = [("สาขาเหนือ", "3,000", "2,500"), ("สาขาใ�
 out = ask.answer([shop("gain.docx", ("สาขา", "รายได้ (บาท)", "ค่าใช้จ่าย (บาท)"), BRANCH), "กำไรรวมทุกสาขาเท่าไร"]); check("the profit of a table with income and cost is worked out", "total 900" in out and "most สาขากลาง 900" in out and "(ขาดทุน): สาขาออก -200, สาขาใต้ -300" in out, out)
 out = ask.answer([shop("unit.docx", ("สาขา", "รายได้ (พันบาท)", "ค่าใช้จ่าย (บาท)"), BRANCH), "กำไรรวมทุกสาขาเท่าไร"]); check("no profit from two units", "minus" not in out, out)
 out = ask.answer([shop("own.docx", ("สาขา", "รายได้ (บาท)", "ค่าใช้จ่าย (บาท)", "กำไร (บาท)"), [(*x, "7") for x in BRANCH]), "กำไรรวมทุกสาขาเท่าไร"]); check("no second profit beside the file's own", "minus" not in out, out)
+# sentences that repeat below headings of one kind: said once, so that the lines in which one differs find room; nothing may be lost
+KITS = ["สว่าน", "เลื่อย", "ค้อนลม", "ปั๊มน้ำ", "เครื่องขัด", "ลูกกลิ้ง", "เครื่องฉีด", "กบไฟฟ้า", "ไขควงลม", "เครื่องเชื่อม", "เครื่องดูดฝุ่น", "พัดลม", "เครื่องเจียร", "แม่แรง", "รอก", "ตู้อบ", "เครื่องพ่น", "บันไดลิง", "โคมไฟ", "ถังลม", "เครื่องวัด", "คีมลม", "เลเซอร์", "เครื่องปาด"]
+def kits(odd): return docx("kits.docx", para(r("คู่มือยืมอุปกรณ์สมมติ"), style("H1")) + "".join(para(r(k), style("My")) + para(r(f"{k}มีน้ำหนัก {3 + i} กิโลกรัม ค่ายืมวันละ {100 + 10 * i} บาท ผู้ยืม{k}ต้องเช็ดฝุ่นด้วยผ้าแห้ง เก็บสายให้เรียบร้อย ลงชื่อในสมุดหน้าห้อง และวางคืนที่ชั้นเดิมก่อนห้องเก็บของปิดทุกครั้ง")) + para(r(odd.get(k, "สภาพปกติ ผู้ดูแลตรวจน้ำมันและน็อตทุกวันศุกร์สุดท้ายของเดือน"))) + para(r(f"หากทำ{k}ตกหรือได้ยินเสียงแปลกให้หยุดใช้ทันที ถอดปลั๊ก ผูกป้ายเหลือง แล้วเรียกช่างประจำอาคารมาดูก่อนใช้ต่อ")) for i, k in enumerate(KITS)))
+size, paper.ROOM, paper.LONG = (paper.ROOM, paper.LONG), 1500, 2600
+odd = kits({"รอก": "งดยืมจนกว่าจะได้โซ่เส้นใหม่"}); out = ask.answer([odd, "อันไหนตอนนี้เอาออกไปไม่ได้"])
+check("one heading differs from 23 others: its line is sent", "งดยืมจนกว่าจะได้โซ่เส้นใหม่" in out, out[:900])
+check("the words that repeat are said once, with the heading that does not have them", out.count("ตรวจน้ำมันและน็อต") == 1 and "all 24 headings below but รอก)" in out, out[:900])
+check("every heading keeps its own figures, with their units", all(f"น้ำหนัก {3 + i} กิโลกรัม ค่ายืมวันละ {100 + 10 * i} บาท" in out for i in range(24)), out[:900])
+out = ask.answer([odd, "ผู้ยืมบันไดลิงต้องทำอะไรก่อนคืน"]); check("the one asked about keeps its own words", "ผู้ยืมบันไดลิงต้องเช็ดฝุ่น" in out, out[:900])
+out = ask.answer([kits({k: "ใช้ได้เฉพาะช่าง" for k in KITS[:13]}), "อันไหนใช้ได้เฉพาะช่าง"]); check("words that fewer than half have are not taken out", out.count("ตรวจน้ำมันและน็อต") > 1 or "all 24" not in next((l for l in out.split("\n") if "ตรวจน้ำมันและน็อต" in l), ""), out[:900])
+paper.ROOM, paper.LONG = size
+out = ask.answer([docx("few.docx", para(r("ร้านสมมติ"), style("H1")) + para(r("เปิดทุกวัน 09.00 ถึง 18.00 น."))+ table([("ของ", "ราคาต่อชิ้น (บาท)", "เหลือ (ชิ้น)")] + [(f"ของ{x}", str(10 + i), str(3 + i)) for i, x in enumerate("กขคงจ")])), "คุ้มสุดคืออันไหนจ๊ะ"]); check("a small document in none of whose words is asked goes whole, not NO DATA", "09.00" in out and "NO DATA" not in out, out)
+check("a price per piece has no total", "ราคาต่อชิ้น (บาท): most" in out and "เหลือ (ชิ้น): total 25" in out, out)
 open("many.csv", "w", encoding="utf-8").write("ชื่อ,คะแนน\n" + "\n".join(f"คน{i},{100 if i < 11 else 100 - i}" for i in range(60)) + "\n" + "\n".join(f"สมาชิกหมายเลข {i},{i % 7}" for i in range(1500)))
 out = ask.answer(["many.csv", "ใครได้คะแนนมากที่สุด"]); check("a long ranking in a data file: how many share the first place", "11 rows share the most, 100" in out, out)
 doc, words = paper.read(book), "|".join(map(paper.norm, ["ผู้อื่นรับแทนได้", "บริการ โทร. 12", "ชำรุด"]))

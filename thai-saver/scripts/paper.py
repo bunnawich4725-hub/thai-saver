@@ -597,7 +597,7 @@ def card(paper, p, kit):
                 """The names that share the value: all of them up to eight, else how many there are, so that none is left out without a word."""
                 same = [n for n, y in r if y == x]
                 return (", ".join(same) if len(same) <= 8 else f"{', '.join(same[:3])} and {len(same) - 3} more rows, {len(same)} in all, with the same value:") + " " + show(x) + (f" ({len(same)} rows share it)" if 1 < len(same) <= 8 else "")
-            add = not re.search(r"ปี|พ\.ศ|ค\.ศ|อายุ|ร้อยละ|%|อัตรา|เวลา|วันที่|year|age|rate", f.lower())
+            add = not re.search(r"ปี|พ\.ศ|ค\.ศ|อายุ|ร้อยละ|%|อัตรา|เวลา|วันที่|year|age|rate|per |/|(?:บาท|ราคา|ค่า|จำนวน)[ก-๙]*\s*ต่อ|ต่อ(?:หน่วย|ชิ้น|คืน|วัน|เดือน|ปี|ชั่วโมง|คน|ครั้ง|ตัว|กิโล|ตาราง|ไร่)|(?:หน่วย|ชิ้น|คืน|วัน|เดือน|ชั่วโมง|คน|ครั้ง|ตัว)ละ|เฉลี่ย", f.lower())
             out.append(f"- {f}: " + (f"total {show(sum(v))}, " if add else "") + f"most {ends(v[0])}, least {ends(v[-1])}")
         else:
             said = [x.strip() for x in map(str, t.raw[f].values()) if x.strip()]
@@ -710,7 +710,7 @@ SHORT = [re.compile(x) for x in r"""(?<![พขหทร])ยา(?![งวมก
 สี(?![ย่ล])
 (?<!พระ)แก้ว
 หมู(?!่)
-หมา(?![ยก])
+(?<!เ)หมา(?![ยกะ])
 ไฟ(?!ล์)
 จาน(?!วน)
 (?<!เ)ดิน(?!ทาง|สอ)
@@ -832,6 +832,10 @@ def answer(paper, q, kit, room=1100):
             break
     if any(p.rows for p in picked) and any(s == best and p.rows for s, p in ranked) and MOST.search(q) and re.search("ไหน|ใคร|ใด", q):
         picked = [p for p in picked if p.rows]  # the table ranks all the rows; a passage about one of them only leads astray
+    if not picked and not pool and ROOM:  # in quite other words than the document's: one that fits goes whole, and the AI reads it
+        full = [ALL] + laid(paper, paper.parts, kit)
+        if kit.tokens("\n".join(full)) <= min(ROOM, LEFT):
+            return full
     if not picked:
         return [f"NO DATA: nothing in this document has words of the question. Tell the user. Its headings:"] + outline(paper, 30)
     if not pool and ROOM:
@@ -908,6 +912,76 @@ def wider(paper, q, picked, held, kit):
     return full
 
 
+SAME = "The same words, written once here: "
+
+
+def repeated(paper, q):
+    """Sentences that stand again and again below headings of one kind (24 rooms, 30 machines), with only the name changed: ({id(part): its text without them}, [a line for each that says it once and names the headings that have it]). Nothing is lost: what is left out of a passage is told with its headings, so that the lines in which one differs from the others find room."""
+    below = {}
+    for p in paper.parts:
+        if p.rows is None and p.heads and not p.clause:
+            below.setdefault(tuple(p.heads[:-1]), {}).setdefault(p.heads[-1], []).append(p)
+    cut, told = {}, []
+    for over, group in below.items():
+        least = max(6, 0.5 * len(group))
+        if len(group) < 8:
+            continue
+        lines, seen = [], {}  # [(heading, part, its name there, [(word, start, end)])]
+        for head, parts in group.items():
+            names = [w for w in (head, re.sub(r"^[\d๐-๙.() ]+", "", head)) if w]
+            name = max(names, key=lambda w: sum(w in p.text for p in parts))
+            for p in parts:
+                at = 0
+                for l in p.text.split("\n"):
+                    lines.append((head, p, name, [(re.sub("\0+", "@", m[0]), at + m.start(), at + m.end()) for m in re.finditer(r"\S+", l.replace(name, "\0" * len(name)))]))
+                    at += len(l) + 1
+        size = lambda some: sum(len(w) for w, _, _ in some)
+        for k, (head, _, _, words) in enumerate(lines):
+            for i in range(len(words)):  # the shortest run of whole words from here that is long enough to be worth it
+                j = next((j for j in range(i + 1, len(words) + 1) if size(words[i:j]) >= 40), None)
+                if j:
+                    seen.setdefault(tuple(w for w, _, _ in words[i:j]), []).append((head, k, i, j))
+        marks = {}
+        for places in seen.values():
+            if len({h for h, *_ in places}) >= least:
+                for _, k, i, j in places:
+                    marks.setdefault(k, set()).update(range(i, j))
+        texts = {}
+        for k, have in marks.items():
+            head, p, name, words = lines[k]
+            have, i = sorted(have), 0
+            while i < len(have):
+                j = i
+                while j + 1 < len(have) and have[j + 1] == have[j] + 1:
+                    j += 1
+                a, b, i = have[i], have[j] + 1, j + 1
+                while a < b and a and re.search(r"[\d๐-๙]$", words[a - 1][0]):
+                    a += 1  # a unit stays with its figure
+                while b > a and b < len(words) and re.match(r"[\d๐-๙]", words[b][0]):
+                    b -= 1
+                if a < b and size(words[a:b]) >= 30:
+                    texts.setdefault(tuple(w for w, _, _ in words[a:b]), []).append((head, p, name, words[a][1], words[b - 1][2]))
+        for places in texts.values():
+            heads = list(dict.fromkeys(h for h, *_ in places))
+            if len(heads) < least:
+                continue
+            without = [h for h in group if h not in heads]
+            who = f"all {len(group)} headings below" + (f" but {', '.join(without)}" if without else "") if len(without) <= 12 else "below " + ", ".join(heads)
+            _, p, name, a, b = places[0]
+            told.append(f"[{' > '.join(short(h) for h in over[-1:]) or paper.name}] {SAME}{p.text[a:b].replace(name, '(ชื่อ)')} ({who})")
+            for h, p, _, a, b in places:
+                if h not in q:  # the one asked about keeps its own words
+                    cut.setdefault(id(p), []).append((a, b))
+    texts = {}
+    for p in paper.parts:
+        if id(p) in cut:
+            left, at = "", 0
+            for a, b in sorted(cut[id(p)]):
+                left, at = left + p.text[at:a], b
+            texts[id(p)] = re.sub(r"\n{2,}", "\n", re.sub(r"[ \t]{2,}", " ", left + p.text[at:])).strip()
+    return texts, told
+
+
 def generous(paper, q, ranked, picked, kit, lost):
     """Right before short: all of a document that fits, with what code worked out from its tables in front; of a longer one the closest passages up to LONG, in the order of the document."""
     tables = [p for p in picked if p.rows]
@@ -930,16 +1004,23 @@ def generous(paper, q, ranked, picked, kit, lost):
             tables += [p] if brief else []
     if MOST.search(q) and not tables:
         first = [f"CHECK: not all of the {len(paper.parts)} passages are below, so they can't tell which is the most or the least of all. Say so, and name none as the most or the least unless a passage itself says it"]
+    left, once = repeated(paper, q)
+    if kit.tokens("\n".join(once)) > 0.4 * min(LONG, LEFT):  # little room: the closest passages in their own words come first
+        left, once = {}, []
+    words = lambda p: left.get(id(p), paper.words(p))
+    first += once
     chosen, used = [], kit.tokens("\n".join(first))
     for _, p in ranked:
-        cost = kit.tokens("\n".join(card(paper, p, kit))) if p.rows else kit.tokens(paper.words(p)) + 15
+        cost = kit.tokens("\n".join(card(paper, p, kit))) if p.rows else kit.tokens(words(p)) + 15
+        if not p.rows and not words(p):
+            continue
         if p in tables or chosen and used + cost > min(LONG, LEFT):
             continue
         chosen.append(p)
         used += cost
     out = [NEAR] + [ABSENT.format(", ".join(lost))] * bool(lost) + first
     for p in sorted(chosen, key=paper.parts.index):
-        out += [f"[{paper.place(p)}] {p.title}".rstrip()] + card(paper, p, kit) if p.rows else [f"[{paper.place(p)}] {kit.quiet(p.text)}"]
+        out += [f"[{paper.place(p)}] {p.title}".rstrip()] + card(paper, p, kit) if p.rows else [f"[{paper.place(p)}] {kit.quiet(words(p) if id(p) in left else p.text)}"]
     return out
 
 

@@ -228,6 +228,24 @@ def from_pdf(path):
         return big or l.bold and not much_bold and len(t) < 90 and not t.endswith((":", ",")) and l.end < right - body or bool(TITLE.match(t)) and len(t) < 80 and l.end < right - 2 * body
 
     after_table = False
+    numbers_seen = set()
+
+    def follows(text, prev, right):
+        """Does a number at the start of a line begin something new? In the middle of a paragraph only when it comes after the one before it: 1.80 เมตร and ตามข้อ 5 do not."""
+        m = CLAUSE.match(text) or STEPS.match(text)
+        if not m:
+            return True
+        kind, num = ("ข้อ", m[1]) if CLAUSE.match(text) and m[1] else ("", m[1] or m[0])
+        parts = arabic(num).replace("/", ".").strip(".").split(".")
+        if not all(x.isdigit() for x in parts):
+            return True
+        before = kind, (*map(int, parts[:-1]), int(parts[-1]) - 1)
+        inside = prev is not None and prev.page == x.page and prev.end > right - 4 * body and 0 < prev.y - x.y < step * 1.35
+        if inside and int(parts[-1]) != 1 and before not in numbers_seen:
+            return False
+        numbers_seen.add((kind, tuple(map(int, parts))))
+        return True
+
     # "3.2 น้ำและไฟฟ้า" on a short line before a line without a number is a heading, also in plain letters
     steps_only = {a.text for a, z in zip(lines, lines[1:]) if STEPS.match(a.text) and not STEPS.match(z.text)}
     for i, s in enumerate(sheets):
@@ -252,7 +270,8 @@ def from_pdf(path):
                 b.stack[-1] = (b.stack[-1][0], f"{b.stack[-1][1]} {x.text}")
                 b.outline[-1] = (b.outline[-1][0], b.stack[-1][1], b.outline[-1][2])
                 continue
-            if is_head(x, right):
+            new = follows(x.text, prev, right)
+            if new and is_head(x, right):
                 flush()
                 size = round(x.size)
                 last = b.outline[-1] if b.outline else None
@@ -266,7 +285,7 @@ def from_pdf(path):
             if prev:
                 far = prev.page == x.page and not 0 < prev.y - x.y < step * 1.35
                 full = prev.end > right - 4 * body
-                if far and not (prev.page == x.page and x.y > prev.y) or not full or ITEM.match(x.text) or CLAUSE.match(x.text) or CAPTION.match(x.text) or CAPTION.match(prev.text) or abs(x.size - prev.size) > 1.5 or x.x > open_[0].x + 1.5 * body and len(open_) > 1:
+                if far and not (prev.page == x.page and x.y > prev.y) or not full or new and (ITEM.match(x.text) or CLAUSE.match(x.text)) or CAPTION.match(x.text) or CAPTION.match(prev.text) or abs(x.size - prev.size) > 1.5 or x.x > open_[0].x + 1.5 * body and len(open_) > 1:
                     flush()
             open_.append(x)
         # a paragraph may go on over the page
@@ -370,7 +389,21 @@ def show_table(paper, p, q, kit):
     unit = re.search(r"(?:ทั้งหมด|รวม).{0,12}กี่\s*([ก-ฮเ-ไ][ก-๙]*)|กี่\s*([ก-ฮเ-ไ][ก-๙]*?)(?:ทั้งหมด|รวม)", q)
     if unit and any(norm(m) == norm((unit[1] or unit[2])[:len(m)]) for f in t.numeric for m in re.findall(r"\((.+?)\)", f)):
         q += " รวมเท่าไร"  # how many people in all: the total of the column counted in people
-    out = [l for l in kit.ask_table(t, q) if l not in ("# START", "# MIDDLE", "# END")]
+    about = norm(p.title + " " + " ".join(p.heads))
+    for m in re.findall(r"(?:ไตรมาส(?:ที่)?|ปี|พ\.ศ\.|เดือน|ครั้งที่|งวดที่|ภาค)\s*[^\s]{1,12}", q):
+        if norm(m) in about:  # the whole table is about that period, so it chooses no rows
+            q = q.replace(m, " ")
+    about += norm(paper.outline[0][1] if paper.outline else "")
+    for _ in range(3):  # words that name the document or this part of it (ทัวร์ไหนแพงสุด in a book of tours) choose no rows either
+        out = kit.ask_table(t, q)
+        m = next((re.search(r"no name or value in the file matches '(.+?)'", l) for l in out if l.startswith("NOT CALCULATED: no name")), None)
+        words = [w for w in m[1].split(", ") if len(norm(w)) > 2 and norm(w) in about and w in q] if m else []
+        if not words:
+            break
+        for w in words:
+            q = q.replace(w, " ")
+        t = table_of(paper, p, kit)
+    out = [l for l in out if l not in ("# START", "# MIDDLE", "# END")]
     if any(l.startswith("NOT CALCULATED") for l in out) and size <= 350:
         out = [l for l in out if l.startswith("NOT CALCULATED")][:1] + [kit.quiet("\n".join("|".join(r) for r in p.rows))]
     return title + out + pages_of(p, t, out)
@@ -386,7 +419,7 @@ def choose(paper, q, pool):
     out, low, counts = [], q.lower(), set()
     unit = re.search(r"กี่\s*([ก-ฮเ-ไ][ก-๙]*)", low)
     figure = re.search(r"รวม|เฉลี่ย|ทั้งหมด|ทุก|สุด|กี่|total|average", low)
-    over = re.search(r"ทั้งหมด|ทุก|สุด(?!ท้าย)|เฉลี่ย|(?:กี่|ไหน|ใด|อะไร).*(?:เกิน|มากกว่า|น้อยกว่า|ต่ำกว่า|สูงกว่า|ไม่ถึง|ตั้งแต่)|most|least|highest|lowest|average|total", low)  # over all rows: only a table can tell
+    over = re.search(r"ไหนบ้าง|อะไรบ้าง|ใดบ้าง|ใครบ้าง|รายชื่อ|กี่\S{0,20}(?:ที่|ซึ่ง)|ทั้งหมด|ทุก|สุด(?!ท้าย)|เฉลี่ย|(?:กี่|ไหน|ใด|อะไร).*(?:เกิน|มากกว่า|น้อยกว่า|ต่ำกว่า|สูงกว่า|ไม่ถึง|ตั้งแต่)|most|least|highest|lowest|average|total", low)  # over all rows: only a table can tell
     for p in pool:
         a, h = docs[id(p)]
         s = sum(x * (1 if g in a else 0.8) for g, x in w.items() if g in a or g in h)
@@ -400,6 +433,17 @@ def choose(paper, q, pool):
                 counts.add(id(p))  # and the column counts what the question counts: พนักงาน (คน)
         out.append((s / (1 + min(len(a), 3000) / 4000), p))
     most = max((s for s, _ in out), default=0)
+    if over and not counts:  # no column is named in full: the table whose headings come closest
+        ask_for = set().union(*(grams(w) for w in clean.split())) if clean.split() else set()
+        money = re.search(r"แพง|ถูก|ราคา|เงิน|บาท|งบ|จ่าย", low)
+        near = []
+        for _, p in out:
+            if p.rows and len(p.rows) > 3:
+                heads = [norm(re.sub(r"\(.*?\)", "", c)) for c in p.rows[0]]
+                same = sum(max((len(g) for g in ask_for if g in h), default=0) for h in heads) + 2 * bool(money and any(re.search(r"ราคา|บาท|เงิน|ค่า", c) for c in p.rows[0]))
+                near.append((same, len(p.rows), id(p)))
+        if near and max(near)[0] >= 3:
+            counts.add(max(near)[2])
     return sorted(((most if id(p) in counts else s, p) for s, p in out), key=lambda x: -x[0]), docs
 
 

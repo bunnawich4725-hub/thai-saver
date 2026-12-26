@@ -139,6 +139,12 @@ def ranges(t, q, skip):
         before = f
         out += some
         cut.append((a, m.end()))
+    if not out and not odd and len(t.rows) > 3:  # ทัวร์ 4 วัน, where one field counts days: just that many
+        for w, f in lasting(t).items():
+            m = re.search(rf"(?<![\d.,/])(\d{{1,3}})\s*{w}(?!\s*(?:ที่|ก่อน|หลัง|แรก|สุดท้าย|นี้|ละ|\d|[ก-ฮ]\.|ผ่าน|ล่าสุด|แล้ว|ข้าง))", q)
+            if m and re.search("ไหน|อะไร|บ้าง|กี่|รวม|เท่า", q) and not re.search(r"(?:ใน|ภายใน|ช่วง|อีก|รอบ|ล่วงหน้า|เฉลี่ย|ทุก|ก่อน|หลัง)\s*$", q[:m.start()]) and any(t.num[n].get(f) == float(m[1]) for n in t.rows):
+                out, cut = [(f, ">=", float(m[1])), (f, "<=", float(m[1]))], [m.span()]
+                break
     rest = q
     for a, b in reversed(cut):
         rest = rest[:a] + " " + rest[b:]

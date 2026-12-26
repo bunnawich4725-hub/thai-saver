@@ -164,6 +164,9 @@ check("a row's own page", "350" in out and "สี หน้า 3" in out, out)
 A = [f"ข้อความฝั่งซ้ายบรรทัดที่ {i} ของหน้านี้" for i in range(8)]
 B = [f"ข้อความฝั่งขวาบรรทัดที่ {i} ของหน้านี้" for i in range(8)]
 check("two columns of writing are read one after the other", texts(write("c.pdf", [lines(A, x=50) + lines(B, x=330)])) == A + B, texts(os.path.join(TMP, "c.pdf")))
+W1 = ["ข้อ 1 ผู้เช่าชำระค่าเช่าภายในวันที่ห้าของทุกเดือน", "รั้วด้านหน้าของบ้านทุกหลังในโครงการสูงได้ไม่เกิน", "1.80 เมตร และให้ทำตามสัญญาฉบับนี้โดยเคร่งครัดตาม", "ข้อ 7 ของข้อบังคับ", "ข้อ 2 ห้ามเลี้ยงสัตว์"]
+p = paper.read(write("wrap.pdf", [lines(W1, step=16)]))
+check("a number at the start of a line inside a paragraph begins nothing", [x.clause for x in p.parts] == ["ข้อ 1", "ข้อ 2"] and "1.80 เมตร" in p.parts[0].text and "ข้อ 7" in p.parts[0].text, [(x.clause, x.text) for x in p.parts])
 odd = write("o.pdf", [lines(LONG) + "/X Do 1 2 q (abc Tj ) ' [ 1 2 << /A ", "BT /Nope 12 Tf (abc) Tj ET " + lines(["หน้าสอง"])])
 check("odd steps do not stop the rest", texts(odd)[:2] == LONG[:2] and texts(odd, 1) == ["หน้าสอง"], texts(odd))
 

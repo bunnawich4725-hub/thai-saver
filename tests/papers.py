@@ -256,6 +256,9 @@ open("floors.csv", "w", encoding="utf-8").write(floors)
 import paper as P
 for q in ("ค่าจ้างรวมทุกชั้นเดือนละเท่าไร", "ค่าจ้างรวมทุกชั้นเท่าไร"):
     out = ask.answer(["floors.csv", q]); check("ทุกชั้น leaves no row out: " + q, "350" in out or "of 'ชั้น'" not in out, out)
+shop = docx("shop.docx", para(r("ทะเบียนของ"), style("H1")) + "".join(para(r(f"ของชิ้นที่ {n} " + "มีเรื่องเล่าต่อกันมาหลายรุ่นในหมู่บ้านและยังใช้งานได้ดี " * 20)) for n in range(1, 14)) + para(r("บัญชี"), style("H1")) + "<w:tbl>" + "".join(tr(*map(tc, x)) for x in [["ชื่อวัตถุ", "ปี พ.ศ.", "สภาพ", "ประเมิน (บาท)"], ["กลอง", "2470", "ดี", "9,000"], ["เรือ", "2399", "ชำรุด", "40,000"], ["หีบ", "2501", "ดี", "1,500"], ["ไห", "2480", "ชำรุด", "700"]]) + "</w:tbl>")
+for q, want in (("ของที่เก่าที่สุดคืออะไร", "least เรือ 2399"), ("มีของพังรอซ่อมกี่ชิ้น", "ชำรุด 2"), ("ชิ้นไหนแพงสุด", "เรือ 40,000")):
+    out = ask.answer([shop, q]); check("a figure over a whole table, asked in other words: " + q, want in out and "can't tell which is the most" not in out, out)
 rank = ["คงเหลือ (ต้น): count 9, total 45, average 5; low to high: ก 1; ข 1; ค 3; ง 4; จ 5; ฉ 6; ช 7"]
 check("the least is said in full, before a short list", P.first_of(rank, "ต้นไหนเหลือน้อยที่สุด") == ["the least in คงเหลือ (ต้น): ก 1; ข 1", "คงเหลือ (ต้น): count 9, total 45, average 5; low to high: ก 1; ข 1; ค 3; ง 4; จ 5 ..."], P.first_of(rank, "ต้นไหนเหลือน้อยที่สุด"))
 check("a list asked for in order stays whole", P.first_of(rank, "เรียงจากน้อยสุด ต้นไหนบ้าง") == rank)

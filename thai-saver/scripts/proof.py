@@ -9,6 +9,7 @@ import re
 ASK = "\n- After the answer write one more line that starts with QUOTE: and holds the words of RESULT that show it, copied letter by letter, at most 25 words. Write a second QUOTE: line only when the answer rests on two places. When RESULT does not hold the answer, say that you did not find it and write no QUOTE line."
 LINE = re.compile(r"(?mi)^[ \t*>-]*QUOTE[ \t*]*:[ \t*]*(.*)$")
 DOCUMENT = re.compile("The parts closest to|The whole document is|Say in the answer which")
+WHOLE = re.compile("The whole document is")
 MISSED = re.compile(r"ไม่พบ|ไม่เจอ|ไม่(?:ได้)?(?:มีการ)?(?:ระบุ|บอก|กล่าว)|ไม่มีข้อมูล|ไม่สามารถ(?:ระบุ|บอก|ตอบ)|ไม่ปรากฏ|หาไม่")
 DIGITS = str.maketrans("๐๑๒๓๔๕๖๗๘๙", "0123456789")
 SIDES = [("ผู้ว่าจ้าง", "ผู้รับจ้าง"), ("ผู้ให้เช่า", "ผู้เช่า"), ("นายจ้าง", "ลูกจ้าง"), ("ผู้ซื้อ", "ผู้ขาย"), ("ผู้ให้กู้", "ผู้กู้"), ("ผู้โอน", "ผู้รับโอน")]
@@ -37,7 +38,7 @@ def passages(lines):
     for l in lines[2:]:
         if l.startswith(("CHECK", "Headings,")):
             continue
-        m = re.match(r"\[(.+?)\] ?(.*)", l)
+        m = re.match(r"\[(.+?)\] ?(.*)", l, re.S)  # a passage of several paragraphs may be one item
         if m:
             if re.fullmatch(r"(?:ข้อ|มาตรา)\s*\S+", m[1]):  # under the heading named before it
                 over = next((p[0] for p in reversed(out) if " · " in p[0] or not re.match("ข้อ|มาตรา", p[0])), "")
@@ -45,8 +46,13 @@ def passages(lines):
             out.append([m[1], m[2], False])
         elif out:
             out[-1][1] += "\n" + l
-            out[-1][2] |= " rows in the file; " in l
+            out[-1][2] |= " rows in the file; " in l or l.startswith("WORKED OUT")
     return out
+
+
+def worked(p):
+    """The lines of a passage that code worked out from its table."""
+    return "\n".join(re.findall(r"(?m)^(?:WORKED OUT|- ).*$", p[1])) if "WORKED OUT" in p[1] else ""
 
 
 def split(text):
@@ -102,8 +108,12 @@ def doubts(text, quotes, lines, question):
         odd = {n for n in odd if not n.isdigit() or int(n) > 24}
     if odd:
         return f"ตัวเลข {', '.join(sorted(odd)[:4])} ไม่อยู่ในข้อความที่ AI ยกมา", rests
-    if any(p[2] for p in rests):
+    if all(p[2] and ("|" in q or q in worked(p)) for p, q in zip(rests, quotes)):  # a row or a figure of a table
         return None, rests
+    four = lambda s: {plain(s)[i:i + 4] for i in range(len(plain(s)) - 3)}
+    own = four(short) - four(question) - four("ในเอกสาร ตามข้อมูล เนื่องจาก ระบุ จะถูก ได้ ต้อง")  # what the answer adds to the question
+    if len(own) >= 10 and len(own & four(said)) < 0.15 * len(own):
+        return "ข้อความที่ AI ยกมาไม่ได้พูดเรื่องเดียวกับคำตอบ", rests
     clause = near(short + " " + question, re.split(r"\s+", said))
     if re.search("ไหม|มั้ย|หรือเปล่า|หรือไม่|รึเปล่า", question) and BAN.search(clause) and not re.search("ยกเว้น|เว้นแต่|นอกจาก", said) and YES.search(short) and not NO.search(short):
         return "คำตอบว่าได้ แต่ข้อความในเอกสารมีคำห้ามหรือปฏิเสธ", rests
@@ -121,7 +131,7 @@ def shown(text, lines, question):
         return text
     why, rests = doubts(text, quotes, lines, question)
     if not why:
-        real = [(p[0], q) for p, q in zip(rests, quotes) if not p[2]]
+        real = [(p[0], q) for p, q in zip(rests, quotes) if "|" not in q and "WORKED OUT" not in q and q not in worked(p)]
         return text + "".join(f"\n\nข้อความในเอกสาร [{a}]: “{q}”" for a, q in real[:2])
     place, words = (rests[0][0], "" if rests[0][2] else quotes[0]) if rests and quotes else (rests[0][0], "") if rests else close(text + " " + question, passages(lines))
     look = f" ให้ดูที่ [{place}]" + (f": “{words[:300]}”" if words else "") if place else ""

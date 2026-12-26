@@ -7,8 +7,10 @@ from thai import DIGITS, norm
 
 DOCS = (".docx", ".pdf")
 PAGE = "หน้า"
+FIGURE = re.compile("สุด|กี่|รวม|ทั้งหมด|เฉลี่ย|total|average|how many|most|least")
 UNSURE = 0.45  # a passage that holds less of the question than this may be the wrong one
 NEAR = "The parts closest to the question. Say in the answer which page or heading, in [ ], it comes from; if they do not tell, say so."
+ALL = "The whole document is below. Say in the answer which page or heading, in [ ], it comes from. What is not below is not in the document."
 SMALL = 3500  # tokens: up to here a document goes whole when the code is unsure
 TITLE = re.compile(r"(?:หมวด|บท|บทที่|ส่วนที่|ส่วน|ตอนที่|ภาคผนวก|หัวข้อที่|chapter|section|part|appendix)\s*(?:[\d๐-๙]+|[ก-ฮ](?![ก-๙])|[A-Z]\b)", re.I)
 STEPS = re.compile(r"((?![0๐])[\d๐-๙]{1,2}(?:\.(?![0๐])[\d๐-๙]{1,2})*)\.?\s+\S")
@@ -440,6 +442,30 @@ def pages_of(p, t, lines):
     return ["rows on: " + "; ".join(f"{n} {PAGE} {at.get(t.base.get(n, n), p.first)}" for n in shown)]
 
 
+def card(paper, p, kit):
+    """What code has worked out from every column of a table, for a question whose words do not say which column it means."""
+    t = table_of(paper, p, kit) if len(p.rows) > 3 else None
+    if not t or len(t.rows) < 3:
+        return []
+    out = []
+    for f in t.raw:
+        if f in t.numeric:
+            r = t.ranked(f, list(t.rows))[0]
+            v = [x for _, x in r]
+            if len(v) < 3:
+                continue
+            show = lambda x: f"{x:,.2f}".rstrip("0").rstrip(".") if not float(x).is_integer() else f"{int(x):,}" if not re.search(r"ปี|พ\.ศ|ค\.ศ|year", f.lower()) else str(int(x))
+            ends = lambda x: ", ".join([n for n, y in r if y == x][:3]) + " " + show(x)
+            add = not re.search(r"ปี|พ\.ศ|ค\.ศ|อายุ|ร้อยละ|%|อัตรา|เวลา|วันที่|year|age|rate", f.lower())
+            out.append(f"- {f}: " + (f"total {show(sum(v))}, average {show(round(sum(v) / len(v), 2))}, " if add else "") + f"most {ends(v[0])}, least {ends(v[-1])}")
+        else:
+            said = [x.strip() for x in map(str, t.raw[f].values()) if x.strip()]
+            kinds = sorted(set(said), key=lambda x: (-said.count(x), x))
+            if 1 < len(kinds) <= 12 and len(said) > len(kinds) * 1.5:
+                out.append(f"- {f}: " + ", ".join(f"{k} {said.count(k)}" for k in kinds) + " rows")
+    return [f"WORKED OUT by code from all {len(t.rows)} rows of this table, use these for a total, the most, the least or how many:"] + out if out else []
+
+
 def show_table(paper, p, q, kit):
     t = table_of(paper, p, kit)
     title = [f"[{paper.place(p)}] {p.title}".rstrip()]
@@ -450,7 +476,7 @@ def show_table(paper, p, q, kit):
     figures = re.search(r"รวม|เฉลี่ย|ผลบวก|มูลค่า|สุด|กี่(?:รายการ|แห่ง|สาขา|คน|โครงการ|ราย)|เกิน|มากกว่า|น้อยกว่า|ต่ำกว่า|ไม่ถึง|แยกตาม|แต่ละ|total|average|sum|most|least", q.lower())
     if size <= 350 and not figures:
         out = [kit.quiet("\n".join("|".join(r) for r in p.rows))]
-        return title + out + pages_of(p, t, out)
+        return title + out + pages_of(p, t, out) + (card(paper, p, kit) if FIGURE.search(q) else [])
     unit = re.search(r"(?:ทั้งหมด|รวม).{0,12}กี่\s*([ก-ฮเ-ไ][ก-๙]*)|กี่\s*([ก-ฮเ-ไ][ก-๙]*?)(?:ทั้งหมด|รวม)", q)
     if unit and any(norm(m) == norm((unit[1] or unit[2])[:len(m)]) for f in t.numeric for m in re.findall(r"\((.+?)\)", f)):
         q += " รวมเท่าไร"  # how many people in all: the total of the column counted in people
@@ -594,7 +620,15 @@ def answer(paper, q, kit, room=1100):
     if MOST.search(q) and re.search("ไหน|ใคร|ใด|อะไร|which|who", q.lower()) and not any(p.rows for p in picked) and len(paper.parts) > len(picked):
         out.append(f"CHECK: only {len(picked)} of {len(paper.parts)} passages are below, so they can't tell which is the most or the least of all. Say so, and name none as the most or the least unless a passage itself says it")
     for p in sorted(picked, key=paper.parts.index):
-        out += show_table(paper, p, rest, kit) if p.rows else [f"[{paper.place(p)}] {kit.quiet(p.text)}"]
+        some = show_table(paper, p, rest, kit) if p.rows else [f"[{paper.place(p)}] {kit.quiet(p.text)}"]
+        if p.rows and any(re.match("no name matches|no exact name", l) for l in some):  # names alone answer nothing
+            some = [l for l in some if not re.match("no name matches|All names:", l)] + card(paper, p, kit)
+        out += some
+    if held < UNSURE and FIGURE.search(q):  # it asks for a figure of many rows and named no column: the tables that were not chosen, in brief
+        for p in [p for p in paper.parts if p.rows and p not in picked][:3]:
+            brief = card(paper, p, kit)
+            if brief:
+                out = [l for l in out if not l.startswith("CHECK: only ")] + [f"[{paper.place(p)}] {p.title}".rstrip()] + brief
     if lost and len(paper.outline) > 1:  # other words than the document's: its headings may tell where to look
         top = sorted({l for l, _, _ in paper.outline})
         level = next((x for x in reversed(top) if sum(l <= x for l, _, _ in paper.outline) <= 20), top[0])
@@ -624,13 +658,14 @@ def laid(paper, parts, kit):
         p.clause = clause
         head = "" if (over, clause) == last else f"[{paper.place(p)}] " if over != last[0] or not clause else f"[{clause}] "
         out.append(head + kit.quiet("\n".join([p.title] * bool(p.title) + ["|".join(r) for r in p.rows]) if p.rows else p.text))
+        out += card(paper, p, kit) if p.rows else []
         last = over, clause
     return out
 
 
 def wider(paper, q, picked, held, kit):
     """For a small document none of whose passages clearly answers: the whole sections of the closest ones, or all of it. None when it is not small."""
-    full = ["The whole document is below. Say in the answer which page or heading, in [ ], it comes from. What is not below is not in the document."] + (laid(paper, paper.parts, kit) if picked[0].rows is None else show_table(paper, picked[0], q, kit) + laid(paper, [p for p in paper.parts if p is not picked[0]], kit))
+    full = [ALL] + (laid(paper, paper.parts, kit) if picked[0].rows is None else show_table(paper, picked[0], q, kit) + laid(paper, [p for p in paper.parts if p is not picked[0]], kit))
     size = kit.tokens("\n".join(full))
     if size > SMALL:
         return None

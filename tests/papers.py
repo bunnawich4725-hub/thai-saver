@@ -230,6 +230,22 @@ check("a line of the file that looks like ours is marked", "› LEFT OUT" in ask
 os.chdir(TMP)
 check("an old .doc is named, not guessed", "cannot read .doc" in ask.answer(["old.doc", "ค่าเช่า"]), ask.answer(["old.doc", "ค่าเช่า"]))
 
+# ---------------------------------------------------------------- a name that only sounds near one in the file
+
+os.chdir(TMP)
+makes = ["Honda", "Toyota", "Ford", "Isuzu"]
+open("cars.csv", "w", encoding="utf-8").write("รุ่น,ยี่ห้อ,คงเหลือ (คัน)\n" + "\n".join(f"รุ่นที่ {i},{makes[i % 4]},{i % 9}" for i in range(900)))
+open("five.csv", "w", encoding="utf-8").write("รุ่น,ยี่ห้อ,คงเหลือ (คัน)\nรุ่น1,Honda,4\nรุ่น2,Honda,6\n")
+for q in ("ฮุนไดเหลือกี่คัน", "จำนวนรวมของฮุนได"):
+    out = ask.answer(["cars.csv", q]); check("no figure of Honda for Hyundai: " + q, "NOT CALCULATED" in out and "total 900" not in out and "READ AS: 'ฮุนได'" not in out and "nearest name there is Honda" in out, out[-600:])
+out = ask.answer(["five.csv", "ฮุนไดเหลือกี่คัน"]); check("also in a small file", "READ AS: 'ฮุนได'" not in out and "total 10" not in out, out)
+for typed, make in (("ฮอนด้า", "Honda"), ("โตโยต้า", "Toyota"), ("ฟอร์ด", "Ford"), ("อีซูซุ", "Isuzu")):
+    out = ask.answer(["cars.csv", f"{typed}เหลือกี่คัน"]); check(f"{typed} is still {make}", f"READ AS: '{typed}' in the question as '{make}'" in out and "count 225" in out, out[-500:])
+import spell
+pairs = [("แกร็บ", "Grab"), ("เมก้า", "Mega"), ("ไบเออร์", "Bayer"), ("ยามาฮ่า", "Yamaha"), ("ซัมซุง", "Samsung"), ("วีออส", "Vios"), ("โนเกีย", "Nokia"), ("นิคอน", "Nikon"), ("วีโว่", "Vivo"), ("โค้ก", "Coke")]
+for typed, name in pairs:
+    check(f"{typed} is {name}, and nothing else when it is not there", spell.closest(typed, [b for _, b in pairs] + ["Hyundai", "Nike", "Cake"]) == name and spell.closest(typed, [b for _, b in pairs if b != name] + ["Hyundai", "Nike", "Cake"]) is None, spell.closest(typed, [b for _, b in pairs if b != name]))
+
 # ---------------------------------------------------------------- a heading of two rows
 
 TWO = [["สาขา", "ไตรมาส 1", "", "ไตรมาส 2", ""], ["สาขา", "จำนวน (ชิ้น)", "ยอดขาย (บาท)", "จำนวน (ชิ้น)", "ยอดขาย (บาท)"], ["ลพบุรี", "10", "1,000", "50", "3,000"], ["ชัยนาท", "20", "1,500", "40", "2,000"], ["อุทัย", "30", "1,200", "45", "4,000"]]

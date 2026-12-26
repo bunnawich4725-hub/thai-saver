@@ -23,7 +23,7 @@ from reader import EXCEL, FILES, Sheet, clean, read_text, readable, records, spl
 from paper import DOCS, Paper, WHOLE as WHOLE_PAPER, answer as ask_paper, read as read_paper, table_of
 from dates import cell_date, column, today
 from marks import DASH, explained
-from spell import closest, split
+from spell import closest, perhaps, split
 from thai import DIGITS, NOT, norm, scope
 
 NUM = r"-?\d[\d,]*(?:\.\d+)?"
@@ -813,6 +813,11 @@ def respelled(t, q):
                 q = f"{q[:at.start()]} {hit} {q[at.end():]}"
                 break
         else:
+            for w in s.pieces:
+                some = perhaps(w, known)
+                if some:  # another name may sound almost the same, so nothing is worked out for it
+                    said.append(f"CHECK: '{w}' is not in the file. The nearest name there is {' or '.join(some)}, which may be something else, so no figure is given for it. Tell the user that '{w}' was not found and ask whether {' or '.join(some)} is meant")
+                    break
             break
     return q, said
 

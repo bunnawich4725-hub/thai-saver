@@ -1,0 +1,35 @@
+name: documents round
+# Asks the real services about made-up Word and PDF files, the same questions to each. It runs only when someone pushes to the branch ai-run,
+# and a service without its secret (TYPHOON_API_KEY, SEALION_API_KEY, GEMINI_API_KEY, set by the owner of this repository) is asked nothing.
+on:
+  push:
+    branches: [ai-run]
+permissions:
+  contents: read
+env:
+  PYTHONUTF8: "1"
+  PYTHONDONTWRITEBYTECODE: "1"
+jobs:
+  ask:
+    if: github.repository == 'bunnawich4725-hub/thai-saver'
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [typhoon, sealion, gemini]
+    name: ${{ matrix.service }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 80
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13"}
+      - run: python tests/typhoon/documents.py thai-saver out fifth ${{ matrix.service }}
+        env:
+          TYPHOON_API_KEY: ${{ matrix.service == 'typhoon' && secrets.TYPHOON_API_KEY || '' }}
+          SEALION_API_KEY: ${{ matrix.service == 'sealion' && secrets.SEALION_API_KEY || '' }}
+          GEMINI_API_KEY: ${{ matrix.service == 'gemini' && secrets.GEMINI_API_KEY || '' }}
+      - run: for f in out/*.json; do [ -f "$f" ] || continue; echo "$f"; base64 -w 180 "$f"; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "${{ matrix.service }}-results", path: out, if-no-files-found: ignore}

@@ -3,24 +3,19 @@
     TYPHOON_API_KEY=... python tests/typhoon/documents.py thai-saver OUT_FOLDER
 Without a key nothing is sent. One request a question, up to three when the first finds nothing, and one more when the service stays silent for 30 seconds. With the word sealion or gemini that one is asked instead, with its own key. With the word nocheck the short second request about the answer is left out: the same questions with and without it tell what it is worth. The key (documents_key.py) was written before the round. Writes documents.json.
 """
-import json, os, re, sys, time
+import importlib, json, os, re, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [os.path.join(os.path.abspath(sys.argv[1]), "scripts"), HERE]; sys.dont_write_bytecode = True
 for x in (sys.stdout, sys.stderr): x.reconfigure(encoding="utf-8")
 import ask, wrap
-if "fourth" in sys.argv[3:]:  # written by a session that had not seen the word lists of the code
-    from documents_key4 import ASK
-    FILES = "files4"
-elif "third" in sys.argv[3:]:
-    from documents_key3 import ASK
-    FILES = "files3"
-elif "new" in sys.argv[3:]:
-    from documents_key2 import ASK
-    FILES = "files2"
-else:
-    from documents_key import ASK
-    FILES = "files"
+# fourth and fifth were written by a session that had not seen the word lists of the code; the fifth is added only for its round
+SETS = {"new": 2, "third": 3, "fourth": 4, "fifth": 5}
+N = next((SETS[x] for x in sys.argv[3:] if x in SETS), 1)
+FILES = "files" + ("" if N == 1 else str(N))
+if not os.path.isdir(os.path.join(HERE, FILES)):
+    sys.exit(f"NOT RUN: there is no {FILES} here. Nothing was sent")
+ASK = importlib.import_module("documents_key" + ("" if N == 1 else str(N))).ASK
 from api import KNOWN
 SERVICE = next((x for x in sys.argv[3:] if x in KNOWN), "typhoon")
 wrap.CHECK = "nocheck" not in sys.argv[3:]
@@ -57,7 +52,7 @@ def main():
         cited = want is None or bool(re.search(r"หน้า\s*\d", text) if file.endswith("pdf") else re.search(place, text))
         all_.append(dict(checked=wrap.CHECK, id=id_, file=file, question=q, want=want, place=place, verdict=verdict, cited=cited, model=api.model, requests=api.asked, slow_retry=not talk.spare, why=talk.why, **api.used, seconds=round(time.time() - at, 1), whole=ask.tokens(ask.joined(ask.load(file)[0][1])), answer=text, sent=lines))
         print(id_, verdict, "cited" if cited else "NO PLACE", api.used, api.asked, "requests", "RETRY" if not talk.spare else "", all_[-1]["seconds"], "s |", q, "|", " / ".join(text.split("\n")), flush=True); time.sleep(PAUSE)
-    with open(os.path.join(out, ("" if SERVICE == "typhoon" else SERVICE + "-") + ("" if wrap.CHECK else "nocheck-") + ({"files": "documents.json", "files2": "documents-new.json", "files3": "documents-third.json", "files4": "documents-fourth.json"}[FILES])), "w", encoding="utf-8") as f: json.dump(all_, f, ensure_ascii=False, indent=1)
+    with open(os.path.join(out, ("" if SERVICE == "typhoon" else SERVICE + "-") + ("" if wrap.CHECK else "nocheck-") + "documents" + next((f"-{w}" for w, n in SETS.items() if n == N), "") + ".json"), "w", encoding="utf-8") as f: json.dump(all_, f, ensure_ascii=False, indent=1)
     print(sum(r["verdict"] == "right" for r in all_), "right,", sum(r["cited"] for r in all_), "with their place, of", len(all_), "| first try", sum(not r["slow_retry"] and r["verdict"] != "no answer" for r in all_), "| tokens", sum(r["prompt"] + r["completion"] for r in all_), "whole files", sum(r["whole"] for r in all_))
     return 0
 

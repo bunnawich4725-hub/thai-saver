@@ -53,10 +53,10 @@ def sound(s):
         s = re.sub("[" + CONSONANT + "][ิุ]?์", "", re.sub(f"[{MARKS}]", "", s))
         s = re.sub(r"เ([ก-ฮ]{1,2}?)ีย", r"\1ีา", s)
         s = re.sub(r"เ([ก-ฮ]{1,2}?)ือ", r"\1ืา", s)
-        s = re.sub(r"เ([ก-ฮ]{1,2}?)า", r"\1าว", s)
+        s = re.sub(r"เ([ก-ฮ][รลว]?)า", r"\1าว", s)  # เกา, เปล่า, but not เมก้า
         s = re.sub(r"เ([ก-ฮ]{1,2}?)ิ", r"เ\1", s)
         s = re.sub(r"([ก-ฮ])ัว", r"\1ุา", s)
-        s = re.sub(r"([เแโไใ])([ก-ฮ])", r"\2\1", s)
+        s = re.sub(r"([เแโไใ])([กขคตทดปพผบฟ][รล](?=[ก-ฮ])|[ก-ฮ])", r"\2\1", s)  # แกร็บ: k r a b
         out = []
         for i, c in enumerate(s):
             if c == "อ":
@@ -70,7 +70,7 @@ def sound(s):
         for a, b in [("^x", "s"), ("x", "ks"), ("ph", "f"), ("sch|sh|tch|ch", "C"), ("th", "t"), ("ck|q", "k"), ("c(?=[eiy])", "s"), ("c", "k"), ("C", "c"), ("j", "c"), ("z", "s"), ("v", "w"), ("wh", "w"), ("gh", ""), ("(?<!n)g", "k"),
                      ("oo|ou", "u"), ("ee|ea|ie", "i"), ("(?<=.)y", "i"), ("(?<=[aeiou])r(?=[^aeiou]|$)", ""), ("(?<=[^aeiou])e$", ""), ("e(?=[aiou])", "i")]:
             s = re.sub(a, b, s)
-    return re.sub(r"(.)\1+", r"\1", s)
+    return re.sub(r"(.)\1+", r"\1", s.replace("y", "i"))  # โตโยต้า has ย where Toyota has a y that is read as i
 
 
 def alike(a, b):
@@ -104,13 +104,26 @@ def closest(word, known):
             return next(iter(hit.values()))
         if hit:
             return None
-    here, there = (THAI, LATIN) if THAI.search(word) else (LATIN, THAI)
-    if not here.search(word) or there.search(word):
-        return None
-    best = sorted(((alike(word, w), w) for w in known if there.search(w) and not here.search(w)), reverse=True)[:2]
-    if best and best[0][0] >= 0.75 and (len(best) == 1 or best[0][0] - best[1][0] >= 0.08 or sound(best[0][1]) == sound(best[1][1])):
+    best = by_sound(word, known)
+    if best and best[0][0] >= SURE and (len(best) == 1 or best[0][0] - best[1][0] >= 0.08 or sound(best[0][1]) == sound(best[1][1])):
         return best[0][1]
     return None
+
+
+SURE = 0.92  # in the other script: ฮุนได and Honda are 0.89 alike and two makers of cars, while true pairs are mostly above this
+
+
+def by_sound(word, known):
+    """The two names in the other script that sound most like the word: [(how alike, name)]."""
+    here, there = (THAI, LATIN) if THAI.search(word) else (LATIN, THAI)
+    if not here.search(word) or there.search(word):
+        return []
+    return sorted(((alike(word, w), w) for w in known if there.search(w) and not here.search(w)), reverse=True)[:2]
+
+
+def perhaps(word, known):
+    """The names that sound near the word but not near enough to be taken for it: only to ask the user about."""
+    return [w for r, w in by_sound(word, known) if r >= 0.7]
 
 
 def split(word, known):

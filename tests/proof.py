@@ -113,4 +113,9 @@ try:
     proof.trial("blnd"); t("a misspelled trial is refused", False)
 except ValueError:
     t("a misspelled trial is refused", True)
+SALES = HEAD + ["[บทที่ 1] ยอดขาย", "เดือน|ยอด (บาท)", "ม.ค.|4,000", "ก.ย.|9,000", "ธ.ค.|7,000", "[บทที่ 2] บุคลากร", "ชื่อ|ตำแหน่ง|ค่าจ้าง (บาท)", "กร|พนักงานขาย|300", "จิ๊บ|พนักงานบัญชี|400", "WORKED OUT by code from all 2 rows of this table, use these for a total, the most, the least or how many:", "- ค่าจ้าง (บาท): total 700, most จิ๊บ 400, least กร 300"]
+s = see("ก.ย. 9,000 บาท\nQUOTE: ก.ย.|9,000", "เดือนไหนขายดีสุด", SALES); t("a month written short tells the month", UNSURE not in s, s)
+s = see("รวม 700 บาท\nQUOTE: - ค่าจ้าง (บาท): total 700, most จิ๊บ 400, least กร 300", "จ่ายค่าจ้างพนักงานรวมเท่าไร", SALES); t("a total asked in other words than the column is not missing", UNSURE not in s, s)
+for x in ("ข้อความที่ให้มาไม่มีคำตอบของคำถามนี้", "ไม่มีคำตอบในเอกสาร", "เอกสารไม่มีเรื่องนี้", "ไม่พบคำตอบในเอกสาร", "ในเอกสารไม่มีข้อมูลเรื่องนี้"): t("a way of saying not found: " + x, proof.MISSED.search(x))
+for x in ("ไม่มีค่าจอดรถ [หมวด 2]", "ไม่มีที่จอดรถให้ลูกค้า", "ห้องพักไม่มีเครื่องปรับอากาศ", "ลาได้โดยไม่มีเอกสาร", "ผู้เช่าไม่มีสิทธิ์จ้างช่วง"): t("a real answer with ไม่มี is not one: " + x, not proof.MISSED.search(x))
 print("proof", good, "ok", bad, "bad"); sys.exit(bad > 0)

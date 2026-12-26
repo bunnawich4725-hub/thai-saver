@@ -10,7 +10,7 @@ ASK = "\n- After the answer write one more line that starts with QUOTE: and hold
 LINE = re.compile(r"(?mi)^[ \t*>-]*QUOTE[ \t*]*:[ \t*]*(.*)$")
 DOCUMENT = re.compile("The parts closest to|The whole document is|Say in the answer which")
 WHOLE = re.compile("The whole document is")
-MISSED = re.compile(r"ไม่พบ|ไม่เจอ|ไม่(?:ได้)?(?:มีการ)?(?:ระบุ|บอก|กล่าว)|ไม่มีข้อมูล|ไม่สามารถ(?:ระบุ|บอก|ตอบ)|ไม่ปรากฏ|หาไม่")
+MISSED = re.compile(r"ไม่พบ|ไม่เจอ|ไม่(?:ได้)?(?:มีการ)?(?:ระบุ|บอก|กล่าว)|ไม่มีข้อมูล|ไม่สามารถ(?:ระบุ|บอก|ตอบ)|ไม่ปรากฏ|หาไม่|ไม่มีคำตอบ|(?:เอกสาร|ข้อความ|ไฟล์)(?:นี้|ที่ให้มา)?ไม่มี(?:เรื่อง|เนื้อหา|ส่วนที่|ข้อความ)")
 DIGITS = str.maketrans("๐๑๒๓๔๕๖๗๘๙", "0123456789")
 SIDES = [("ผู้ว่าจ้าง", "ผู้รับจ้าง"), ("ผู้ให้เช่า", "ผู้เช่า"), ("นายจ้าง", "ลูกจ้าง"), ("ผู้ซื้อ", "ผู้ขาย"), ("ผู้ให้กู้", "ผู้กู้"), ("ผู้โอน", "ผู้รับโอน")]
 NO = re.compile("ห้าม|ไม่|งด|มิ(?:ได้|ให้)|ยกเว้น|เว้นแต่|นอกจาก|เฉพาะ|เกิน|หลัง|ก่อน")
@@ -105,7 +105,7 @@ def elsewhere(question, rests, parts):
 
 # what kind of thing is asked for: (in the question, what a sentence that tells it holds, how the user is told)
 TIME = r"วินาที|นาที|ชั่วโมง|ชม\.|วัน|คืน|สัปดาห์|อาทิตย์|เดือน|ปี|ขวบ|งวด"
-MONTH = "มกรา|กุมภา|มีนา|เมษา|พฤษภา|มิถุนา|กรกฎา|สิงหา|กันยา|ตุลา|พฤศจิกา|ธันวา"
+MONTH = "มกรา|กุมภา|มีนา|เมษา|พฤษภา|มิถุนา|กรกฎา|สิงหา|กันยา|ตุลา|พฤศจิกา|ธันวา|(?:ม|ก|มี|เม|พ|มิ|ส|ต|ธ)\\.\\s?[คพยม]\\."
 KINDS = [(re.compile(a), re.compile(b), c) for a, b, c in (
     (r"กี่โมง|กี่ทุ่ม", r"(?<![\d.,])(?:[01]?\d|2[0-4])[.:][0-5]\d(?!\d)|\d\s*(?:น\.|นาฬิกา)|(?<!ชั่ว)โมง|ทุ่ม|เที่ยง|ตี[สหน]", "เวลา"),
     (r"วันไหน|วันที่เท่าไห?ร่?", rf"วัน(?:จันทร์|อังคาร|พุธ|พฤหัส|ศุกร์|เสาร์|อาทิตย์|ที่|หยุด)|ทุกวัน|{MONTH}", "วัน"),
@@ -142,8 +142,8 @@ def missing(question, parts):
     every = plain(" ".join(p[0] + " " + p[1] for p in parts))
     for ask in SUBJECT:
         m = ask.search(question)
-        x = re.sub("^(?:ค่า|ราคา|เช่า|สมัคร|บริการ|มี|ตัว)+|(?:ให้|ไหม|มั้ย).*$", "", m["x"].strip()) if m else ""
-        if len(plain(x)) < 4 or DOING.match(x) or plain(x)[:6] in every:  # its beginning is enough: ล่วงเวลาวันหยุด is written ล่วงเวลาในวันหยุด
+        x = re.sub("^(?:ค่า|ราคา|เช่า|สมัคร|บริการ|มี|ตัว)+|(?:ให้|ไหม|มั้ย|รวม|ทั้งหมด).*$", "", m["x"].strip()) if m else ""
+        if len(plain(x)) < 4 or DOING.match(x) or plain(x)[:6] in every or re.search("รวม|ทั้งหมด|เฉลี่ย", question) and plain(x)[-6:] in every:  # its beginning is enough: ล่วงเวลาวันหยุด is written ล่วงเวลาในวันหยุด
             continue
         if any(day.search(x) and any(plain(w) in every for w in words) for day, words in FORMAL + MORE):
             continue

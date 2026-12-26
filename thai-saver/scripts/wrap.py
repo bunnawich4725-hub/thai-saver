@@ -106,6 +106,7 @@ class Talk:
 # the lines of code in Thai, for the user who gets them with no AI in between
 THAI = [(re.compile(a), b) for a, b in (
     (r"(?:Say so|Tell the user|Say in the answer|Go by it|Use where|or tell the user)[^.;]*[.;]?", ""), (r"^FILE .*|^The whole document is .*|^The parts closest to.*|^Headings, to ask once more.*|^Another figure per group.*|^\d+ rows in the file; only.*|^CHECK: only \d+ of \d+ passages.*", ""),
+    (r"^CHECK: '(.+?)' is not in the file\. The nearest name there is (.+?), which.*", r"ไม่พบ '\1' ในไฟล์ ชื่อที่ใกล้ที่สุดคือ \2 หมายถึงชื่อนี้หรือเปล่า"),
     (r"^CHECK: '(.+?)' is not in the document.*", r"ไม่พบคำว่า '\1' ในเอกสาร ส่วนที่ใกล้ที่สุดคือ"), (r"^CHECK: '(.+?)' in the question was not used.*", r"ยังไม่ได้ใช้คำว่า '\1' เลือกแถว"),
     (r"^NOT APPLIED: ('.+?') in the question.*", r"ยังไม่ได้ใช้เงื่อนไข \1 ยอดนี้จึงอาจรวมแถวที่ไม่ตรง"), (r"^NOT CALCULATED:?", "คำนวณไม่ได้:"), (r"^NO DATA:?|^NO FIGURE:?", "ไม่มีข้อมูล:"), (r"^(?:WARNING|CHECK):?", "ควรตรวจ:"), (r"^LEFT OUT:?", "ไม่ได้นับ:"),
     (r"^INCOMPLETE:.*", "แสดงได้เพียงบางส่วน"), (r"^READ AS: '(.+?)' in the question as the field '(.+?)'.*", r"อ่าน '\1' เป็นช่อง '\2'"), (r"^worked out from all (\d+) rows", r"คิดจากทั้งหมด \1 แถว"), (r"^worked out from only the (\d+) rows of", r"คิดจาก \1 แถวของ"),

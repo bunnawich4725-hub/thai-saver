@@ -5,7 +5,9 @@ The key comes from the environment only: it is never an argument, never in a fil
 import json, os, re, time, urllib.error, urllib.parse, urllib.request
 
 # room: tokens one request may hold, question and answer together, as each service's own documents say
-KNOWN = {"typhoon": dict(url="https://api.opentyphoon.ai/v1", model="typhoon-v2.5-30b-a3b-instruct", room=8192, key="TYPHOON_API_KEY", more={"repetition_penalty": 1.05})}
+KNOWN = {"typhoon": dict(url="https://api.opentyphoon.ai/v1", model="typhoon-v2.5-30b-a3b-instruct", room=8192, key="TYPHOON_API_KEY", more={"repetition_penalty": 1.05}),
+         # its documents give no room, so the smaller one is kept; 10 requests a minute; thinking before the answer is switched off
+         "sealion": dict(url="https://api.sea-lion.ai/v1", model="aisingapore/Qwen-SEA-LION-v5-27B", room=8192, key="SEALION_API_KEY", more={"chat_template_kwargs": {"enable_thinking": False}})}
 WAITS = (2, 5, 10)  # seconds before each new try when the service is busy
 
 
@@ -13,6 +15,10 @@ def estimate(s):
     """Tokens of a text for models other than Claude, a little high on purpose: most count every digit as one."""
     thai, digits = len(re.findall("[\u0E00-\u0E7F]", s)), len(re.findall(r"[0-9]", s))
     return round(thai * 0.9 + digits + (len(s) - thai - digits) * 0.5)
+
+
+class Silent(ValueError):
+    """No answer came: too slow, too busy or not reached. Another try, or another AI, may help."""
 
 
 class Stay(urllib.request.HTTPRedirectHandler):
@@ -48,7 +54,7 @@ class Api:
         body = {"model": self.model, "temperature": 0, "stream": False, "max_tokens": min(left, most or left), "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}], **self.more}
         head = {"Content-Type": "application/json", "User-Agent": "thai-saver", **({"Authorization": f"Bearer {self._key}"} if self._key else {})}
         ask = urllib.request.Request(self.url + "/chat/completions", json.dumps(body, ensure_ascii=False).encode(), head)
-        end, x = time.monotonic() + timeout, None
+        end, x, gone = time.monotonic() + timeout, None, ValueError
         for wait in (*WAITS, None):
             try:
                 self.asked += 1
@@ -65,10 +71,12 @@ class Api:
                 error = f"{self.model}: {why} (HTTP {e.code}) {self.clean(say)[:200]}".strip()
                 if e.code != 429 and e.code < 500:
                     raise ValueError(error)
+                gone = Silent
             except (OSError, ValueError) as e:  # no connection, no time, or no JSON
+                gone = Silent
                 error = f"{self.model} did not answer: {self.clean(getattr(e, 'reason', e))[:200]}"
             if wait is None or time.monotonic() + wait > end:
-                raise ValueError(error)
+                raise gone(error)
             self.sleep(wait)
         try:
             one, u = x["choices"][0], x.get("usage") or {}

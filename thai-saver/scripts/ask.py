@@ -111,6 +111,10 @@ def fmt(x):
     return f"{x:,.2f}".rstrip("0").rstrip(".")
 
 
+EVERY = re.compile(r"ทุก(?:ๆ)?\s*(?:กอง|สาขา|แผนก|ฝ่าย|สำนัก|หน่วยงาน|หน่วย|ร้าน|คลัง|โกดัง|อาคาร|ตึก|ชั้น|ห้อง|จังหวัด|อำเภอ|เขต|โซน|ภาค|หมวดหมู่|หมวด|ประเภท|ชนิด|กลุ่ม|ยี่ห้อ|แบรนด์|รุ่น|ขนาด|สี|ทีม|โรงเรียน|หมู่บ้าน)(?=\s|$|รวม|มี|กี่|เท่า|ใช้|ได้|เป็น|แล้ว|คิด|เหลือ)")
+LEAST = re.compile("(?:น้อย|ต่ำ|ถูก|สั้น|เบา|เล็ก)\\s*(?:ที่)?สุด|least|lowest|cheapest|fewest")
+
+
 class Table:
     def __init__(self, fields, rows, common, changes):
         self.common, self.changes, self.warn = common, changes, []
@@ -439,10 +443,11 @@ class Table:
     def scope(self, q):
         """The rows the question means, see thai.py."""
         if self.asked[0] != q:
+            whole, q = q, EVERY.sub("ทั้งหมด", q)  # ทุกกอง leaves no row out, though some names hold the word กอง
             values = {f: v for f, v in self.raw.items() if f in self.why and f not in self.mixed or re.search(KINDS, f.lower())}
             bare = [re.sub(r"\(.*?\)", "", f) for f in self.raw]
             about = [self.name, self.file, *self.parts, *(w for t in self.titles for w in t.split())]
-            self.asked = q, scope(q, {n: "" if self.by_date() else self.base.get(n, n) for n in self.rows}, values, [self.first, *self.raw, *bare], about, self.noun())
+            self.asked = whole, scope(q, {n: "" if self.by_date() else self.base.get(n, n) for n in self.rows}, values, [self.first, *self.raw, *bare], about, self.noun())
         return self.asked[1]
 
     def noun(self):
@@ -508,6 +513,9 @@ def grid(s):
         out.append((n if seen[n] == 1 else f"{n} #{seen[n]}", dict(zip(head[1:], r[1:]))))
     t = Table(head[1:], out, [], [])
     t.name, t.titles, t.totals, t.base, t.warn, t.sheetcol, t.parts, t.first = s.name, s.titles, s.totals, base, s.warn, getattr(s, "sheetcol", None), s.parts, head[0]
+    for f in head[1:]:  # 1, 2, 3 ... down the table: a figure of nothing
+        if re.match(r"(?:ลำดับ(?:ที่)?|ที่|no\.?|#)$", f.lower()) and [t.num[n].get(f) for n, _ in out] == list(range(1, len(out) + 1)):
+            t.numeric, t.calc = [x for x in t.numeric if x != f], [x for x in t.calc if x != f]
     return t
 
 
@@ -686,6 +694,18 @@ def facts(t, q, pool, cannot):
             out.append(f"{a} = {b}: {len(even)} rows" + (f": {show(even)}" if even else ""))
             only("ใกล้หมด|ต้องสั่ง|ต้องเติม|ควรสั่ง|ควรเติม", hit, f"{a} < {b}")
             used, done = used + [a, b], done | {a, b}
+    m = re.search(r"(เกิน|เหลือ(?:จาก)?|ต่ำกว่า|ไม่ถึง|ขาด)\s*(?:จาก)?\s*(งบ|เป้า|แผน)", low)
+    over = ""
+    if m:  # spent above the budget: the figure is one column less another
+        plan = [f for f in t.numeric if m[2] in f and not re.search("จริง|ใช้ไป|จ่าย|เหลือ|ส่วนต่าง", f)]
+        real = [f for f in t.numeric if re.search("จริง|ใช้ไป|จ่าย|ทำได้", f) and not re.search("เหลือ|ส่วนต่าง", f)]
+        if len(plan) == len(real) == 1:
+            over, up = m[0], m[1] == "เกิน"
+            x = f"{real[0]} - {plan[0]}" if up else f"{plan[0]} - {real[0]}"
+            v, some = t.ranked(x, pool)
+            hit = [(n, y) for n, y in v if y > 0]
+            out.append(f"{x} above 0: {len(hit)} of {len(v)} rows" + (f", most first: {few((f'{n} {fmt(y)}' for n, y in hit), most)}" if hit else ""))
+            used, done = used + some, done | set(some)
     found = limits(t, q)
     for x, _ in found:
         get, some = t.value(x)
@@ -731,7 +751,7 @@ def facts(t, q, pool, cannot):
         gone = [n for n in pool if not any(n in rows for rows in t.mixed.get(f, {}).values())]
         if gone:
             out.append(t.gone(f, gone, pool, 12))
-    rest = low
+    rest = low.replace(over, " ") if over else low
     for _, words in found:
         rest = rest.replace(words, " ")
     missed = [m[0] for m in re.finditer(CONDITION, rest) if not any(norm(m[0]) in norm(p) for p in t.parts)]
@@ -915,7 +935,10 @@ def answer_table(t, q):
             if not v:
                 continue
             line = lambda x: "; ".join(f"{n} {fmt(y)}" for n, y in x)
-            ends = "" if f in done or figure_only(q) else "; high to low: " + (line(r) if len(r) <= (150 if full else 24) else line(r[:8]) + f" ... {len(r) - 16} more ... " + line(r[-8:]))
+            down = "high to low"
+            if LEAST.search(q.lower()) and not re.search("มาก(?:ที่)?สุด|สูง(?:ที่)?สุด|แพง(?:ที่)?สุด|highest|most", q.lower()):
+                r, down = r[::-1], "low to high"
+            ends = "" if f in done or figure_only(q) else f"; {down}: " + (line(r) if len(r) <= (150 if full else 24) else line(r[:8]) + f" ... {len(r) - 16} more ... " + line(r[-8:]))
             out.append(plain(f, v) + ends)
         out += less + t.unsaid(dict.fromkeys([*want, *used]), pool, 12, done, base)
         out += t.notes([n for n in t.note if n not in shown][:20])

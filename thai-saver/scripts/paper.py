@@ -389,6 +389,9 @@ FORMAL = [(re.compile(a), b.split()) for a, b in (x.split("=") for x in """ม�
 ตังค์|ตัง(?!ก|ค)=เงิน""".split("\n"))]
 
 
+MOST = re.compile(r"(?:มาก|น้อย|สูง|ต่ำ|แพง|ถูก|ใหญ่|เล็ก|นาน|เร็ว|ช้า|ยาว|สั้น|ไกล|ใกล้|เก่า|ใหม่|บ่อย|หนัก|เบา)\s*(?:ที่)?สุด|อันดับ|เรียงจาก|\bmost\b|\bleast\b|(?:high|low|larg|small)est")
+
+
 def formal(q, every):
     """The question in the document's words: มอเตอร์ไซค์ is จักรยานยนต์ there."""
     for day, words in FORMAL:
@@ -561,6 +564,8 @@ def answer(paper, q, kit, room=1100):
         lost = [clean.strip()]
     out = list(note)
     out += [f"CHECK: '{', '.join(lost)}' is not in the document in these words. If the parts below do not answer the question, say that you did not find it and that the document may use another word for it; never say that the document does not have it"] if lost else []
+    if MOST.search(q) and not any(p.rows for p in picked) and len(paper.parts) > len(picked):
+        out.append(f"CHECK: only {len(picked)} of {len(paper.parts)} passages are below, so they can't tell which is the most or the least of all. Say so, and name none as the most or the least unless a passage itself says it")
     for p in sorted(picked, key=paper.parts.index):
         out += show_table(paper, p, rest, kit) if p.rows else [f"[{paper.place(p)}] {kit.quiet(p.text)}"]
     if lost and len(paper.outline) > 1:  # other words than the document's: its headings may tell where to look
@@ -568,6 +573,11 @@ def answer(paper, q, kit, room=1100):
         level = next((x for x in reversed(top) if sum(l <= x for l, _, _ in paper.outline) <= 20), top[0])
         out.append("Headings, to ask once more with the right one if the parts above do not answer: " + "; ".join(short(t, 30) for l, t, _ in paper.outline if l <= level)[:700])
     return out
+
+
+def under(paper, title):
+    """The parts below one heading of the document."""
+    return [p for p in paper.parts if title in p.heads or title == p.title]
 
 
 def shown(paper, parts, kit):

@@ -81,6 +81,21 @@ s = see("ก่อน 11.00 น.\nQUOTE: เก็บเต็นท์ให้
 PRICES = HEAD + ["[ค่าเช่าอุปกรณ์] ตารางอุปกรณ์", "อุปกรณ์|ค่าเช่า (บาท)|ยืมได้ (วัน)", "หน้ากาก|60|3", "ตีนกบ|80|5"]
 s = see("60 บาท\nQUOTE: หน้ากาก|60|3", "ค่าเช่าหน้ากากเท่าไร", PRICES); t("the unit of a cell stands in the head of its table", UNSURE not in s, s)
 s = see("80 บาท\nQUOTE: ตีนกบ|80|5", "ค่าเช่าหน้ากากเท่าไร", PRICES); t("another row of the table", s.startswith(UNSURE), s)
+# a passage too long for the room is cut by wrap.fit: what stood after the cut may turn the sentence round
+import paper, wrap
+LEAVE = "[ข้อ 5 การลา] พนักงานประจำลาพักร้อนได้ปีละ 10 วัน " + "ให้ยื่นใบลาต่อหัวหน้างานตามแบบที่บริษัทกำหนดไว้ " * 60 + "พนักงานทดลองงานลาพักร้อนไม่ได้"
+def cut(end):
+    """The lines as wrap.fit leaves them when the passage is cut right after its first len(LEAVE) + end letters."""
+    whole = ["FILE x.docx", paper.ALL, LEAVE + " เว้นแต่ผู้จัดการฝ่ายอนุมัติเป็นหนังสือ" + " และแจ้งฝ่ายบุคคลภายใน 15 วัน" * 40]
+    return min((wrap.fit(whole, room) for room in range(400, wrap.estimate("\n".join(whole)), 1)), key=lambda x: abs(len(x[2]) - len(LEAVE) - end))
+CUT, ASKED = cut(6), "ทดลองงานลาพักร้อนได้ไหม"
+t("the test holds a passage that wrap.fit cut in the sentence", len(CUT) == 4 and CUT[3].startswith("INCOMPLETE") and 0 <= len(CUT[2]) - len(LEAVE) < 30, [l[-90:] for l in CUT[2:]])
+NOTE = "ไม่ได้\nQUOTE: พนักงานทดลองงานลาพักร้อนไม่ได้"
+s = see(NOTE, ASKED, CUT); t("a quote at the place where the passage was cut: what follows was never read", s.startswith(UNSURE) and "ถูกตัด" in s, s)
+t("and the search goes on", proof.unproved(NOTE, CUT, ASKED))
+s = see(NOTE, ASKED, ["FILE x.docx", paper.ALL, LEAVE]); t("the same sentence at the end of a whole passage", UNSURE not in s, s)
+s = see("10 วัน\nQUOTE: พนักงานประจำลาพักร้อนได้ปีละ 10 วัน", "พนักงานประจำลาพักร้อนได้กี่วัน", CUT); t("a quote far from the cut", UNSURE not in s, s)
+s = see("10 วัน\nQUOTE: พนักงานประจำลาพักร้อนได้ปีละ 10 วัน", "พนักงานประจำลาพักร้อนได้กี่วัน", CUT[:2] + ["[ข้อ 4 สิทธิ] พนักงานประจำลาพักร้อนได้ปีละ 10 วัน"] + CUT[2:]); t("a quote of the passage before the one that was cut", UNSURE not in s, s)
 # two ways taken from published work, off until a round with a real AI shows that they help
 OFF = proof.ASK, proof.VERIFY
 CAFE = "พิพิธภัณฑ์เปิด 09.30 น.\nQUOTE: พิพิธภัณฑ์สัตว์น้ำสมมติเปิดทุกวัน 09.30 ถึง 17.00 น.", SEA, "พิพิธภัณฑ์เปิดกี่โมง"

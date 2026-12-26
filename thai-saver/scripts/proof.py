@@ -191,6 +191,13 @@ def another(question, quotes, parts):
     return f"ในเอกสารมีข้อความที่ใกล้คำถามกว่า คือ [{near_by[0]}]: “{near_by[1][:200]}”" if near_by else None
 
 
+def cut_off(p, quote):
+    """Whether a quote stands where wrap.fit cut the passage for want of room: an exception or the rest of a figure may follow, and nobody read it."""
+    body, cut, _ = p[1].partition("\nINCOMPLETE: the passage above is cut")
+    end = plain(quote)[-20:]
+    return bool(cut and end) and end in plain(body)[-60:]
+
+
 def doubts(text, quotes, lines, question):
     """(why the answer is doubted, or nothing; the passages it rests on)."""
     parts = passages(lines)
@@ -211,6 +218,8 @@ def doubts(text, quotes, lines, question):
         if not home:
             return "ข้อความที่ AI ยกมาไม่มีในเอกสาร", []
         rests.append(home)
+    if any(cut_off(p, q) for p, q in zip(rests, quotes)):
+        return "ข้อความที่ AI ยกมาอยู่ตรงที่เอกสารถูกตัดเพราะยาวเกินไป อาจมีเงื่อนไขต่อท้ายที่ AI ไม่ได้อ่าน", rests
     if elsewhere(question, rests, parts):
         return "ข้อความที่ AI ยกมาอยู่คนละหัวข้อกับที่ถาม", rests
     named = [p for p in parts if p[0] in text or p[0].split(" · ")[-1] in text]

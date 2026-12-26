@@ -6,6 +6,7 @@ A true line that the AI understood wrongly in another way still passes: this is 
 """
 import math, re
 
+from figures import DIGITS
 from refs import unplaced
 
 ASK = "\n- After the answer write one more line that starts with QUOTE: and holds the words of RESULT that show it, copied letter by letter, at most 25 words. Write a second QUOTE: line only when the answer rests on two places. When RESULT does not hold the answer, say that you did not find it and write no QUOTE line."
@@ -13,7 +14,6 @@ LINE = re.compile(r"(?mi)^[ \t*>-]*QUOTES?[ \t*]*:[ \t*]*(.*)$")
 DOCUMENT = re.compile("The parts closest to|The whole document is|Say in the answer which")
 WHOLE = re.compile("The whole document is")
 MISSED = re.compile(r"ไม่พบ|ไม่เจอ|ไม่(?:ได้)?(?:มีการ)?(?:ระบุ|บอก|กล่าว)|ไม่มีข้อมูล|ไม่สามารถ(?:ระบุ|บอก|ตอบ)|ไม่ปรากฏ|หาไม่|ไม่มีคำตอบ|(?:เอกสาร|ข้อความ|ไฟล์)(?:นี้|ที่ให้มา)?ไม่มี(?:เรื่อง|เนื้อหา|ส่วนที่|ข้อความ)")
-DIGITS = str.maketrans("๐๑๒๓๔๕๖๗๘๙", "0123456789")
 SIDES = [("ผู้ว่าจ้าง", "ผู้รับจ้าง"), ("ผู้ให้เช่า", "ผู้เช่า"), ("นายจ้าง", "ลูกจ้าง"), ("ผู้ซื้อ", "ผู้ขาย"), ("ผู้ให้กู้", "ผู้กู้"), ("ผู้โอน", "ผู้รับโอน")]
 NO = re.compile("ห้าม|ไม่|งด|มิ(?:ได้|ให้)|ยกเว้น|เว้นแต่|นอกจาก|เฉพาะ|เกิน|หลัง|ก่อน")
 BAN = re.compile("ห้าม|ไม่อนุญาต|ไม่ได้รับอนุญาต|ไม่รับ|เบิกไม่ได้|งด")

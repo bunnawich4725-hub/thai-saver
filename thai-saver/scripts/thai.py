@@ -1,13 +1,6 @@
 """Which rows a Thai question means: the names it says, those it leaves out, and the words no row has."""
-import functools, re, unicodedata
-
-DIGITS = str.maketrans("๐๑๒๓๔๕๖๗๘๙", "0123456789")
-
-
-@functools.lru_cache(400_000)  # the same names are compared many times
-def norm(s):
-    return re.sub(r"[^\w\u0E00-\u0E7F]+", "", unicodedata.normalize("NFC", s).lower().replace("ํา", "ำ")).translate(DIGITS)
-
+import re, unicodedata
+from figures import norm
 
 # words of a question that never say which rows are meant
 ASKING = sorted("""

@@ -3,7 +3,7 @@ import csv, datetime, io, json, os, re, statistics, struct, zipfile
 import xml.etree.ElementTree as ET
 from collections import Counter
 
-from thai import norm
+from figures import norm
 
 EXCEL = (".xlsx", ".xlsm", ".xlsb")
 FILES = (".md", ".csv", ".tsv", ".txt") + EXCEL + (".docx", ".pdf", ".jsonl", ".json")

@@ -5,8 +5,9 @@ Long files go in pieces, side by side. The other model is the signed-in `claude`
 """
 import concurrent.futures as cf, os, re, time
 
-from ask import Table, log, text_of, tokens
+from ask import Table, text_of
 from claude import call as call_claude, chat_model, claude
+from figures import log, tokens
 from thai import cut
 
 API = None  # set by wrap.py only: another model than Claude, see api.py

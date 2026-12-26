@@ -14,23 +14,23 @@ With no arguments, the same words are read from stdin. FILE may be left out when
 EXPR and COND use field names: (ราคาขาย - ต้นทุน) * ขายต่อเดือน, คงเหลือ < จุดสั่งซื้อ
 --in keeps only rows that contain TEXT, such as a kind of item, a group or a supplier. --sheet NAME reads one Excel sheet. --haiku summarises with the cheapest model.
 """
-import datetime, difflib, json, math, os, re, shlex, subprocess, sys, types
+import difflib, json, math, os, re, shlex, subprocess, sys, types
 from collections import Counter
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from dates import cell_date, column, today
+from figures import DIGITS, NUM, ONE, SCALE, cell, few, fmt, log, norm, num, quiet, tokens
+from marks import DASH, explained
+from paper import DOCS, Paper, WHOLE as WHOLE_PAPER, answer as ask_paper, read as read_paper, table_of
 from query import averages, counted, narrow
 from reader import EXCEL, FILES, Sheet, broken_json, clean, json_of, read_text, readable, split_totals, tables
-import kept
-from paper import DOCS, Paper, WHOLE as WHOLE_PAPER, answer as ask_paper, read as read_paper, table_of
-from dates import cell_date, column, today
-from marks import DASH, explained
-import guard
 from said import difference, reworded, rows_told, share, stands_for
 from spell import closest, perhaps, split
-from thai import DIGITS, NOT, cut, norm, scope
+from thai import NOT, cut, scope
 from worth import STOCK, counts, known, pieces, worth
+import kept
+import guard
 
-NUM = r"-?\d[\d,]*(?:\.\d+)?"
 COMMON, CHANGES = ("ใช้บ่อย", "ข้อมูลร้าน", "เงื่อนไข"), "เปลี่ยนล่าสุด"
 WORDS = {  # question word: words to look for in field names
     "ราคา|บาท|แพง|ถูก|เท่าไ": "ราคา|price", "เหลือ|สต็?๊?[อ็]?[กค]|ใกล้หมด|มีของ|ของหมด": "คงเหลือ|เหลือ|สต|stock|qty",
@@ -57,61 +57,7 @@ FIGURE_ONLY = r"รวม|เฉลี่ย|มูลค่า|กี่|นั
 LISTS = (r"อะไร|ไหน|ใด|บ้าง|ใคร|รายชื่อ|รายละเอียด|แสดง|ลิสต์|เรียง|อันดับ|สุด|สรุป|แต่ละ|แยก|แบ่ง|ทีละ|เทียบ|ต่างกัน|ทำไม|วิเคราะห์|แนะนำ|ควร|ชื่อ|ตาราง|ตรวจ|เช็[คก]|พร้อม"
          r"|which|what are|list|show|each|every|rank|compare|top|why|name")
 KINDS = r"สาขา|หมวด|กลุ่ม|ประเภท|ชั้น|โซน|branch|group|category|zone"  # fields whose numbers are names
-# the skill's own lines start with these; a line of the file that does gets a mark in front
-OURS = re.compile(r"(?m)^(?=[ \t]*(?:FILE|HELP|REQUEST|CHECK|UNIT|WARNING|INCOMPLETE|BIG FILE|NO DATA|NO FIGURE|READ AS|ROW JOB|JOB DONE|LEFT OUT|COUNTED AS 0|SHEETS NOT|NOT [A-Z]{2,})\b)")
 OTHER = (".xls", ".doc", ".rtf", ".odt", ".pptx", ".numbers", ".ods")  # known, but not readable here
-
-
-def tokens(s):  # fitted to measured counts; Thai letters cost about three times Latin ones
-    th = len(re.findall(r"[\u0E00-\u0E7F]", s))
-    return round(th * 1.19 + (len(s) - th) * 0.37)
-
-
-def num(s):
-    return float(s.replace(",", ""))
-
-
-GONE = {"หมด", "ของหมด", "สินค้าหมด", "หมดแล้ว", "หมดสต็อก", "หมดสต๊อก", "soldout", "outofstock"}
-NONE = {"", "na", "nan", "null", "none", "nil", "ไม่มี", "ไม่มีข้อมูล", "ไม่ระบุ", "ไม่ทราบ", "ยังไม่ระบุ"}  # norm() turns - and ? into ""
-BAHT, MONEY = {"฿", "บาท", "บ.", "บ", "thb", "baht", ".-", "-"}, "฿$€£¥"
-# next to a bare number these change what it means, so "24" and "2 โหล" are never added up
-SCALE = r"โหล|คู่|กุรุส|ลัง|กล่อง|แพ็?[คก]|ห่อ|มัด|พาเลท|กระสอบ|ร้อย|พัน|หมื่น|แสน|ล้าน|%|เปอร์เซ็นต์|^k$|^m$|dozen|pair|box|pack|case|carton|percent|thousand|million"
-
-ONE = {"ชิ้น", "อัน", "ตัว", "pcs", "pcs.", "pc", "pc.", "piece", "pieces"}  # words for one single piece: these count alike
-
-
-def cell(text, sold_out=False):
-    """What one cell holds: ("number", value, unit), ("zero",), ("none",) when nothing was filled in, or ("words",)."""
-    k = norm(text)
-    if k in GONE:
-        return ("zero",) if sold_out else ("none",)
-    if k in NONE or text.startswith("#"):
-        return ("none",)
-    if re.fullmatch(rf"[฿]?\(\d[\d,]*(?:\.\d+)?\)", text):  # (500) in accounts is minus 500
-        return "number", -num(text.strip("฿()")), ""
-    m = re.fullmatch(rf"([^\d\s-]*)\s*({NUM})\s*(\D*)", text)
-    if not m or m[1].lower() not in ("", "thb") and m[1] not in MONEY:
-        return ("words",)
-    unit = m[3].strip().lower()
-    if unit and unit not in BAHT and not re.search(r"[^\W\d_]|%", unit):
-        return ("words",)  # a range, a + or a bracket
-    unit = "บาท" if unit in BAHT else unit
-    front = "บาท" if m[1].lower() in ("฿", "thb") else m[1]
-    return "number", num(m[2]), front if unit in ("", front) else f"{front} {unit}".strip()
-
-
-def few(names, n=30):
-    names = list(names)
-    return ", ".join(names[:n]) + (f" and {len(names) - n} more" if len(names) > n else "")
-
-
-def quiet(text):
-    """Text of the file, so that none of its lines looks like an order of the skill."""
-    return OURS.sub("› ", text)
-
-
-def fmt(x):
-    return f"{x:,.2f}".rstrip("0").rstrip(".")
 
 
 EVERY = re.compile(r"ทุก(?:ๆ)?\s*(?:กอง|สาขา|แผนก|ฝ่าย|สำนัก|หน่วยงาน|หน่วย|ร้าน|คลัง|โกดัง|อาคาร|ตึก|ชั้น|ห้อง|จังหวัด|อำเภอ|เขต|โซน|ภาค|หมวดหมู่|หมวด|ประเภท|ชนิด|กลุ่ม|ยี่ห้อ|แบรนด์|รุ่น|ขนาด|สี|ทีม|โรงเรียน|หมู่บ้าน)(?=\s|$|รวม|มี|กี่|เท่า|ใช้|ได้|เป็น|แล้ว|คิด|เหลือ|เดือน|ปี|วัน|ต่อ|ละ|ตก|อยู่|จ่าย|ขาย|ซื้อ)")
@@ -1252,13 +1198,6 @@ def command(t, cmd, rest):
     cut = v[min(n, len(v)) - 1]
     hit = [x for x in r if (x[1] <= cut if low else x[1] >= cut)]
     return [f"{expr}, {'lowest' if low else 'highest'} of {len(names)}:"] + [f"{x}: {fmt(y)}" for x, y in hit] + more + t.notes([x for x, _ in hit])
-
-
-def log(**x):
-    """Off unless THAI_SAVER_LOG=1: one line per question in thai-saver-log.jsonl in the current folder."""
-    if os.environ.get("THAI_SAVER_LOG") == "1":
-        with open("thai-saver-log.jsonl", "a", encoding="utf-8") as f:
-            f.write(json.dumps({"at": datetime.datetime.now().astimezone().isoformat(timespec="seconds"), **x}, ensure_ascii=False) + "\n")
 
 
 def hinted(words):

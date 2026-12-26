@@ -18,8 +18,8 @@ import os, re, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ask, job, paper, proof
-from api import KNOWN, Api, Silent, estimate, known
-from proof import DIGITS, numbers
+from api import Api, KNOWN, Silent, estimate, known
+from proof import numbers
 
 RULES = """Answer the question from RESULT, which code has already worked out from the user's file.
 - Copy every figure exactly from RESULT, with its unit. Never add up or work out a figure yourself.

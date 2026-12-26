@@ -3,8 +3,9 @@ import copy, math, os, re, statistics
 from collections import Counter
 
 import pdf, word
+from figures import DIGITS, norm
 from refs import first_place
-from thai import DIGITS, cut, norm
+from thai import cut
 from worth import worth
 
 DOCS = (".docx", ".pdf")

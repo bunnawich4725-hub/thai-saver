@@ -149,6 +149,9 @@ for i, h in enumerate(names_of_stock):
 F = table("ขั้นต่ำ.csv", ["ชื่อ", "คลัง", "คงเหลือ", "ขั้นต่ำ", "ราคาทุน"], [(f"ของ {k}", R.choice(["บางนา", "รังสิต"]), r(0, 40), r(2, 9), r(20, 300)) for k in range(40)])
 right("ขั้นต่ำ.csv", "บางนาเหลือของกี่ชิ้น", "ขอ=จำนวน เฉพาะ=บางนา", total([x for x in F if x["คลัง"] == "บางนา"], lambda x: x["คงเหลือ"]))
 
+# no doubt where there is none
+CLEAR = [("ร้าน.csv", "ตัดบิลที่ยกเลิกทิ้งไปก่อน แล้วหมูปิ้งขายได้กี่ไม้", "ขอ=จำนวน เฉพาะ=หมูปิ้ง ไม่นับ=ยกเลิก"), ("แรง.csv", "ครัวจ่ายค่าแรงเท่าไร ยังไม่รวมชั่วโมงโอที", "ขอ=ค่าแรง เฉพาะ=ครัว"), ("แรง.csv", "ไม่รวมโอที ครัวจ่ายค่าแรงเท่าไร", "ขอ=ค่าแรง เฉพาะ=ครัว")]
+
 # written loosely: the same figure as when written well
 z = [x for x in A if x["สินค้า"] == "หมูปิ้ง" and x["สถานะ"] != "ยกเลิก"]; Q = "ตัดรายการที่ยกเลิกออก หมูปิ้งขายได้กี่ไม้"; n675 = fmt(total(z, qty))
 for words in (f"{Q} // ขอ=จำนวน เฉพาะ=หมูปิ้ง ไม่นับ=ยกเลิก", f"{Q} // ไม่นับ=ยกเลิก เฉพาะ=หมูปิ้ง ขอ=จำนวน", f"{Q} // ขอ = จำนวน  เฉพาะ = หมูปิ้ง  ไม่นับ = ยกเลิก", f"{Q} // ขอ: จำนวน เฉพาะ: หมูปิ้ง ไม่นับ: ยกเลิก", f"{Q} ขอ=จำนวน เฉพาะ=หมูปิ้ง ไม่นับ=ยกเลิก",
@@ -187,6 +190,7 @@ wrong("ร้าน.csv", "หมูปิ้งหรือตรัง ขา�
 wrong("ขั้นต่ำ.csv", "บางนามีเท่าไร", "ขอ=จำนวน เฉพาะ=บางนา", "NOT CALCULATED: ขอ='จำนวน'.*more than one column says how many: คงเหลือ, ขั้นต่ำ")
 table("ของ.csv", ["ชื่อ", "ราคา", "ช่อง A"], [(f"ของ {k}", 10 + k, k) for k in range(20)])
 wrong("ของ.csv", "เป็นเงินเท่าไร", "ขอ=เงิน", "NOT CALCULATED: ขอ='เงิน'.*price of one")
+wrong("แรง.csv", "ไม่รวมโอที ครัวจ่ายเท่าไร", "ขอ=ค่าโอที เฉพาะ=ครัว", "NOT APPLIED", True)
 # half of the question forgotten
 wrong("ร้าน.csv", "ตัดที่ยกเลิกออก หมูปิ้งขายได้กี่ไม้", "ขอ=จำนวน เฉพาะ=หมูปิ้ง", "NOT APPLIED.*ยกเลิก", True)
 wrong("ร้าน.csv", "ยกเว้นตรัง ขายได้กี่บาท", "ขอ=เงิน", "NOT APPLIED", True)
@@ -226,6 +230,8 @@ for words, w in LOOSE:
     out = answer(words); t("loose", " · ".join(words), holds(out, w) and "NOT CALCULATED" not in out, out)
 for file, q, slots, mark, fig in WRONG:
     out = answer([file, f"{q} // {slots}"]); t("wrong", f"{file} {q} // {slots}", "***" not in out and re.search(mark, out) and (fig or not figure(out)), out)
+for file, q, slots in CLEAR:
+    out = answer([file, f"{q} // {slots}"]); t("clear", f"{file} {q} // {slots}", figure(out) and not re.search(MARK, out), out)
 if hasattr(ask, "slots"):
     real, ask.slots.cut = ask.slots.cut, lambda *a: None
     plain = [answer(w) for w in SAME]; ask.slots.cut = real

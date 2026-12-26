@@ -508,7 +508,7 @@ def beside(t, q, given, only, out, both, want, groups, left):
             if at in away and any(v in {x.lower() for x in p.values} for p in only) and not any(v in {x.lower() for x in p.values} for p in out):
                 raise Unclear(f"the question leaves out '{v}', and the slot เฉพาะ keeps it. Ask again with ไม่นับ={v}, or ask the user")
             handled |= at in away
-            if not leaves and any(v in {x.lower() for x in p.values} for p in out):
+            if not leaves and not re.search("ตัด|ทิ้ง|หัก|ลบ|เอาออก|exclud|without", low) and any(v in {x.lower() for x in p.values} for p in out):
                 says.append(f"CHECK: the slot ไม่นับ leaves out '{v}', but the question does not say to leave anything out. Say what was left out")
             continue
         if not rows & left:
@@ -520,6 +520,11 @@ def beside(t, q, given, only, out, both, want, groups, left):
             says.append(f"NOT APPLIED: the question leaves out '{v}' ({f}), and no slot does. Ask again with ไม่นับ={v}, or tell the user" if at in away else
                         f"NOT APPLIED: '{v}' ({f}) is in the question and in no slot, so the figures are not only about it. Ask again with a slot for it, or tell the user")
             handled |= at in away
+    used = [f for x in want.formulas for f in t.value(x)[1]]
+    for _, e in leaves:  # ไม่รวมโอที: a column, and no part of the figure
+        after = re.match(r"\s*(?:รวม|นับ|คิด|เอา)?\s*(?:ค่า)?([^\s,]+)", low[e:])
+        near_ = [f for f in t.raw if after and len(norm(after[1])) > 2 and (norm(tidy(f)).startswith(norm(after[1])) or norm(after[1]).startswith(norm(tidy(f))) or norm(after[1]) in norm(f))]
+        handled |= bool(near_) and not set(near_) & set(used)
     if leaves and not out and not handled and not any("in no slot" in s for s in says) and not re.search("ไม่", said):
         m = guard.OUT.search(low)
         says.append(f"NOT APPLIED: '{m[0]}' in the question. No slot says what to leave out (ไม่นับ=), so nothing was left out. Ask again with it, or tell the user")

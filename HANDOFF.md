@@ -210,3 +210,11 @@ A table with สินค้า, ราคา, จำนวน and "มูลค
 - **Tables in documents:** the figures worked out for each column give price times quantity in place of the sum of the prices.
 
 Tests: `tests/questions_value.py` (239, 177 of the first 206 failed before the change) and 6 in `papers.py`. Comparing the answers to 109 document questions before and after caught a fault the tests had passed: the cost of a month was multiplied by the pieces sold. Not done: a value question about a table in a long document whose text has no word of the question still ends in NO DATA.
+
+### A number behind หน้า or ข้อ that was no place (26 Dec, in 1.7, found by the user's report), fixed for 1.8
+
+`proof.py` took references such as หน้า 12 and ข้อ 4 out before it compared figures, with a bare pattern written twice. Thai has no space between words, so it also took 60 out of ล่วงหน้า 60 วัน, and a wrong number passed. `paper.asked_place()` had the same fault in questions: จองล่วงหน้า 60 วัน was read as page 60.
+
+`refs.py` is now the one place that tells them apart. As in cutting Thai text into words, the longest word wins: Thai letters in front that are not a word leading to a place (ตาม, ใน, ดู, จาก ...) make another word of it. A unit behind the number (วัน, บาท, คน) makes it a figure. When neither tells, it is a figure and gets checked. To allow a new word in front, add it to `LEAD`; do not write the pattern anywhere else.
+
+Tests: `tests/refs.py`, 312 and 147 held aside; with the old pattern 22 of 198 wrong figures there raised a doubt. The 481 recorded answers of rounds one to six come out the same (68 of 431 right ones doubted, 20 of 50 wrong ones), so none of them had this fault, and the guessing exam is unchanged (542 of 891, 4 of 476). Not told apart: a reference behind a word that is not in `LEAD` gets one doubt too many.

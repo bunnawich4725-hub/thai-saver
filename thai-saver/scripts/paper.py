@@ -3,6 +3,7 @@ import copy, math, os, re, statistics
 from collections import Counter
 
 import pdf, word
+from refs import first_place
 from thai import DIGITS, cut, norm
 from worth import worth
 
@@ -404,13 +405,13 @@ def grams(s):
 def asked_place(paper, q):
     """The parts the question names by page, ข้อ, หมวด or number: (parts, what was named), or (None, what is not there)."""
     k = arabic(q)
-    m = re.search(rf"(?:{PAGE}|page)\s*(?:ที่\s*)?(\d+)(?:\s*(?:-|ถึง)\s*(\d+))?", k, re.I)
+    m = first_place(rf"(?:{PAGE}|page)\s*(?:ที่\s*)?(\d+)(?:\s*(?:-|ถึง)\s*(\d+))?", k, re.I)
     if m and paper.count:
         a, z = int(m[1]), int(m[2] or m[1])
         if a > paper.count:
             return None, f"{PAGE} {a}: the file has {paper.count} pages"
         return [p for p in paper.parts if p.first <= z and p.last >= a], m[0]
-    m = re.search(r"(ข้อ|มาตรา)\s*(?:ที่\s*)?(\d+(?:[./]\d+)*)", k)
+    m = first_place(r"(ข้อ|มาตรา)\s*(?:ที่\s*)?(\d+(?:[./]\d+)*)", k)
     if m:
         want = m[1] + m[2]
         hit = [p for p in paper.parts if arabic(p.clause).replace(" ", "") == want]
@@ -426,7 +427,7 @@ def asked_place(paper, q):
         hit = [p for p in paper.parts if arabic(p.clause).rstrip(".") == m[1]]
         if hit:
             return hit, m[0]
-    m = re.search(r"(หมวด|บทที่|บท|ส่วนที่|ส่วน|ตอนที่|ภาคผนวก)\s*(?:ที่\s*)?(\d+|[ก-ฮ](?![ก-๙]))", k) or re.search(r"(หัวข้อ|ข้อ|section)\s*(?:ที่\s*)?(\d+(?:\.\d+)*)", k, re.I)
+    m = first_place(r"(หมวด|บทที่|บท|ส่วนที่|ส่วน|ตอนที่|ภาคผนวก)\s*(?:ที่\s*)?(\d+|[ก-ฮ](?![ก-๙]))", k) or first_place(r"(หัวข้อ|ข้อ|section)\s*(?:ที่\s*)?(\d+(?:\.\d+)*)", k, re.I)
     if m:
         num, kind = m[2], m[1]
         fits = lambda h: re.match(rf"(?:[^\d\s]{{0,12}}\s*)?{re.escape(num)}(?![\d]|\.\d)", arabic(h)) and (kind in ("หัวข้อ", "ข้อ", "section") or arabic(h).startswith(kind[:3]))

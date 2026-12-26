@@ -6,6 +6,8 @@ A true line that the AI understood wrongly in another way still passes: this is 
 """
 import math, re
 
+from refs import unplaced
+
 ASK = "\n- After the answer write one more line that starts with QUOTE: and holds the words of RESULT that show it, copied letter by letter, at most 25 words. Write a second QUOTE: line only when the answer rests on two places. When RESULT does not hold the answer, say that you did not find it and write no QUOTE line."
 LINE = re.compile(r"(?mi)^[ \t*>-]*QUOTES?[ \t*]*:[ \t*]*(.*)$")
 DOCUMENT = re.compile("The parts closest to|The whole document is|Say in the answer which")
@@ -486,7 +488,7 @@ def doubts(text, quotes, lines, question):
     named = [p for p in parts if p[0] in text or p[0].split(" · ")[-1] in text]
     told = "\n".join([p[0] + "\n" + p[1] for p in rests + named] + [l for l in lines if l.startswith("CHECK")])
     said, short = " ".join(quotes), re.sub(r"\[.*?\]", "", text)
-    odd = numbers(re.sub(r"(?m)^\s*\d+[.)]\s|(?:หน้า|ข้อ|ตาราง(?:ที่)?|บท(?:ที่)?|หมวด)\s*[\d๐-๙.]+(?:\s*[-–]\s*[\d๐-๙]+)?", " ", short)) - numbers(told + " " + question)
+    odd = numbers(unplaced(re.sub(r"(?m)^\s*\d+[.)]\s", " ", short))) - numbers(told + " " + question)
     if CLOCK.search(question):  # บ่ายสาม is 15.00
         odd = {n for n in odd if not n.isdigit() or int(n) > 24}
     odd_was = odd  # when a sum explains them all, it also ties the answer to the quote
@@ -603,7 +605,7 @@ def shown(text, lines, question, refused=False, near_by=()):
     text, quotes = split(text)
     if MISSED.search(text.split("\n")[0]):
         parts = passages(lines)
-        body = re.sub(r"\[.*?\]|(?:หน้า|ข้อ|ตาราง(?:ที่)?|บท(?:ที่)?|หมวด|ส่วนที่)\s*[\d๐-๙.]+(?:\s*[-–]\s*[\d๐-๙]+)?|(?<!\d)(?:20|25)\d\d(?!\d)", " ", text.split("\n")[0].translate(DIGITS))
+        body = re.sub(r"\[.*?\]|(?<!\d)(?:20|25)\d\d(?!\d)", " ", unplaced(text.split("\n")[0].translate(DIGITS)))
         given = numbers(body) - numbers(question + " " + lines[0] + " " + " ".join(p[0] for p in parts))
         if given and given <= numbers("\n".join(p[1] for p in parts)):
             return f"ยังไม่แน่ใจคำตอบนี้: AI บอกว่าไม่พบ แต่ยกตัวเลข {', '.join(sorted((figure(float(n)) for n in given), key=len)[:4])} จากเอกสารมาด้วย คำตอบอาจอยู่ตรงนั้น\n\n{text}"

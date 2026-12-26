@@ -21,8 +21,9 @@ elif "new" in sys.argv[3:]:
 else:
     from documents_key import ASK
     FILES = "files"
-SERVICE = "sealion" if "sealion" in sys.argv[3:] else "typhoon"
-PAUSE = 6.5 if SERVICE == "sealion" else 0.4  # SEA-LION takes 10 requests a minute
+from api import KNOWN
+SERVICE = next((x for x in sys.argv[3:] if x in KNOWN), "typhoon")
+PAUSE = KNOWN[SERVICE]["gap"]
 
 NO = r"ไม่มี|ไม่พบ|ไม่เจอ|ไม่ปรากฏ|ไม่ได้ระบุ|ไม่ได้บอก|หาไม่|ไม่ได้กล่าว|ไม่ทราบ"
 

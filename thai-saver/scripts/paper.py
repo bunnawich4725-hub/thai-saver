@@ -12,6 +12,7 @@ UNSURE = 0.45  # a passage that holds less of the question than this may be the 
 ABSENT = "CHECK: '{}' is not in the document in these words. If the parts below do not answer the question, say that you did not find it and that the document may use another word for it; never say that the document does not have it"
 NEAR = "The parts closest to the question. Say in the answer which page or heading, in [ ], it comes from; if they do not tell, say so."
 ROOM = 6000  # tokens: a document up to here goes whole, whatever the question
+LEFT = 10 ** 6  # what the AI that is asked has room for; set by wrap.py
 LONG = 4000  # and of a longer one this much, the closest first
 ALL = "The whole document is below. Say in the answer which page or heading, in [ ], it comes from. What is not below is not in the document."
 SMALL = 3500  # tokens: up to here a document goes whole when the code is unsure
@@ -677,7 +678,7 @@ def answer(paper, q, kit, room=1100):
     if pool:
         rest = arabic(q).replace(named, " ")
         size = kit.tokens("\n".join(paper.words(p) for p in pool))
-        if size <= (LONG if ROOM else 1500) and not any(p.rows and len(p.rows) > 12 for p in pool):
+        if size <= (min(LONG, LEFT) if ROOM else 1500) and not any(p.rows and len(p.rows) > 12 for p in pool):
             return note + shown(paper, pool, kit)
     every = "|".join(norm(paper.words(p)) + "|" + norm(" ".join(p.heads) + p.clause) for p in paper.parts)
     rest = formal(rest, every)
@@ -688,7 +689,7 @@ def answer(paper, q, kit, room=1100):
         some, used, all_of = [], 0, not re.sub(r"(?:ว่า|พูด|เขียน|บอก|เกี่ยวกับ|เรื่อง|ถึง|ยังไง|อย่างไร|อะไร|บ้าง|มี|คือ|ไว้|[\s?])+", "", rest)  # it asks what the part says, not for one thing in it
         for p in [p for s, p in ranked if s >= best and s > 0 and not all_of] + pool[:1] + [p for s, p in ranked if s >= best * 0.45 and s > 0] + pool:
             cost = kit.tokens(paper.words(p))
-            if p not in some and (not some or used + cost <= LONG):
+            if p not in some and (not some or used + cost <= min(LONG, LEFT)):
                 some, used = some + [p], used + cost
         out = [f"CHECK: {named} is longer than what is below ({len(some)} of its {len(pool)} passages). If they do not answer the question, say so"] if len(some) < len(pool) else []
         return note + out + shown(paper, sorted(some, key=paper.parts.index), kit)
@@ -785,7 +786,7 @@ def generous(paper, q, ranked, picked, kit, lost):
     tables = [p for p in picked if p.rows]
     first = [l for p in tables[:2] for l in show_table(paper, p, q, kit)]
     full = first + laid(paper, paper.parts, kit)
-    if kit.tokens("\n".join(full)) <= ROOM:
+    if kit.tokens("\n".join(full)) <= min(ROOM, LEFT):
         return [ALL] + full
     if FIGURE.search(q):  # the other tables in brief, so that the AI can see which column is meant
         for p in [p for p in paper.parts if p.rows and p not in tables[:2]][:4]:
@@ -797,7 +798,7 @@ def generous(paper, q, ranked, picked, kit, lost):
     chosen, used = [], kit.tokens("\n".join(first))
     for _, p in ranked:
         cost = kit.tokens("\n".join(card(paper, p, kit))) if p.rows else kit.tokens(paper.words(p)) + 15
-        if p in tables or used + cost > LONG:
+        if p in tables or chosen and used + cost > min(LONG, LEFT):
             continue
         chosen.append(p)
         used += cost

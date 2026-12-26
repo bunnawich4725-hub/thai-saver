@@ -174,6 +174,33 @@ t("--show names the backup", "SEA-LION" in cli("--show", *ASKED, SEALION_API_KEY
 del os.environ["SEALION_API_KEY"]; t("without a key there is no backup", wrap.second([], ty) is None)
 new([("ตอบ", "stop")]); s = api.KNOWN["sealion"]; api.Api(URL, s["model"], s["room"], KEY, s["more"]).call("s", "p")
 t("SEA-LION's request as its documents say", LOG[0][2]["chat_template_kwargs"] == {"enable_thinking": False} and LOG[0][2]["model"] == s["model"] and "repetition_penalty" not in LOG[0][2])
+# services are entries of one list: an invented one, with little and with much room, goes through the same code
+paper.ROOM, wrap.AGAIN, paper.SMALL = 6000, 6000, 3500
+names = ("นครปฐม", "พะเยา", "ระนอง", "ตราด", "เลย", "น่าน", "พิจิตร", "สตูล")
+rows = "".join(f"<w:p><w:pPr><w:pStyle w:val=\"Heading1\"/></w:pPr><w:r><w:t>สาขา{n}</w:t></w:r></w:p><w:p><w:r><w:t>เปิดทำการ {7 + i:02}.15 น. ค่าจอดรถวันละ {i * 5 + 10} บาท {'ผู้จัดการสาขาตรวจความเรียบร้อยก่อนเปิดทุกวันและบันทึกในสมุดประจำสาขา ' * 45}</w:t></w:r></w:p>" for i, n in enumerate(names))
+import zipfile
+with zipfile.ZipFile("branches.docx", "w") as z:
+    z.writestr("[Content_Types].xml", '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>'); z.writestr("word/document.xml", f'<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>{rows}</w:body></w:document>')
+    z.writestr("word/styles.xml", '<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/></w:style></w:styles>')
+for room, extra in ((4000, 0), (128000, 1000), (8192, 0), (4000, 0)):
+    api.KNOWN["invented"] = dict(url=URL, model="invented-1", room=room, key="INVENTED_KEY", think=extra, more={"depth": "least"}, gap=0, note=""); os.environ["INVENTED_KEY"] = KEY
+    held, sizes = [], []
+    for i in (0, 3, 7):
+        new(["echo", ("YES", "stop")]); one, name = wrap.setup(["--api", "invented"]); wrap.respond(["branches.docx", f"สาขา{names[i]}เปิดกี่โมง"], one)
+        body = LOG[0][2]; held.append(f"{7 + i:02}.15" in body["messages"][1]["content"]); sizes.append(api.estimate("".join(m["content"] for m in body["messages"])) + body["max_tokens"])
+    t(f"an invented service with room for {room:,}: the line is sent, inside the room, with its own settings", all(held) and max(sizes) <= room and body["model"] == "invented-1" and body["depth"] == "least" and body["max_tokens"] <= 1000 + extra and name == "INVENTED_KEY", (held, sizes, body["max_tokens"]))
+new([("YES", "stop")]); wrap.Talk(one).second("s", "p"); small = LOG[0][2]["max_tokens"]; one.think = 1000; new([("YES", "stop")]); wrap.Talk(one).second("s", "p")
+t("a service that thinks first gets room for it beside a short answer", small == 10 and LOG[0][2]["max_tokens"] == 1010, LOG[0][2]["max_tokens"])
+os.environ["THAI_SAVER_API"] = "invented"; t("the user's own choice is asked when there is no --api", wrap.setup([])[0].model == "invented-1" and wrap.setup(["--api", "typhoon"])[1] == "TYPHOON_API_KEY"); del os.environ["THAI_SAVER_API"]
+t("without a choice it stays Typhoon", wrap.setup([])[1] == "TYPHOON_API_KEY"); del api.KNOWN["invented"]
+t("a name that is not in the list is told, with those that are", fails(lambda: wrap.setup(["--api", "nobody"]), "typhoon", "gemini", "https://"))
+code, out, _ = cli(*ASKED); t("no key: the other AIs to choose from are named", code == 1 and "TYPHOON_API_KEY" in out and "gemini (GEMINI_API_KEY)" in out, out)
+os.environ["GEMINI_API_KEY"] = os.environ["TYPHOON_API_KEY"] = KEY; ty, ge = wrap.setup([])[0], wrap.setup(["--api", "gemini"])[0]
+t("Gemini is asked only when the user chooses it, and is nobody's backup", wrap.second([], ty) is None and wrap.second([], ge) is None and all(x.get("backup") != "gemini" for x in api.KNOWN.values()))
+del os.environ["GEMINI_API_KEY"], os.environ["TYPHOON_API_KEY"]
+out = cli("--show", "--api", "gemini", *ASKED)[1]; t("--show tells what the free tier does with the lines", "อาจมีคนอ่าน" in out and "ไฟล์สมมติเท่านั้น" in out, out)
+new([("ตอบ", "stop")]); g = api.KNOWN["gemini"]; api.Api(URL, g["model"], g["room"], KEY, g["more"], think=g["think"]).call("s", "p", most=10); b = LOG[0][2]
+t("Gemini's request as its documents say", b["reasoning_effort"] == "minimal" and b["max_tokens"] == 1010 and "chat_template_kwargs" not in b and g["url"].startswith("https://generativelanguage.googleapis.com/v1beta/openai"))
 new(); code, out = go("none"); t("the round without a key sends nothing", code == 0 and "NOT RUN" in out and not os.path.exists("none"), out)
 new(); ELSE[0] = "echo"; code, out = go("some", *to, **env); ELSE[0] = "ok"
 got = json.load(open("some/results.json", encoding="utf-8")) if os.path.exists("some/results.json") else []

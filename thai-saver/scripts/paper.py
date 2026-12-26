@@ -1,5 +1,5 @@
 """A Word or PDF document as passages and tables, each with the page or heading it stands under, and the few of them a question needs."""
-import math, os, re, statistics
+import copy, math, os, re, statistics
 from collections import Counter
 
 import pdf, word
@@ -32,6 +32,7 @@ class Part:
     """A passage or a table: heads (the headings over it), clause (its ข้อ or มาตรา), first and last page."""
     def __init__(self, heads, text="", rows=None, first=None, last=None, clause="", title=""):
         self.heads, self.text, self.rows, self.first, self.last, self.clause, self.title = tuple(heads), text, rows, first, last or first, clause, title
+        self.over = {}  # columns under a cell drawn over several: {column: what that cell says}
         self.on = [first] * len(rows) if rows else []  # the page of every row
 
 
@@ -101,6 +102,8 @@ class Build:
         self.last = text
 
     def table(self, rows, page, joined=False):
+        over = {}
+        rows = one_head(rows, over)
         prev = self.parts[-1] if self.parts else None
         if joined and prev is not None and prev.rows and len(prev.rows[0]) == len(rows[0]):
             same = lambda a, b: [norm(c) for c in a] == [norm(c) for c in b]
@@ -122,7 +125,29 @@ class Build:
         elif self.last and CAPTION.match(self.last):
             title = self.last
         self.parts.append(Part(self.heads(), "", [list(r) for r in rows], page, page, self.clause, title))
+        self.parts[-1].over = over
         self.open, self.last = None, ""
+
+
+def one_head(rows, over=None):
+    """A heading of two rows made into one: ไตรมาส 1 over จำนวน and ยอดขาย gives "ไตรมาส 1 จำนวน" and "ไตรมาส 1 ยอดขาย", so that every column says in full what it holds. over gets the wide cell above each such column."""
+    if len(rows) < 3 or len(rows[0]) < 3 or not rows[0][0] or "" not in rows[0]:
+        return rows
+    top, low, wide = [], rows[1], []
+    for i, c in enumerate(rows[0]):
+        if not c:
+            wide.append(i)
+        top.append(c or top[-1])
+    wide = sorted({*wide, *(i - 1 for i in wide)})  # the columns that stand under a cell drawn over several
+    year = lambda c: re.fullmatch(r"(?:พ\.ศ\.|ค\.ศ\.|ปี)?\s*(?:2[45]|19|20)\d\d", arabic(c))
+    number = lambda c: re.fullmatch(r"[\d.,%()\s-]*\d[\d.,%()\s-]*", arabic(c)) and not year(c)
+    if not all(low[i] and not number(low[i]) for i in wide) or any(low[i] and norm(low[i]) != norm(top[i]) for i in range(len(top)) if i not in wide):
+        return rows
+    if not any(number(r[i]) for r in rows[2:5] for i in wide) or any(number(c) for c in rows[0]):
+        return rows
+    if over is not None:
+        over.update({i: top[i] for i in wide})
+    return [[f"{t} {low[i]}" if i in wide and norm(t) != norm(low[i]) else t for i, t in enumerate(top)]] + rows[2:]
 
 
 def read(path):
@@ -582,6 +607,13 @@ def card(paper, p, kit):
 
 
 def show_table(paper, p, q, kit):
+    named = {c for c in p.over.values() if re.search(re.escape(re.sub(r"\s", "", c)) + r"(?!\d)", re.sub(r"\s", "", q))}
+    if len(named) == 1:  # one of the wide headings is asked for: the columns under the others are not
+        c = named.pop()
+        keep, less = [i for i in range(len(p.rows[0])) if p.over.get(i, c) == c], copy.copy(p)
+        less.rows, less.over = [[r[i] for i in keep] for r in p.rows], {}
+        q = re.sub(r"\s*".join(map(re.escape, re.sub(r"\s", "", c))), " ", q)
+        return show_table(paper, less, q, kit)
     t = table_of(paper, p, kit)
     title = [f"[{paper.place(p)}] {p.title}".rstrip()]
     if not t:
@@ -634,14 +666,51 @@ def first_of(lines, q):
         if m and re.search(r"ปี|พ\.ศ|ค\.ศ|year", m[1].lower()):  # a year is written without a comma, and adds up to nothing
             m = [l, m[1], m[2].split(",")[0], m[3], re.sub(r"(?<= \d),(?=\d{3}(?:;|$))", "", m[4])]
         rows = m[4].split("; ") if m else []
+        value = lambda r: r.rsplit(" ", 1)[-1]
+        if m and " more ... " in m[4]:  # only the ends of the ranking are listed; when the first place ends within them, it is said first
+            rows = m[4].split(" ... ")[0].split("; ")
+            top = [r for r in rows if value(r) == value(rows[0])]
+            out += [f"{'the most' if m[3][0] == 'h' else 'the least'} in {m[1]}: {'; '.join(top)}"] if len(top) < len(rows) else []
         if len(rows) < 2 or " more ... " in m[4]:
             out.append(l)
             continue
-        value = lambda r: r.rsplit(" ", 1)[-1]
         top = [r for r in rows if value(r) == value(rows[0])]
         out.append(f"{'the most' if m[3][0] == 'h' else 'the least'} in {m[1]}: {'; '.join(top)}")
         out.append(f"{m[1]}: {m[2]}" + (f"; {m[3]}: {'; '.join(rows[:5])}" + (" ..." if len(rows) > 5 else "") if len(top) < 5 else ""))
     return out
+
+
+# short words whose letters also stand inside others (ยา in ยาง, ลา in เวลา, นม in ขนม), each as it stands alone. Letters are compared in threes and fours, so without this the longer word wins
+SHORT = [re.compile(x) for x in r"""(?<![พขหทร])ยา(?![งวมกย])
+(?<![ขพส])นม(?!ัส)
+หมอ(?!น(?!ัด)|ก|บ)
+(?<![วศมปกสคฉต])(?<!ศา)(?<!กา)ลา(?!ก(?!ิจ)|ย(?!ื่น)|[นดวม])
+ปลา(?![ยบ])
+(?<![าล])ขา(?![ยวดเ])
+(?<!ห)มด(?!ลูก)
+(?<!สามา)รถ
+กา(?=น้ำ|ต้ม|แล|ใบ|หาย|ไฟ|\s|$)(?<![ก-ฮ]กา)
+(?:มา|เข้า|ไป)สาย|สาย(?=เกิน|ไป(?!ทาง|ยัง)|กี่|\s*\d+\s*นาที)
+(?:ดวง|เจ็บ|ปวด)ตา|ตา(?=แดง|เจ็บ|บอด|พร่า)
+ทอง(?!เหลือง|แดง|หลาง)
+สี(?![ย่ล])
+(?<!พระ)แก้ว
+หมู(?!่)
+หมา(?![ยก])
+ไฟ(?!ล์)
+จาน(?!วน)
+(?<!เ)ดิน(?!ทาง|สอ)
+เรือ(?!น)
+มือ(?!ง|ถือ)
+(?<!พ)(?<!ค)ยาม(?!า)
+(?<![ะิารุี])ชา(?![ยนวมต])
+(?<![คผาแ])นก(?![าลิำร])""".split("\n")]
+
+
+def toned(s):
+    """Letter groups that hold a tone mark, as written: เช่า is not เช้า."""
+    k = re.sub(r"\s", "", s)
+    return {k[i:i + 4] for i in range(len(k) - 3) if re.search("[่้๊๋]", k[i:i + 4])}
 
 
 def choose(paper, q, pool):
@@ -652,6 +721,10 @@ def choose(paper, q, pool):
     df = {g: sum(g in a or g in h for a, h in docs.values()) for g in qg}
     w = {g: math.log((len(docs) + 1) / (c + 0.5)) for g, c in df.items() if c}
     out, low, counts = [], q.lower(), set()
+    raw = {id(p): re.sub(r"\s", "", " ".join(p.heads[-2:]) + paper.words(p)) for p in paper.parts}
+    idf = lambda c: math.log((len(docs) + 1) / (c + 0.5)) if c else 0
+    alone = {x: idf(sum(bool(x.search(t)) for t in raw.values())) for x in SHORT if x.search(q)}
+    tones = {g: idf(sum(g in t for t in raw.values())) for w in clean.split() for g in toned(w)}
     clock = re.search(r"(?<!ชั่ว)โมง|กี่ทุ่ม|ตอนไหน|เวลาไหน|เวลาใด|เวลาอะไร", low)
     unit = re.search(r"กี่\s*([ก-ฮเ-ไ][ก-๙]*)", low)
     figure = re.search(r"รวม|เฉลี่ย|ทั้งหมด|ทุก|สุด|กี่|total|average", low)
@@ -659,6 +732,7 @@ def choose(paper, q, pool):
     for p in pool:
         a, h = docs[id(p)]
         s = sum(x * (1 if g in a else 0.8) for g, x in w.items() if g in a or g in h)
+        s += sum(6 * v for x, v in alone.items() if x.search(p.text if p.rows is None else raw[id(p)])) + sum(0.5 * v for g, v in tones.items() if g in raw[id(p)])
         if unit and p.rows is None and any(re.search(rf"(?:[\d๐-๙]|หนึ่ง|สอง|สาม|ครึ่ง)\s*{re.escape(unit[1][:n])}", p.text) for n in range(len(unit[1]), min(len(unit[1]), 2) - 1, -1)):
             s *= 1.3  # "how many people": a passage that says a number of people
         if clock and p.rows is None and re.search(r"[\d๐-๙]{1,2}[.:][\d๐-๙]{2}\s*(?:น\.|นาฬิกา)|[\d๐-๙]\s*(?:โมง|ทุ่ม)", p.text):

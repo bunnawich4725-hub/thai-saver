@@ -230,6 +230,24 @@ check("a line of the file that looks like ours is marked", "› LEFT OUT" in ask
 os.chdir(TMP)
 check("an old .doc is named, not guessed", "cannot read .doc" in ask.answer(["old.doc", "ค่าเช่า"]), ask.answer(["old.doc", "ค่าเช่า"]))
 
+# ---------------------------------------------------------------- a heading of two rows
+
+TWO = [["สาขา", "ไตรมาส 1", "", "ไตรมาส 2", ""], ["สาขา", "จำนวน (ชิ้น)", "ยอดขาย (บาท)", "จำนวน (ชิ้น)", "ยอดขาย (บาท)"], ["ลพบุรี", "10", "1,000", "50", "3,000"], ["ชัยนาท", "20", "1,500", "40", "2,000"], ["อุทัย", "30", "1,200", "45", "4,000"]]
+ONE = ["สาขา", "ไตรมาส 1 จำนวน (ชิ้น)", "ไตรมาส 1 ยอดขาย (บาท)", "ไตรมาส 2 จำนวน (ชิ้น)", "ไตรมาส 2 ยอดขาย (บาท)"]
+check("two rows of headings become one", paper.one_head(TWO) == [ONE] + TWO[2:], paper.one_head(TWO)[0])
+check("also when the cell below a tall one is empty", paper.one_head([TWO[0], [""] + TWO[1][1:]] + TWO[2:])[0] == ONE)
+check("years under a wide cell are headings", paper.one_head([["รายการ", "ยอด", ""], ["", "2568", "2569"], ["ผ้า", "12", "15"]])[0] == ["รายการ", "ยอด 2568", "ยอด 2569"])
+for name, rows in (("a row of figures under a wide cell", [["สาขา", "ยอด ปี 2569", ""], ["บางนา", "ม.ค.", "10"], ["บางนา", "ก.พ.", "12"]]), ("a column with no name", [["ชื่อ", "จำนวน", ""], ["ปูน", "4", "ถุง"], ["หิน", "5", "คิว"]]), ("a table of words", [["ชื่อ", "หน้าที่", ""], ["กร", "ดูแลสวน", "เช้า"], ["ขิม", "ดูแลครัว", "เย็น"]]), ("one row of headings", [["ก", "ข", "ค"], ["ม", "1", "2"], ["น", "3", "4"]])):
+    check(f"{name} is left as it is", paper.one_head(rows) == rows, paper.one_head(rows))
+own = lambda x, w=1, d="": f'<w:tc><w:tcPr><w:gridSpan w:val="{w}"/>{d}</w:tcPr>{para(r(x))}</w:tc>'
+wide = docx("wide.docx", para(r("รายงาน"), style("H1")) + "<w:tbl><w:tr>" + own("สาขา", 1, '<w:vMerge w:val="restart"/>') + own("ไตรมาส 1", 2) + own("ไตรมาส 2", 2) + "</w:tr><w:tr>" + own("", 1, "<w:vMerge/>") + "".join(own(x) for x in TWO[1][1:]) + "</w:tr>" + "".join("<w:tr>" + "".join(map(own, x)) + "</w:tr>" for x in TWO[2:]) + "</w:tbl>")
+out = ask.answer([wide, "ยอดขายไตรมาส 2 รวมทุกสาขาเท่าไร"]); check("a total under a heading of two rows", "9,000" in out and "ไตรมาส 2 ยอดขาย" in out and "col3" not in out, out)
+out = ask.answer([wide, "ไตรมาส 2 สาขาไหนขายได้กี่ชิ้นมากที่สุด"]); check("the most under a heading of two rows", re.search("ไตรมาส 2 จำนวน.*most ลพบุรี 50|the most in ไตรมาส 2 จำนวน.*ลพบุรี 50", out), out)
+quarter = docx("quarter.docx", para(r("รายงาน"), style("H1")) + "<w:tbl><w:tr>" + own("สาขา", 1, '<w:vMerge w:val="restart"/>') + own("ไตรมาส 1", 2) + own("ไตรมาส 2", 2) + "</w:tr><w:tr>" + own("", 1, "<w:vMerge/>") + "".join(own(x) for x in TWO[1][1:]) + "</w:tr>" + "".join("<w:tr>" + "".join(own(str(x)) for x in (f"สาขาที่ {i}", 10 + i, 1000 + i * 10, 90 - i, 3000 - i * 7)) + "</w:tr>" for i in range(60)) + "</w:tbl>")
+for q, want, other in (("ยอดขายไตรมาส 1 รวมทุกสาขาเท่าไร", "total 77,700", "167,610"), ("ยอดขายไตรมาส 2 รวมทุกสาขาเท่าไร", "total 167,610", "77,700")):
+    top = ask.answer([quarter, q]).split("WORKED OUT")[0]; check("only the columns under the heading asked for: " + q, want in top and other not in top and "NOT APPLIED" not in top, top[:500])
+top = ask.answer([quarter, "ไตรมาส 2 สาขาไหนยอดขายมากที่สุด"]).split("WORKED OUT")[0]; check("the first place under one wide heading", "the most in ไตรมาส 2 ยอดขาย (บาท): สาขาที่ 0 3,000" in top and "ไตรมาส 1 ยอดขาย (บาท): count" not in top, top[:500])
+
 # ---------------------------------------------------------------- everyday words for formal ones
 
 every = "|".join(map(paper.norm, ["รถจักรยานยนต์จอดฟรีห้องละ 1 คัน", "ผู้เช่าที่เสียชีวิต", "ผู้ป่วยพบแพทย์"]))

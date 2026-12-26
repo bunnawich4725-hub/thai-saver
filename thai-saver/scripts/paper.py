@@ -9,7 +9,10 @@ DOCS = (".docx", ".pdf")
 PAGE = "หน้า"
 FIGURE = re.compile("สุด|กี่|รวม|ทั้งหมด|เฉลี่ย|total|average|how many|most|least")
 UNSURE = 0.45  # a passage that holds less of the question than this may be the wrong one
+ABSENT = "CHECK: '{}' is not in the document in these words. If the parts below do not answer the question, say that you did not find it and that the document may use another word for it; never say that the document does not have it"
 NEAR = "The parts closest to the question. Say in the answer which page or heading, in [ ], it comes from; if they do not tell, say so."
+ROOM = 6000  # tokens: a document up to here goes whole, whatever the question
+LONG = 4000  # and of a longer one this much, the closest first
 ALL = "The whole document is below. Say in the answer which page or heading, in [ ], it comes from. What is not below is not in the document."
 SMALL = 3500  # tokens: up to here a document goes whole when the code is unsure
 TITLE = re.compile(r"(?:หมวด|บท|บทที่|ส่วนที่|ส่วน|ตอนที่|ภาคผนวก|หัวข้อที่|chapter|section|part|appendix)\s*(?:[\d๐-๙]+|[ก-ฮ](?![ก-๙])|[A-Z]\b)", re.I)
@@ -516,6 +519,8 @@ def first_of(lines, q):
     out = []
     for l in lines:
         m = re.fullmatch(r"(.+?): (count .+?); (high to low|low to high): (.+)", l)
+        if m and re.search(r"ปี|พ\.ศ|ค\.ศ|year", m[1].lower()):  # a year is written without a comma, and adds up to nothing
+            m = [l, m[1], m[2].split(",")[0], m[3], re.sub(r"(?<= \d),(?=\d{3}(?:;|$))", "", m[4])]
         rows = m[4].split("; ") if m else []
         if len(rows) < 2 or " more ... " in m[4]:
             out.append(l)
@@ -618,6 +623,10 @@ def answer(paper, q, kit, room=1100):
         picked = [p for p in picked if p.rows]  # the table ranks all the rows; a passage about one of them only leads astray
     if not picked:
         return [f"NO DATA: nothing in this document has words of the question. Tell the user. Its headings:"] + outline(paper, 30)
+    if not pool and ROOM:
+        out = generous(paper, rest, ranked, picked, kit, lost)
+        if out:
+            return out
     held = sure(rest, docs, picked[0], paper.outline[0][1] if paper.outline else "")
     if not pool and held < (UNSURE if picked[0].rows is None else 0.1):
         more = wider(paper, q, picked, held, kit)
@@ -626,7 +635,7 @@ def answer(paper, q, kit, room=1100):
     if not lost and not pool and not any(p.rows for p in picked) and held < 0.3:
         lost = [ASKING.sub(" ", rest).strip()]
     out = list(note)
-    out += [f"CHECK: '{', '.join(lost)}' is not in the document in these words. If the parts below do not answer the question, say that you did not find it and that the document may use another word for it; never say that the document does not have it"] if lost else []
+    out += [ABSENT.format(", ".join(lost))] if lost else []
     if MOST.search(q) and re.search("ไหน|ใคร|ใด|อะไร|which|who", q.lower()) and not any(p.rows for p in picked) and len(paper.parts) > len(picked):
         out.append(f"CHECK: only {len(picked)} of {len(paper.parts)} passages are below, so they can't tell which is the most or the least of all. Say so, and name none as the most or the least unless a passage itself says it")
     for p in sorted(picked, key=paper.parts.index):
@@ -685,6 +694,33 @@ def wider(paper, q, picked, held, kit):
         if kit.tokens("\n".join(some)) < 0.7 * size:
             return [NEAR] + some
     return full
+
+
+def generous(paper, q, ranked, picked, kit, lost):
+    """Right before short: all of a document that fits, with what code worked out from its tables in front; of a longer one the closest passages up to LONG, in the order of the document."""
+    tables = [p for p in picked if p.rows]
+    first = [l for p in tables[:2] for l in show_table(paper, p, q, kit)]
+    full = first + laid(paper, paper.parts, kit)
+    if kit.tokens("\n".join(full)) <= ROOM:
+        return [ALL] + full
+    if FIGURE.search(q):  # the other tables in brief, so that the AI can see which column is meant
+        for p in [p for p in paper.parts if p.rows and p not in tables[:2]][:4]:
+            brief = card(paper, p, kit)
+            first += [f"[{paper.place(p)}] {p.title}".rstrip()] + brief if brief else []
+            tables += [p] if brief else []
+    if MOST.search(q) and not tables:
+        first = [f"CHECK: not all of the {len(paper.parts)} passages are below, so they can't tell which is the most or the least of all. Say so, and name none as the most or the least unless a passage itself says it"]
+    chosen, used = [], kit.tokens("\n".join(first))
+    for _, p in ranked:
+        cost = kit.tokens("\n".join(card(paper, p, kit))) if p.rows else kit.tokens(paper.words(p)) + 15
+        if p in tables or used + cost > LONG:
+            continue
+        chosen.append(p)
+        used += cost
+    out = [NEAR] + [ABSENT.format(", ".join(lost))] * bool(lost) + first
+    for p in sorted(chosen, key=paper.parts.index):
+        out += [f"[{paper.place(p)}] {p.title}".rstrip()] + card(paper, p, kit) if p.rows else [f"[{paper.place(p)}] {kit.quiet(p.text)}"]
+    return out
 
 
 def shown(paper, parts, kit):

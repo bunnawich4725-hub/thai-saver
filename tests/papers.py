@@ -235,6 +235,7 @@ check("an old .doc is named, not guessed", "cannot read .doc" in ask.answer(["ol
 every = "|".join(map(paper.norm, ["รถจักรยานยนต์จอดฟรีห้องละ 1 คัน", "ผู้เช่าที่เสียชีวิต", "ผู้ป่วยพบแพทย์"]))
 for q, want in (("มอเตอร์ไซค์คันที่สองเสียเงินไหม", "จักรยานยนต์คันที่สองเสียเงินไหม"), ("มอไซจอดที่ไหน", "จักรยานยนต์จอดที่ไหน"), ("พ่อตายต้องแจ้งใคร", "พ่อเสียชีวิตต้องแจ้งใคร"), ("ต้องหาหมอไหม", "ต้องหาแพทย์ไหม"), ("หมอนกี่ใบ", "หมอนกี่ใบ"), ("ใช้เน็ตฟรีไหม", "ใช้เน็ตฟรีไหม"), ("รถจักรยานยนต์จอดที่ไหน", "รถจักรยานยนต์จอดที่ไหน")):
     check("in the document's words: " + q, paper.formal(q, every) == want, paper.formal(q, every))
+paper.ROOM = 0  # the short way, step by step; the generous one is tested below
 many = docx("m.docx", "".join(para(r(f"โครงการ{n}"), style("H1")) + para(r(f"โครงการ{n}ใช้เงินไป {m} บาท และทำกับชุมชนริมน้ำมาตั้งแต่ต้นปี " + "มีคนในหมู่บ้านมาช่วยกันทุกวันเสาร์ " * 60)) for n, m in (("ปลาบึก", 900), ("กุ้งฝอย", 4200), ("หอยขม", 310), ("ปูนา", 7000), ("เต่านา", 1500), ("กบนา", 880), ("นกยาง", 640))))
 out = ask.answer([many, "โครงการไหนใช้เงินมากที่สุด"])
 check("the most of all, from only some passages, is told", "can't tell which is the most" in out, out)
@@ -251,6 +252,10 @@ out = ask.answer([deal, "วางเงินประกันสัญญา�
 out = ask.answer([deal, "คนทำความสะอาดต้องมาถึงตอนไหน"]); check("words of the title make no passage sure", "06.00" in out, out)
 long = docx("long.docx", para(r("คู่มือ"), style("H1")) + "".join(para(r(f"ข้อ {n} " + "เรื่องทั่วไปของหน่วยงานและการติดต่อประสานงานระหว่างกัน " * 12)) for n in range(1, 40)) + para(r("ห้ามจ้างช่วงต่อ")))
 out = ask.answer([long, "เอางานไปโยนให้เจ้าอื่นทำต่อได้หรือเปล่า"]); check("a long document never goes whole", "whole document" not in out and ask.tokens(out) < 2500, ask.tokens(out))
+paper.ROOM = 6000
+out = ask.answer([deal, "วางเงินประกันสัญญาเท่าไร"]); check("a document that fits goes whole", "The whole document is below" in out and "53,000" in out and "06.00" in out, out)
+out = ask.answer([long, "เอางานไปโยนให้เจ้าอื่นทำต่อได้หรือเปล่า"]); check("of a long one only so much", "whole document" not in out and 2000 < ask.tokens(out) < 4500, ask.tokens(out))
+paper.ROOM = 0
 floors = "ชื่อ,แสง,ค่าจ้าง (บาท),คงเหลือ (ต้น)\nชั้น 1,แดดจัด,100,7\nชั้น 2,รำไร,200,3\nดาดฟ้า,แดดจัด,50,9\n"
 open("floors.csv", "w", encoding="utf-8").write(floors)
 import paper as P
@@ -283,6 +288,8 @@ os.chdir(TMP)
 clauses = [(60, 780, 16, "หมวด 3 การชำระเงิน"), (60, 750, 12, "3.1 ค่าเช่าชำระภายในวันที่ 5"), (60, 730, 12, "ผู้เช่าเก็บสำเนาไว้"), (60, 700, 12, "3.2 จ่ายช้ากว่ากำหนดคิดค่าปรับวันละ 50 บาท แต่รวมกันแล้วไม่เกิน 1,000 บาทต่อเดือน"), (60, 680, 12, "ผู้เช่าเก็บสำเนาไว้"), (60, 650, 12, "3.3 ค้างเกิน 15 วันตัดไฟ"), (60, 630, 12, "ผู้เช่าเก็บสำเนาไว้"), (60, 600, 12, "3.4 ผู้เช่าขอผ่อนชำระค่าเช่าที่ค้างได้ไม่เกินสามงวดโดยทำหนังสือกับสำนักงาน"), (60, 580, 12, "ผู้เช่าเก็บสำเนาไว้")]
 p = paper.read(write("t8.pdf", ["".join(lines([t], x, y, size=z) for x, y, z, t in clauses)]))
 check("short clauses among long ones are no headings", [t for _, t, _ in p.outline] == ["หมวด 3 การชำระเงิน"], p.outline)
+
+paper.ROOM = 6000
 
 # ---------------------------------------------------------------- files of real PDF programs
 

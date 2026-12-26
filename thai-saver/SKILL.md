@@ -4,7 +4,7 @@ description: thai saver Demo - answers questions, works out figures (รวม�
 compatibility: Claude Code with Python 3.8+ on Windows, Mac or Linux
 allowed-tools: Bash(sh "${CLAUDE_SKILL_DIR}/scripts/ts.sh" *)
 metadata:
-  version: "1.5"
+  version: "1.6"
 ---
 
 Code has already handled the request. The result:

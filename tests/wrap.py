@@ -1,0 +1,140 @@
+"""The wrapper for other AIs against a stand-in service that speaks the same requests: no account, no key, nothing leaves this computer.
+
+    python tests/wrap.py thai-saver
+"""
+import http.server, json, os, subprocess, sys, tempfile, threading, time
+
+S = os.path.join(os.path.abspath(sys.argv[1]), "scripts")
+ROUND = os.path.join(os.path.dirname(os.path.abspath(__file__)), "typhoon", "round.py")
+KEY = "made-up-key-for-tests"
+sys.path.insert(0, S); sys.dont_write_bytecode = True
+for x in (sys.stdout, sys.stderr): x.reconfigure(encoding="utf-8")
+import api, ask, job, wrap
+
+LOG, PLAN, STOLEN, ELSE = [], [], [], ["ok"]
+
+
+class Service(http.server.BaseHTTPRequestHandler):
+    def log_message(self, *a): pass
+
+    def send(self, code, x, **head):
+        b = x if isinstance(x, bytes) else json.dumps(x, ensure_ascii=False).encode()
+        self.send_response(code)
+        for k, v in {"Content-Length": str(len(b)), "Content-Type": "application/json", **head}.items(): self.send_header(k, v)
+        self.end_headers(); self.wfile.write(b)
+
+    def do_GET(self):
+        STOLEN.append(self.headers.get("Authorization")); self.send(200, {})
+
+    def do_POST(self):
+        b = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        if self.path == "/stolen": STOLEN.append(self.headers.get("Authorization")); return self.send(200, {})
+        LOG.append((self.path, dict(self.headers), b))
+        step = PLAN.pop(0) if PLAN else ELSE[0]
+        if self.headers.get("Authorization") != f"Bearer {KEY}": return self.send(401, {"error": {"message": f"bad key {self.headers.get('Authorization')}"}})
+        if step in (429, 500, 400): return self.send(step, {"error": {"message": f"told {step} for {KEY}"}})
+        if step == "away": return self.send(302, {}, Location=f"http://127.0.0.1:{PORT}/stolen")
+        if step == "junk": return self.send(200, b"<html>")
+        text = b["messages"][-1]["content"]
+        size = api.estimate(text) + b["max_tokens"]
+        if size > 8192: return self.send(400, {"error": {"message": f"{size} tokens is more than 8192"}})
+        say, why = step if isinstance(step, tuple) else ("" if step == "empty" else "คำตอบทดสอบ", "stop")
+        if step == "echo": say = text
+        if step == "rows": say = "\n".join("\t".join([l.split("\t")[0], l.split("\t")[-1], "A"]) for l in text.split("ITEMS:\n")[1].splitlines())
+        self.send(200, {"choices": [{"message": {"role": "assistant", "content": say}, "finish_reason": why}], "usage": {"prompt_tokens": 100, "completion_tokens": 7, "total_tokens": 107}})
+
+
+service = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Service)
+PORT = service.server_address[1]; URL = f"http://127.0.0.1:{PORT}/v1"
+threading.Thread(target=service.serve_forever, daemon=True).start()
+good = bad = 0
+
+
+def t(name, ok, show=""):
+    global good, bad
+    good += bool(ok); bad += not ok
+    print("ok " if ok else "BAD", "wrap:", name + ("" if ok else f"\n      {str(show)[:600]}"))
+
+
+def new(plan=(), key=KEY, room=8192):
+    LOG.clear(); PLAN[:] = plan; STOLEN.clear()
+    return api.Api(URL, "typhoon-test", room, key, sleep=lambda s: None)
+
+
+def fails(f, *words):
+    try: f()
+    except ValueError as e: return all(w in str(e) for w in words) and KEY not in str(e)
+    return False
+
+
+def cli(*words, **env):
+    e = {**os.environ, "PYTHONUTF8": "1", "THAI_SAVER_KEY": "", "TYPHOON_API_KEY": "", **env}
+    r = subprocess.run([sys.executable, S + "/wrap.py", *words], capture_output=True, encoding="utf-8", env=e, timeout=60)
+    return r.returncode, r.stdout, r.stderr
+
+
+os.chdir(tempfile.mkdtemp())
+STOCK = "สินค้า,หมวด,ราคา,คงเหลือ\n" + "\n".join(f"สินค้า{i},{'น้ำ' if i % 2 else 'ขนม'},{i + 10},{i}" for i in range(1, 301))
+for n, x in {"stock.csv": STOCK, "big.csv": STOCK + "\n" + "\n".join(f"ของเพิ่ม{i},น้ำ,{i},{i}" for i in range(500)), "sub.txt": "บทที่ 1\n\n" + "\n\n".join(f"ย่อหน้า {i} เรื่องการลางานของพนักงาน ลาได้ {i} วัน ต้องแจ้งล่วงหน้า" * 3 for i in range(60)), "long.txt": "\n\n".join(f"ข้อ {i} " + "เรื่องระเบียบการลางานและการเบิกค่าใช้จ่ายของพนักงาน " * 12 for i in range(200))}.items():
+    with open(n, "w", encoding="utf-8") as f: f.write(x)
+job.API = a = new(["echo"])
+text, lines = wrap.respond(["stock.csv", "คงเหลือรวมของหมวดน้ำเท่าไหร่"], a)
+path, head, body = LOG[0]
+t("one request, and the figure is in it", len(LOG) == 1 and a.asked == 1 and "total 22,500" in body["messages"][1]["content"], body)
+t("the file itself is not sent", "สินค้า150" not in json.dumps(body, ensure_ascii=False), body)
+t("request as the service documents it", path == "/v1/chat/completions" and body["model"] == "typhoon-test" and body["stream"] is False and 200 <= body["max_tokens"] <= 1000 and [m["role"] for m in body["messages"]] == ["system", "user"], body)
+t("tokens are the service's own count", a.used == {"prompt": 100, "completion": 7}, a.used)
+a = new([("ยอดรวม 22,500 ชิ้น", "stop")]); t("a figure from the result passes", "คำเตือน" not in wrap.respond(["stock.csv", "คงเหลือรวมของหมวดน้ำเท่าไหร่"], a)[0])
+a = new([("ยอดรวม 22,600 ชิ้น", "stop")]); t("a figure code did not give is told", "คำเตือน: ตัวเลข 22600" in wrap.respond(["stock.csv", "คงเหลือรวมของหมวดน้ำเท่าไหร่"], a)[0])
+a = new([("ยอดรวม ๒๒,๕๐๐ ชิ้น", "stop")]); t("Thai digits are the same figure", "คำเตือน" not in wrap.respond(["stock.csv", "คงเหลือรวมของหมวดน้ำเท่าไหร่"], a)[0])
+a = new(["echo"]); t("a name the file does not have", "NOT CALCULATED" in wrap.respond(["stock.csv", "คงเหลือรวมของน้ำแข็งแห้งเท่าไหร่"], a)[0])
+a = new(); t("no file: no request", "NO DATA" in wrap.respond(["none.csv", "ยอดรวม"], a)[0] and not LOG)
+a = new(["echo"]); out, _ = wrap.respond(["big.csv", "table"], a)
+t("more than fits is cut and told", "INCOMPLETE: only the first" in out and api.estimate(LOG[0][2]["messages"][1]["content"]) + LOG[0][2]["max_tokens"] <= 8192, out[-300:])
+# trouble
+a = new([429, 500]); t("busy: tried again", a.call("s", "p")[0] == "คำตอบทดสอบ" and len(LOG) == 3)
+a = new([429] * 9); t("busy for good: said, after four tries", fails(lambda: a.call("s", "p"), "429") and len(LOG) == 4, len(LOG))
+a = new(key="wrong"); t("a refused key: said once, not shown", fails(lambda: a.call("s", "p"), "key was refused") and len(LOG) == 1)
+a = new([400]); t("a refused request is not repeated, the key is hidden", fails(lambda: a.call("s", "p"), "400", "[key]") and len(LOG) == 1)
+a = new(["away"]); t("the key does not follow a redirect", fails(lambda: a.call("s", "p"), "302") and not STOLEN, STOLEN)
+a = new(["junk"] * 9); t("no JSON is told", fails(lambda: a.call("s", "p"), "did not answer"))
+a = new(["empty"]); t("an empty answer is told", fails(lambda: a.call("s", "p"), "empty"))
+a = new([("ครึ่ง", "length")]); t("a cut answer is told", fails(lambda: a.call("s", "p"), "ran out of room"))
+a = new([("<think>\nลับ 99\n</think>\nคำตอบ", "stop")]); t("thoughts are left out", a.call("s", "p")[0] == "คำตอบ")
+a = new(); t("too long: nothing is sent", fails(lambda: a.call("s", "ก" * 20000), "too long") and not LOG)
+t("no address without https", fails(lambda: api.Api("http://example.com/v1", "m", 8192, KEY), "https"))
+t("no key in the address", fails(lambda: api.Api("https://a:b@example.com/v1", "m", 8192, ""), "no key"))
+gone = api.Api("http://127.0.0.1:9/v1", "m", 8192, KEY, sleep=lambda s: None); t("no connection is told", fails(lambda: gone.call("s", "p", 5), "did not answer"))
+t("the key is not in the object's text", KEY not in repr(new()))
+# whole-file jobs and one job on every row, without the claude command
+job.API = a = new(); text, _ = wrap.respond(["sub.txt", "สรุปทั้งไฟล์"], a)
+t("a summary goes to this AI in pieces that fit", "JOB DONE by typhoon-test" in text and os.path.exists("sub-สรุป.md") and len(LOG) > 1 and all(b["model"] == "typhoon-test" for _, _, b in LOG), text)
+job.API = a = new(); text, _ = wrap.respond(["long.txt", "แปลทั้งไฟล์เป็นอังกฤษ"], a); t("many requests: asked first", "--yes" in text and not LOG, text)
+job.API = None
+env = {"THAI_SAVER_KEY": KEY}; to = ("--api", URL, "--model", "typhoon-test", "--room", "8192")
+new(["rows"] * 40); code, out, err = cli("rows", "stock.csv", "sort", "--labels", "ก,ข", *to, **env)
+t("one job on every row", code == 0 and "unanswered 0" in out and os.path.exists("result.csv"), out + err)
+new(["echo"]); code, out, err = cli("stock.csv", "คงเหลือรวมของหมวดน้ำเท่าไหร่", *to, **env)
+t("from the command line", code == 0 and "total 22,500" in out and "100 + 7 โทเคน, 1 ครั้ง" in out and KEY not in out + err, out + err)
+new(); code, out, err = cli("--show", "stock.csv", "คงเหลือรวมของหมวดน้ำเท่าไหร่", *to); t("--show sends nothing", code == 0 and not LOG and "total 22,500" in out, out + err)
+new(); code, out, err = cli("--show", "sub.txt", "สรุปทั้งไฟล์", *to, **env); t("--show of a summary says that the whole file would go, and sends nothing", not LOG and "ทั้งไฟล์" in out and "INCOMPLETE" not in out, out + err)
+code, out, err = cli("stock.csv", "ยอดรวม"); t("Typhoon without a key: told where it goes", code == 1 and "TYPHOON_API_KEY" in out and not err, out + err)
+code, out, err = cli("stock.csv", "ยอดรวม", "--api", "https://example.com/v1"); t("another address needs a model", code == 1 and "--model" in out, out + err)
+new(); r = subprocess.run([sys.executable, S + "/ask.py", "stock.csv", "สรุปทั้งไฟล์"], capture_output=True, encoding="utf-8", env={**os.environ, "PYTHONUTF8": "1", **env}, timeout=60)
+t("the skill itself never uses the key", not LOG and "คงเหลือ" in r.stdout, r.stdout)
+# the round prepared for a real second AI, here with a service that only says back what it was sent
+def go(out, *words, **env):
+    r = subprocess.run([sys.executable, ROUND, os.path.dirname(S), out, *words], capture_output=True, encoding="utf-8", env={**os.environ, "PYTHONUTF8": "1", "TYPHOON_API_KEY": "", "THAI_SAVER_KEY": "", **env}, timeout=200)
+    return r.returncode, r.stdout + r.stderr
+new(); code, out = go("none"); t("the round without a key sends nothing", code == 0 and "NOT RUN" in out and not os.path.exists("none"), out)
+new(); ELSE[0] = "echo"; code, out = go("some", *to, **env); ELSE[0] = "ok"
+got = json.load(open("some/results.json", encoding="utf-8")) if os.path.exists("some/results.json") else []
+ours = [r for r in got if r["way"] == "thai saver"]
+t("the round asks 39 times, and code sends the figure for all 26 through the skill", code == 0 and len(got) == len(LOG) == 39 and len(ours) == 26 and all(r["verdict"] in ("right",) or r["want"] is None for r in ours), out + str([r for r in ours if r["verdict"] != "right"])[:900])
+t("the key is not in the results", KEY not in open("some/results.json", encoding="utf-8").read() + open("some/results.md", encoding="utf-8").read() + out)
+sys.argv[1:] = [os.path.dirname(S), "x"]; sys.path.insert(0, os.path.dirname(ROUND))
+import importlib.util
+spec = importlib.util.spec_from_file_location("round_", ROUND); rd = importlib.util.module_from_spec(spec); spec.loader.exec_module(rd)
+t("answers are judged: right, warned, silent", [rd.judge(*x, "ถาม") for x in (("รวม 1,398 ชิ้น", [1398]), ("ไม่พบสินค้านี้ในไฟล์", None), ("รวม 50 ชิ้น", None), ("รวม 1,399 ชิ้น", [1398]), ("คำนวณไม่ได้", [1398]), ("เฉลี่ย 438.23 บาท", [438.23]))] == ["right", "right", "silent", "silent", "warned", "right"])
+service.shutdown()
+print("wrap", good, "ok", bad, "bad"); sys.exit(bad > 0)

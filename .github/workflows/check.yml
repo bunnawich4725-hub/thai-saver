@@ -1,7 +1,7 @@
 name: check
 on:
   push:
-    branches: [main, windows-mac, claude/v2-phase1-correct-totals, claude/v2-step2-thai]
+    branches: [main, windows-mac, claude/v2-phase1-correct-totals, claude/v2-step2-thai, claude/v2-step3-any-ai]
   workflow_dispatch:
 permissions:
   contents: read
@@ -37,6 +37,9 @@ jobs:
       - name: every label lands on its own row
         if: always()
         run: python tests/labels.py thai-saver
+      - name: another AI than Claude, against a stand-in service
+        if: always()
+        run: python tests/wrap.py thai-saver
       - name: the command block of SKILL.md
         if: always()
         run: python tests/block.py thai-saver ${{ matrix.shell }}

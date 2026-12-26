@@ -95,3 +95,10 @@ Then 36 runs with real Claude on 9757815: 35 right. Haiku once counted 3 sold-ou
 - When nothing can be added up, the rows are sent only if they are few (600 tokens).
 
 None of these modules know anything of Claude. Exams, each run once on code that had not seen it, then kept as tests: `questions_exam.py` 229 of 234 right, no silent wrong figure; `questions_exam2.py` 75 of 83 (one of the 8 was a wrong key), 5 silent wrong; `questions_exam3.py` 57 of 59, none silent. On the first exam 1.4 had 101 right and 33 silent wrong.
+
+26 Dec 2026, v1.6 (not released), another AI than Claude. The core (ask, query, dates, thai, spell, marks, reader) prints text and calls no model. What is tied to Claude Code is `claude.py` (the claude command), `ts.sh`, `ts.ps1` and `SKILL.md`. `job.call()` is the one door to another model: the claude command, or `job.API` when `wrap.py` set it. The skill never sets it, so a key lying in the environment sends nothing anywhere.
+
+- `api.py`: OpenAI-style chat requests, standard library only. https or this computer only; the key comes from the environment, follows no redirect and is cut from error texts; 429 and 5xx are tried again up to three times.
+- `wrap.py`: works the question out first, then one request with the result, so no tool calling and no extra step. It cuts what does not fit and says so, and warns when the answer holds a figure that was not in the result.
+- Typhoon takes 8,192 tokens in one request, question and answer together (its API reference and its tokens page, read 26 Dec 2026; its models page says 128K, so test before trusting more).
+- `tests/wrap.py` runs against a stand-in on every system. `tests/typhoon/`: the round for the real service, 13 questions on files that fit one request (with and without the skill) and on bigger ones (with the skill only), the answers written beforehand in `answers.json`. NOT RUN with the real Typhoon. `.github/workflows/typhoon.yml` runs it on a push to the branch `typhoon-run`, with the secret `TYPHOON_API_KEY`.

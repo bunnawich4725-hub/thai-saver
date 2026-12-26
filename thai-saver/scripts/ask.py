@@ -1184,6 +1184,18 @@ def split_words(text):
         return text.split()
 
 
+def answer(words):
+    """What to show for these words, as text. A failure is told in it too: nothing is raised."""
+    try:
+        return "\n".join(run(words)) if words else HELP + "\nไฟล์ในโฟลเดอร์นี้: " + listing([p for p in files_here() if not re.search(MADE, os.path.basename(p))])
+    except PermissionError as e:
+        return f"NO DATA: this computer does not let the file be read or written ({e.filename}). Tell the user to close it in Excel, check that it is not locked, and try again; on a Mac also allow Files and Folders for the terminal in System Settings, Privacy & Security"
+    except (ValueError, OSError, SyntaxError, subprocess.SubprocessError) as e:
+        return f"NO DATA: {e}"
+    except Exception as e:  # never silent: with nothing printed, nobody would know why
+        return f"NO DATA: the skill failed on this file or request ({type(e).__name__}: {str(e)[:200]}). Tell the user"
+
+
 if __name__ == "__main__":
     for f in (sys.stdin, sys.stdout, sys.stderr):  # Thai also on a screen set to another encoding
         f.reconfigure(encoding="utf-8", errors="replace")
@@ -1194,11 +1206,4 @@ if __name__ == "__main__":
     if not words:
         asked = os.environ.pop("THAI_SAVER_ASKED", None)  # from ts.ps1
         words = split_words((sys.stdin.read() if asked is None else asked).lstrip("\ufeff").strip().replace("$ARGUMENTS", ""))
-    try:
-        print("\n".join(run(words)) if words else HELP + "\nไฟล์ในโฟลเดอร์นี้: " + listing([p for p in files_here() if not re.search(MADE, os.path.basename(p))]))
-    except PermissionError as e:
-        print(f"NO DATA: this computer does not let the file be read or written ({e.filename}). Tell the user to close it in Excel, check that it is not locked, and try again; on a Mac also allow Files and Folders for the terminal in System Settings, Privacy & Security")
-    except (ValueError, OSError, SyntaxError, subprocess.SubprocessError) as e:
-        print(f"NO DATA: {e}")  # exit 0: a failing command would stop the whole skill from loading
-    except Exception as e:  # never silent: with nothing printed, nobody would know why
-        print(f"NO DATA: the skill failed on this file or request ({type(e).__name__}: {str(e)[:200]}). Tell the user")
+    print(answer(words))  # and exit 0: a failing command would stop the whole skill from loading

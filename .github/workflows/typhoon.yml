@@ -1,5 +1,5 @@
 name: typhoon round
-# Asks the real Typhoon service 26 questions about made-up files. It runs only when someone pushes to the branch typhoon-run,
+# Asks the real Typhoon service 30 questions about made-up Word and PDF files. It runs only when someone pushes to the branch typhoon-run,
 # and only with the secret TYPHOON_API_KEY, which the owner of this repository sets in its settings.
 on:
   push:
@@ -19,10 +19,10 @@ jobs:
         with: {persist-credentials: false}
       - uses: actions/setup-python@v5
         with: {python-version: "3.13"}
-      - run: python tests/typhoon/round.py thai-saver out --skip-whole
+      - run: python tests/typhoon/documents.py thai-saver out
         env:
           TYPHOON_API_KEY: ${{ secrets.TYPHOON_API_KEY }}
-      - run: base64 -w 180 out/results.json
+      - run: base64 -w 180 out/documents.json
       - run: if [ -f out/results.md ]; then cat out/results.md >> "$GITHUB_STEP_SUMMARY"; fi
       - uses: actions/upload-artifact@v4
         if: always()

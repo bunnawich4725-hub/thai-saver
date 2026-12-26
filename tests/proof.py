@@ -81,4 +81,21 @@ s = see("ก่อน 11.00 น.\nQUOTE: เก็บเต็นท์ให้
 PRICES = HEAD + ["[ค่าเช่าอุปกรณ์] ตารางอุปกรณ์", "อุปกรณ์|ค่าเช่า (บาท)|ยืมได้ (วัน)", "หน้ากาก|60|3", "ตีนกบ|80|5"]
 s = see("60 บาท\nQUOTE: หน้ากาก|60|3", "ค่าเช่าหน้ากากเท่าไร", PRICES); t("the unit of a cell stands in the head of its table", UNSURE not in s, s)
 s = see("80 บาท\nQUOTE: ตีนกบ|80|5", "ค่าเช่าหน้ากากเท่าไร", PRICES); t("another row of the table", s.startswith(UNSURE), s)
+# two ways taken from published work, off until a round with a real AI shows that they help
+OFF = proof.ASK, proof.VERIFY
+CAFE = "พิพิธภัณฑ์เปิด 09.30 น.\nQUOTE: พิพิธภัณฑ์สัตว์น้ำสมมติเปิดทุกวัน 09.30 ถึง 17.00 น.", SEA, "พิพิธภัณฑ์เปิดกี่โมง"
+seen = proof.to_verify(*CAFE); t("as a rule the second request shows the answer", "\nANSWER: " in seen, seen)
+proof.trial("blind"); seen = proof.to_verify(*CAFE)
+t("blind: the second request holds the question and the passage, not the answer", "ANSWER" not in seen + proof.VERIFY and "QUESTION: พิพิธภัณฑ์เปิดกี่โมง" in seen and "PASSAGE: [" in seen and "one word only: YES" in proof.VERIFY, seen)
+t("blind leaves the rules of the first request alone", proof.ASK == OFF[0])
+proof.trial("decline"); told = proof.DECLINE
+t("decline: the rules name the exact words", told in proof.ASK and "QUOTE:" in proof.ASK and proof.VERIFY == OFF[1] and "\nANSWER: " in proof.to_verify(*CAFE), proof.ASK)
+t("those words count as not found, so the search goes on", bool(proof.MISSED.search(told)))
+s = see(told, "ร้านกาแฟเปิดกี่โมง", SEA); t("and are not doubted", UNSURE not in s, s)
+proof.trial("blind", "decline"); t("both at once", told in proof.ASK and "ANSWER" not in proof.VERIFY)
+proof.trial(); t("off again", (proof.ASK, proof.VERIFY) == OFF and "\nANSWER: " in proof.to_verify(*CAFE))
+try:
+    proof.trial("blnd"); t("a misspelled trial is refused", False)
+except ValueError:
+    t("a misspelled trial is refused", True)
 print("proof", good, "ok", bad, "bad"); sys.exit(bad > 0)

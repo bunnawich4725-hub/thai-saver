@@ -353,6 +353,9 @@ def asked_place(paper, q):
         hit = [p for p in paper.parts if arabic(p.clause).replace(" ", "") == want]
         if hit:
             return hit, m[0]
+        hit = [p for p in paper.parts if "." in m[2] and (arabic(p.clause).rstrip(".") == m[2] or any(re.match(rf"{re.escape(m[2])}(?![\d.])", arabic(h)) for h in p.heads))]  # ข้อ 4.2 may be written without ข้อ, or be a heading
+        if hit:
+            return hit, m[0]
         if any(p.clause.startswith(m[1]) for p in paper.parts):
             return None, f"{m[0]}: the numbers there are {', '.join(dict.fromkeys(p.clause for p in paper.parts if p.clause.startswith(m[1])))[:200]}"
     m = re.search(r"(?:ข้อ|หัวข้อ|มาตรา)?\s*(?:ที่\s*)?(?<![\d.,])(\d{1,2}(?:\.\d{1,2}){1,3})(?![\d%])", k)
@@ -373,7 +376,7 @@ def asked_place(paper, q):
 
 
 # everyday words, and what documents write for them: used only when the document has the second and not the first
-FORMAL = [(re.compile(a), b.split()) for a, b in (x.split("=") for x in """มอเตอร์ไซ(?:ค์|ด์|ต์|ร์|)|มอไซ(?:ค์|ด์|ต์|)|รถเครื่อง=จักรยานยนต์
+FORMAL = [(re.compile(a), b.split()) for a, b in (x.rsplit("=", 1) for x in """มอเตอร์ไซ(?:ค์|ด์|ต์|ร์|)|มอไซ(?:ค์|ด์|ต์|)|รถเครื่อง=จักรยานยนต์
 รถเก๋ง=รถยนต์
 คุณหมอ|หมอ(?!น)=แพทย์
 โรงบาล=โรงพยาบาล
@@ -395,9 +398,82 @@ FORMAL = [(re.compile(a), b.split()) for a, b in (x.split("=") for x in """ม�
 ตึก=อาคาร
 ใบขับขี่=ใบอนุญาตขับ
 ตังค์|ตัง(?!ก|ค)=เงิน""".split("\n"))]
+# looked for beside the question's own words and never put in their place: some of these mean other things too
+MORE = [(re.compile(a), b.split()) for a, b in (x.rsplit("=", 1) for x in """หมา=สุนัข
+แมว=สัตว์เลี้ยง
+หมู(?!่)=สุกร
+วัว|ควาย=โค กระบือ
+ถ่ายรูป=ถ่ายภาพ บันทึกภาพ
+คนแก่|คนชรา=ผู้สูงอายุ อายุ
+เด็กเล็ก|ลูก(?!ค้า|จ้าง|บ้าน)=บุตร เด็ก
+พ่อ(?!ค้า)|แม่(?!น้ำ|ค้า|บ้าน)=ผู้ปกครอง บิดา มารดา
+(?<!ข)(?<!พ)ยาย|ตา(?=ไป|มา|รับ)|ปู่|ย่า|ญาติ|คนอื่น=ผู้อื่น บุคคลอื่น ผู้รับแทน ผู้มารับ
+แม่บ้าน|คนงาน|คนสวน|ยาม(?!า)=พนักงาน เจ้าหน้าที่
+หัวหน้า|เจ้านาย|นาย(?=เซ็น|อนุมัติ)=ผู้บังคับบัญชา ผู้จัดการ
+ตัวร้อน|เป็นไข้|มีไข้=อุณหภูมิ ไข้
+ป่วย|ไม่สบาย=เจ็บป่วย อาการ
+หาย(?!ใจ|ป่วย|ดี)=สูญหาย
+ซ่อม=บำรุงรักษา ชำรุด
+เสีย(?=แล้ว|บ่อย|ใคร|ต้อง)|แตก(?!ต่าง)=ชำรุด เสียหาย
+โยนให้|จ้างต่อ|เจ้าอื่น|บริษัทอื่น=จ้างช่วง ผู้อื่น
+เลิก(?=สัญญา|เช่า|จ้าง|ขาย|ทำ)|ลาออก=ยกเลิก บอกเลิก สิ้นสุด
+แต่งงาน=สมรส
+หย่า=สิ้นสุดการสมรส
+จ่ายช้า|ค้างจ่าย|จ่ายไม่ตรง=ค้างชำระ ผิดนัด ล่าช้า
+จ่าย(?!ช้า)=ชำระ
+ค่าปรับ|โดนปรับ=ปรับ เบี้ยปรับ
+ค่าที่|ค่าห้อง=ค่าเช่า
+เงินคืน|คืนตังค์=คืนเงิน
+ลดราคา|ลดให้=ส่วนลด ลด
+ฟรี|ไม่เสียเงิน=ไม่เสียค่า ไม่คิดค่า ไม่มีค่าใช้จ่าย
+เซ็น=ลงนาม ลงชื่อ
+บอกก่อน|แจ้งก่อน=ล่วงหน้า
+หยุดงาน=ลา วันหยุด
+หยุด=ปิด วันหยุด
+เงินเดือน=ค่าจ้าง ค่าตอบแทน
+โบนัส=เงินรางวัล
+ตำรวจ=เจ้าหน้าที่ แจ้งความ
+รถเมล์=รถโดยสาร
+รถตู้=รถรับส่ง
+จอดรถ=ที่จอด จอด
+ไฟไหม้=อัคคีภัย เพลิงไหม้
+น้ำท่วม=อุทกภัย
+ไฟดับ=ไฟฟ้าขัดข้อง
+ก่อกองไฟ|จุดไฟ|ปิ้งย่าง=ก่อไฟ เตา
+กินข้าว|ของกิน|กับข้าว=อาหาร
+ดื่ม=เครื่องดื่ม
+บุหรี่ไฟฟ้า|สูบบุหรี่=สูบ บุหรี่
+เสียงดัง|เปิดเพลง=เครื่องเสียง ใช้เสียง ส่งเสียง
+โทร(?!ทัศน์|ศัพท์|เลข)=โทรศัพท์ ติดต่อ
+(?<!ไฟ)เบอร์=หมายเลขโทรศัพท์ โทร.
+อีเมล|เมล์=ไปรษณีย์อิเล็กทรอนิกส์
+รองเท้าแตะ|ใส่แตะ=รองเท้า
+เสื้อผ้า|ใส่ชุด=แต่งกาย เครื่องแบบ
+ตุ๊กตา=ของเล่น
+ตู้เซฟ|กล่องเงิน=ตู้นิรภัย หีบ
+โจร|ขโมยขึ้น=คนร้าย ผู้ร้าย
+ครู=ผู้สอน อาจารย์
+คนสมัคร=ผู้สมัคร
+เช่าต่อ|ปล่อยเช่า=เช่าช่วง
+พี่น้อง|ลูกสองคน|ลูกหลายคน=คนที่สอง พี่น้อง
+โน้ตบุ๊ก|โน๊ตบุ๊ค|คอมฯ=คอมพิวเตอร์
+แบงก์|แบงค์=ธนาคาร
+ออกจากงาน|ออกงาน=ลาออก
+กี่ครั้ง=รอบ
+งานแต่ง=สมรส
+งานศพ|ตาย=งานศพ ฌาปนกิจ เสียชีวิต""".split("\n"))]
 
 
 MOST = re.compile(r"(?:มาก|น้อย|สูง|ต่ำ|แพง|ถูก|ใหญ่|เล็ก|นาน|เร็ว|ช้า|ยาว|สั้น|ไกล|ใกล้|เก่า|ใหม่|บ่อย|หนัก|เบา)\s*(?:ที่)?สุด|อันดับ|เรียงจาก|\bmost\b|\bleast\b|(?:high|low|larg|small)est")
+
+
+def other_words(q, every):
+    """Words the document has for what the question calls something else, to look for beside the question's own."""
+    found = []
+    for day, words in FORMAL + MORE:
+        if day.search(q):
+            found += [w for w in words if norm(w) in every and norm(w) not in norm(q)]
+    return " ".join(dict.fromkeys(found))
 
 
 def formal(q, every):
@@ -601,13 +677,21 @@ def answer(paper, q, kit, room=1100):
     if pool:
         rest = arabic(q).replace(named, " ")
         size = kit.tokens("\n".join(paper.words(p) for p in pool))
-        if size <= 1500 and not any(p.rows and len(p.rows) > 12 for p in pool):
+        if size <= (LONG if ROOM else 1500) and not any(p.rows and len(p.rows) > 12 for p in pool):
             return note + shown(paper, pool, kit)
     every = "|".join(norm(paper.words(p)) + "|" + norm(" ".join(p.heads) + p.clause) for p in paper.parts)
     rest = formal(rest, every)
-    ranked, docs = choose(paper, rest, pool or paper.parts)
+    ranked, docs = choose(paper, f"{rest} {other_words(q, every)}".strip(), pool or paper.parts)
     lost = unknown(paper, rest, every)
     best = ranked[0][0]
+    if pool and ROOM and not any(p.rows for p in pool):  # a long part that was named: what is closest, then from its beginning
+        some, used, all_of = [], 0, not re.sub(r"(?:ว่า|พูด|เขียน|บอก|เกี่ยวกับ|เรื่อง|ถึง|ยังไง|อย่างไร|อะไร|บ้าง|มี|คือ|ไว้|[\s?])+", "", rest)  # it asks what the part says, not for one thing in it
+        for p in [p for s, p in ranked if s >= best and s > 0 and not all_of] + pool[:1] + [p for s, p in ranked if s >= best * 0.45 and s > 0] + pool:
+            cost = kit.tokens(paper.words(p))
+            if p not in some and (not some or used + cost <= LONG):
+                some, used = some + [p], used + cost
+        out = [f"CHECK: {named} is longer than what is below ({len(some)} of its {len(pool)} passages). If they do not answer the question, say so"] if len(some) < len(pool) else []
+        return note + out + shown(paper, sorted(some, key=paper.parts.index), kit)
     picked, used = [], 0
     for s, p in ranked:
         if s <= 0 or picked and s < best * (0.6 if used > 350 else 0.45):
@@ -619,7 +703,7 @@ def answer(paper, q, kit, room=1100):
         picked.append(p)
         if len(picked) == 5:
             break
-    if any(s == best and p.rows for s, p in ranked) and MOST.search(q) and re.search("ไหน|ใคร|ใด", q):
+    if any(p.rows for p in picked) and any(s == best and p.rows for s, p in ranked) and MOST.search(q) and re.search("ไหน|ใคร|ใด", q):
         picked = [p for p in picked if p.rows]  # the table ranks all the rows; a passage about one of them only leads astray
     if not picked:
         return [f"NO DATA: nothing in this document has words of the question. Tell the user. Its headings:"] + outline(paper, 30)

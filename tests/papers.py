@@ -255,6 +255,21 @@ out = ask.answer([long, "เอางานไปโยนให้เจ้า�
 paper.ROOM = 6000
 out = ask.answer([deal, "วางเงินประกันสัญญาเท่าไร"]); check("a document that fits goes whole", "The whole document is below" in out and "53,000" in out and "06.00" in out, out)
 out = ask.answer([long, "เอางานไปโยนให้เจ้าอื่นทำต่อได้หรือเปล่า"]); check("of a long one only so much", "whole document" not in out and 2000 < ask.tokens(out) < 4500, ask.tokens(out))
+cell = lambda x: f"<w:tc>{para(r(x))}</w:tc>"
+pay = "<w:tbl>" + "".join("<w:tr>" + "".join(map(cell, x)) + "</w:tr>" for x in (("ชื่อ", "ได้ค่าแรงสูงสุด (บาท)"), ("กรณ์", "400"), ("จิ๊บ", "300"))) + "</w:tbl>"
+paper.ROOM, filler = 6000, "เรื่องทั่วไปของหน่วยงานและการติดต่อประสานงานกับผู้เกี่ยวข้องทุกฝ่ายตามที่กำหนดไว้ " * 110
+book = docx("book.docx", para(r("คู่มือ"), style("H1")) + "".join(para(r(f"{n} {name}"), style("H1")) + para(r(f"{n}.1 การใช้งาน"), style("H2")) + para(r(f"ข้อ {n} เครื่อง{name}ทำงาน {n * 7} นาที"))
+    + para(r(f"{n}.2 การดูแล"), style("H2")) + para(r(f"เช็ด{name}ทุก {n * 3} วัน")) + para(r(filler)) for n, name in enumerate(("ตู้เย็น", "เตาอบ", "พัดลม"), 1))
+    + para(r("การลา"), style("H1")) + para(r("ลาออกยื่นหนังสือล่วงหน้า 45 วัน ขยายเวลาได้")) + para(r("คนอื่น"), style("H1")) + para(r("ผู้อื่นรับแทนได้เมื่อมีหนังสือ")) + para(r("ค่าแรง"), style("H1")) + pay)
+out = ask.answer([book, "ข้อ 2.2 ว่าอย่างไร"]); check("ข้อ 2.2 that is a heading, in a document with other ข้อ", "ทุก 6 วัน" in out and "NO DATA" not in out, out[:400])
+paper.LONG = 1500
+out = ask.answer([book, "ข้อ 2.2 ว่าอย่างไร"]); check("a named part longer than what is sent: its beginning, and that there is more", "ทุก 6 วัน" in out and "CHECK: " in out, out[:400])
+paper.LONG = 4000
+out = ask.answer([book, "จะออกจากงานต้องบอกก่อนกี่วัน"]); check("an everyday word brings the passage with the document's word", "45 วัน" in out, out[:400])
+doc, words = paper.read(book), "|".join(map(paper.norm, ["ผู้อื่นรับแทนได้", "บริการ โทร. 12", "ชำรุด"]))
+for q, want in (("ขยายเวลาได้ไหม", ""), ("พยายามแล้วไม่ได้", ""), ("ต่างกับแตกต่างกันยังไง", ""), ("มีไฟเบอร์ไหม", ""), ("ให้ยายมารับได้ไหม", "ผู้อื่น"), ("แก้วแตก", "ชำรุด")):
+    check("other words for: " + q, paper.other_words(q, words) == want, paper.other_words(q, words))
+check("an everyday word with other meanings is added, never put in place of the question's own", paper.formal("หยุดกี่วัน", "|".join(map(paper.norm, ["ปิดวันอาทิตย์"]))) == "หยุดกี่วัน")
 paper.ROOM = 0
 floors = "ชื่อ,แสง,ค่าจ้าง (บาท),คงเหลือ (ต้น)\nชั้น 1,แดดจัด,100,7\nชั้น 2,รำไร,200,3\nดาดฟ้า,แดดจัด,50,9\n"
 open("floors.csv", "w", encoding="utf-8").write(floors)

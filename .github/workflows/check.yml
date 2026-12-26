@@ -34,6 +34,9 @@ jobs:
       - name: figures cover the rows the question means
         if: always()
         run: python tests/totals.py thai-saver
+      - name: common shop, wage, rent and expense tables against ways to ask for a total
+        if: always()
+        run: python tests/grid.py thai-saver --all && python tests/grid.py thai-saver --more --all
       - name: every label lands on its own row
         if: always()
         run: python tests/labels.py thai-saver

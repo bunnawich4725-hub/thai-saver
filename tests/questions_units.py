@@ -35,6 +35,6 @@ CHECKS = [
 ]
 CHECKS += [
     ("เท่าไหร่ after a named field is not a question about the price", {"a.csv": f([5, 6, 7])}, "a.csv จำนวนรวมเท่าไหร่", (), lambda o: total(3, "18")(o) and "ราคา: count" not in o),
-    ("เท่าไหร่ with ขาย still is", {"a.csv": f([5, 6, 7])}, "a.csv จำนวนรวมเท่าไหร่ ขายรวมเท่าไหร่", (), lambda o: "ราคา: count" in o),
+    ("เท่าไหร่ with ขาย is about money: price times quantity", {"a.csv": f([5, 6, 7])}, "a.csv จำนวนรวมเท่าไหร่ ขายรวมเท่าไหร่", (), lambda o: "ราคา * จำนวน: count 3, total 200" in o),
     ("เท่าไหร่ alone still is", {"a.csv": f([5, 6, 7])}, "a.csv ทั้งหมดรวมเท่าไหร่", (), lambda o: "ราคา: count" in o),
 ]

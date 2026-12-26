@@ -217,4 +217,22 @@ Tests: `tests/questions_value.py` (239, 177 of the first 206 failed before the c
 
 `refs.py` is now the one place that tells them apart. As in cutting Thai text into words, the longest word wins: Thai letters in front that are not a word leading to a place (ตาม, ใน, ดู, จาก ...) make another word of it. A unit behind the number (วัน, บาท, คน) makes it a figure. When neither tells, it is a figure and gets checked. To allow a new word in front, add it to `LEAD`; do not write the pattern anywhere else.
 
-Tests: `tests/refs.py`, 312 and 147 held aside; with the old pattern 22 of 198 wrong figures there raised a doubt. The 481 recorded answers of rounds one to six come out the same (68 of 431 right ones doubted, 20 of 50 wrong ones), so none of them had this fault, and the guessing exam is unchanged (542 of 891, 4 of 476). Not told apart: a reference behind a word that is not in `LEAD` gets one doubt too many.
+Tests: `tests/refs.py`, 312 and 147 held aside; with the old pattern only 20 of the first 198 wrong figures raised a doubt. The 481 recorded answers of rounds one to six come out the same (68 of 431 right ones doubted, 20 of 50 wrong ones), so none of them had this fault, and the guessing exam is unchanged (542 of 891, 4 of 476). Not told apart: a reference behind a word that is not in `LEAD` gets one doubt too many.
+
+### Totals of wages, rent and expenses (26 Dec), fixed for 1.8
+
+17 questions of the review found 5 more totals that were wrong or missing, so `tests/grid.py` now sets 32 common tables against 12 ways to ask for a total and the spoken ones, and judges each pair by code: right, refused, left to the AI, or silent wrong. A second set of 16 tables (`--more`) was written after the code, before looking at it: 20 of the 276 shown pairs were still silent wrong then, which led to the rule for any rate and to `unsure()`.
+
+| | pairs | 788d22f: silent wrong | now: silent wrong | now: right |
+|---|---|---|---|---|
+| common tables | 948 | 318 | 0 | 946 |
+| later tables | 413 | 140 | 0 | 376 |
+
+In `worth.py`:
+- `by_name()` adds up the columns the question names, by their heading or another word for it (`NOUNS`); two of them are also added together. A column that is the same in every row counts too.
+- A rate (ค่าแรงต่อวัน, ราคาไร่ละ, Rate per hour, also units nobody listed: ต่อคาบ) is multiplied by the column that counts its unit; without one the figure is refused. A monthly rate with no count of months is added up and told as one month's.
+- `unsure()`: a question for a total that names no column gets a CHECK line with the totals, and no bare sum of a rate.
+- กำไร with a cost of the whole row (ต้นทุนรวม) is ยอดขาย less that cost.
+- `thai.py`: a month written ม.ค. stood in รวมค่า (มค), so "รวมค่าไฟเท่าไร" added up January only. A word shortened with dots now counts only where it stands alone or has its dots.
+
+One old check changed on purpose: "จำนวนรวมเท่าไหร่ ขายรวมเท่าไหร่" used to expect the sum of the unit prices.

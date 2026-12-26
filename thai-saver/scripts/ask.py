@@ -26,7 +26,7 @@ from dates import cell_date, column, today
 from marks import DASH, explained
 from spell import closest, perhaps, split
 from thai import DIGITS, NOT, cut, norm, scope
-from worth import STOCK, counts, worth
+from worth import STOCK, counts, known, worth
 
 NUM = r"-?\d[\d,]*(?:\.\d+)?"
 COMMON, CHANGES = ("ใช้บ่อย", "ข้อมูลร้าน", "เงื่อนไข"), "เปลี่ยนล่าสุด"
@@ -463,6 +463,7 @@ class Table:
             values = {f: v for f, v in self.raw.items() if f in self.why and f not in self.mixed or re.search(KINDS, f.lower())}
             bare = [re.sub(r"\(.*?\)", "", f) for f in self.raw]
             bare += [x for x in (re.sub(r"\s*(?:ต่อ|/).*", "", f) for f in bare) if len(x) > 3 and x not in bare]  # น้ำหนัก of น้ำหนักต่อชิ้น
+            bare += known(self, q)
             about = [self.name, self.file, *self.parts, *(w for t in self.titles for w in t.split())]
             self.asked = whole, scope(q, {n: "" if self.by_date() else self.base.get(n, n) for n in self.rows}, values, [self.first, *self.raw, *bare], about, self.noun())
         return self.asked[1]
@@ -915,6 +916,8 @@ def answer_table(t, q):
     asked = t.worth(q)
     if asked.on and not t.sell(q):  # the bare sum of a column of prices would pass for the answer
         want = [f for f in want if f not in asked.hide] if any(norm(re.sub(r"\(.*", "", f)) in norm(q) for f in want) else []
+    if asked.hide and not asked.on:
+        want = [f for f in want if f not in asked.hide]
     pool = exact or members or list(t.rows)
     plain = lambda f, v: f"{f}: count {len(v)}, total {fmt(sum(v))}, average {fmt(sum(v) / len(v))}"
     known, used, done, met, missed = [], [], set(), False, []

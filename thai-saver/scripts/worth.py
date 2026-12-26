@@ -7,9 +7,11 @@ STOCK = r"เหลือ|สต็?๊?[อ็]?[กค]|stock|on.?hand|balance
 SOLD = r"ขายต่อ|ขายได้|ขายไป|ขายออก|จำนวนขาย|จำนวนที่ขาย|sold|(?:qty|quantity|units?) sales?|^ขาย$"
 PIECE = "ชิ้น|หน่วย|อัน|ตัว|ชุด|units?|pcs|pieces?|each|ea|รายการ|item"  # any single thing
 MEASURE = {"kg": r"กก\.?|กิโล(?:กรัม)?|kgs?|kilos?|โล", "g": r"กรัม|g|grams?", "ขีด": "ขีด", "ton": "ตัน|tons?|tonnes?", "l": r"ลิตร|l|lit(?:er|re)s?", "m": r"เมตร|ม\.|met(?:er|re)s?|m", "m2": r"ตร\.?\s*ม\.?|ตารางเมตร|sq\.?\s*m|m2|ตร\.?ว\.?|ตารางวา",
-           "ไร่": "ไร่", "box": "กล่อง|ลัง|box(?:es)?|cartons?|cases?", "pack": "แพ็?[คก]|ห่อ|ถุง|ซอง|packs?|bags?", "dozen": "โหล|dozens?", "bottle": "ขวด|bottles?", "h": "ชั่วโมง|ชม\\.?|hours?|hrs?", "day": "วัน|คืน|days?|nights?", "piece": PIECE}
+           "ไร่": "ไร่", "box": "กล่อง|ลัง|box(?:es)?|cartons?|cases?", "pack": "แพ็?[คก]|ห่อ|ถุง|ซอง|packs?|bags?", "dozen": "โหล|dozens?", "bottle": "ขวด|bottles?", "h": "ชั่วโมง|ชม\\.?|hours?|hrs?", "day": "วัน|คืน|days?|nights?", "month": "เดือน|งวด|months?", "year": "ปี|years?", "week": "สัปดาห์|อาทิตย์|weeks?", "person": "คน|หัว|ท่าน|persons?|people|heads?", "trip": "เที่ยว|รอบ|trips?|rounds?", "times": "ครั้ง|times?", "room": "ห้อง|rooms?", "car": "คัน|cars?", "table": "โต๊ะ|tables?", "piece": PIECE}
 ANY = "|".join(sorted(MEASURE.values(), key=len, reverse=True))
-PER = re.compile(rf"(?:ต่อ|/|\bper\s|ละ)\s*({ANY})(?![ก-ฮa-z])|(?:^|\W)(unit)\s+(?:price|cost)|(ต่อหน่วย|ต่อชิ้น)", re.I)
+RATE = {"daily": "day", "hourly": "h", "monthly": "month", "weekly": "week", "yearly": "year", "annual": "year", "nightly": "day"}
+PER = re.compile(rf"(?:ต่อ|/|\bper\s)\s*({ANY})(?![ก-ฮa-z])|({ANY})ละ|\b({'|'.join(RATE)})\b|(?:^|\W)(unit)\s+(?:price|cost)|(ต่อหน่วย|ต่อชิ้น)", re.I)
+ANY_RATE = re.compile(r"(?:ต่อ|/|\bper\s)\s*(?!เนื่อง|เติม|รอง|ไป|มา|อายุ|ภาษี)([ก-๙a-z.]+)|([ก-๙.]+?)ละ(?=\s|$|\()", re.I)  # ค่าสอนต่อคาบ: a rate, though nobody listed คาบ
 QTY = re.compile(rf"(?:จำนวน|ปริมาณ|q'?ty\.?|quantity|count)\s*(?:สินค้า|ของ)?\s*(?:{ANY})?|(?:{ANY})", re.I)  # a heading that says "how many" and nothing more
 COUNTS = re.compile(r"จำนวน|ปริมาณ|q'?ty|quantity|\bunits?\b|\bpcs\b|pieces|รับเข้า|เบิก", re.I)
 NOT_QTY = re.compile(r"เงิน|บาท|ราคา|ทุน|มูลค่า|วัน|เดือน|ปี|ครั้ง|คน|ลูกค้า|ราย|สาขา|ต่อ|/|\bper\b|ขั้นต่ำ|สูงสุด|จุดสั่ง|จุดเติม|price|cost|amount|min|max|reorder|customer|days?\b|people", re.I)
@@ -19,6 +21,12 @@ SALES = re.compile(r"ยอดขาย|รายได้|รายรับ|re
 PERIOD = re.compile("เดือน|วัน|ปี|ไตรมาส|สัปดาห์|สาขา|โครงการ|แผนก|month|date|day|year|quarter|week|branch|project|department", re.I)
 TOTAL = r"รวม|ทั้งหมด|ทั้งสิ้น|ทั้งร้าน|ทั้งคลัง|ทั้งไฟล์|ทุกรายการ|ทุกตัว|\btotal\b|\ball\b|\boverall\b"
 EACH = r"เฉลี่ย|สุด|อันดับ|เรียง|ต่อชิ้น|ต่อหน่วย|ชิ้นละ|หน่วยละ|ตัวละ|average|per unit|each|most|least|highest|lowest|ไหน|กว่า|เกิน|ไม่ถึง"
+# ways to say one thing: (in a question, in a heading)
+NOUNS = [("ค่าแรง|ค่าจ้าง|จ่าย(?:ช่าง|คนงาน|ลูกจ้าง|พนักงาน)|\\bwages?\\b|\\blabou?r\\b|\\bpay\\b", "ค่าแรง|ค่าจ้าง|\\bwages?\\b|\\blabou?r\\b|\\bpay\\b|(?:daily|hourly) rate|^rate per"), ("โอที|ล่วงเวลา|\\bot\\b|overtime",) * 2, ("ค่าเช่า|\\brent(?:al)?\\b",) * 2, ("ค่าไฟ|electric",) * 2,
+         ("ค่าน้ำ(?!มัน)|\\bwater",) * 2, ("ค่าน้ำมัน|\\bfuel|\\bgas\\b",) * 2, ("ค่า(?:จัด|ขน)?ส่ง|shipping|delivery fee",) * 2, ("ส่วนลด|ลดราคา|ลดไป|ลดให้|discount", "ส่วนลด|discount"), ("เงินเดือน|\\bsalar",) * 2, ("ภาษี|\\bvat\\b|\\btax",) * 2, ("ประกันสังคม|social security",) * 2,
+         ("มัดจำ|\\bdeposit",) * 2, ("ค้าง|outstanding|unpaid",) * 2, ("ค่าคอม|commission",) * 2, ("ค่าใช้จ่าย|รายจ่าย|\\bexpenses?\\b",) * 2, ("รายรับ|รายได้|ยอดขาย|\\bincome\\b|\\brevenue\\b|\\bsales\\b",) * 2]
+SPENT = r"จ่าย(?:เงิน)?(?:ไป)?|ใช้เงิน|ใช้จ่าย|ซื้อ(?:ของ|มา|ไป|วัตถุดิบ)?|ค่าวัตถุดิบ|ค่าของ|\bspen[dt]\b|\bpaid\b"
+SOLD_FOR = r"(?:ขาย(?:ได้|ไป|รวม)|เก็บ(?:เงิน)?ได้)(?!\S*(?:จำนวน|ชิ้น))\S{0,24}\s*(?:กี่บาท|เท่าไ|เท่าใด|เงิน)|how much.*\b(?:sell|sold|earn)"
 bare = lambda f: re.sub(r"\s*\(.*?\)", "", f).strip().lower()
 
 
@@ -37,8 +45,10 @@ def counts(t):
 def unit(f, label=""):
     """What one of a price is for, or what a quantity is counted in: "" when the heading does not say."""
     m = PER.search(f)
+    if m and m[3]:
+        return RATE[m[3].lower()]
     if m:
-        w = m[1] or "ชิ้น"
+        w = m[1] or m[2] or "ชิ้น"
     else:
         m = re.search(rf"\(\s*(?:บาท\s*/\s*)?({ANY})\s*\)|^(?:จำนวน|ปริมาณ|qty|quantity)?\s*({ANY})$", f, re.I) or re.search(rf"\(\s*({ANY})\s*\)$", label, re.I)
         w = m and next((g for g in m.groups() if g), "")
@@ -47,7 +57,7 @@ def unit(f, label=""):
 
 def worth(t, q):
     """The Worth of a question about a Table."""
-    out, low = Worth(), re.sub(r"(?:ภาษี)?มูลค่าเพิ่ม|ขาดทุน|หุ้นทุน", " ", q.lower())
+    out, low = Worth(), re.sub(r"(?:ภาษี)?มูลค่าเพิ่ม|ขาดทุน|หุ้นทุน", " ", apart(q.lower()))
     some = [f for f in t.calc if sum(f in v for v in t.num.values()) > len(t.num) / 2]
     prices = [f for f in some if MONEY.search(f) and (not LINE.search(f) or PER.search(f)) and not SALES.search(f)]
     cost = [f for f in prices if re.search("ทุน|cost", f.lower())]
@@ -62,17 +72,32 @@ def worth(t, q):
     lines = [f for f in some if LINE.search(f) and not PER.search(f) and not re.search("ภาษี|vat|tax", f.lower())]
     named = lambda f: len(bare(f)) > 1 and bare(f) in low
     each, total = re.search(EACH, low), re.search(TOTAL, low)
+    spent = bool(re.search(SPENT, low)) and bool(total or re.search("กี่บาท|เท่าไ|เท่าใด|how much", low)) and not each
+    if re.search(SOLD_FOR, low) and not each:
+        total = total or True
     value = bool(re.search(r"มูลค่า|\bworth\b|\bvalue\b", low))
     gain = not value and bool(re.search(r"กำไร|\bprofit", low)) and bool(total or not each) and not (each and not total)
-    paid = not value and not gain and bool(re.search(r"ทุน|\bcosts?\b", low)) and bool(total) and not each
-    sales = not value and not gain and not paid and bool(SALES.search(low)) and bool(total or not each)
-    money = not value and not gain and not paid and not sales and bool(re.search(r"เป็นเงิน|เงินรวม|รวมเงิน|ยอดเงิน|เงินจม|จมอยู่|(?:รวม|ทั้งหมด|ทั้งสิ้น)\S{0,20}\s*กี่\s*บาท|กี่บาท(?:ทั้งหมด|รวม)|ยอดรวม\s*(?:ทั้งหมด|ทั้งสิ้น)?\s*(?:เท่าไ|เท่าใด|กี่บาท|คือ|$)|\btotal amount\b|\bgrand total\b", low)) and not each and not any(named(f) for f in some)
+    paid = not value and not gain and bool(re.search(r"ทุน|\bcosts?\b", low)) and bool(total or re.search("กี่บาท", low)) and not each
+    sales = not value and not gain and not paid and bool(SALES.search(low) or re.search(SOLD_FOR, low)) and bool(total or not each)
+    left_over = [f for f in some if SALES.search(f)] and re.search("(?<!ค่า)ใช้จ่าย|รายจ่าย|expense", " ".join(some).lower().replace("ค่าใช้จ่าย", "รายจ่าย")) and re.search("เหลือเงิน|เงินเหลือ|เหลือกี่บาท|สุทธิ", low)
+    if left_over and not each:
+        value, gain, paid, sales = False, True, False, False
+    if not value and not gain and not (paid and prices) and (total or spent or sales) and not each and not any(stem(f) in low for f in t.why if len(stem(f)) > 2):
+        if not (sales and (prices or lines)) or any(re.search(NOUNS[-1][1], f.lower()) for f in some):
+            said = plain_totals(t, low, Worth(), some, prices, each, total) if not sales else Worth()
+            if said.on or said.says:
+                return said
+            hit = by_name(t, low, out, [f for f in some if f not in prices])
+            if hit:
+                return hit
+    money = not value and not gain and not paid and not sales and (spent or bool(re.search(r"เป็นเงิน|เงินรวม|รวมเงิน|ยอดเงิน|เงินจม|จมอยู่|(?:รวม|ทั้งหมด|ทั้งสิ้น)\S{0,20}\s*กี่\s*บาท|กี่บาท(?:ทั้งหมด|รวม)|ยอดรวม\s*(?:ทั้งหมด|ทั้งสิ้น)?\s*(?:เท่าไ|เท่าใด|กี่บาท|คือ|$)|\btotal amount\b|\bgrand total\b", low))) and not each and not any(named(f) for f in some)
     if not (value or gain or paid or sales or money):
-        return plain_totals(t, low, out, some, prices, each, total)
+        said = plain_totals(t, low, out, some, prices, each, total)
+        return said if said.on or said.says or not total or each else unsure(t, low, out, some)
     if t.match(q)[0] and not (value or total):
         return out  # one thing by name: its own price or margin is meant
-    if gain and not any(re.search(r"กำไร|\bprofit", f.lower()) for f in some) and come and not sale:
-        go = whole or [f for f in some if re.search("ค่าใช้จ่าย|รายจ่าย|expense", f.lower())]
+    if gain and not any(re.search(r"กำไร|\bprofit", f.lower()) for f in some) and come and (not sale or any(re.search("ทุน|cost", f.lower()) for f in lines)):
+        go = whole or [f for f in lines if re.search("ทุน|cost", f.lower())] or [f for f in some if re.search("ค่าใช้จ่าย|รายจ่าย|expense", f.lower())]
         out.on = True
         if len(come) == len(go) == 1:
             out.sums = [f"{come[0]} - {go[0]}"]
@@ -81,8 +106,10 @@ def worth(t, q):
     # the file may hold the figure itself
     own = {"gain": r"กำไร|\bprofit", "sales": SALES.pattern}.get("gain" if gain else "sales" if sales else "")
     ready = [f for f in some if own and re.search(own, f.lower()) and not re.search(r"ชิ้น|จำนวน|%|อัตรา|margin|qty|units", f.lower()) and not PER.search(f)] or [f for f in some if named(f) and f not in prices and (LINE.search(f) or SALES.search(f))]
-    if not ready and (value or money or sales and not own) and lines and not re.search("ทุน|cost", low):
-        ready = lines
+    if not ready and (value or money or sales) and lines and not re.search("ทุน|cost", low):
+        ready = [f for f in lines if not re.search("ทุน|cost", f.lower())]
+    if not ready and paid:
+        ready = [f for f in lines if re.search("ทุน|cost", f.lower())]
     if len(ready) == 1 and (not value or LINE.search(ready[0])):
         out.on, out.sums, out.hide = True, [ready[0]], set(prices)
         return out
@@ -109,7 +136,7 @@ def worth(t, q):
         pick = cost if paid or value and at == ["cost"] else sale if sales or money or at == ["sale"] else cost + sale
         said = [f for f in pick if named(f)]
         pick = said if len(said) == 1 else pick
-        if pick == cost and not cost and len(sale) == 1 and bare(sale[0]) in ("ราคา", "price", "unit price", "ราคาต่อหน่วย", "ราคาต่อชิ้น"):
+        if pick == cost and not cost and len(sale) == 1 and stem(sale[0]) in ("ราคา", "price", "unit price"):
             pick = sale
             out.says.append(f"READ AS: the file has no cost column; the figure uses '{sale[0]}'. Say so")
         if not pick:
@@ -159,9 +186,104 @@ def worth(t, q):
     return out
 
 
+def apart(q):
+    """A space where Thai and Latin letters touch: ขอยอดรวมrentหน่อย."""
+    return re.sub(r"(?<=[ก-๙])(?=[a-z])|(?<=[a-z])(?=[ก-๙])", " ", q)
+
+
+def known(t, q):
+    """The words of the question that are another way to say one of the headings, so that nobody takes them for a name the file lacks."""
+    low = apart(q.lower())
+    return [m[0] for asked, heading in NOUNS if any(re.search(heading, f.lower()) for f in t.raw) for m in re.finditer(asked, low)]
+
+
+def stem(f):
+    """A heading without what one of it is for: ค่าแรง of ค่าแรงต่อวัน."""
+    if not rate_of(f):
+        return bare(f)
+    known_ = rf"\s*(?:(?:ต่อ|/|\bper\s)\s*(?:{ANY})(?![ก-ฮa-z]).*|(?:{ANY})ละ.*)$"
+    return re.sub(known_ if PER.search(f) else rf"\s*(?:{ANY_RATE.pattern}).*$", "", bare(f), flags=re.I).strip()
+
+
+def rate_of(f):
+    """What a rate is for, as a pattern: วัน|คืน... of ค่าแรงต่อวัน, คาบ of ค่าสอนต่อคาบ; "" when the heading is no rate."""
+    if re.search("ร้อยละ|เปอร์เซ็นต์|%", f):
+        return ""
+    if PER.search(f):
+        return MEASURE[unit(f)]
+    m = ANY_RATE.search(bare(f))
+    return re.escape(m[1] or re.sub("^(?:ราคา|ค่า)", "", m[2])) if m else ""
+
+
+def counts_in(c, u):
+    """Does the column count or measure in this unit? จำนวนวัน, วันทำงาน, ระยะทาง (กม.); not วันที่ and วันเกิด."""
+    return bool(re.match(rf"(?:จำนวน|รวม|(?:no\.?|number) of )?\s*(?:{u})(?!ที่(?!ใช้|ทำ)|ละ|เกิด|หมด|รับ|เริ่ม)", bare(c)) or re.search(rf"\(\s*(?:{u})\s*\)", c.lower()))
+
+
+def one_of_each(t, u):
+    """Is every row one of them, such as a month in a table by month?"""
+    first = bare(t.first or "")
+    return bool(re.match(rf"(?:{u})", first) or any(re.search(a, u) and re.match(b, first) for a, b in (("วัน", "วันที่|date"), ("เดือน", "month"), ("คน", "ชื่อ|name|ลูกค้า|พนักงาน"))))
+
+
+def by_name(t, low, out, some):
+    """The columns the question names, by their heading or by another word for it, each added up; a rate times the count it goes with."""
+    rest, hit = low, []
+    for f in sorted(some, key=lambda f: -len(stem(f))):
+        for w in dict.fromkeys((bare(f), stem(f), re.sub("^(?:ยอด|หัก|เงิน(?!เดือน))", "", stem(f)))):
+            if len(w) > 2 and w in rest and not (w.isascii() and not re.search(rf"\b{re.escape(w)}\b", rest)):
+                hit.append(f)
+                rest = rest.replace(w, " ")
+                break
+    rates = {f: w for f in some for w in [rate_of(f)] if w}
+    everything = re.search(NOUNS[-2][0], rest) and not hit
+    for asked, heading in NOUNS:
+        if re.search(asked, rest):
+            more = [f for f in some if f not in hit and re.search(heading, f.lower())]
+            if more or not everything or asked != NOUNS[-2][0]:
+                hit += more
+                rest = re.sub(asked, " ", rest) if more else rest
+    if everything and not hit:  # no column is called expenses: every cost of the row is one
+        hit = [f for f in some if re.match("ค่า|เงินเดือน|โอที", bare(f)) and f not in rates]
+        if len(hit) > 1:
+            out.says.append(f"READ AS: 'ค่าใช้จ่าย' as {' + '.join(hit)}. Say so")
+    hit = [f for f in some if f in hit]
+    m = re.search(rf"กี่\s*({ANY})(?![ก-ฮa-z])", low)
+    if not hit and m:  # มีคนทั้งหมดกี่คน, with a column จำนวนคน
+        hit = [f for f in some if re.fullmatch(rf"(?:จำนวน|(?:no\.?|number) of )\s*{re.escape(m[1])}", bare(f))]
+    if not hit:
+        return None
+    out.on, out.hide = True, set(t.raw)
+    for f in hit:
+        u = rates.get(f)
+        if not u or re.search(rf"(?:ต่อ|/|\bper\s)\s*(?:{u})|(?:{u})ละ", low) or one_of_each(t, u):
+            out.sums.append(f)
+            continue
+        times = [c for c in some if c not in rates and counts_in(c, u)]
+        said = re.sub(r"\\|\|.*|\?", "", u)
+        if len(times) == 1:
+            out.sums.append(f"{f} * {times[0]}")
+        elif not times and re.search("เดือน|ปี|month|year", u):
+            out.sums.append(f)
+            out.says.append(f"CHECK: '{f}' is for one {said}, and no column tells how many; the total is for one {said} only. Say so")
+        else:
+            return missing(out, f"the figure, because '{f}' is for one {said}, and " + (f"more than one column could count them: {', '.join(times)}. Ask the user which" if times else "no column tells how many of them each row has"))
+    if len(hit) > 1:
+        out.sums.append(" + ".join(f"({x})" if "*" in x else x for x in out.sums))
+    return out
+
+
 def missing(out, what):
     out.sums = []
     out.says = [f"NOT CALCULATED: {what}. Tell the user" if "Ask the user" not in what else f"NOT CALCULATED: {what}"]
+    return out
+
+
+def unsure(t, low, out, some):
+    """A question for a total that names no column of the file: the totals sent are of other things, and that has to be said."""
+    if not any(stem(f) in low for f in t.raw if len(stem(f)) > 2):
+        out.hide = {f for f in some if rate_of(f)}
+        out.says.append("CHECK: the question names no column of the file. Every total here is of the column it is written after; if none of them is what is asked, say that the file does not tell it")
     return out
 
 

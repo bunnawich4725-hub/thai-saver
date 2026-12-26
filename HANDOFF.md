@@ -158,3 +158,6 @@ None of these modules know anything of Claude. Exams, each run once on code that
 - **`working()`**: an unused figure of quite another unit than the result no longer blocks (5 กิโลเมตร beside รอบละ 30 บาท). One of the same unit, without a unit, or a multiple still does, and so do two counts that fit one rate (a limit, a least).
 - **`units()`**: one spelling for กก./กิโล/โล, ชม., กม., ตร.ม., ซม., มล. Nothing is converted: กรัม against กิโลกรัม stays doubted.
 - **`differing()` in paper.py**: up to 8 headings without the sentence written once are named with their own words, 160 letters each. More than 8 are only named. That line is never shown as the closer passage.
+- **Ties in a long document** (`facts()`): "the least in X: …" and "…; low to high: …" are read like the short line of both ends, so an answer that names one of several tied rows gets the others added. Not when the list stops before another value (`...`, `44 more`) or the table was cut to some rows. `in_thai()` shows such a quote in Thai.
+- Known: when more rows tie than the ranking shows (14 at 10 baht), nothing is added; only the AI is told how many.
+- **FROZEN here for the last round with a real AI.** Only a wrong answer in that round is a reason to change the code of step 4.

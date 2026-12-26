@@ -340,6 +340,10 @@ out = ask.answer([docx("few.docx", para(r("ร้านสมมติ"), style(
 check("a price per piece has no total", "ราคาต่อชิ้น (บาท): most" in out and "เหลือ (ชิ้น): total 25" in out, out)
 open("many.csv", "w", encoding="utf-8").write("ชื่อ,คะแนน\n" + "\n".join(f"คน{i},{100 if i < 11 else 100 - i}" for i in range(60)) + "\n" + "\n".join(f"สมาชิกหมายเลข {i},{i % 7}" for i in range(1500)))
 out = ask.answer(["many.csv", "ใครได้คะแนนมากที่สุด"]); check("a long ranking in a data file: how many share the first place", "11 rows share the most, 100" in out, out)
+import proof
+tie = docx("tie.docx", para(r("ของให้ยืมสมมติ"), style("H1")) + table([("ของ", "ค่าเช่า (บาท)", "เก็บที่")] + [(f"กล่องแบบ{'กขคงจชซดตถทนบปผพฟมยร'[i % 20]}{'หอฮ'[i // 20]}", "10" if i in (4, 21, 40) else str(20 + i), f"ชั้นที่ {i} ห้ามวางของหนักทับและต้องเช็ดให้แห้งก่อนคืนทุกครั้ง") for i in range(60)]) + "".join(para(r(f"ย่อหน้าที่ {i} เล่าเรื่องสวนหลังอาคาร " + " ".join(f"แปลง{(i * j) % 97} ปลูกพืช{(i + j) % 53}" for j in range(1, 60)))) for i in range(40)))
+sent = ask.answer([tie, "เช่าอะไรถูกสุด"]).split("\n"); line = next((l for l in sent if l.startswith("the least in ค่าเช่า")), ""); names = re.findall(r"กล่องแบบ\S+", line)
+out = proof.shown(f"{names[0] if names else ''} 10 บาท\nQUOTE: {line}", sent, "เช่าอะไรถูกสุด"); check("a long document, one of three tied rows answered: code names all three", len(names) == 3 and "เท่ากัน 3 รายการ" in out and all(n in out.split("ข้อความในเอกสาร")[0] for n in names) and "the least" not in out, out + line)
 doc, words = paper.read(book), "|".join(map(paper.norm, ["ผู้อื่นรับแทนได้", "บริการ โทร. 12", "ชำรุด"]))
 for q, want in (("ขยายเวลาได้ไหม", ""), ("พยายามแล้วไม่ได้", ""), ("ต่างกับแตกต่างกันยังไง", ""), ("มีไฟเบอร์ไหม", ""), ("ให้ยายมารับได้ไหม", "ผู้อื่น"), ("แก้วแตก", "ชำรุด")):
     check("other words for: " + q, paper.other_words(q, words) == want, paper.other_words(q, words))

@@ -66,6 +66,39 @@ TIMED = r"วัน(?!ที่)|นาที|ชั่วโมง|ชม\.?(?!
 TOLD = "โค้ดคิดจากทั้งตาราง"
 
 
+SIDE = re.compile(r"the (most|least) in (.+?): (.+)")
+RANKED = re.compile(r"(.+?): count \d.*?; (high to low|low to high): (.+)")
+SOME = re.compile(r"(?m)^(?:only the \d|figures for the \d|from here on only|all \d+ rows for)")
+CODED = [(re.compile(a), b) for a, b in ((r"^the most in (.+?):", r"\1 มากสุด:"), (r"^the least in (.+?):", r"\1 น้อยสุด:"), (r"\bcount (\d[\d,]*(?<!,))", r"\1 แถว"), (r"\btotal (?=-?\d)", "รวม "), (r"\baverage (?=-?\d)", "เฉลี่ย "), ("high to low", "มากไปน้อย"), ("low to high", "น้อยไปมาก"), (r"\.\.\. (\d+) more \.\.\.", r"... อีก \1 รายการ ..."))]
+
+
+def in_thai(quote, parts):
+    """A quote as the user sees it: what code wrote about a table in Thai, the document's own words untouched."""
+    if any(plain(quote) in plain(l) for p in parts if p[2] for l in p[1].split("\n") if SIDE.match(l) or RANKED.match(l)):
+        for a, b in CODED:
+            quote = a.sub(b, quote)
+    return quote
+
+
+def facts(p):
+    """[(column, "มากสุด" or "น้อยสุด", names, value)] that code wrote about a whole table: the short line of both ends, the line of one end said in full, or a ranking. A list that stops before the next value may leave out some that share the place, so it tells nothing."""
+    out, one = [], {}
+    for l in p[1].split("\n"):
+        m = ENDS_OF.match(l)
+        if m and " more rows, " not in l:
+            out += [(m[1], "มากสุด", m[2].split(", "), m[3]), (m[1], "น้อยสุด", m[4].split(", "), m[5])]
+        side, ranked = SIDE.fullmatch(l), RANKED.fullmatch(l)
+        if not p[2] or not (side or ranked) or SOME.search(p[1]):
+            continue
+        column, most, body = (side[2], side[1] == "most", side[3]) if side else (ranked[1], ranked[2][0] == "h", ranked[3])
+        head = re.split(r" ?\.\.\.", body)[0]
+        rows_ = [x for x in (re.fullmatch(r"(.+) (-?[\d,]+(?:\.\d+)?)", r_.strip()) for r_ in head.split("; ")) if x]
+        first = [x[1] for x in rows_ if x[2] == rows_[0][2]]
+        if rows_ and (head == body or len(first) < len(rows_)):
+            one.setdefault((column, "มากสุด" if most else "น้อยสุด"), (first, rows_[0][2]))
+    return out + [(*k, *v) for k, v in one.items() if k not in {x[:2] for x in out}]
+
+
 def cells_of(p, parts):
     """The rows of the table a passage tells of, its head first: they may stand in another passage of the same place than what code worked out."""
     return [l.split("|") for o in parts if o is p or o[0] == p[0] for l in o[1].split("\n") if "|" in l and not l.startswith("- ")]
@@ -102,18 +135,18 @@ def ends(question, parts):
     for p in parts:
         cells = {plain(c) for r in cells_of(p, parts)[1:] for c in r if re.search("[^\\W\\d]", c)}
         cells |= {plain(re.sub(r" \d+$", "", x)) for l in re.findall(r"(?m)^- .+?: (.+) rows$", p[1]) for x in l.split(", ")}  # the kinds in a column of words, when the rows themselves were not sent
-        lines = [m for m in map(ENDS_OF.match, p[1].split("\n")) if m and " more rows, " not in m[0]]
-        if not lines or other(p) or any(len(c) > 2 and c in asked for c in cells):
+        told = facts(p)
+        columns = list(dict.fromkeys(x[0] for x in told))
+        if not told or other(p) or any(len(c) > 2 and c in asked for c in cells):
             continue
-        time = [m[1] for m in lines if re.search(TIMED, m[1]) and not re.search(r"/|ต่อ|ละ|ปี|พ\.ศ|อายุ", m[1])]
-        price = [m[1] for m in lines if re.search("บาท|ราคา|ค่า", m[1]) and not re.search("กำไร|ราย(?:ได้|รับ|จ่าย)|ค่าใช้จ่าย|ยอดขาย|งบ|ต้นทุน|เงินเดือน|ค่าจ้าง", m[1])]
+        time = [c for c in columns if re.search(TIMED, c) and not re.search(r"/|ต่อ|ละ|ปี|พ\.ศ|อายุ", c)]
+        price = [c for c in columns if re.search("บาท|ราคา|ค่า", c) and not re.search("กำไร|ราย(?:ได้|รับ|จ่าย)|ค่าใช้จ่าย|ยอดขาย|งบ|ต้นทุน|เงินเดือน|ค่าจ้าง", c)]
         stem = lambda c: plain(re.sub(r"\(.*?\)|(?<=กำไร): .*", "", c))
-        named = [m[1] for m in lines if len(stem(m[1])) > 3 and stem(m[1]) in asked]
+        named = [c for c in columns if len(stem(c)) > 3 and stem(c) in asked]
         fit = named or (time if word in "เร็ว ไว ช้า นาน" else price if word in "ถูก แพง" else [])
-        for m in lines:
-            meant = good(question, m[1]) if ask[1].endswith("ดี") else word
-            for way, names, value in (("มากสุด", m[2], m[3]), ("น้อยสุด", m[4], m[5])):
-                out.append((m[1], way, names.split(", "), value, (2 if len(fit) == 1 else 1) if m[1] in fit and meant and (way == "น้อยสุด") == (meant in "เร็ว ไว ถูก น้อย ต่ำ") else 0, p))
+        for c, way, names, value in told:
+            meant = good(question, c) if ask[1].endswith("ดี") else word
+            out.append((c, way, names, value, (2 if len(fit) == 1 else 1) if c in fit and meant and (way == "น้อยสุด") == (meant in "เร็ว ไว ถูก น้อย ต่ำ") else 0, p))
     alike = {x[5][0] for x in out if x[4]}
     return [(*x[:4], x[4] if len(alike) == 1 else 0, x[5]) for x in out]  # two tables with the column asked about: which is meant, code can't tell
 
@@ -290,7 +323,7 @@ def another(question, quotes, parts):
     if x:
         return f"ไม่พบ '{x}' ในเอกสารส่วนที่ส่งให้ AI ข้อความที่ยกมาอาจเป็นของเรื่องอื่น"
     near_by = far(question, quotes, parts)
-    return f"ในเอกสารมีข้อความที่ใกล้คำถามกว่า คือ [{near_by[0]}]: “{near_by[1][:200]}”" if near_by else None
+    return f"ในเอกสารมีข้อความที่ใกล้คำถามกว่า คือ [{near_by[0]}]: “{in_thai(near_by[1], parts)[:200]}”" if near_by else None
 
 
 def cut_off(p, quote):
@@ -497,7 +530,7 @@ def after(p, quote, text):
     if SAME in p[1]:
         return ""
     for l in p[1].split("\n"):
-        if "|" in l or len(end) < 4 or end not in plain(l):
+        if "|" in l or p[2] and (SIDE.match(l) or RANKED.match(l)) or len(end) < 4 or end not in plain(l):
             continue
         stop, i, held = plain(l).index(end) + len(end), 0, 0
         while held < stop:
@@ -575,7 +608,7 @@ def shown(text, lines, question, refused=False, near_by=()):
         if given and given <= numbers("\n".join(p[1] for p in parts)):
             return f"ยังไม่แน่ใจคำตอบนี้: AI บอกว่าไม่พบ แต่ยกตัวเลข {', '.join(sorted((figure(float(n)) for n in given), key=len)[:4])} จากเอกสารมาด้วย คำตอบอาจอยู่ตรงนั้น\n\n{text}"
         real = [(p[0], q) for q in near_by for p in parts if len(plain(q)) > 7 and plain(q) in plain(p[1])][:2]
-        return f"ยังไม่แน่ใจคำตอบนี้: AI บอกว่าไม่พบ แต่เอกสารมีข้อความที่อาจตอบได้\n\n{text}" + "".join(f"\n\nข้อความในเอกสาร [{a}]: “{q}”" for a, q in real) if real else text
+        return f"ยังไม่แน่ใจคำตอบนี้: AI บอกว่าไม่พบ แต่เอกสารมีข้อความที่อาจตอบได้\n\n{text}" + "".join(f"\n\nข้อความในเอกสาร [{a}]: “{in_thai(q, parts)}”" for a, q in real) if real else text
     why, rests = doubts(text, quotes, lines, question)
     if refused and not why:
         why = "ตรวจซ้ำแล้ว ข้อความที่ยกมาอาจไม่ได้ตอบคำถามนี้"
@@ -584,7 +617,7 @@ def shown(text, lines, question, refused=False, near_by=()):
         sums = [w[0] for n in sorted(numbers(re.sub(r"\[.*?\]", "", text)) - numbers(" ".join(quotes) + " " + question)) for w in [working(float(n), by_rate(quotes, question, passages(lines)), question)] if w and not w[2]]
         text += f"\n\n{AGAIN}{'; '.join(sums)}" if sums else ""
         rest = {q: after(p, q, text + " " + " ".join(quotes)) for p, q in zip(rests, quotes)}
-        return text + tied(text, question, passages(lines)) + "".join(f"\n\nข้อความในเอกสาร [{a}]: “{q}”" + (f"\nเอกสารเขียนต่อว่า: “{rest[q]}”" if rest[q] else "") for a, q in real[:2])
+        return text + tied(text, question, passages(lines)) + "".join(f"\n\nข้อความในเอกสาร [{a}]: “{in_thai(q, passages(lines))}”" + (f"\nเอกสารเขียนต่อว่า: “{rest[q]}”" if rest[q] else "") for a, q in real[:2])
     place, words = (rests[0][0], "" if rests[0][2] else quotes[0]) if rests and quotes else (rests[0][0], "") if rests else close(text + " " + question, passages(lines))
-    look = f" ให้ดูที่ [{place}]" + (f": “{words[:300]}”" if words else "") if place and "“" not in why else ""
+    look = f" ให้ดูที่ [{place}]" + (f": “{in_thai(words, passages(lines))[:300]}”" if words else "") if place and "“" not in why else ""
     return f"ยังไม่แน่ใจคำตอบนี้: {why}{look}\n\n{text}"

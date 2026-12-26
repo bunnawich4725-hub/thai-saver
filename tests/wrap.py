@@ -198,6 +198,7 @@ for room, extra in ((4000, 0), (128000, 1000), (8192, 0), (4000, 0)):
     t(f"an invented service with room for {room:,}: the line is sent, inside the room, with its own settings", all(held) and max(sizes) <= room and body["model"] == "invented-1" and body["depth"] == "least" and body["max_tokens"] <= 1000 + extra and name == "INVENTED_KEY", (held, sizes, body["max_tokens"]))
 new([("YES", "stop")]); wrap.Talk(one).second("s", "p"); small = LOG[0][2]["max_tokens"]; one.think = 1000; new([("YES", "stop")]); wrap.Talk(one).second("s", "p")
 t("a service that thinks first gets room for it beside a short answer", small == 10 and LOG[0][2]["max_tokens"] == 1010, LOG[0][2]["max_tokens"])
+out = wrap.bare(["the least in ค่าเช่า (บาท): ร่ม 10; เสื่อ 10", "the most in ค่าเช่า (บาท): เรือ 500", "ค่าเช่า (บาท): count 9, total 700, average 77.78; low to high: ร่ม 10 ... 3 more ... เรือ 500"]); t("a ranking without any AI is all in Thai", not re.search("[a-z]{3}", out) and "ค่าเช่า (บาท) น้อยสุด: ร่ม 10" in out and "มากสุด: เรือ" in out, out)
 os.environ["THAI_SAVER_API"] = "invented"; t("the user's own choice is asked when there is no --api", wrap.setup([])[0].model == "invented-1" and wrap.setup(["--api", "typhoon"])[1] == "TYPHOON_API_KEY"); del os.environ["THAI_SAVER_API"]
 t("without a choice it stays Typhoon", wrap.setup([])[1] == "TYPHOON_API_KEY"); del api.KNOWN["invented"]
 t("a name that is not in the list is told, with those that are", fails(lambda: wrap.setup(["--api", "nobody"]), "typhoon", "gemini", "https://"))

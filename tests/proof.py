@@ -230,4 +230,26 @@ for v, q, a, ok in ((4000, "คืนช้าปรับวันละ 100 �
     t(f"a limit, a least or a multiple is not passed over: {a}", bool(proof.working(v, [q], a)) == bool(ok))
 for a, b in (("5 โล", "5 กิโลกรัม"), ("โลชั่น 2 โลชั่น", "โลชั่น 2 โลชั่น"), ("กิโลเมตรละ", "กิโลเมตรละ"), ("นิยมชมชอบ", "นิยมชมชอบ"), ("วันอาทิตย์ละ 1", "วันอาทิตย์ละ 1"), ("ตกกลางคืน", "ตกกลางคืน")): t(f"one spelling for a unit, no other word changed: {a}", proof.units(a) == b, proof.units(a))
 
+# a long document sends the same facts as one side of a ranking
+def longer(*l): return HEAD + ["[ให้เช่า > ค่าเช่า] ของให้เช่า", "31 rows in the file; only what matches the question is below.", *l]
+FEW, ROW3 = "ค่าเช่า (บาท): count 31, total 2,310, average 74.52; low to high: ร่มผ้าใบ 10; เสื่อกก 10; ถังน้ำ 10; เตาถ่าน 35; โคมไฟ 40 ...", "the least in ค่าเช่า (บาท): ร่มผ้าใบ 10; เสื่อกก 10; ถังน้ำ 10"
+Q3, ONE = "เช่าอะไรถูกสุด", "ร่มผ้าใบ 10 บาท\nQUOTE: "
+for name, l, quote in (("said in full", [ROW3, FEW], ROW3), ("a part of that line", [ROW3, FEW], "ร่มผ้าใบ 10; เสื่อกก 10; ถังน้ำ 10"), ("only the ranking", [FEW], "low to high: ร่มผ้าใบ 10; เสื่อกก 10; ถังน้ำ 10"), ("a ranking whose middle is left out", [FEW.replace(" ...", "; ผ้าใบ 45; ตะเกียง 50; เชือก 55 ... 15 more ... เรือยาง 300; เต็นท์ 500")], "low to high: ร่มผ้าใบ 10"), ("a ranking in full", ["ค่าเช่า (บาท): count 4, total 65, average 16.25; low to high: ร่มผ้าใบ 10; เสื่อกก 10; ถังน้ำ 10; เตาถ่าน 35"], "ร่มผ้าใบ 10")):
+    s = see(ONE + quote, Q3, longer(*l)); t(f"the tied rows are added, {name}", UNSURE not in s and proof.TOLD in s and "เท่ากัน 3 รายการ คือ ร่มผ้าใบ, เสื่อกก, ถังน้ำ 10" in s, s)
+s = see("ร่มผ้าใบ เสื่อกก และถังน้ำ 10 บาท\nQUOTE: " + ROW3, Q3, longer(ROW3, FEW)); t("all of them named: nothing added", UNSURE not in s and proof.TOLD not in s, s)
+s = see("โคมไฟ 40 บาท\nQUOTE: โคมไฟ 40", Q3, longer(ROW3, FEW)); t("another row is still doubted", s.startswith(UNSURE), s)
+HIGHS = "ค่าเช่า (บาท): count 31, total 2,310, average 74.52; high to low: เต็นท์ 500; เรือยาง 500; ตะเกียง 50 ..."
+s = see("เต็นท์ 500 บาท\nQUOTE: high to low: เต็นท์ 500; เรือยาง 500", "เช่าอะไรแพงสุด", longer(HIGHS)); t("the most too", "มากสุดเท่ากัน 2 รายการ คือ เต็นท์, เรือยาง 500" in s, s)
+for name, l in (("the list ends before another value", "ค่าเช่า (บาท): count 31, total 2,310, average 74.52; low to high: ร่มผ้าใบ 10; เสื่อกก 10; ถังน้ำ 10 ..."), ("the head of a ranking is all one value", "ค่าเช่า (บาท): count 31, total 2,310, average 74.52; low to high: ร่มผ้าใบ 10; เสื่อกก 10 ... 15 more ... เรือยาง 300; เต็นท์ 500. CHECK: 12 rows share the least, 10: say how many, do not name these as the only ones"), ("a line cut short", ROW3[:-9] + " ...")):
+    s = see(ONE + "ร่มผ้าใบ 10; เสื่อกก 10", Q3, longer(l)); t(f"no statement when {name}", proof.TOLD not in s and "เท่ากัน" not in s, s)
+s = see(ONE + "ร่มผ้าใบ 10; เสื่อกก 10", "ค่าเช่าอะไรในโซนเหนือถูกสุด", longer("only the 9 of 31 rows where โซน = เหนือ. Every figure below is of these", ROW3)); t("rows of one kind are not called the whole table", proof.TOLD not in s, s)
+s = see("ร่มผ้าใบ เสื่อกก และถังน้ำ 10 บาท\nQUOTE: " + ROW3, Q3, longer(ROW3, FEW)); t("a line of code is shown in Thai: the least", "the least" not in s and "ค่าเช่า (บาท) น้อยสุด: ร่มผ้าใบ 10" in s, s)
+s = see("ร่มผ้าใบ เสื่อกก และถังน้ำ 10 บาท\nQUOTE: " + FEW[:-4], Q3, longer(ROW3, FEW)); t("and a ranking", not any(w in s for w in ("low to high", "count", "total", "average")) and "น้อยไปมาก: ร่มผ้าใบ 10" in s, s)
+s = see("เต็นท์และเรือยาง 500 บาท\nQUOTE: the most in ค่าเช่า (บาท): เต็นท์ 500; เรือยาง 500", "เช่าอะไรแพงสุด", longer("the most in ค่าเช่า (บาท): เต็นท์ 500; เรือยาง 500", HIGHS)); t("the most in Thai", "the most" not in s and "ค่าเช่า (บาท) มากสุด: เต็นท์ 500" in s, s)
+s = see("Hall B\nQUOTE: the most in demand is Hall B, total 9 seats", "ห้องไหนคนจองเยอะ", HEAD + ["[Halls] the most in demand is Hall B, total 9 seats"]); t("English of the document itself stays", "the most in demand is Hall B, total 9 seats" in s, s)
+
+LONG_ = "ค่าเช่า (บาท): count 31, total 2,310, average 74.52; low to high: ร่มผ้าใบ 10; เสื่อกก 25; ถังน้ำ 30 ... 15 more ... เรือยาง 300; เต็นท์ 500"
+s = see("ร่มผ้าใบ 10 บาท\nQUOTE: " + LONG_[:-20], Q3, longer(LONG_)); t("the rest of a ranking is not told as the document going on, and no English in it", "เขียนต่อ" not in s and "more" not in s and "อีก 15 รายการ" in s, s)
+s = see("Hall A 9 seats\nQUOTE: the least in seats: Hall A 9; Hall B 9", "ห้องไหนที่นั่งน้อยสุด seats", HEAD + ["[Halls] halls to rent", "the least in seats: Hall A 9; Hall B 9"]); t("a paragraph that only looks like a line of code is no figure of code", proof.TOLD not in s and "the least in seats" in s, s)
+
 print("proof", good, "ok", bad, "bad"); sys.exit(bad > 0)

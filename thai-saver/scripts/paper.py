@@ -1,0 +1,580 @@
+"""A Word or PDF document as passages and tables, each with the page or heading it stands under, and the few of them a question needs."""
+import math, os, re, statistics
+from collections import Counter
+
+import pdf, word
+from thai import DIGITS, norm
+
+DOCS = (".docx", ".pdf")
+PAGE = "หน้า"
+TITLE = re.compile(r"(?:หมวด|บท|บทที่|ส่วนที่|ส่วน|ตอนที่|ภาคผนวก|หัวข้อที่|chapter|section|part|appendix)\s*(?:[\d๐-๙]+|[ก-ฮ](?![ก-๙])|[A-Z]\b)", re.I)
+STEPS = re.compile(r"((?![0๐])[\d๐-๙]{1,2}(?:\.(?![0๐])[\d๐-๙]{1,2})*)\.?\s+\S")
+CLAUSE = re.compile(r"(?:ข้อ|มาตรา)\s*([\d๐-๙]+(?:[./][\d๐-๙]+)*)(?=[\s.:)]|$)|(?![0๐])[\d๐-๙]{1,2}(?:\.(?![0๐])[\d๐-๙]{1,2}){1,3}(?=\.?\s+[ก-๙A-Za-z(])")
+CAPTION = re.compile(r"(?:ตาราง|table)", re.I)
+ITEM = re.compile(r"(?:[(\[]?(?:\d{1,3}|[๐-๙]{1,3}|[ก-ฮa-z])[)\]]|[(\[]?(?:\d{1,2}|[๐-๙]{1,2})\.(?=\s)|(?:\d+|[๐-๙]+)(?:\.(?:\d+|[๐-๙]+))+\.?\s|[-–•●○▪◦·➢✓]\s*)")
+CONTENTS = re.compile(r"(.+?)\s*(?:\.\s?){4,}\s*[\d๐-๙]+$|(.+?)\s*…{2,}\s*[\d๐-๙]+$")
+# words that only make a question; they say nothing about where the answer stands
+ASKING = re.compile("(?:เท่าไห?ร่?|เท่าใด|กี่|อะไรบ้าง|อะไร|อย่างไร|ยังไง|ไหนบ้าง|ไหน|ใดบ้าง|เมื่อไห?ร่|เมื่อใด|ทำไม|ใครบ้าง|ใคร|หรือไม่|หรือเปล่า|รึเปล่า|ได้ไหม|ไหม|มั้ย|บ้าง|ช่วย|ขอ(?=ดู|ทราบ|รายละเอียด)|หน่อย|ครับ|ค่ะ|คะ|นะ|จ๊ะ|ในไฟล์นี้|ไฟล์นี้|ในเอกสาร(?:นี้)?|เอกสารนี้|ในไฟล์|บอก|ตาม(?=เอกสาร)|what|when|where|which|who|how many|how much|how|does|is|are|the|\\?)")
+WHOLE = re.compile("ทั้งไฟล์|ทั้งเอกสาร|ทั้งฉบับ|ทั้งเล่ม|ทุก(?:หน้า|หัวข้อ|หมวด|บท|ข้อ)|สรุป|ภาพรวม|summar")
+OUTLINE = re.compile("สารบัญ|(?:มี|กี่|แบ่งเป็น)\\s*(?:กี่)?\\s*(?:หัวข้อ|หมวด|บท|ส่วน|ตอน)(?:\\s*(?:อะไร|ใด|ไหน|กี่|ทั้งหมด|หลัก)|\\s*$)|กี่\\s*(?:หัวข้อ|หมวด|บท)|หัวข้อ(?:ทั้งหมด|อะไรบ้าง)|table of contents|outline")
+
+
+class Part:
+    """A passage or a table: heads (the headings over it), clause (its ข้อ or มาตรา), first and last page."""
+    def __init__(self, heads, text="", rows=None, first=None, last=None, clause="", title=""):
+        self.heads, self.text, self.rows, self.first, self.last, self.clause, self.title = tuple(heads), text, rows, first, last or first, clause, title
+        self.on = [first] * len(rows) if rows else []  # the page of every row
+
+
+class Paper(list):
+    """What the other commands use as text parts [(place, text)], with the parts, the headings and the warnings."""
+    def __init__(self, name, parts, outline, warn, count, printed=0):
+        self.name, self.parts, self.outline, self.warn, self.count, self.printed = name, parts, outline, warn, count, printed
+        super().__init__((self.place(p), self.words(p)) for p in parts)
+
+    def pages(self, a, b):
+        if not a:
+            return ""
+        own = f" (เลขที่พิมพ์ {a - self.printed}{f'-{b - self.printed}' if b != a else ''})" if self.printed and a > self.printed else ""
+        return f"{PAGE} {a}{f'-{b}' if b != a else ''}{own}"
+
+    def place(self, p):
+        heads = [h for h in p.heads if h]
+        heads = heads[-2:]
+        return " · ".join(filter(None, [self.pages(p.first, p.last), " > ".join(short(h) for h in heads), p.clause if not any(p.clause in h for h in heads) else ""])) or "ต้นเอกสาร"
+
+    def words(self, p):
+        if p.rows is None:
+            return p.text
+        return (p.title + "\n" if p.title else "") + "\n".join("|".join(c.replace("|", "¦") for c in r) for r in p.rows)
+
+
+def short(s, n=70):
+    return s if len(s) <= n else s[:n].rstrip() + "…"
+
+
+def arabic(s):
+    return s.translate(DIGITS)
+
+
+def deep(text):
+    """How deep a numbered heading stands: 1 for หมวด 2, 2 for 2.1."""
+    m = STEPS.match(text)
+    return len(m[1].split(".")) if m else 1 if TITLE.match(text) else 5
+
+
+class Build:
+    """Puts headings, paragraphs and tables together into parts."""
+    def __init__(self, room=600):
+        self.parts, self.stack, self.outline, self.clause, self.open, self.room, self.last = [], [], [], "", None, room, ""
+
+    def head(self, text, level, page):
+        self.open, self.clause, self.last = None, "", ""
+        while self.stack and self.stack[-1][0] >= level:
+            self.stack.pop()
+        self.stack.append((level, text))
+        self.outline.append((level, text, page))
+
+    def heads(self):
+        return [t for _, t in self.stack]
+
+    def para(self, text, page, end=None):
+        m = CLAUSE.match(text)
+        if m:
+            self.clause, self.open = re.sub(r"\s+", " ", m[0]), None
+        p = self.open
+        if p and len(p.text) + len(text) <= self.room and p.rows is None:
+            p.text += "\n" + text
+            p.last = end or page
+        else:
+            p = self.open = Part(self.heads(), text, None, page, end or page, self.clause)
+            self.parts.append(p)
+        self.last = text
+
+    def table(self, rows, page, joined=False):
+        prev = self.parts[-1] if self.parts else None
+        if joined and prev is not None and prev.rows and len(prev.rows[0]) == len(rows[0]):
+            same = lambda a, b: [norm(c) for c in a] == [norm(c) for c in b]
+            more = rows[1:] if same(rows[0], prev.rows[0]) else rows
+            few = more and sum(map(bool, more[0]))
+            if more and len(more[0]) > 2 and all(prev.rows[-1]) and few < len(more[0]) and (not more[0][0] or few <= len(more[0]) / 2 and not any(re.search(r"\d", c) for c in more[0])):  # the rest of a row cut by the page
+                prev.rows[-1] = [a + ("" if re.search(r"[ก-๙]$", a) and re.match(r"[ก-๙]", z) else " " if z else "") + z for a, z in zip(prev.rows[-1], more[0])]
+                more = more[1:]
+            prev.rows += more
+            prev.on += [page] * len(more)
+            prev.last = page
+            return
+        title = ""
+        if self.open is not None and self.last and len(self.last) < 160 and (CAPTION.match(self.last) or self.last.endswith(":")):
+            title = self.last
+            self.open.text = self.open.text[:-len(title)].rstrip("\n") if self.open.text.endswith(title) else self.open.text
+            if not self.open.text:
+                self.parts.remove(self.open)
+        elif self.last and CAPTION.match(self.last):
+            title = self.last
+        self.parts.append(Part(self.heads(), "", [list(r) for r in rows], page, page, self.clause, title))
+        self.open, self.last = None, ""
+
+
+def read(path):
+    paper = from_word(path) if path.lower().endswith(".docx") else from_pdf(path)
+    if not paper.parts:
+        raise ValueError(f"{os.path.basename(path)} holds no text" + (" but it holds pictures; if they are scans, tell the user that this skill can't read text in pictures yet" if paper.count == -1 else ""))
+    return paper
+
+
+def from_word(path):
+    found, warn, pictures = word.blocks(path)
+    b, body = Build(), [x for x in found if x[0] in "hb"]
+    named = any(x[0] == "h" and x[1] for x in body)
+    for kind, level, x in found:
+        if kind == "h":
+            b.head(x, level, None)
+        elif kind == "b":
+            if CAPTION.match(x):
+                b.para(x, None)
+            else:
+                b.head(x, 10 + deep(x), None)
+        elif kind == "t":
+            b.table(x, None)
+        elif not named and TITLE.match(x) and len(x) < 80:
+            b.head(x, 10 + deep(x), None)
+        else:
+            b.para(x, None)
+    return Paper(os.path.basename(path), [p for p in b.parts if p.rows or p.text], b.outline, warn, -1 if pictures and not b.parts else 0)
+
+
+# ---------------------------------------------------------------- PDF
+
+class Line:
+    def __init__(self, bits, page):
+        self.bits, self.page = bits, page
+        self.text = " ".join(b.text for b in bits)
+        self.x, self.end, self.y = bits[0].x, bits[-1].end, bits[0].y
+        self.size, self.bold = max(b.size for b in bits), all(b.bold for b in bits)
+
+
+def margins(sheets):
+    """Lines that stand at the head or foot of the pages: their texts with # for numbers, and how far printed page numbers are from the real ones."""
+    seen, numbers = Counter(), Counter()
+    edge = lambda s, l: l.y > s.high * 0.88 or l.y < s.high * 0.12
+    for i, s in enumerate(sheets):
+        lines = [Line(b[1], i + 1) for b in s.blocks if b[0] == "line"]
+        for k in {re.sub(r"[\d๐-๙]+", "#", norm(l.text)) for l in lines if edge(s, l)}:
+            seen[k] += 1
+    said = {k for k, n in seen.items() if n >= 2 and n >= min(3, len(sheets) * 0.4)}
+    for i, s in enumerate(sheets):
+        for b in s.blocks:
+            if b[0] == "line":
+                l = Line(b[1], i + 1)
+                k = re.sub(r"[\d๐-๙]+", "#", norm(l.text))
+                if edge(s, l) and k in said:
+                    m = re.findall(r"\d+", arabic(l.text))
+                    if m and re.fullmatch(r"(?:หน้า|page|p)?#(?:(?:/|จาก|of)?#)?", k):
+                        numbers[i + 1 - int(m[0])] += 1
+    best = numbers.most_common(1)
+    return said, best[0][0] if best and best[0][1] >= max(2, len(sheets) * 0.4) and 0 < best[0][0] < len(sheets) else 0
+
+
+def from_pdf(path):
+    sheets, name = pdf.pages(path), os.path.basename(path)
+    letters = sum(s.count for s in sheets)
+    empty = [i + 1 for i, s in enumerate(sheets) if s.count < 20 and s.pictures > 0.3]
+    if letters < 20 * max(1, len(sheets)) ** 0.5 and empty:
+        raise ValueError(f"{name} is a scan: its {len(sheets)} pages are pictures with no text in them, and this skill can't read pictures yet. Nothing was read. Tell the user; a PDF exported from the program that made it, or the Word file, can be read")
+    unread = sum(s.unread for s in sheets)
+    if letters and unread > letters * 0.3:
+        raise ValueError(f"the letters in {name} can't be read: the file does not say which Thai letter each shape is. Nothing was read. Tell the user; a PDF exported again from the program that made it, or the Word file, can be read")
+    warn = []
+    numbers = lambda v: ", ".join(map(str, v[:20])) + (f" and {len(v) - 20} more" if len(v) > 20 else "")
+    if empty:
+        warn.append(f"WARNING: pages {numbers(empty)} of {len(sheets)} are pictures or scans with no text, so what they say is missing here. Tell the user")
+    bad = [i + 1 for i, s in enumerate(sheets) if s.unread > max(3, s.count * 0.01)]
+    if bad:
+        warn.append(f"WARNING: some letters on pages {numbers(bad)} could not be read (shown as \ufffd). Tell the user to check figures and names from there")
+    ghost = [i + 1 for i, s in enumerate(sheets) if s.ghost > s.count * 0.5 and s.count]
+    if ghost:
+        warn.append(f"WARNING: the text of pages {numbers(ghost)} was made by a scanner's text recognition, which misreads Thai at times. Tell the user to check figures against the page")
+    cut = [i + 1 for i, s in enumerate(sheets) if s.cut]
+    if cut:
+        warn.append(f"WARNING: pages {numbers(cut)} are damaged or too heavy, so part of their text may be missing. Tell the user")
+    said, printed = margins(sheets)
+    lines = [Line(b[1], i + 1) for i, s in enumerate(sheets) for b in s.blocks if b[0] == "line"]
+    sizes = Counter()
+    for l in lines:
+        sizes[round(l.size * 2) / 2] += len(l.text)
+    body = sizes.most_common(1)[0][0] if sizes else 10
+    much_bold = sum(len(l.text) for l in lines if l.bold) > 0.4 * sum(len(l.text) for l in lines)
+    steps = [a.y - z.y for a, z in zip(lines, lines[1:]) if a.page == z.page and 0 < a.y - z.y < 4 * body and round(a.size * 2) / 2 == round(z.size * 2) / 2 == body]
+    step = statistics.median(steps) if steps else body * 1.5
+    b, open_ = Build(), []
+
+    def flush():
+        if open_:
+            text = open_[0].text
+            for a, z in zip(open_, open_[1:]):
+                text += ("" if re.search(r"[\u0E00-\u0E7F]$", text) and re.match(r"[\u0E00-\u0E7F]", z.text) and not a.bits[-1].tail else " ") + z.text
+            b.para(text, open_[0].page, open_[-1].page)
+            open_.clear()
+
+    def is_head(l, right):
+        t = l.text
+        if len(t) > 110 or ITEM.match(t) and not STEPS.match(t) or CAPTION.match(t) and l.size <= body * 1.1 or CLAUSE.match(t) and len(t) > 60:
+            return False
+        if not re.search(r"[A-Za-z\u0E01-\u0E2E]", t):
+            return False
+        big = l.size > body * 1.1
+        if STEPS.match(t) and "." in STEPS.match(t)[1] and len(t) < 60 and l.end < right - 6 * body and not re.search(r"[.,:;]$", t) and l.text in steps_only:
+            return True
+        return big or l.bold and not much_bold and len(t) < 90 and not t.endswith((":", ",")) and l.end < right - body or bool(TITLE.match(t)) and len(t) < 80 and l.end < right - 2 * body
+
+    after_table = False
+    numbers_seen, tail_rows = set(), []
+
+    def follows(text, prev, right):
+        """Does a number at the start of a line begin something new? In the middle of a paragraph only when it comes after the one before it: 1.80 เมตร and ตามข้อ 5 do not."""
+        m = CLAUSE.match(text) or STEPS.match(text)
+        if not m:
+            return True
+        kind, num = ("ข้อ", m[1]) if CLAUSE.match(text) and m[1] else ("", m[1] or m[0])
+        parts = arabic(num).replace("/", ".").strip(".").split(".")
+        if not all(x.isdigit() for x in parts):
+            return True
+        before = kind, (*map(int, parts[:-1]), int(parts[-1]) - 1)
+        inside = prev is not None and prev.page == x.page and prev.end > right - 4 * body and 0 < prev.y - x.y < step * 1.35
+        if inside and int(parts[-1]) != 1 and before not in numbers_seen:
+            return False
+        numbers_seen.add((kind, tuple(map(int, parts))))
+        return True
+
+    # "3.2 น้ำและไฟฟ้า" on a short line before a line without a number is a heading, also in plain letters
+    steps_only = {a.text for a, z in zip(lines, lines[1:]) if STEPS.match(a.text) and not STEPS.match(z.text)}
+    dotted = [l for l in lines if STEPS.match(l.text) and "." in STEPS.match(l.text)[1].strip(".")]
+    if sum(len(l.text) >= 60 for l in dotted) > max(1, 0.15 * len(dotted)):  # some of the numbers begin whole sentences: they are clauses, and the short ones among them too
+        steps_only = set()
+    every = []
+    for i, s in enumerate(sheets):
+        here = [Line(x[1], i + 1) if x[0] == "line" else x for x in s.blocks]
+        every.append([x for x in here if not (isinstance(x, Line) and (x.y > s.high * 0.88 or x.y < s.high * 0.12) and not (i == 0 and x.size > body * 1.1) and re.sub(r"[\d๐-๙]+", "#", norm(x.text)) in said)])
+    for here, then in zip(every, every[1:]):  # the first rows of a table without lines, left alone at the foot of the page before
+        if then and not isinstance(then[0], Line):
+            n, k = len(then[0][1][0]), len(here)
+            while n > 2 and k and isinstance(here[k - 1], Line) and len(here[k - 1].bits) == n:
+                k -= 1
+            if k < len(here):
+                here[k:] = [("table", [[b.text for b in l.bits] for l in here[k:]])]
+    for i, here in enumerate(every):
+        text = [x for x in here if isinstance(x, Line)]
+        right = max((l.end for l in text), default=0)
+        for x in here:
+            if not isinstance(x, Line):
+                flush()
+                b.table(x[1], i + 1, after_table)
+                after_table = True
+                continue
+            if CONTENTS.match(x.text):
+                flush()
+                continue
+            whole = b.parts[-1] if after_table and b.parts and b.parts[-1].rows else None
+            if whole and (whole.last < i + 1 or tail_rows and tail_rows[-1].page == i + 1):  # the page begins with what may be the last rows of the table
+                if len(x.bits) == len(whole.rows[0]):
+                    b.table([[k.text for k in x.bits]], i + 1, True)
+                    tail_rows.append(x)
+                    continue
+                if len(x.bits) > 1 and not is_head(x, right):
+                    warn.append(f"WARNING: page {i + 1} begins with a line that may belong to the table before it but does not fit its columns: '{x.text[:80]}'. It is not in the totals. Tell the user to check them")
+            if after_table:
+                after_table = False
+            prev = open_[-1] if open_ else None
+            goes_on = b.open is None and not open_ and b.outline and getattr(b, "headline", None) and b.headline.page == x.page and 0 < b.headline.y - x.y < 1.9 * x.size and round(b.headline.size) == round(x.size) and x.size > body * 1.1
+            if goes_on and not is_head(x, right) and len(x.text) < 40 and re.match(r"[\d๐-๙]", x.text):
+                b.stack[-1] = (b.stack[-1][0], f"{b.stack[-1][1]} {x.text}")
+                b.outline[-1] = (b.outline[-1][0], b.stack[-1][1], b.outline[-1][2])
+                continue
+            new = follows(x.text, prev, right)
+            if new and is_head(x, right):
+                flush()
+                size = round(x.size)
+                last = b.outline[-1] if b.outline else None
+                if goes_on and not TITLE.match(x.text) and not STEPS.match(x.text) and b.headline.end > right - 6 * x.size:
+                    b.stack[-1] = (b.stack[-1][0], b.stack[-1][1] + x.text)  # a heading on two lines
+                    b.outline[-1] = (last[0], b.stack[-1][1], last[2])
+                else:
+                    b.head(x.text, (-size * 10 if x.size > body * 1.1 else -round(body) * 10 + 5) + deep(x.text) / 10, i + 1)
+                b.headline = x
+                continue
+            if prev:
+                far = prev.page == x.page and not 0 < prev.y - x.y < step * 1.35
+                full = prev.end > right - 4 * body
+                if far and not (prev.page == x.page and x.y > prev.y) or not full or new and (ITEM.match(x.text) or CLAUSE.match(x.text)) or CAPTION.match(x.text) or CAPTION.match(prev.text) or abs(x.size - prev.size) > 1.5 or x.x > open_[0].x + 1.5 * body and len(open_) > 1:
+                    flush()
+            open_.append(x)
+        # a paragraph may go on over the page
+    flush()
+    for p in b.parts:
+        if p.rows and len(p.rows) == 1:  # one row alone is no table
+            p.text, p.rows = " ".join(filter(None, p.rows[0])), None
+    parts = [p for p in b.parts if p.rows or p.text]
+    text = "\n".join(p.text if p.rows is None else "\n".join(map("|".join, p.rows)) for p in parts)
+    wrong = len(re.findall("[่้๊๋]{2}|[ิีึืุู][่้๊๋]?า|[ะาำ][ิีึืุูั]|(?<![ก-ฮัิีึืฺุู็])[ัิีึืุู]", text))
+    if wrong > 1:
+        warn.append(f"WARNING: the program that made this PDF stored some Thai marks wrongly ({wrong} places), so some words may read oddly. Tell the user to check names against the page")
+    rank = {v: i for i, v in enumerate(sorted({l for l, _, _ in b.outline}))}
+    return Paper(name, parts, [(rank[l], t, p) for l, t, p in b.outline], warn, len(sheets), printed)
+
+
+# ---------------------------------------------------------------- the question
+
+def grams(s):
+    k = norm(s)
+    return {k[i:i + n] for n in (3, 4) for i in range(len(k) - n + 1)}
+
+
+def asked_place(paper, q):
+    """The parts the question names by page, ข้อ, หมวด or number: (parts, what was named), or (None, what is not there)."""
+    k = arabic(q)
+    m = re.search(rf"(?:{PAGE}|page)\s*(?:ที่\s*)?(\d+)(?:\s*(?:-|ถึง)\s*(\d+))?", k, re.I)
+    if m and paper.count:
+        a, z = int(m[1]), int(m[2] or m[1])
+        if a > paper.count:
+            return None, f"{PAGE} {a}: the file has {paper.count} pages"
+        return [p for p in paper.parts if p.first <= z and p.last >= a], m[0]
+    m = re.search(r"(ข้อ|มาตรา)\s*(?:ที่\s*)?(\d+(?:[./]\d+)*)", k)
+    if m:
+        want = m[1] + m[2]
+        hit = [p for p in paper.parts if arabic(p.clause).replace(" ", "") == want]
+        if hit:
+            return hit, m[0]
+        if any(p.clause.startswith(m[1]) for p in paper.parts):
+            return None, f"{m[0]}: the numbers there are {', '.join(dict.fromkeys(p.clause for p in paper.parts if p.clause.startswith(m[1])))[:200]}"
+    m = re.search(r"(?:ข้อ|หัวข้อ|มาตรา)?\s*(?:ที่\s*)?(?<![\d.,])(\d{1,2}(?:\.\d{1,2}){1,3})(?![\d%])", k)
+    if m:
+        hit = [p for p in paper.parts if arabic(p.clause).rstrip(".") == m[1]]
+        if hit:
+            return hit, m[0]
+    m = re.search(r"(หมวด|บทที่|บท|ส่วนที่|ส่วน|ตอนที่|ภาคผนวก)\s*(?:ที่\s*)?(\d+|[ก-ฮ](?![ก-๙]))", k) or re.search(r"(หัวข้อ|ข้อ|section)\s*(?:ที่\s*)?(\d+(?:\.\d+)*)", k, re.I)
+    if m:
+        num, kind = m[2], m[1]
+        fits = lambda h: re.match(rf"(?:[^\d\s]{{0,12}}\s*)?{re.escape(num)}(?![\d]|\.\d)", arabic(h)) and (kind in ("หัวข้อ", "ข้อ", "section") or arabic(h).startswith(kind[:3]))
+        hit = [p for p in paper.parts if any(fits(h) for h in p.heads)]
+        if hit:
+            return hit, m[0]
+        if kind not in ("ข้อ", "ส่วน", "บท") and any(re.match(kind[:3], h) for _, h, _ in paper.outline):
+            return None, f"{m[0]}: the headings there are {', '.join(short(h, 40) for _, h, _ in paper.outline if re.match(kind[:3], h))[:300]}"
+    return None, ""
+
+
+# everyday words, and what documents write for them: used only when the document has the second and not the first
+FORMAL = [(re.compile(a), b.split()) for a, b in (x.split("=") for x in """มอเตอร์ไซ(?:ค์|ด์|ต์|ร์|)|มอไซ(?:ค์|ด์|ต์|)|รถเครื่อง=จักรยานยนต์
+รถเก๋ง=รถยนต์
+คุณหมอ|หมอ(?!น)=แพทย์
+โรงบาล=โรงพยาบาล
+เมีย|ผัว|สามี|ภรรยา=คู่สมรส
+พ่อแม่|พ่อหรือแม่=บิดามารดา บิดา
+ตาย=เสียชีวิต ถึงแก่กรรม ถึงแก่ความตาย
+เมา(?!ส์)=มึนเมา สุรา แอลกอฮอล์
+เหล้า|เบียร์=สุรา แอลกอฮอล์ เครื่องดื่มมึนเมา
+ไล่ออก|โดนให้ออก=เลิกจ้าง ให้ออก
+โอที=ล่วงเวลา
+ท้อง(?!ถิ่น|ที่|ฟ้า|ตลาด|เสีย)=ตั้งครรภ์ มีครรภ์
+ขโมย=ลักทรัพย์ โจรกรรม สูญหาย
+มือถือ=โทรศัพท์
+แอร์(?!พอร์ต)=เครื่องปรับอากาศ
+ทีวี=โทรทัศน์
+ไวไฟ|วายฟาย|เน็ต=อินเทอร์เน็ต อินเตอร์เน็ต Wi-Fi WiFi
+พัง=ชำรุด เสียหาย
+ห้องน้ำ=สุขา
+ตึก=อาคาร
+ใบขับขี่=ใบอนุญาตขับ
+ตังค์|ตัง(?!ก|ค)=เงิน""".split("\n"))]
+
+
+def formal(q, every):
+    """The question in the document's words: มอเตอร์ไซค์ is จักรยานยนต์ there."""
+    for day, words in FORMAL:
+        m = day.search(q)
+        if m and norm(m[0]) not in every:
+            word = next((w for w in words if norm(w) in every), None)
+            q = day.sub(word, q) if word else q
+    return q
+
+
+def unknown(paper, q, every):
+    """Words of the question that the document does not have, not even in part."""
+    out = []
+    for w in re.split(r"[\s,/()\"“”]+", ASKING.sub(" ", q)):
+        g = {norm(w)[i:i + 3] for i in range(len(norm(w)) - 2)}
+        if len(g) >= 3 and sum(x in every for x in g) < len(g) * 0.5:
+            out.append(w)
+    return out
+
+
+def table_of(paper, p, kit):
+    """The table of a part, ready to calculate with."""
+    s = kit.clean(p.rows, p.title)
+    t = kit.grid(s) if s else None
+    if not isinstance(t, kit.Table):
+        return None
+    t.titles = [x for x in t.titles if x != p.title]
+    return t
+
+
+def pages_of(p, t, lines):
+    """Which page every shown row stands on, for a table that runs over several."""
+    if p.first == p.last or not p.first:
+        return []
+    at = {}
+    for r, on in zip(p.rows, p.on):
+        for c in r:
+            at.setdefault(c, on)
+    text = "\n".join(lines)
+    shown = [n for n in t.rows if re.search(rf"(?m)(?:^|: |; |, ){re.escape(n)}(?:\||: | \d|, |;|$)", text)]
+    if not shown or len(shown) > 12:
+        return []
+    return ["rows on: " + "; ".join(f"{n} {PAGE} {at.get(t.base.get(n, n), p.first)}" for n in shown)]
+
+
+def show_table(paper, p, q, kit):
+    t = table_of(paper, p, kit)
+    title = [f"[{paper.place(p)}] {p.title}".rstrip()]
+    if not t:
+        return title + [kit.quiet(paper.words(p))]
+    t.file = os.path.splitext(paper.name)[0]
+    size = kit.tokens(paper.words(p))
+    figures = re.search(r"รวม|เฉลี่ย|ผลบวก|มูลค่า|สุด|กี่(?:รายการ|แห่ง|สาขา|คน|โครงการ|ราย)|เกิน|มากกว่า|น้อยกว่า|ต่ำกว่า|ไม่ถึง|แยกตาม|แต่ละ|total|average|sum|most|least", q.lower())
+    if size <= 350 and not figures:
+        out = [kit.quiet("\n".join("|".join(r) for r in p.rows))]
+        return title + out + pages_of(p, t, out)
+    unit = re.search(r"(?:ทั้งหมด|รวม).{0,12}กี่\s*([ก-ฮเ-ไ][ก-๙]*)|กี่\s*([ก-ฮเ-ไ][ก-๙]*?)(?:ทั้งหมด|รวม)", q)
+    if unit and any(norm(m) == norm((unit[1] or unit[2])[:len(m)]) for f in t.numeric for m in re.findall(r"\((.+?)\)", f)):
+        q += " รวมเท่าไร"  # how many people in all: the total of the column counted in people
+    about = norm(p.title + " " + " ".join(p.heads))
+    for m in re.findall(r"(?:ไตรมาส(?:ที่)?|ปี|พ\.ศ\.|เดือน|ครั้งที่|งวดที่|ภาค)\s*[^\s]{1,12}", q):
+        if norm(m) in about:  # the whole table is about that period, so it chooses no rows
+            q = q.replace(m, " ")
+    about += norm(paper.outline[0][1] if paper.outline else "")
+    for _ in range(3):  # words that name the document or this part of it (ทัวร์ไหนแพงสุด in a book of tours) choose no rows either
+        m = re.search(r"matches '(.+?)'", t.scope(q).stop or "")
+        words = [w for w in m[1].split(", ") if len(norm(w)) > 2 and norm(w) in about and w in q] if m else []
+        if not words:
+            break
+        for w in words:
+            q = q.replace(w, " ")
+    out = kit.ask_table(t, q)
+    out = [l for l in out if l not in ("# START", "# MIDDLE", "# END")]
+    if any(l.startswith("NOT CALCULATED") for l in out) and size <= 350:
+        out = [l for l in out if l.startswith("NOT CALCULATED")][:1] + [kit.quiet("\n".join("|".join(r) for r in p.rows))]
+    return title + out + pages_of(p, t, out)
+
+
+def choose(paper, q, pool):
+    """[(score, part)] from the best down, by the rarest letter groups the question shares with it."""
+    clean = ASKING.sub(" ", q)
+    qg = set().union(*(grams(w) for w in clean.split())) if clean.split() else grams(q)
+    docs = {id(p): (norm(paper.words(p)), norm(" ".join(p.heads[-2:]) + p.clause)) for p in paper.parts}
+    df = {g: sum(g in a or g in h for a, h in docs.values()) for g in qg}
+    w = {g: math.log((len(docs) + 1) / (c + 0.5)) for g, c in df.items() if c}
+    out, low, counts = [], q.lower(), set()
+    unit = re.search(r"กี่\s*([ก-ฮเ-ไ][ก-๙]*)", low)
+    figure = re.search(r"รวม|เฉลี่ย|ทั้งหมด|ทุก|สุด|กี่|total|average", low)
+    over = re.search(r"ไหนบ้าง|อะไรบ้าง|ใดบ้าง|ใครบ้าง|รายชื่อ|รวม\S{0,8}กี่|กี่\S{0,20}(?:ที่|ซึ่ง)|ทั้งหมด|ทุก|สุด(?!ท้าย)|เฉลี่ย|(?:กี่|ไหน|ใด|อะไร).*(?:เกิน|มากกว่า|น้อยกว่า|ต่ำกว่า|สูงกว่า|ไม่ถึง|ตั้งแต่)|most|least|highest|lowest|average|total", low)  # over all rows: only a table can tell
+    for p in pool:
+        a, h = docs[id(p)]
+        s = sum(x * (1 if g in a else 0.8) for g, x in w.items() if g in a or g in h)
+        if unit and p.rows is None and any(re.search(rf"(?:[\d๐-๙]|หนึ่ง|สอง|สาม|ครึ่ง)\s*{re.escape(unit[1][:n])}", p.text) for n in range(len(unit[1]), min(len(unit[1]), 2) - 1, -1)):
+            s *= 1.3  # "how many people": a passage that says a number of people
+        if figure and p.rows and any(len(k) > 2 and k in norm(q) for c in p.rows[0] for k in [norm(re.sub(r"\(.*?\)", "", c))]):
+            s *= 1.4  # a figure over a column of this table
+            if over:
+                counts.add(id(p))
+        if (figure or over) and p.rows and len(p.rows) > 3 and any(len(c) > 3 and c in norm(q) for r in p.rows[1:] for c in map(norm, r)):
+            counts.add(id(p))  # a figure for the rows that hold this very word: ครุภัณฑ์ที่ชำรุดรวมกี่ชิ้น
+            if unit and any(norm(m) == norm(unit[1][:len(m)]) for c in p.rows[0] for m in re.findall(r"\((.+?)\)", c)):
+                counts.add(id(p))  # and the column counts what the question counts: พนักงาน (คน)
+        out.append((s / (1 + min(len(a), 3000) / 4000), p))
+    most = max((s for s, _ in out), default=0)
+    if over and not counts:  # no column is named in full: the table whose headings come closest
+        ask_for = set().union(*(grams(w) for w in clean.split())) if clean.split() else set()
+        money = re.search(r"แพง|ถูก|ราคา|เงิน|บาท|งบ|จ่าย", low)
+        near = []
+        for _, p in out:
+            if p.rows and len(p.rows) > 3:
+                heads = [norm(re.sub(r"\(.*?\)", "", c)) for c in p.rows[0]]
+                same = sum(max((len(g) for g in ask_for if g in h), default=0) for h in heads) + 2 * bool(money and any(re.search(r"ราคา|บาท|เงิน|ค่า", c) for c in p.rows[0]))
+                near.append((same, len(p.rows), id(p)))
+        if near and max(near)[0] >= 3:
+            counts.add(max(near)[2])
+    return sorted(((most if id(p) in counts else s, p) for s, p in out), key=lambda x: -x[0]), docs
+
+
+def outline(paper, most=80):
+    out = [f"{'  ' * min(l, 4)}{t}" + (f" ({PAGE} {p})" if p else "") for l, t, p in paper.outline]
+    if len(out) > most:
+        top = sorted({l for l, _, _ in paper.outline})[:2]
+        out = [o for o, (l, _, _) in zip(out, paper.outline) if l in top][:most]
+    return out
+
+
+def answer(paper, q, kit, room=1100):
+    """The lines a question needs, each passage with its place in front."""
+    if not any(p.rows for p in paper.parts) and kit.tokens("\n".join(b for _, b in paper)) <= 600 and not asked_place(paper, q)[0]:
+        return ["Say in the answer which page or heading, in [ ], it comes from."] + shown(paper, paper.parts, kit)
+    note = ["The parts closest to the question. Say in the answer which page or heading, in [ ], it comes from; if they do not tell, say so."]
+    if OUTLINE.search(q) and paper.outline:
+        kind = re.search("หมวด|บท|ส่วน|ตอน", q)
+        some = [f"{t}" + (f" ({PAGE} {p})" if p else "") for _, t, p in paper.outline if kind and re.match(rf"{kind[0]}(?:ที่)?\s*[\d๐-๙ก-ฮ]", t)]
+        if some:
+            return [f"{len(some)} headings that begin with {kind[0]}:"] + some
+        return [f"headings of the document ({len(paper.outline)}):"] + outline(paper)
+    pool, named = asked_place(paper, q)
+    if pool is None and named:
+        return [f"NO DATA: there is no {named}. Tell the user"]
+    rest = q
+    if pool:
+        rest = arabic(q).replace(named, " ")
+        size = kit.tokens("\n".join(paper.words(p) for p in pool))
+        if size <= 1500 and not any(p.rows and len(p.rows) > 12 for p in pool):
+            return note + shown(paper, pool, kit)
+    every = "|".join(norm(paper.words(p)) + "|" + norm(" ".join(p.heads) + p.clause) for p in paper.parts)
+    rest = formal(rest, every)
+    ranked, docs = choose(paper, rest, pool or paper.parts)
+    lost = unknown(paper, rest, every)
+    best = ranked[0][0]
+    picked, used = [], 0
+    for s, p in ranked:
+        if s <= 0 or picked and s < best * (0.6 if used > 350 else 0.45):
+            break
+        cost = kit.tokens(paper.words(p)) if p.rows is None else min(500, kit.tokens(paper.words(p)))
+        if picked and used + cost > room:
+            continue
+        used += cost
+        picked.append(p)
+        if len(picked) == 5:
+            break
+    if not picked:
+        return [f"NO DATA: nothing in this document has words of the question. Tell the user. Its headings:"] + outline(paper, 30)
+    clean = ASKING.sub(" ", rest)
+    g = set().union(set(), *(grams(w) for w in clean.split()))
+    weight = lambda x: math.log((len(docs) + 1) / (sum(x in a or x in h for a, h in docs.values()) + 0.5))
+    held = sum(weight(x) for x in g if any(x in t for t in docs[id(picked[0])])) if g else 1
+    if not lost and not pool and not any(p.rows for p in picked) and g and held < 0.3 * sum(map(weight, g)):
+        lost = [clean.strip()]
+    out = list(note)
+    out += [f"CHECK: '{', '.join(lost)}' is not in the document in these words. If the parts below do not answer the question, say that you did not find it and that the document may use another word for it; never say that the document does not have it"] if lost else []
+    for p in sorted(picked, key=paper.parts.index):
+        out += show_table(paper, p, rest, kit) if p.rows else [f"[{paper.place(p)}] {kit.quiet(p.text)}"]
+    if lost and len(paper.outline) > 1:  # other words than the document's: its headings may tell where to look
+        top = sorted({l for l, _, _ in paper.outline})
+        level = next((x for x in reversed(top) if sum(l <= x for l, _, _ in paper.outline) <= 20), top[0])
+        out.append("Headings, to ask once more with the right one if the parts above do not answer: " + "; ".join(short(t, 30) for l, t, _ in paper.outline if l <= level)[:700])
+    return out
+
+
+def shown(paper, parts, kit):
+    """Whole parts in a row, each place written once."""
+    out, last = [], None
+    for p in parts:
+        place = paper.place(p)
+        out.append((f"[{place}] " if place != last else "") + kit.quiet(paper.words(p)))
+        last = place
+    return out

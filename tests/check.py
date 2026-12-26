@@ -1,3 +1,4 @@
+# -*- coding: utf-8 -*-  (Python 3.9 on Windows cuts a long line inside a Thai letter without it)
 """Checks of a packaged thai saver with a stand-in claude. check.py SKILL_FOLDER FIXTURES [sh|powershell|pwsh]
 Every question goes through ts.sh or ts.ps1, the way the skill calls it."""
 import os,re,shutil,subprocess,sys,tempfile,csv,time,concurrent.futures as cf

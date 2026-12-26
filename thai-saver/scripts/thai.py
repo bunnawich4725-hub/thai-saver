@@ -12,9 +12,9 @@ def norm(s):
 # words of a question that never say which rows are meant
 ASKING = sorted("""
 สินค้า รายการ ราคา ราคาขาย ราคาทุน ทั้งหมด ทั้งสิ้น ทั้งร้าน ทั้งไฟล์ ทุกรายการ ทุกตัว ทุกอย่าง ทุก รวม รวมกัน ยอด ยอดรวม ยอดขาย ผลรวม มูลค่า สต็อก สต๊อก สต๊อค สต็อค สตอก สตอค คงเหลือ เหลือ เท่าไร เท่าไหร่ เท่าไหร เท่าใด เท่ากับ เท่า
-กี่ กี่บาท กี่ชิ้น กี่ตัว กี่อัน กี่ชุด กี่รายการ กี่อย่าง ไหน ใด อะไร บ้าง ตัว ชิ้น อัน ชุด อย่าง บาท เงิน เป็นเงิน จำนวน จำนวนเงิน กำไร ขั้นต้น ต้นทุน ทุน ขาย ขายดี ขายได้ ขายออก ขายส่ง ขายปลีก ซื้อ เดือน เดือนนี้ ต่อเดือน ต่อชิ้น ต่อ ต่อหน่วย หน่วย ปี วัน วันนี้
+กี่แห่ง กี่ราย กี่หลัง กี่ฉบับ กี่เส้นทาง กี่ กี่บาท กี่ชิ้น กี่ตัว กี่อัน กี่ชุด กี่รายการ กี่อย่าง ไหน ใด อะไร บ้าง ตัว ชิ้น อัน ชุด อย่าง บาท เงิน เป็นเงิน จำนวน จำนวนเงิน กำไร ขั้นต้น ต้นทุน ทุน ขาย ขายดี ขายได้ ขายออก ขายส่ง ขายปลีก ซื้อ เดือน เดือนนี้ ต่อเดือน ต่อชิ้น ต่อ ต่อหน่วย หน่วย ปี วัน วันนี้
 สุด ที่สุด มาก มากสุด มากที่สุด น้อย น้อยสุด น้อยที่สุด สูง สูงสุด ต่ำ ต่ำสุด แพง แพงสุด ถูก ถูกสุด เยอะ เยอะสุด อันดับ อันดับแรก แรก เรียง เรียงลำดับ ลำดับ จากมากไปน้อย จากน้อยไปมาก เฉลี่ย ค่าเฉลี่ย โดยเฉลี่ย นับ คำนวณ คำนวน คิด คิดเป็น คิดตาม ตาม ราคาตาม คูณ ลบ บวก หาร ด้วย
-ของ จาก ใน ที่ ซึ่ง ว่า มี อยู่ เป็น คือ และ กับ หรือ แล้ว แล้วก็ ก็ ให้ ไป มา ได้ จะ ควร ต้อง ต้องการ อยากรู้ อยากทราบ อยาก รู้ ทราบ ขอ ขอดู ดู บอก ช่วย ช่วยบอก ช่วยรวม ช่วยหา ช่วยคิด หา สรุป หน่อย ด้วย ที ครับ คับ ค่ะ คะ นะ นะคะ นะครับ จ้า เอา เฉพาะ เท่านั้น แค่ เพียง แบบ ตอนนี้ ปัจจุบัน ล่าสุด นี้ นั้น ไว้ กัน
+สำหรับ นั่ง ของ จาก ใน ที่ ซึ่ง ว่า มี อยู่ เป็น คือ และ กับ หรือ แล้ว แล้วก็ ก็ ให้ ไป มา ได้ จะ ควร ต้อง ต้องการ อยากรู้ อยากทราบ อยาก รู้ ทราบ ขอ ขอดู ดู บอก ช่วย ช่วยบอก ช่วยรวม ช่วยหา ช่วยคิด หา สรุป หน่อย ด้วย ที ครับ คับ ค่ะ คะ นะ นะคะ นะครับ จ้า เอา เฉพาะ เท่านั้น แค่ เพียง แบบ ตอนนี้ ปัจจุบัน ล่าสุด นี้ นั้น ไว้ กัน
 ร้าน เรา ร้านเรา ผม ฉัน ไฟล์ ตาราง ข้อมูล แยก แบ่ง แยกตาม แต่ละ ราย กลุ่ม หมวด หมวดหมู่ ประเภท ชนิด รุ่น ยี่ห้อ แบรนด์ สี ขนาด เจ้า เจ้าไหน สาขา ผู้ขาย คน ฝั่ง ถ้า หาก
 ใกล้หมด ของหมด หมด หมดแล้ว หมดสต็อก เติมของ เติม สั่ง สั่งซื้อ สั่งเพิ่ม จุดสั่งซื้อ จุดสั่ง จุด ถึง กว่า มากกว่า น้อยกว่า สูงกว่า ต่ำกว่า ไม่เกิน ไม่ถึง ไม่ต่ำกว่า ไม่น้อยกว่า ไม่มาก เกิน ตั้งแต่ ขึ้นไป ลงมา ระหว่าง หรือเท่ากับ เท่ากัน ต่างกัน ต่างจาก เทียบ เทียบกับ ศูนย์
 โหล คู่ ลัง กล่อง แพ็ค แพค ห่อ ถุง ขวด กระป๋อง ร้อย พัน หมื่น แสน ล้าน เปอร์เซ็นต์ กิโล กก ลิตร มล กรัม เมตร เล่ม แผ่น ใบ เส้น ม้วน ก้อน
@@ -88,21 +88,21 @@ def places(word, k):
     return [m.span() for m in re.finditer(a + re.escape(word) + b, k)]
 
 
-def scope(q, names, values, fields=(), about=()):
+def scope(q, names, values, fields=(), about=(), noun=""):
     """The rows a question means; its pieces are the stretches of the question that hold a word no row has, for spell.py."""
     pieces = []
-    s = _scope(q, names, values, fields, about, pieces)
+    s = _scope(q, names, values, fields, about, pieces, norm(noun))
     s.pieces = list(dict.fromkeys(pieces))
     return s
 
 
-def _scope(q, names, values, fields, about, pieces):
+def _scope(q, names, values, fields, about, pieces, noun=""):
     """names: {row: its name}; values: {field: {row: text}}; fields: headings; about: words of the file, sheet and title. Neither says which rows are meant."""
     k, cuts = squeeze(q)
     every, found = set(names), {}
     bare = lambda f: re.sub(r"\s*\(.*?\)", "", f).strip()
     spots = lambda some: [s for w in {norm(x) for x in some if len(norm(x)) > 1} for s in places(w, k)]
-    fixed, aside = spots(fields), spots(about)
+    fixed, aside = spots(fields), spots([*about, noun])
     inside = lambda s, others: any(a <= s[0] and s[1] <= b for a, b in others)
     asking = [m.span() for m in WORD.finditer(k)]
 
@@ -126,7 +126,7 @@ def _scope(q, names, values, fields, about, pieces):
         else:  # the beginning of a long first word: ไส้กรอง for ไส้กรองน้ำมัน
             w = words[0]
             if w not in begins:
-                begins[w] = next((w[:i] for i in range(len(w) - 1, 2, -1) if any(not inside(m.span(), chat) and not k.startswith("ไหม", m.end()) for m in re.finditer(re.escape(w[:i]), k))), "").rstrip("เแโใไ")
+                begins[w] = next((w[:i] for i in range(len(w) - 1, 2, -1) if any(not inside(m.span(), chat) and not k.startswith("ไหม", m.end()) and not re.match("[ะ-ฺ็-๎]", k[m.end():]) for m in re.finditer(re.escape(w[:i]), k))), "").rstrip("เแโใไ")
             if len(begins[w]) > 2:
                 add(begins[w], n, "", 0)
         for i, w in enumerate(words):
@@ -153,7 +153,7 @@ def _scope(q, names, values, fields, about, pieces):
             for p in tail[:1]:
                 if any(o.field == "" and o.place & p.place and not o.rows & p.rows and re.fullmatch(rf"(?:{ALSO.pattern})(?:ของ|ยี่ห้อ|แบรนด์|รุ่น|สี)?", k[t.at[1]:o.at[0]]) for o in out if o.at[0] > t.at[1]):
                     out.remove(t)
-        keep = lambda t: not inside(t.at, fixed) and (not inside(t.at, asking) or t.field and (SORT.search(k[:t.at[0]]) or k[:t.at[0]].endswith(norm(bare(t.field))))) and not any(
+        keep = lambda t: not (noun and t.text == noun and t.field == "") and not inside(t.at, fixed) and (not inside(t.at, asking) or t.field and (SORT.search(k[:t.at[0]]) or k[:t.at[0]].endswith(norm(bare(t.field))))) and not any(
             o.at != t.at and o.at[0] <= t.at[0] and t.at[1] <= o.at[1] for o in out)
         same, one = {}, []
         for t in filter(keep, out):  # a word that stands in a name and in a field as well

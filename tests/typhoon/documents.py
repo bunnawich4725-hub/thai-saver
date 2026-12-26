@@ -1,4 +1,4 @@
-"""Asks a real second AI 30 questions about made-up Word and PDF files, through thai saver only. With the word new: 30 other questions (documents_key2.py, files2).
+"""Asks a real second AI 30 questions about made-up Word and PDF files, through thai saver only. With the word new or third: 30 other questions each (documents_key2.py and files2, documents_key3.py and files3).
 
     TYPHOON_API_KEY=... python tests/typhoon/documents.py thai-saver OUT_FOLDER
 Without a key nothing is sent. One request a question, up to three when the first finds nothing, and one more when the service stays silent for 30 seconds. With the word sealion: SEA-LION is asked instead (SEALION_API_KEY). The key (documents_key.py) was written before the round. Writes documents.json.
@@ -9,7 +9,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [os.path.join(os.path.abspath(sys.argv[1]), "scripts"), HERE]; sys.dont_write_bytecode = True
 for x in (sys.stdout, sys.stderr): x.reconfigure(encoding="utf-8")
 import ask, wrap
-if "new" in sys.argv[3:]:
+if "third" in sys.argv[3:]:
+    from documents_key3 import ASK
+    FILES = "files3"
+elif "new" in sys.argv[3:]:
     from documents_key2 import ASK
     FILES = "files2"
 else:
@@ -47,7 +50,7 @@ def main():
         cited = want is None or bool(re.search(r"หน้า\s*\d", text) if file.endswith("pdf") else re.search(place, text))
         all_.append(dict(id=id_, file=file, question=q, want=want, place=place, verdict=verdict, cited=cited, model=api.model, requests=api.asked, slow_retry=not talk.spare, why=talk.why, **api.used, seconds=round(time.time() - at, 1), whole=ask.tokens(ask.joined(ask.load(file)[0][1])), answer=text, sent=lines))
         print(id_, verdict, "cited" if cited else "NO PLACE", api.used, api.asked, "requests", "RETRY" if not talk.spare else "", all_[-1]["seconds"], "s |", q, "|", " / ".join(text.split("\n")), flush=True); time.sleep(PAUSE)
-    with open(os.path.join(out, ("" if SERVICE == "typhoon" else SERVICE + "-") + ("documents-new.json" if FILES == "files2" else "documents.json")), "w", encoding="utf-8") as f: json.dump(all_, f, ensure_ascii=False, indent=1)
+    with open(os.path.join(out, ("" if SERVICE == "typhoon" else SERVICE + "-") + ({"files": "documents.json", "files2": "documents-new.json", "files3": "documents-third.json"}[FILES])), "w", encoding="utf-8") as f: json.dump(all_, f, ensure_ascii=False, indent=1)
     print(sum(r["verdict"] == "right" for r in all_), "right,", sum(r["cited"] for r in all_), "with their place, of", len(all_), "| first try", sum(not r["slow_retry"] and r["verdict"] != "no answer" for r in all_), "| tokens", sum(r["prompt"] + r["completion"] for r in all_), "whole files", sum(r["whole"] for r in all_))
     return 0
 

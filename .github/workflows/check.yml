@@ -1,7 +1,7 @@
 name: check
 on:
   push:
-    branches: [main, windows-mac, claude/v2-phase1-correct-totals, claude/v2-step2-thai, claude/v2-step3-any-ai, claude/v2-step4-documents, claude/v2-step5-long, claude/v2-stock-value]
+    branches: [main, windows-mac, claude/v2-phase1-correct-totals, claude/v2-step2-thai, claude/v2-step3-any-ai, claude/v2-step4-documents, claude/v2-step5-long, claude/v2-stock-value, claude/v2-tidy]
   workflow_dispatch:
 permissions:
   contents: read
@@ -64,6 +64,9 @@ jobs:
       - name: Word and PDF files
         if: always()
         run: python tests/papers.py thai-saver
+      - name: moved code sends exactly what the code before it sent
+        if: always() && matrix.shell == 'sh'
+        run: python tests/same.py --base thai-saver
       - name: the command block of SKILL.md
         if: always()
         run: python tests/block.py thai-saver ${{ matrix.shell }}

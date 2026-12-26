@@ -19,7 +19,7 @@ from collections import Counter
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from query import averages, counted, narrow
-from reader import EXCEL, FILES, Sheet, clean, read_text, readable, records, split_totals, tables
+from reader import EXCEL, FILES, Sheet, broken_json, clean, json_of, read_text, readable, split_totals, tables
 import kept
 from paper import DOCS, Paper, WHOLE as WHOLE_PAPER, answer as ask_paper, read as read_paper, table_of
 from dates import cell_date, column, today
@@ -539,14 +539,26 @@ def load(path, sheet=None):
         return [(n, d) for n, d in out if d]
     if path.lower().endswith(EXCEL):
         return []
-    data = load_text(read_text(path))
+    text = read_text(path)
+    data = load_text(text)
+    if isinstance(data, list) and data:
+        found = json_of(text)
+        data = Parts(data)
+        data.warn = found.warn if found else broken_json(path, text)
     return [("", data)] if data else []
 
 
+class Parts(list):
+    """Text parts [(name, text)] with what the user has to be told of the file."""
+    warn = ()
+
+
 def load_text(text):
-    rows = records(text)
-    if rows:
-        return [(f"record {i + 1}", x) for i, t in enumerate(map(readable, rows)) for x in cut(t, 1200, True)]
+    found = json_of(text)
+    if found:
+        beside = [("beside the records", x) for x in cut("\n".join(f"{k}: {v if isinstance(v, str) else json.dumps(v, ensure_ascii=False)}" for k, v in found.beside.items()), 1200, True)]
+        name = lambda g, i: f"{g} {i + 1}" if g else f"record {i + 1}"
+        return [(name(g, i), x) for g, rows in found.groups.items() for i, t in enumerate(map(readable, rows)) for x in cut(t, 1200, True)] + beside
     lines = [l for l in text.splitlines() if l.strip()]
     if lines and lines[0].strip() == "# START" and "# MIDDLE" in lines and "# END" in lines:  # a pack
         a, b = lines.index("# MIDDLE"), lines.index("# END")
@@ -1213,7 +1225,7 @@ def run(words):
             if not data:
                 raise ValueError(f"{paper.name} has no table to calculate with")
     rest = words[1:] if cmd != "ask" else words
-    q, warn = " ".join(rest), [w for _, d in data if isinstance(d, Table) for w in d.warn] + (paper.warn if paper else [])
+    q, warn = " ".join(rest), [w for _, d in data if isinstance(d, Table) for w in d.warn] + (paper.warn if paper else []) + [w for _, d in data if isinstance(d, Parts) for w in d.warn]
     text, many = all(isinstance(d, list) for _, d in data), len(data) > 1
     if cmd == "ask":
         q = unnamed(q, path)

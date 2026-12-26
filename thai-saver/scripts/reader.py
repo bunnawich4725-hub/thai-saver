@@ -321,16 +321,87 @@ def separator(text, path):
     return None
 
 
-def records(text):
-    """The records of a JSON list or a one-record-a-line JSON file, whatever its extension; None for anything else."""
-    text = text.strip()
-    if text[:1] not in "[{" or not text:
+class Json:
+    """What a JSON text holds: groups {name: records}, beside (what stands next to them, as {name: value}), warn. Broken lines are named in warn."""
+    def __init__(self, groups, beside=None, warn=()):
+        self.groups, self.beside, self.warn = groups, beside or {}, list(warn)
+
+    def said(self):
+        """What stands beside the records, short values as lines; the rest is named as left out."""
+        flat = {k: v if isinstance(v, str) else json.dumps(v, ensure_ascii=False) for k, v in self.beside.items()}
+        long = [k for k, v in flat.items() if len(v) > 300]
+        return [f"{k}: {v}" for k, v in flat.items() if k not in long], [f"LEFT OUT: the file also holds {', '.join(repr(k) for k in long[:8])}, which is no part of its records and is not shown here. Tell the user if the question is about it"] if long else []
+
+
+def json_of(text):
+    """A Json for a list of records, one record, records under a name ({"items": [...]}), one record a line or one after another; None for anything else. Whole first, then line by line."""
+    text = text.strip().lstrip("\ufeff").strip()
+    if text[:1] not in ("[", "{"):
         return None
+    good = lambda x: isinstance(x, list) and bool(x) and all(isinstance(r, dict) for r in x)
     try:
-        rows = json.loads(text) if text[0] == "[" else [json.loads(l) for l in text.splitlines() if l.strip()]
+        x, beside = json.loads(text), {}
+        for _ in range(4):  # {"data": {"items": [...]}}
+            if good(x):
+                return Json({"": x}, beside)
+            if not isinstance(x, dict):
+                return None
+            groups = {k: v for k, v in x.items() if good(v)}
+            inner = [k for k, v in x.items() if isinstance(v, dict)]
+            if len(groups) == 1 and list(groups) != ["messages"] and list(groups) != ["conversations"]:
+                k = next(iter(groups))
+                return Json({"": groups[k]}, {**beside, **{n: v for n, v in x.items() if n != k}})
+            if len(groups) > 1:
+                return Json(groups, {**beside, **{n: v for n, v in x.items() if n not in groups}})
+            if len(inner) != 1 or not any(good(v) for v in [*x[inner[0]].values(), *(w for v in x[inner[0]].values() if isinstance(v, dict) for w in v.values())]):
+                break
+            beside.update({n: v for n, v in x.items() if n != inner[0]})
+            x = x[inner[0]]
+        x = json.loads(text)
+        return Json({"": [x]}) if isinstance(x, dict) and x else None
+    except RecursionError:
+        return None
+    except ValueError:
+        pass
+    rows, bad = [], []
+    for i, l in enumerate(text.splitlines(), 1):
+        if l.strip():
+            try:
+                x = json.loads(l)
+            except (ValueError, RecursionError):
+                x = None
+            rows, bad = (rows + [x], bad) if isinstance(x, dict) else (rows, bad + [(i, l.strip())])
+    if rows and len(rows) >= 2 * len(bad):
+        return Json({"": rows}, warn=[f"WARNING: line {', '.join(str(i) for i, _ in bad[:10])}{f' and {len(bad) - 10} more' if len(bad) > 10 else ''} of the file is not a whole JSON record and is left out of everything here: {'; '.join(l[:80] for _, l in bad[:3])}. Tell the user"] if bad else ())
+    rows, at, read = [], 0, json.JSONDecoder()
+    try:
+        while at < len(text):  # objects of several lines, one after another
+            x, at = read.raw_decode(text, at)
+            at += len(text[at:]) - len(text[at:].lstrip(" \t\r\n,"))
+            rows.append(x)
     except (ValueError, RecursionError):
         return None
-    return rows if rows and all(isinstance(x, dict) for x in rows) else None
+    return Json({"": rows}) if good(rows) else None
+
+
+def records(text):
+    """All records of a JSON text, in order; None for anything else."""
+    x = json_of(text)
+    return [r for g in x.groups.values() for r in g] if x else None
+
+
+def broken_json(path, text):
+    """A warning when a .json or .jsonl file can't be read as JSON, so that its lines are only text."""
+    text = text.strip().lstrip("\ufeff").strip()
+    if not path.lower().endswith((".json", ".jsonl")) or text[:1] not in ("[", "{"):
+        return []
+    try:
+        json.loads(text)
+    except RecursionError:
+        pass
+    except ValueError as e:
+        return [f"WARNING: this file is not valid JSON (line {getattr(e, 'lineno', 1)}), so it is read as plain text and nothing can be worked out from it. Tell the user; the program that made it can write it again"]
+    return []
 
 
 def readable(x):
@@ -363,11 +434,21 @@ def tables(path, sheet=None):
             out[0].warn.append("hidden sheets not read: " + ", ".join(hidden) + " (add --sheet NAME to read one)")
         return join(out)
     text = read_text(path)
-    rows = records(text)
-    if rows:
-        keys = list(dict.fromkeys(k for x in rows for k in x))
-        if len(keys) > 1 and not any(isinstance(v, (dict, list)) for x in rows for v in x.values()):
-            return [clean([keys] + [[x.get(k) for k in keys] for x in rows])]
+    found = json_of(text)
+    if found:
+        said, warn = found.said()
+        out = []
+        for name, rows in found.groups.items():
+            keys = list(dict.fromkeys(k for x in rows for k in x))
+            if len(keys) < 2 or any(isinstance(v, (dict, list)) for x in rows for v in x.values()):
+                return None
+            out.append(clean([keys] + [[x.get(k) for k in keys] for x in rows], name))
+        if not all(out):
+            return None
+        out[0].titles += said
+        out[0].warn += found.warn + warn
+        return join(out)
+    if broken_json(path, text):
         return None
     sep = separator(text, path)
     if not sep:

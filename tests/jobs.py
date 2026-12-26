@@ -105,4 +105,32 @@ try: a.call("s", "p", 560); said = ""
 except api.Silent as e: said = str(e)
 t("told to come back after the time is over: given up at once, with the reason", len(SEEN) == 1 and CLOCK.now - start < 1 and "4,000" in said, (said, len(SEEN)))
 t("the services of the list have a pace", all(api.known(n).pace.most for n in api.KNOWN) and api.known("sealion").pace.most == 9, [api.known(n).pace.most for n in api.KNOWN])
+
+# ---------------------------------------------------------------- JSON, however it is written
+ROWS = [{"สินค้า": "ปากกา", "ราคา": 15, "คงเหลือ": 4}, {"สินค้า": "สมุด", "ราคา": 40, "คงเหลือ": 10}, {"สินค้า": "ยางลบ", "ราคา": 5, "คงเหลือ": 30}]
+D = lambda x, n=None: json.dumps(x, ensure_ascii=False, indent=n)
+
+
+def asked(name, text, q, raw=False):
+    open(name, "wb").write(text if raw else text.encode()); return ask.answer([name, q])
+
+
+plain = asked("plain.json", D(ROWS), "ราคารวมเท่าไหร่").split("\n", 1)[1]; t("a list: worked out", "total 60" in plain, plain)
+for name, text in {"pretty": D(ROWS, 2), "tabs": D(ROWS, "\t"), "lines": "\n".join(map(D, ROWS)), "lines with empty ones": "\n\n".join(map(D, ROWS)) + "\n\n", "wrapped": D({"items": ROWS}), "wrapped pretty": D({"items": ROWS}, 2), "wrapped twice": D({"data": {"items": ROWS}}, 4), "objects of several lines, one after another": "\n".join(D(x, 2) for x in ROWS), "windows lines": D({"items": ROWS}, 2).replace("\n", "\r\n")}.items():
+    out = asked("a.json", text, "ราคารวมเท่าไหร่").split("\n", 1)[1]; t(f"{name}: the same table, the same total", out == plain, out[:300])
+    t(f"{name}: the records", reader.records(text) == ROWS and reader.records("\ufeff" + text) == ROWS)
+for name, raw in {"utf-8 with a mark": "\ufeff".encode() + D(ROWS, 2).encode(), "utf-16": D(ROWS, 2).encode("utf-16"), "two marks": "\ufeff\ufeff".encode() + D({"items": ROWS}).encode()}.items(): t(f"{name}: read", "total 60" in asked("b.json", raw, "ราคารวมเท่าไหร่", True))
+t("one object over several lines: as on one line", asked("c.json", D(ROWS[0], 2), "ปากการาคาเท่าไหร่") == asked("c.json", D(ROWS[0]), "ปากการาคาเท่าไหร่"))
+out = asked("d.json", D({"ร้าน": "เจริญดี", "วันที่นับ": "2569-12-01", "items": ROWS}, 2), "ราคารวมเท่าไหร่"); t("what stands beside the list is not lost", "total 60" in out and "เจริญดี" in out and "2569-12-01" in out, out)
+out = asked("e.json", D({"items": ROWS, "หมายเหตุ": {"ก": "ข" * 900}}, 2), "ราคารวมเท่าไหร่"); t("much beside the list: said that it is left out", "total 60" in out and "LEFT OUT" in out and "หมายเหตุ" in out and "ข" * 400 not in out, out[:500])
+out = asked("f.json", D({"ขาย": ROWS, "ลูกค้า": [{"ชื่อ": "สมมติ", "โทร": "02-000"}, {"ชื่อ": "ใจดี", "โทร": "02-111"}]}, 2), "ราคารวมเท่าไหร่"); t("two lists: two tables, each by its name", "sheet ขาย" in out and "สมุด|40|10" in out, out[:500]); t("and the other can be asked", "02-111" in ask.answer(["f.json", "เบอร์โทรของใจดี"]))
+for name, text in {"a line cut short": "\n".join([D(ROWS[0]), D(ROWS[1])[:-9], D(ROWS[1]), D(ROWS[2])]), "a line that is no record": "\n".join([D(ROWS[0]), "12", D(ROWS[1]), D(ROWS[2])])}.items():
+    out = asked("g.jsonl", text, "ราคารวมเท่าไหร่"); t(f"{name}: the others are used, and it is named", "total 60" in out and "WARNING: line 2 " in out, out[:500])
+talk = {"messages": [{"role": "user", "content": "สวัสดี"}]}; out = asked("h.jsonl", D(talk) + "\n{bad\n" + D(talk), "ทักว่าอะไร"); t("the same for records that are no table", "สวัสดี" in out and "WARNING: line 2 " in out, out)
+out = asked("i.json", D(ROWS, 2)[:-20], "ราคารวมเท่าไหร่"); t("a file that breaks off: as text, and said that nothing is worked out", "ปากกา" in out and "WARNING" in out and "not valid JSON" in out, out[:400])
+out = asked("j.json", D(["ก", "ข"], 1), "มีอะไรบ้าง"); t("a list of words: as text, without a warning", "ก" in out and "WARNING" not in out, out)
+out = asked("k.txt", "{ข้อความ} ธรรมดา\nบรรทัดสอง", "บรรทัดสองว่าอะไร"); t("writing that begins with a brace is writing", "บรรทัดสอง" in out and "WARNING" not in out, out)
+out = asked("l.json", D({"a": {"b": {"c": 1}}, "d": [1, 2]}, 2), "ค่า c เท่าไหร่"); t("settings: nothing is lost", '"c": 1' in out and "1, 2" in out, out)
+out = asked("m.json", D({"items": [{"ชื่อ": "หมวก", "ขนาด": {"กว้าง": 3}}], "ร้าน": "เจริญดี"}, 2), "หมวกกว้างเท่าไหร่"); t("records with records inside: as text, with what stands beside them", "กว้าง" in out and "เจริญดี" in out, out)
+t("deep nesting does not stop it", "FILE" in asked("n.json", "[" * 100000, "อะไร"))
 print("jobs", ok, "ok", bad, "bad"); sys.exit(bool(bad))

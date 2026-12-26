@@ -34,6 +34,8 @@ THAI_SAVER_PS
 - A command above instead of its result: run it once yourself.
 - `ROW JOB`, one simple job on every row (label, sort, translate, extract): run `sh "${CLAUDE_SKILL_DIR}/scripts/ts.sh" rows FILE "TASK IN ENGLISH" --labels a,b,c`, then conclude from the counts and samples it prints and name the saved file. No `--labels` for free answers. Two labels per row (topic and feeling): pass every pair as one label, `--labels ส่ง-ดี,ส่ง-แย่,ราคา-ดี,ราคา-แย่`. Above 500 rows run `--dry` first and tell the user the estimate.
 
+A figure from a table, asked again because of a warning or a miss: add only the slots that apply, in the user's words: `"question // ขอ=จำนวน เฉพาะ=หมูปิ้ง ไม่นับ=ยกเลิก แยก=เดือน เทียบ=ตรัง,ชลบุรี"` (the figure, keep only, leave out, group by, compare).
+
 More from the same file: `sh "${CLAUDE_SKILL_DIR}/scripts/ts.sh" FILE` with `"question"` (or `"question // other words the document may use"`), `table` (whole file, compact), `top "EXPR" [--low] [-n 5]`, `where "COND"` or `sum "EXPR"`, the last three with optional `--in TEXT`. `sum "EXPR" --by FIELD` gives the total for every group, such as every supplier. EXPR uses field names: `(ราคาขาย - ต้นทุน) * ขายต่อเดือน`. In PowerShell write `& "${CLAUDE_SKILL_DIR}/scripts/ts.ps1"` for `sh "${CLAUDE_SKILL_DIR}/scripts/ts.sh"`.
 
 Answer in Thai: the answer first, no greeting, restated question or closing offer. Keep numbers with units, conditions and real doubt. `NOT YET APPLIED`: work that change into the number. Health, food, electricity, gas, law: keep the safety limits.

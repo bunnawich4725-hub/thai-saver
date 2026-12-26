@@ -26,6 +26,7 @@ from paper import WHOLE as WHOLE_PAPER, answer as ask_paper, table_of
 from table import Parts, Table, joined, load, size_of, text_of
 import kept
 import guard
+import slots
 
 TRANSLATE = r"แปล(?!ว่า|ก|ง)|translate"  # แปลว่าอะไร asks what something means
 ALL = r"สรุป|ไหนบ้าง|ทั้งไฟล์|ทั้งหมด|ทุก(?:ข้อ|ชุด|หัวข้อ|เรื่อง|บท|ส่วน|หน้า)|กี่(?:ข้อ|ครั้ง|คน|เรื่อง)|เรียบเรียง|summar"
@@ -106,8 +107,14 @@ def hinted(words):
     return words, ""
 
 
-def run(words):
-    big = words[0].lower() == "big"
+def run(words, given=None):
+    """given: what the calling AI wrote into slots, see slots.py."""
+    said = slots.cut(words) if given is None else None
+    if said:  # only a table is worked out by them; for a document they stay the hint words they were
+        out = run(*said)
+        if out:
+            return out
+    big = bool(words) and words[0].lower() == "big"
     sheet, cheap = flag(words, "--sheet"), "--haiku" in words
     words, hint = hinted([w for w in words if w != "--haiku"])
     path, words, how = find(words[1:] if big else words)
@@ -118,6 +125,8 @@ def run(words):
     data = load(path, sheet)
     if not data:
         raise ValueError(f"{path} has no readable data")
+    if given is not None and not any(isinstance(d, Table) for _, d in data):
+        return None
     for _, d in data:
         if isinstance(d, Table):
             d.file = os.path.splitext(os.path.basename(path))[0]
@@ -133,12 +142,14 @@ def run(words):
     text, many = all(isinstance(d, list) for _, d in data), len(data) > 1
     if cmd == "ask":
         q = unnamed(q, path)
-    if cmd == "ask" and not q.strip():
+    if cmd == "ask" and not q.strip() and not given:
         raise ValueError(f"the file is {os.path.basename(path)}, but there is no question. Ask the user what they want to know")
     if big:
         from job import job
         return [first] + job(path, data, q, cheap, ask_big=False)
-    if cmd == "table":
+    if given:
+        out = slots.answers(data, q, given)
+    elif cmd == "table":
         out = [l for n, d in data for l in titled(n, d.pack() if isinstance(d, Table) else [quiet(joined(d))], many)]
     elif cmd != "ask":
         out, bad = [], []

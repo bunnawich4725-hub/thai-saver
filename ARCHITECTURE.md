@@ -8,7 +8,7 @@ A question goes down the layers and its answer comes back up. A file may use the
 | 2 | Reading files | `reader.py` csv, Excel, json, text. `pdf.py`, `word.py` the letters and tables of a page. `build.py` makes them passages with headings and pages. `marks.py` what "-" or an empty cell means. `kept.py` remembers a file already read. `thai.py` cutting text, names in a question |
 | 3 | The words of a question | `dates.py` periods. `query.py` ranges, limits, counting words. `refs.py` "page 3", "clause 5.2". `spell.py` misspelled names |
 | 4 | Calculating | `table.py` a table, its groups and formulas. `worth.py` price times quantity, rates, units |
-| 5 | What a question wants | `files.py` which file. `said.py` everyday ways to ask, turned into ones the code answers. `lookup.py` rows and figures for a table. `paper.py` passages for a document. `guard.py` the last look at a table's figures: nothing uncertain leaves unmarked |
+| 5 | What a question wants | `files.py` which file. `said.py` everyday ways to ask, turned into ones the code answers. `slots.py` what the calling AI wrote behind ขอ= เฉพาะ= ไม่นับ= แยก= เทียบ=, matched with the file. `lookup.py` rows and figures for a table. `paper.py` passages for a document. `guard.py` the last look at a table's figures: nothing uncertain leaves unmarked |
 | 6 | Checking an answer | `proof.py` figures, quotes, conditions of what an AI wrote |
 | 7 | Jobs over a whole file | `job.py` in pieces, `rows.py` row by row |
 | 8 | The way in | `ask.py` for Claude, `wrap.py` for any other AI |
@@ -16,7 +16,7 @@ A question goes down the layers and its answer comes back up. A file may use the
 
 ## Where a new piece goes
 
-- **What the AI understood, sent along with the question** (ขอ= เฉพาะ= ไม่นับ=): a file of its own in layer 5, beside `said.py`. It matches the words with headings and values and hands rows and formulas to `table.py`. `ask.py` only passes the text on.
+- **Another slot, or another word for what a slot asks**: `slots.py`, with a question in `tests/slots.py`. A word that fits no heading or value for certain is told, never guessed. Slots work on tables only; without them the file is not used.
 - **A new way people ask for the same thing**: not a new rule. See the line above. `said.py` only shrinks from here.
 - **A new check of an answer**: `proof.py`. **One retry that tells the AI what looked wrong**: `wrap.py`.
 - **A question over several files**: a new file in layer 5 that uses `table.py` and `paper.py`. They do not know of it.

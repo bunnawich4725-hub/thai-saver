@@ -1,7 +1,7 @@
 name: check
 on:
   push:
-    branches: [main, windows-mac, claude/v2-phase1-correct-totals, claude/v2-step2-thai, claude/v2-step3-any-ai, claude/v2-step4-documents, claude/v2-step5-long, claude/v2-stock-value, claude/v2-tidy]
+    branches: [main, windows-mac, claude/v2-phase1-correct-totals, claude/v2-step2-thai, claude/v2-step3-any-ai, claude/v2-step4-documents, claude/v2-step5-long, claude/v2-stock-value, claude/v2-tidy, claude/v2-slots]
   workflow_dispatch:
 permissions:
   contents: read
@@ -34,6 +34,8 @@ jobs:
       - name: imports go down the layers, no list of words twice
         if: always()
         run: python tests/layers.py thai-saver
+      - name: slots the calling AI writes
+        run: python tests/slots.py thai-saver && python tests/slots_random.py thai-saver
       - name: figures cover the rows the question means
         if: always()
         run: python tests/totals.py thai-saver

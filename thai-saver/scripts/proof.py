@@ -67,11 +67,15 @@ def ends(question, parts):
     ask, asked, out = MOST.search(question), plain(question), []
     if not ask or re.search(r"\d", question.translate(DIGITS)):
         return []
+    pieces = {asked[i:i + 6] for i in range(len(asked) - 5)}
+    # the question names the heading of another table: เครื่องดื่มเดือนไหน below a table of cakes
+    other = lambda p: any(x in plain(re.split(" > | · ", o[0])[-1]) and x not in plain(p[0] + p[1]) for o in parts if o is not p and o[0] != p[0] and "|" in o[1] for x in pieces)
     for p in parts:
         table = [l.split("|") for l in p[1].split("\n") if "|" in l and not l.startswith("- ")]
         cells = {plain(c) for r in table[1:] for c in r if re.search("[^\\W\\d]", c)}
+        cells |= {plain(re.sub(r" \d+$", "", x)) for l in re.findall(r"(?m)^- .+?: (.+) rows$", p[1]) for x in l.split(", ")}  # the kinds in a column of words, when the rows themselves were not sent
         lines = [m for m in map(ENDS_OF.match, p[1].split("\n")) if m and " more rows, " not in m[0]]
-        if not lines or any(len(c) > 2 and c in asked for c in cells):
+        if not lines or other(p) or any(len(c) > 2 and c in asked for c in cells):
             continue
         time = [m[1] for m in lines if re.search("วัน(?!ที่)|นาที|ชั่วโมง|เวลา|เดือน|สัปดาห์", m[1]) and not re.search(r"/|ต่อ|ละ|ปี|พ\.ศ|อายุ", m[1])]
         price = [m[1] for m in lines if re.search("บาท|ราคา|ค่า", m[1]) and not m[1].startswith("กำไร: ")]
@@ -81,7 +85,8 @@ def ends(question, parts):
         for m in lines:
             for way, names, value in (("มากสุด", m[2], m[3]), ("น้อยสุด", m[4], m[5])):
                 out.append((m[1], way, names.split(", "), value, fit == [m[1]] and (way == "น้อยสุด") == (ask[1] in "เร็ว ไว ถูก น้อย ต่ำ"), p))
-    return out
+    alike = {id(x[5]) for x in out if x[4]}
+    return [(*x[:4], x[4] and len(alike) == 1, x[5]) for x in out]  # two tables with the column asked about: which is meant, code can't tell
 
 
 def tied(text, question, parts):
@@ -167,7 +172,7 @@ def rows(text):
             out.append((l, "" if l is head else head))
         else:
             head = ""
-            if len(l) > 5 and not re.match(r"WORKED OUT|- |\d+ rows|rows on", l):
+            if len(l) > 5 and not re.match(r"WORKED OUT|- |\d+ rows|rows on|worked out from|NOT [A-Z]|NO [A-Z]|LEFT OUT|READ AS|COUNTED|WARNING|UNIT", l):
                 out.append((l, ""))
     return out
 

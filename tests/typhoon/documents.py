@@ -45,6 +45,8 @@ def main():
         api, _ = wrap.setup(["--api", SERVICE]); talk, lines, at = wrap.Talk(api), [], time.time()
         try:
             text, lines = wrap.respond([file, q], api, talk=talk); verdict = "no answer" if "ยังไม่ตอบ จึงแสดง" in text else judge(re.split(r"\n\nข้อความในเอกสาร \[", text)[0], want, q)
+            if verdict == "silent" and "เอกสารเขียนต่อว่า" in text and judge(text, want, q) == "right":
+                verdict = "right, completed"  # the AI left it out, code shows it under the quote: told apart, for the reader to judge
             if text.startswith("ยังไม่แน่ใจคำตอบนี้"):
                 verdict = "right, doubted" if verdict == "right" else "wrong, warned"
         except ValueError as e:

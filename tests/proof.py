@@ -175,4 +175,17 @@ s = proof.shown("ไม่พบข้อมูลในเอกสาร", SUM
 
 t("only the figures of the working done again count as known", proof.again_done("รวม 600\n\n" + proof.AGAIN + "10 × 50 + 100 = 600") == {"500", "100", "600"} and not proof.again_done("รวม 600 = 10 × 60"), proof.again_done("รวม 600\n\n" + proof.AGAIN + "10 × 50 + 100 = 600"))
 
+MONTHS = lambda title, *more: [f"[รายงาน > {title}]", *more, "เดือน|ยอดขาย (บาท)", "ม.ค.|57,000", "มิ.ย.|28,000", "พ.ค.|44,000", "WORKED OUT by code from all 3 rows of this table, use these for a total, the most, the least or how many:", "- ยอดขาย (บาท): total 129,000, most ม.ค. 57,000, least มิ.ย. 28,000"]
+DRINKS = HEAD + ["[รายงาน > บทที่ 1 ยอดขายเครื่องดื่ม]", "ชื่อ|ยอดขาย (บาท)", "ม.ค.|39,000", "พ.ค.|24,000", "มิ.ย.|73,000"]
+LESS = "พ.ค. ยอดขายน้อยที่สุด 24,000 บาท\nQUOTE: พ.ค.|24,000"
+s = see(LESS, "เครื่องดื่มเดือนไหนยอดขายน้อยที่สุด", DRINKS + MONTHS("บทที่ 2 ยอดขายเบเกอรี่", "CHECK: 'เครื่องดื่ม' is in no name or value of this table, so it chose no rows.")); t("the least of another table, which code said does not fit, doubts nothing", UNSURE not in s, s)
+s = see(LESS, "เครื่องดื่มเดือนไหนยอดขายน้อยที่สุด", DRINKS + MONTHS("บทที่ 2 ยอดขายเบเกอรี่") + MONTHS("บทที่ 3 ยอดขายเมล็ดกาแฟ")); t("two tables with the column asked about: neither is taken for the one meant", UNSURE not in s, s)
+
+FEW = ROOMS[:3] + [ROOMS[-4], "- แบบ: ริมน้ำ 2, สวน 2, เนินเขา 2 rows"] + ROOMS[-3:]
+s = see("เรือนลำดวน 1,400 บาท\nQUOTE: least ลำดวน, พิกุล 1,400", "ห้องไหนถูกสุด", FEW); t("the rows were not sent, only what code worked out: the tie is still told", "ลำดวน, พิกุล 1,400" in s and "เท่ากัน" in s, s)
+s = see("เรือนลำดวน 1,400 บาท\nQUOTE: least ลำดวน, พิกุล 1,400", "ห้องริมน้ำห้องไหนถูกสุด", FEW); t("nor for some rows only", "เท่ากัน" not in s, s)
+
+NOTED = HEAD + ["[ส่วน ข ค่าสมาชิก]", "NOT CALCULATED: no name or value in the file matches 'สมัคร, คลาสฟรี'. Nothing was added up", "แบบ|ค่าสมาชิก (บาท)|คลาสฟรี (ครั้ง)", "รายปี|9,000|24", "รายเดือน|900|2", "[ส่วน ก เวลา] ศูนย์เปิดทุกวัน 06.00 ถึง 22.00 น.", "[ส่วน ค] ห้ามนำอาหารเข้าห้องออกกำลังกาย", "[ส่วน ง] ตู้เก็บของใช้ได้เฉพาะวันที่มา"]
+s = see("รายปี\nQUOTE: ศูนย์เปิดทุกวัน 06.00 ถึง 22.00 น.", "สมัครแบบไหนได้คลาสฟรีเยอะสุด", NOTED); t("a note of code is never shown as a line of the document", "NOT CALCULATED" not in s, s)
+
 print("proof", good, "ok", bad, "bad"); sys.exit(bad > 0)

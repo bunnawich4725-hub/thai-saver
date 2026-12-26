@@ -151,3 +151,10 @@ None of these modules know anything of Claude. Exams, each run once on code that
 - A small document in none of whose words is asked goes whole (it was NO DATA). No total for a price per unit.
 - Measured, before and after: true answers with true quotes over the five known sets doubted 14 -> 8 of 128; own papers in `ชุดซ้อม/last.py` 22 -> 35 of 36; stand-in guesses caught 552 -> 542 of 891, right ones doubted 4 -> 2 of 476.
 - Known: a bare "ได้" with a true quote from another subject still passes.
+
+### Four small causes after it (26 Dec)
+
+- **A good price** (`proof.good`): the highest for one who sells (ขาย, รับซื้อ, ให้เช่า, a column ราคารับซื้อ), the lowest for one who buys or pays (ซื้อ, เช่า, จ่าย, a column ค่า...). When neither shows, or both do, code says nothing and doubts nothing. A column ราคาขาย alone tells neither.
+- **`working()`**: an unused figure of quite another unit than the result no longer blocks (5 กิโลเมตร beside รอบละ 30 บาท). One of the same unit, without a unit, or a multiple still does, and so do two counts that fit one rate (a limit, a least).
+- **`units()`**: one spelling for กก./กิโล/โล, ชม., กม., ตร.ม., ซม., มล. Nothing is converted: กรัม against กิโลกรัม stays doubted.
+- **`differing()` in paper.py**: up to 8 headings without the sentence written once are named with their own words, 160 letters each. More than 8 are only named. That line is never shown as the closer passage.

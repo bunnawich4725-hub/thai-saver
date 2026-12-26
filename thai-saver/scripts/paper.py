@@ -915,8 +915,39 @@ def wider(paper, q, picked, held, kit):
 SAME = "The same words, written once here: "
 
 
-def repeated(paper, q):
-    """Sentences that stand again and again below headings of one kind (24 rooms, 30 machines), with only the name changed: ({id(part): its text without them}, [a line for each that says it once and names the headings that have it]). Nothing is lost: what is left out of a passage is told with its headings, so that the lines in which one differs from the others find room."""
+def differing(lines, least, room=160):
+    """{heading: its own words where headings of one kind mostly say the same}: runs of words that fewer than so many of them have, figures and names aside."""
+    alike, have, out = lambda w: re.sub(r"[\d๐-๙][\d๐-๙,.]*", "#", w), {}, {}
+    for head, _, _, words in lines:
+        for w, _, _ in words:
+            have.setdefault(alike(w), set()).add(head)
+    for head, p, _, words in lines:
+        odd = [i for i, (w, _, _) in enumerate(words) if len(have[alike(w)]) < least]
+        while odd:
+            n = next((n for n in range(1, len(odd)) if odd[n] - odd[n - 1] > 3), len(odd))  # two words between them that all have don't end a run
+            if sum(len(words[i][0]) for i in odd[:n]) >= 8:
+                a, b = odd[0], odd[n - 1]
+                while b + 1 < len(words) and re.match(r"[\d๐-๙]", words[b + 1][0]):
+                    b = min(b + 2, len(words) - 1)  # a figure stays with its unit
+                while a and re.match(r"[\d๐-๙]", words[a - 1][0]):
+                    a = max(a - 2, 0)
+                a = 0 if words[a][1] - words[0][1] <= 30 else a  # what little is left of the paragraph may turn its meaning
+                b = len(words) - 1 if words[-1][2] - words[b][2] <= 30 else b
+                out.setdefault(head, []).append(" ".join(p.text[words[a][1]:words[b][2]].split()))
+            odd = odd[n:]
+    for head, runs in out.items():
+        keep, left = [], room
+        for i in sorted(range(len(runs)), key=lambda i: -len(runs[i])):  # the longest tell the most
+            if left >= 20:
+                cut = runs[i] if len(runs[i]) <= left else runs[i][:max(runs[i].rfind(" ", 20, left), 0) or left] + " …"
+                keep.append((i, cut))
+                left -= len(cut)
+        out[head] = " ".join(x for _, x in sorted(keep))
+    return out
+
+
+def repeated(paper, q, own=True):
+    """Sentences that stand again and again below headings of one kind (24 rooms, 30 machines), with only the name changed: ({id(part): its text without them}, [a line for each that says it once and names the headings that have it, or the few that do not, with what they say of their own]). Nothing is lost: what is left out of a passage is told with its headings, so that the lines in which one differs from the others find room."""
     below = {}
     for p in paper.parts:
         if p.rows is None and p.heads and not p.clause:
@@ -946,7 +977,7 @@ def repeated(paper, q):
             if len({h for h, *_ in places}) >= least:
                 for _, k, i, j in places:
                     marks.setdefault(k, set()).update(range(i, j))
-        texts = {}
+        texts, own_words, given = {}, differing(lines, least) if own else {}, set()
         for k, have in marks.items():
             head, p, name, words = lines[k]
             have, i = sorted(have), 0
@@ -966,7 +997,10 @@ def repeated(paper, q):
             if len(heads) < least:
                 continue
             without = [h for h in group if h not in heads]
-            who = f"all {len(group)} headings below" + (f" but {', '.join(without)}" if without else "") if len(without) <= 12 else "below " + ", ".join(heads)
+            tell = {h: own_words[h] for h in without if h in own_words and h not in given} if len(without) <= 8 else {}
+            given |= set(tell)
+            others = ("; " if tell else ", ").join(f"{h}: {tell[h]}" if h in tell else h for h in without)
+            who = f"all {len(group)} headings below" + (f" but {others}" if without else "") if len(without) <= 12 else "below " + ", ".join(heads)
             _, p, name, a, b = places[0]
             told.append(f"[{' > '.join(short(h) for h in over[-1:]) or paper.name}] {SAME}{p.text[a:b].replace(name, '(ชื่อ)')} ({who})")
             for h, p, _, a, b in places:
@@ -1005,6 +1039,8 @@ def generous(paper, q, ranked, picked, kit, lost):
     if MOST.search(q) and not tables:
         first = [f"CHECK: not all of the {len(paper.parts)} passages are below, so they can't tell which is the most or the least of all. Say so, and name none as the most or the least unless a passage itself says it"]
     left, once = repeated(paper, q)
+    if kit.tokens("\n".join(once)) > 0.4 * min(LONG, LEFT):
+        left, once = repeated(paper, q, own=False)
     if kit.tokens("\n".join(once)) > 0.4 * min(LONG, LEFT):  # little room: the closest passages in their own words come first
         left, once = {}, []
     words = lambda p: left.get(id(p), paper.words(p))

@@ -81,12 +81,21 @@ def says(name, said, question):
 CODE = re.compile(r"(?m)^(?:WORKED OUT|- |total row written|worked out from|the (?:most|least) in |only the \d|all \d+ rows|from here on|.+?: count \d).*$")
 
 
+def good(question, column):
+    """What a good price is: "แพง" to one who sells, "ถูก" to one who buys, nothing when it can't be told which of them asks."""
+    earns = re.search(r"รับซื้อ|ให้เช่า|ค่า(?:แรง|จ้าง|ตอบแทน|คอม)|ขาย\S*?ได้|(?<!ไหน)(?<!ใด)(?<!ใคร)ขาย(?!ให้)", question)
+    pays = re.search("(?<!รับ)(?<!ผู้)ซื้อ|(?<!ให้)เช่า|จ่าย|ยืม|จอง|สั่ง", question)
+    if earns or pays:
+        return "" if earns and pays else "แพง" if earns else "ถูก"
+    return "แพง" if "รับซื้อ" in column else "ถูก" if re.search("ค่า(?!แรง|จ้าง|ตอบแทน|คอม)", column) else ""
+
+
 def ends(question, parts):
     """[(column, "มากสุด" or "น้อยสุด", names, value, how surely the question means it, the passage)] of tables that code worked out, for a question that asks for the most or the least of all the rows; nothing when it asks about some of them. Sure: 2 the one column it can mean, 1 one of several, 0 no sign of it."""
     ask, asked, out = MOST.search(question), plain(question), []
     if not ask or re.search(r"\d", question.translate(DIGITS)):
         return []
-    word = "ถูก" if ask[1].endswith("ดี") else ask[1]
+    word = "ถูก" if ask[1].endswith("ดี") else ask[1]  # which end of a price is the good one: good()
     pieces = {asked[i:i + 6] for i in range(len(asked) - 5)}
     # the question names the heading of another table: เครื่องดื่มเดือนไหน below a table of cakes
     other = lambda p: any(x in plain(re.split(" > | · ", o[0])[-1]) and x not in plain(p[0] + p[1]) for o in parts if o is not p and o[0] != p[0] and "|" in o[1] for x in pieces)
@@ -102,8 +111,9 @@ def ends(question, parts):
         named = [m[1] for m in lines if len(stem(m[1])) > 3 and stem(m[1]) in asked]
         fit = named or (time if word in "เร็ว ไว ช้า นาน" else price if word in "ถูก แพง" else [])
         for m in lines:
+            meant = good(question, m[1]) if ask[1].endswith("ดี") else word
             for way, names, value in (("มากสุด", m[2], m[3]), ("น้อยสุด", m[4], m[5])):
-                out.append((m[1], way, names.split(", "), value, (2 if len(fit) == 1 else 1) if m[1] in fit and (way == "น้อยสุด") == (word in "เร็ว ไว ถูก น้อย ต่ำ") else 0, p))
+                out.append((m[1], way, names.split(", "), value, (2 if len(fit) == 1 else 1) if m[1] in fit and meant and (way == "น้อยสุด") == (meant in "เร็ว ไว ถูก น้อย ต่ำ") else 0, p))
     alike = {x[5][0] for x in out if x[4]}
     return [(*x[:4], x[4] if len(alike) == 1 else 0, x[5]) for x in out]  # two tables with the column asked about: which is meant, code can't tell
 
@@ -150,7 +160,7 @@ def close(text, parts):
     key = lambda s: {plain(s)[i:i + 4] for i in range(len(plain(s)) - 3)}
     want, best = key(text), (0, None, "")
     for place, body, table in parts:
-        for s in [] if table else re.split(r"\n|(?<=[ก-๙\d.])  +", body):
+        for s in [] if table or SAME in body else re.split(r"\n|(?<=[ก-๙\d.])  +", body):
             has = key(s)
             score = len(want & has) / (len(has) + 40)
             if score > best[0]:
@@ -255,6 +265,7 @@ def far(question, quotes, parts):
         return None
     bits = [plain(b) for q in quotes for b in re.split(r"\.{2,}|…", re.sub(r"^\[.*?\]\s*", "", q)) if plain(b)]
     home = [x for x in lines if any(b in x[2] or x[2] in b for b in bits)]
+    fit = [x for x in fit if SAME not in x[4]]  # a sentence written once for many headings has no place of its own to point at
     best = max(fit or lines, key=score)
     top = score(best) if fit else 0
     from paper import SHORT
@@ -293,15 +304,28 @@ COUNT = re.compile(r"([ก-๙]*?)(ละ|ต่อ[ก-๙]{2,8}?)?\s*(?<![\d.,
 AGAIN = "โค้ดคิดซ้ำแล้ว: "
 
 
+SPELLED = [(re.compile(a), b) for a, b in (
+    (r"ก\.\s?ก\.|กก\.|(?<![ก-ฮ])กก(?=ละ|[^ก-ฮ]|$)|กิโล(?:กรัม|(?!เมตร|วัตต์|ไบต์|แคล|ลิตร))|โล(?=ละ)", "กิโลกรัม"), (r"(\d\s*)โล(?![กงชห่])", r"\1กิโลกรัม"), (r"(?<![ก-ฮ])กม\.", "กิโลเมตร"),
+    (r"ช\.\s?ม\.|ชม\.|(?<![ก-ฮ])ชม(?=ละ|[^ก-ฮ]|$)", "ชั่วโมง"), (r"ตร\.?\s?ม\.|ตรม\.|(?<![ก-ฮ])ตรม(?=ละ|[^ก-ฮ]|$)", "ตารางเมตร"), (r"(?<![ก-ฮ])ซม\.", "เซนติเมตร"), (r"(?<![ก-ฮ])มล\.|ซีซี", "มิลลิลิตร"),
+    (r"(\d\s*)ท่าน|ท่าน(?=ละ)", r"\1คน"), (r"(\d\s*)อาทิตย์|(?<!วัน)อาทิตย์(?=ละ)", r"\1สัปดาห์"))]
+
+
+def units(s):
+    """Text with each unit in one spelling: กก., กิโล and โล are กิโลกรัม, ชม. is ชั่วโมง. No figure is changed."""
+    for way, one in SPELLED:
+        s = way.sub(one, s)
+    return s
+
+
 def figure(x):
     return f"{x:,.2f}".rstrip("0").rstrip(".") if x != int(x) else f"{int(x):,}"
 
 
 def working(value, quotes, question):
     """(how a figure that stands in no quote comes from the figures of the quotes, the steps of it, the figures left out), or nothing. Only a count times its own rate, and sums of one unit: 10 หุ้น, หุ้นละ 50 บาท, 100 บาท."""
-    asked, counts, rates = question.translate(DIGITS), [], []
+    asked, counts, rates = units(question.translate(DIGITS)), [], []
     same = lambda a, b: len(a) > 1 and len(b) > 1 and (a.startswith(b) or b.startswith(a))
-    for own, s in [(False, q.translate(DIGITS)) for q in quotes] + [(True, asked)]:
+    for own, s in [(False, units(q.translate(DIGITS))) for q in quotes] + [(True, asked)]:
         if re.search("ร้อยละ|%|เปอร์เซ็นต์", s) and not own:
             return None  # a part of something: not for a sum
         for before, per, n, unit in COUNT.findall(s):
@@ -326,7 +350,11 @@ def working(value, quotes, question):
     products = len(steps)
     if any(own for i, (_, _, own) in enumerate(counts) if i not in used and products):
         return None
-    steps += [(n, u, figure(n)) for i, (n, u, own) in enumerate(counts) if i not in used and not own]
+    want = re.search(r"กี่\s*([ก-๙]+)", asked)
+    result = steps[0][1] if products else want[1] if want else ""
+    # a figure of quite another unit (5 กิโลเมตร beside รอบละ 30 บาท) has no part in it; one of the same unit, without a unit or that multiplies has to be used or told
+    counts = [(n, u if own or not result or not u or same(u, result) or re.search(f"{re.escape(result)}|เท่า|ร้อย|พัน|หมื่น|แสน|ล้าน|เปอร์", u) else None, own) for n, u, own in counts]
+    steps += [(n, u, figure(n)) for i, (n, u, own) in enumerate(counts) if i not in used and not own and u is not None]
     if len(steps) < 2 and not products or not all(same(s[1], steps[0][1]) for s in steps):
         return None
     if not products and (not re.search("รวม|ทั้งหมด|ทั้งสิ้น|นับ.*ด้วย", asked) or re.search("เหลือ|ต่าง|ลด|หัก|กว่า|ไม่(?:รวม|นับ)", asked)):
@@ -347,7 +375,7 @@ def by_rate(quotes, question, parts):
         if not head or len(head) != len(cells) or plain(cells[0])[:8] not in plain(question):
             out.append(q)
             continue
-        for h, c in zip(head, cells):
+        for h, c in zip(map(units, head), cells):
             m = re.search(r"บาท\s*(?:ต่อ|/)\s*([ก-๙]+)|(?:ต่อ|/)\s*([ก-๙]+?)\s*\(บาท\)", h)
             if m and numbers(c):
                 out.append(f"{m[1] or m[2]}ละ {c} บาท")

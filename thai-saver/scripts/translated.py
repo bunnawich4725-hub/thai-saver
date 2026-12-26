@@ -10,7 +10,7 @@ The checks for numbers, links, code, names, invented words, a third language, ph
 Negations, limits, exceptions, warnings and opposites are ours. The kinds follow the critical errors of the WMT21 task on translation quality. Counting negation words is known to mistake
 rephrasings for faults (Tang et al., arXiv 2107.12203), so words that carry a "no" inside them (หมด, ฟรี, unlikely, without) are weighed too, and what stays open is "unsure", never passed over in silence.
 """
-import functools, os, re, sys, unicodedata
+import functools, math, os, re, sys, unicodedata
 from collections import Counter
 
 import spell
@@ -249,6 +249,10 @@ def numbers(source, result, thai, extra=("", "")):
                     left.remove(x); right.remove(hit)
                     if need == 1:
                         out.append(("unit", "wrong", f"{show(x)} became {show(hit)}"))
+    said, instead = ([v for v in side if v[2] and not isinstance(v[0], str) and v[0] >= 2 and not any(equal(v, y) for y in all_)] for side, all_ in ((left, v2), (right, v1)))
+    if len(said) == len(instead) == 1:  # two against three: a number in words may be left out, but not become another
+        out.append(("number", "wrong", f"{show(said[0])} became {show(instead[0])}"))
+        left.remove(said[0]); right.remove(instead[0])
     clock = [t for t, _ in t1 + t2]
     near = re.search(r"\b(?:couple|few|several)\b", source + result, I)
     loose = re.search("ทุ่ม|โมง", source + result)
@@ -273,6 +277,9 @@ with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "ordinary_wor
     COMMON = {w for l in f if not l.startswith("#") for w in l.split()}
 PLACES = {"cambodia": "กัมพูชา|เขมร", "burma": "พม่า|เมียนมา", "burmese": "พม่า|เมียนมา", "european": "ยุโรป", "british": "อังกฤษ|บริเตน", "britain": "อังกฤษ|บริเตน", "asian": "เอเชีย|อาเซียน", "pacific": "แปซิฟิก", "greek": "กรีก", "greece": "กรีซ|กรีก", "spanish": "สเปน", "spain": "สเปน", "italian": "อิตาลี", "dutch": "ดัตช์|เนเธอร์แลนด์|ฮอลแลนด์", "swiss": "สวิส", "egypt": "อียิปต์", "turkey": "ตุรกี|ไก่งวง", "roman": "โรม", "buddhist": "พุทธ", "christian": "คริสต์", "muslim": "มุสลิม|อิสลาม", "islamic": "อิสลาม", "bangkok": "กรุงเทพ|กทม", "phuket": "ภูเก็ต", "chiang": "เชียง", "mai": "ใหม่", "rai": "ราย", "nonthaburi": "นนทบุรี", "thailand": "ไทย|ประเทศ", "thai": "ไทย|บาท", "khon": "ขอนแก่น", "kaen": "ขอนแก่น", "korat": "โคราช|นครราชสีมา", "nakhon": "นคร", "songkhla": "สงขลา", "japan": "ญี่ปุ่น", "japanese": "ญี่ปุ่น", "china": "จีน", "chinese": "จีน", "english": "อังกฤษ", "england": "อังกฤษ", "korea": "เกาหลี", "korean": "เกาหลี", "german": "เยอรม", "germany": "เยอรมนี|เยอรมัน", "france": "ฝรั่งเศส", "french": "ฝรั่งเศส", "american": "อเมริกัน|อเมริกา|สหรัฐ", "america": "อเมริกา|สหรัฐ", "europe": "ยุโรป", "asia": "เอเชีย", "buddha": "พุทธ", "christmas": "คริสต์มาส", "songkran": "สงกรานต์", "singapore": "สิงคโปร์", "malaysia": "มาเลเซีย", "vietnam": "เวียดนาม", "laos": "ลาว", "myanmar": "พม่า|เมียนมา", "hong": "ฮ่องกง", "kong": "ฮ่องกง", "india": "อินเดีย", "russia": "รัสเซีย"}
 ORDINARY = re.compile(r"(?:mon|tues|wednes|thurs|fri|satur|sun)days?|mr|mrs|ms|miss|dr|khun|company|co|ltd|limited|section|chapter|page|table|note|part|step|day|room|floor|branch|article|clause|i|i'm|i've|i'll|i'd|god|ok|internet|web|led|warning|caution|important|may|also", I)
+
+
+FRONT_PART = re.compile("Bang|Ban|Chiang|Nakhon|Khon|Mae|Nong|Koh|Ko|Samut|Lat|Hua|Hat|Don|Phra|Wat|Khlong|Sam|San|Tha|New|North|South|East|West|Saint|San|Los|Port")  # says little of which place it is
 
 
 def proper(english):
@@ -320,12 +327,13 @@ def cues(*pairs):
 
 
 # said with a "no" that is not one, taken out before anything is counted
-EMPTY = (re.compile(r"\bnon-?\s?stop\b|\bdon't forget\b|\bdo not forget\b|\bwhether or not\b|\bnot (?:only|just)\b|\botherwise\b|\bnot to mention\b|\bno problem\b|\bno doubt\b|\bno matter\b|\bNo\.\s*\d", I), re.compile("อย่าลืม|ไม่งั้น|ไม่อย่างนั้น|มิฉะนั้น|ไม่เช่นนั้น|(?<=[ก-๙])(?<!หรือ)ไม่ก็|ไม่มีที่ติ|ไม่เหมือนใคร|ไม่เพียงแค่|หรือไม่(?!ก็)|ใช่ไหม|ไม่เพียง|ไม่ใช่แค่|ไม่ว่า(?!ง|จ้าง)|ไม่กี่|ไม่นาน|ไม่ช้า|ไม่มีวันหยุด|ไม่เป็นไร|ไม่มีปัญหา|หรือไม่ก็ได้"))
+EMPTY = (re.compile(r"\bnon-?\s?stop\b|\bdon't forget\b|\bdo not forget\b|\bwhether or not\b|\bnot (?:only|just)\b|\botherwise\b|\bnot to mention\b|\bno problem\b|\bno doubt\b|\bno matter\b|\bNo\.\s*\d", I), re.compile("อย่าลืม|ไม่งั้น|ไม่อย่างนั้น|มิฉะนั้น|ไม่เช่นนั้น|(?<=[ก-๙])(?<!หรือ)ไม่ก็|ไม่มีที่ติ|ไม่เหมือนใคร|ไม่เพียงแค่|หรือไม่(?!ก็)|ใช่ไหม|ไม่เพียง|ไม่ใช่แค่|ไม่ว่า(?!ง|จ้าง)|ไม่กี่|ไม่นาน|ไม่ช้า|ไม่มีวันหยุด|ไม่เป็นไร|ไม่มีปัญหา|หรือไม่ก็ได้|วันเว้นวัน"))
 STRONG = (re.compile(r"\b(?:not|no|never|none|nothing|nobody|nowhere|neither|nor|without|cannot|can't|\w+n't|(?:do|did|does|wo|ca|is|are|was|were|would|could|should|have|has|had)nt)\b", I), re.compile("ไม่|มิ(?=ได้|ให้|ควร|อาจ|ต้อง|ชอบ)|อย่า(?!ง)|ห้าม|ไร้|ปราศจาก|(?:^|(?<=[ (]))งด|งด(?=เว้น|ให้|รับ|จำหน่าย|ใช้|สูบ|ขาย|เข้า|บริการ|ดื่ม)"))
 # words with a "no" inside: each may stand for one of the other language. The second pattern is what the word itself says there: when the other text has it, the word is used up by that
 WEAK_EN = cues((r"\bun(?!it|ion|iq|der|til|less|iver|ite|ify)[a-z]{3,}|\bin(?:valid|correct|complete|accurate|active|sufficient|eligible|visible|accessible|ability|secure|capable|expensive)\w*|\bim(?:possible|passable|proper|mature)\w*|\bnon-?[a-z]{3,}|\b(?:irregular|irrelevant|irreversible|illegal|illegible)\w*|\bdis(?:allow|able|agree|connect|continu|qualif|approv|regard)\w*", "$^"),
                (r"\bfail\w*|\black\w*|\bunable\b", "ล้มเหลว|ขาดแคลน"), (r"\bmissing\b|\blos[et]s?\b|\blosing\b", "หาย|เสีย(?!ค่า|เงิน)|แพ้"), (r"\brefus\w*|\breject\w*|\bden(?:y|ie[sd])\b|\bdeclin\w*", "ปฏิเสธ|ลดลง"), (r"\bavoid\w*|\bprevent\w*|\bkeep (?:out|away|off)\b|\bbeware\b|\brefrain\w*", "หลีกเลี่ยง|ป้องกัน|พ้น"),
                (r"\bforbid\w*|\bprohibit\w*|\bbann?(?:ed)?\b", "$^"), (r"\bfree\b|\bwaive\w*|\bexempt\w*", "ฟรี|ยกเว้น"), (r"\bout of\b|\bsold out\b|\brun out\b|\bexpir\w*", "หมด|พ้น"), (r"\bunless\b|\bexcept\w*|\bexclud\w*|\bother than\b|\binstead\b|\brather than\b", "ยกเว้น|เว้น|นอกจาก|แทน"),
+               (r"\b(?!un)[a-z]{3,}less\b", "ไร้"), (r"\bcheap\w*|\binexpensive\b", "ถูก"), (r"\btaken\b|\boccupied\b|\bbusy\b", "ยุ่ง|เต็ม"), (r"\bdoubt\w*", "สงสัย"), (r"\bhat(?:e|es|ed)\b|\bdislike\w*", "เกลียด"), (r"\bout of order\b|\bwrong\b|\bbad(?:ly)?\b|\bignor\w*", "ผิด|เสีย|แย่|เมิน"),
                (r"\bhardly\b|\bbarely\b|\brarely\b|\bseldom\b|\bfew\b|\blittle\b", "แทบ|นานๆ|น้อย"), (r"\bstop\w*|\bclosed\b|\bcancel\w*|\bbroken\b|\boptional\b|\bfar from\b|\beven if\b", "หยุด|ปิด|ยกเลิก|พัง|เสีย"))
 WEAK_TH = cues((r"\bout of\b|\bsold out\b|\bexpir\w*|\ball\b|\bend(?:s|ed)?\b", "หมด"), (r"\bmissing\b|\blost\b|\blos[et]s?\b|\bdisappear\w*", "หาย(?!ใจ)|สูญ"), (r"\bbroken\b|\bdamag\w*|\bout of order\b|\bpay\w*", "เสีย(?!ง|ค่า|ภาษี|เงิน)|พัง"), (r"\brefus\w*|\breject\w*|\bden(?:y|ie[sd])\b", "ปฏิเสธ"), (r"\bfail\w*", "ล้มเหลว|พลาด|สอบตก"),
                (r"\bexcept\w*|\bunless\b|\bwaive\w*|\bexempt\w*", "ยกเว้น|เว้น(?!ระยะ|วรรค)|นอกจาก"), (r"\bclos\w*|\bshut\w*|\bturn(?:s|ed)? off\b|\bswitch(?:es|ed)? off\b|\boff\b", "ปิด"), (r"\bstop\w*|\bpaus\w*|\bholiday\w*", "หยุด"), (r"\bcancel\w*|\bquit\w*", "เลิก"), (r"\bavoid\w*|\bwarning\b|\bcaution\w*|\bcareful\w*|\bbeware\b", "ระวัง|หลีกเลี่ยง"), (r"\bfree\b", "ฟรี"),
@@ -353,6 +361,78 @@ ASKS = re.compile("ไหม(?!้)|มั้ย|มั๊ย|หรือเป
 ASKS_TOO = re.compile("(?:^|\\s)(?:ใคร|ทำไม|เมื่อไ|อะไร)|เท่าไ|กี่|ที่ไหน|ตรงไหน|อย่างไร|ยังไง|ทำไม|เมื่อไ|อะไร|สีไหน|อันไหน|ใด(?=\\s|$)|ใคร(?=\\s|$)|ไหน")
 
 
+# ---------------------------------------------------------------- closed lists: one of them in the place of another is a fault, one that is only left out is not
+
+DAY = "จันทร์ อังคาร พุธ(?!ท) พฤหัส ศุกร์ เสาร์ อาทิตย์(?!ละ|หน้า|ที่|นี้|ก่อน)".split()
+SHARE_OF = {  # what a rate is for: the period in English, in Thai
+    "hour": (r"hour|hr", "ชั่วโมง|ชม\\."), "day": (r"day", "วัน"), "week": (r"week", "สัปดาห์|อาทิตย์"), "month": (r"month", "เดือน"), "year": (r"year", "ปี")}
+LY = {"hour": "hourly", "day": "daily|everyday", "week": "weekly", "month": "monthly", "year": "yearly|annual(?:ly)?|per annum"}
+ALTERNATE = (r"\bevery (?:other|second) day\b|\b(?:on )?alternate days\b", "วันเว้นวัน")
+PROVINCES = """Amnat_Charoen อำนาจเจริญ Ang_Thong อ่างทอง Bangkok กรุงเทพ|กทม Bueng_Kan บึงกาฬ Buriram บุรีรัมย์ Chachoengsao ฉะเชิงเทรา|แปดริ้ว Chai_Nat ชัยนาท Chaiyaphum ชัยภูมิ Chanthaburi จันทบุรี
+Chiang_Mai เชียงใหม่ Chiang_Rai เชียงราย Chonburi|Chon_Buri ชลบุรี Chumphon ชุมพร Kalasin กาฬสินธุ์ Kamphaeng_Phet กำแพงเพชร Kanchanaburi กาญจนบุรี Khon_Kaen ขอนแก่น Krabi กระบี่ Lampang ลำปาง Lamphun ลำพูน
+Loei จังหวัดเลย|จ\\.เลย|เมืองเลย Lopburi|Lop_Buri ลพบุรี Mae_Hong_Son แม่ฮ่องสอน Maha_Sarakham มหาสารคาม Mukdahan มุกดาหาร Nakhon_Nayok นครนายก Nakhon_Pathom นครปฐม Nakhon_Phanom นครพนม Nakhon_Ratchasima|Korat นครราชสีมา|โคราช
+Nakhon_Sawan นครสวรรค์ Nakhon_Si_Thammarat นครศรีธรรมราช Nan จังหวัดน่าน|จ\\.น่าน|เมืองน่าน Narathiwat นราธิวาส Nong_Bua_Lamphu หนองบัวลำภู Nong_Khai หนองคาย Nonthaburi นนทบุรี|เมืองนนท์ Pathum_Thani ปทุมธานี Pattani ปัตตานี
+Phang_Nga พังงา Phatthalung พัทลุง Phayao พะเยา Phetchabun เพชรบูรณ์ Phetchaburi เพชรบุรี Phichit พิจิตร Phitsanulok พิษณุโลก Phrae จังหวัดแพร่|จ\\.แพร่|เมืองแพร่ Ayutthaya อยุธยา Phuket ภูเก็ต Prachinburi ปราจีนบุรี Prachuap ประจวบ
+Ranong ระนอง Ratchaburi ราชบุรี Rayong ระยอง Roi_Et ร้อยเอ็ด Sa_Kaeo สระแก้ว Sakon_Nakhon สกลนคร Samut_Prakan สมุทรปราการ|ปากน้ำ Samut_Sakhon สมุทรสาคร|มหาชัย Samut_Songkhram สมุทรสงคราม Saraburi สระบุรี Satun สตูล Sing_Buri สิงห์บุรี
+Sisaket|Si_Sa_Ket ศรีสะเกษ Songkhla สงขลา Sukhothai สุโขทัย Suphan_Buri|Suphanburi สุพรรณ Surat_Thani สุราษฎร์ Surin สุรินทร์ Tak จังหวัดตาก|จ\\.ตาก|เมืองตาก Trang ตรัง Trat ตราด Ubon อุบล Udon อุดร Uthai_Thani อุทัยธานี Uttaradit อุตรดิตถ์ Yala ยะลา Yasothon ยโสธร
+Pattaya พัทยา Hua_Hin หัวหิน Hat_Yai หาดใหญ่ Mae_Sot แม่สอด""".split()
+paint = lambda th: rf"(?:สี|ไฟ|เส้น)\s*(?:{th})"
+CLOSED = {  # kind: [(name, the English pattern, whether capitals count, the Thai pattern)]
+    "day": [(e, rf"\b{e}(?:s|'s)?\b|\b{e[:3]}\b", True, rf"(?:วัน|(?<=[ถงะ,\s])|^){t}") for e, t in zip("Monday Tuesday Wednesday Thursday Friday Saturday Sunday".split(), DAY)],
+    "unit": [("°C", r"celsius|centigrade|°\s*c\b|\bdeg(?:rees)? c\b", False, "เซลเซียส|°\\s*[Cc]|องศาซี"), ("°F", r"fahrenheit|°\s*f\b|\bdeg(?:rees)? f\b", False, "ฟาเรนไฮต์|ฟาเรนไฮท์|°\\s*[Ff]")],
+    "measure": [("teaspoon", r"\bteaspoon\w*|\btsps?\b", False, "ช้อนชา"), ("tablespoon", r"\btablespoon\w*|\btbsps?\b", False, "ช้อนโต๊ะ"), ("cup", r"\bcups?\b", False, "ถ้วย"), ("glass", r"\bglass(?:es)?(?= of)", False, "แก้ว"), ("bottle", r"\bbottles?\b", False, "ขวด"), ("drop", r"\bdrops?(?= of)|(?<=\d )drops?\b", False, "หยด")],
+    "colour": [(e, rf"\b{e}\b", False, paint(t)) for e, t in (("red", "แดง"), ("green", "เขียว"), ("blue", "ฟ้า|น้ำเงิน"), ("yellow", "เหลือง"), ("black", "ดำ(?!เนิน)"), ("white", "ขาว"), ("orange", "ส้ม|แสด"), ("pink", "ชมพู"), ("purple|violet", "ม่วง"), ("gr[ae]y", "เทา"), ("brown", "น้ำตาล"))],
+    "period": [("every other day", ALTERNATE[0], False, ALTERNATE[1])] + [(n, rf"\b(?:an?|per|each|every) (?:{e})\b|/\s?(?:{e})\b|\b(?:{LY[n]})\b", False, rf"(?:ต่อ|ราย|ทุก|/)\s*(?:{t})(?!จันทร์|อังคาร|พุธ|พฤหัส|ศุกร์|เสาร์|อาทิตย์|ที่|หยุด|เว้น|นี้|หน้า)|(?:{t})\s*ละ") for n, (e, t) in SHARE_OF.items()],
+    "place": [(e.replace("_", " "), rf"\b(?:{e.replace('_', ' ')})\b", True, t) for e, t in zip(PROVINCES[::2], PROVINCES[1::2])]}
+CLOSED = {kind: [(n, re.compile(e, 0 if caps else I), re.compile(t)) for n, e, caps, t in some] for kind, some in CLOSED.items()}
+
+
+def swapped(en, th, thai):
+    """Findings for a day, a colour, a small measure, a period or a province that stands where another one should."""
+    out = []
+    for kind, some in CLOSED.items():
+        one, two = en, th
+        a, b = [], []
+        for n, e, t in some:
+            if e.search(one):
+                a.append(n)
+            if t.search(two):
+                b.append(n)
+            if n == "every other day":  # not the "day" of every other day too
+                one, two = e.sub(" ", one), t.sub(" ", two)
+        gone, new = [n for n in a if n not in b], [n for n in b if n not in a]
+        if gone and new:
+            gone, new = (new, gone) if thai else (gone, new)
+            out.append((kind, "wrong", f"{', '.join(gone)} became {', '.join(new)}"))
+    return out
+
+
+THINGS = [("price", "ราคา"), ("sales", "ยอดขาย"), ("temperature", "อุณหภูมิ"), ("humidity", "ความชื้น"), ("cost|expense", "ต้นทุน|ค่าใช้จ่าย"), ("profit", "กำไร"), ("income|revenue", "รายได้"), ("demand", "ความต้องการ|อุปสงค์"), ("supply", "อุปทาน"), ("import", "นำเข้า"), ("export", "ส่งออก"), ("breakfast", "อาหารเช้า"), ("lunch", "อาหารกลางวัน|มื้อเที่ยง"),
+          ("dinner", "อาหารเย็น|มื้อเย็น"), ("tax|vat", "ภาษี|แวต"), ("internet|wi-?fi", "อินเทอร์เน็ต|อินเตอร์เน็ต|ไวไฟ|เน็ต"), ("parking", "ที่จอดรถ|จอดรถ"), ("delivery|shipping", "ค่าส่ง|จัดส่ง|ขนส่ง"), ("service", "บริการ"), ("insurance", "ประกัน"), ("installation", "ติดตั้ง"), ("batter(?:y|ies)", "แบตเตอรี่|ถ่าน"), ("water", "ค่าน้ำ|น้ำ(?!มัน)"), ("electricity|power", "ค่าไฟ|ไฟฟ้า"),
+          ("fuel|gas(?:oline)?", "น้ำมัน"), ("rent", "ค่าเช่า"), ("wages?|salar(?:y|ies)|pay", "ค่าแรง|ค่าจ้าง|เงินเดือน"), ("interest", "ดอกเบี้ย"), ("speed", "ความเร็ว"), ("pressure", "ความดัน"), ("weight", "น้ำหนัก"), ("flights?|airfare", "ตั๋วเครื่องบิน|เที่ยวบิน"), ("meals?|food", "อาหาร"), ("drinks?", "เครื่องดื่ม"), ("deposit", "มัดจำ"), ("children", "เด็ก"), ("adults?", "ผู้ใหญ่"), ("quality", "คุณภาพ"), ("quantity|volume", "ปริมาณ|จำนวน")]
+GO_UP = (r"\bincreas\w*|\bris(?:e|es|en|ing)\b|\brose\b|\bgr[eo]w\w*|\bup\b|\bhigher\b|\bgain\w*|\bclimb\w*", "เพิ่ม(?!เติม)|สูงขึ้น|แพงขึ้น|ดีขึ้น|มากขึ้น|โตขึ้น")
+GO_DOWN = (r"\bdecreas\w*|\bfall(?:s|en|ing)?\b|\bfell\b|\bdropp?(?:s|ed|ing)?\b|\bdown\b|\blower\w*|\bdeclin\w*|\breduc\w*|\bshr[aiu]nk\w*", "ลดลง|ต่ำลง|ถูกลง|น้อยลง|แย่ลง|หดตัว")
+INSIDE = (r"(?<!not )(?<!n't )\binclud\w*", "(?<!ไม่)(?<!ยัง)รวม(?!ถึง|กัน)")
+OUTSIDE = (r"\bexclud\w*|\bnot includ\w*|n't includ\w*|\bextra\b", "ไม่(?:ได้)?รวม|ยังไม่รวม|แยกต่างหาก")
+
+
+def turned(en, th):
+    """Findings for a sentence that says one thing of one matter and the opposite of another, when the two have changed places."""
+    out = []
+    for one, other, what in ((GO_UP, GO_DOWN, "up and down"), (INSIDE, OUTSIDE, "included and not included")):
+        at = [[[m.start() for m in re.finditer(x[i], text, I)] for x in (one, other)] for i, text in enumerate((en, th))]
+        if [len(x) for side in at for x in side] != [1, 1, 1, 1]:
+            continue
+        same = (at[0][0] < at[0][1]) == (at[1][0] < at[1][1])
+        seen = [(a.start(), b.start()) for e, t in THINGS for a, b in [(re.search(rf"\b(?:{e})s?\b", en, I), re.search(t, th))] if a and b]
+        if len(seen) == 2:
+            if (seen[0][0] < seen[1][0]) == (seen[0][1] < seen[1][1]) != same:
+                out.append(("opposite", "wrong", f"{what} have changed places"))
+        elif not same:
+            out.append(("opposite", "unsure", f"{what} stand the other way round"))
+    return out
+
+
 def both(pair, en, th):
     """How often each side says it: (in the English, in the Thai)."""
     return len(re.findall(pair[0], en, I)), len(re.findall(pair[1], th))
@@ -365,6 +445,7 @@ def meaning(source, result, thai):
     whole = en, th
     en, th = EMPTY[0].sub(" ", en), EMPTY[1].sub(" ", th)
     first = (lambda e, t: (t, e)) if thai else (lambda e, t: (e, t))  # (in the source, in the result)
+    out += swapped(*whole, thai) + turned(*whole)
     # limits
     en_, th_ = en, th
     say = {}
@@ -409,6 +490,8 @@ def meaning(source, result, thai):
         out.append(("certainty", "unsure", "what the source calls possible is said as certain"))
     if m[0] and not m[1] and (f[1] and not f[0]):
         out.append(("must", "wrong", "what the source demands is left open in the translation"))
+    if f[0] and not f[1] and (m[1] or re.search(r"\bmust(?: not|n't)\b|\bmay not\b|\bcannot\b" if thai else "ห้าม|ต้องไม่", result, I)):
+        out.append(("must", "wrong", "what the source leaves open is demanded in the translation"))
     # opposites
     for one, other in OPPOSITE:
         a, b = first(*both(one, en, th)), first(*both(other, en, th))
@@ -436,7 +519,7 @@ def words(source, result, thai):
     if not thai:
         own = set(re.findall(r"[a-z]+", source.lower()))
         for n in proper(a):
-            if not any(heard(w, b) for w in n):
+            if not any(heard(w, b) for w in n) or len(n) > 1 and FRONT_PART.fullmatch(n[0]) and not all(heard(w, b) for w in n[1:]):
                 out.append(("name", "unsure", f"'{' '.join(n)}' is not found in the translation, in English or by its sound"))
         for w in dict.fromkeys(re.findall(r"[A-Za-z]{3,}", b)):
             if not any(o.startswith(w.lower()[:max(3, -(-len(w) * 6 // 10))]) for o in own) and w.lower() not in source.lower():
@@ -446,7 +529,7 @@ def words(source, result, thai):
             out.append(("left as it was", "wrong", f"'{left[0][:60]}' was not translated"))
     else:
         for n in proper(b):
-            if not any(w in source or heard(w, a) for w in n):
+            if not any(w in source or heard(w, a) for w in n) or len(n) > 1 and FRONT_PART.fullmatch(n[0]) and not all(w in source or heard(w, a) for w in n[1:]):
                 out.append(("name", "unsure", f"'{' '.join(n)}' is not found in the source by its sound"))
         for w in dict.fromkeys(re.findall(r"[A-Za-z][A-Za-z0-9-]{2,}", a)):
             if re.search("[A-Z]", w) and w.lower() not in result.lower():
@@ -463,6 +546,46 @@ def words(source, result, thai):
 
 def lines_of(text):
     return [l for l in text.split("\n") if l.strip()]
+
+
+def aligned(one, two):
+    """(pairs of lines, lines of one with no partner) when lines were lost, lined up by their figures, their Latin words and their length; None when that does not come out clearly.
+    A line that was written together with its neighbour is not lost: then the pair holds both."""
+    size = lambda l: max(1, len(re.findall(r"[A-Za-z\d\u0E01-\u0E30\u0E32\u0E33\u0E40-\u0E46]", l)))
+    marks = lambda l: Counter(re.findall(r"\d+|[A-Za-z]{2,}", l.translate(ARABIC)))
+    digits = lambda c: {k for k in c if k.isdigit()}
+    a, b = [(size(l), marks(l)) for l in one], [(size(l), marks(l)) for l in two]
+    usual = sorted(y[0] / x[0] for x, y in zip(a, b))[len(b) // 2]
+    def fit(x, y):
+        same, other = len(digits(x[1]) & digits(y[1])), len(digits(x[1]) ^ digits(y[1]))
+        far = abs(math.log(y[0] / x[0] / usual))
+        return 1 + 3 * same + min(2, sum((x[1] & y[1]).values()) - same) - 1.5 * other - min(3, 1.5 * far)
+    best = [[0.0] * (len(b) + 1) for _ in range(len(a) + 1)]
+    for i in range(1, len(a) + 1):
+        for j in range(1, len(b) + 1):
+            best[i][j] = max(best[i - 1][j - 1] + fit(a[i - 1], b[j - 1]), best[i - 1][j], best[i][j - 1])
+    pairs, alone, i, j = [], [], len(a), len(b)
+    while i and j:
+        if best[i][j] == best[i - 1][j - 1] + fit(a[i - 1], b[j - 1]):
+            i, j = i - 1, j - 1
+            pairs.append([[i], j])
+        elif best[i][j] == best[i - 1][j]:
+            i -= 1
+            alone.append(i)
+        else:
+            return None
+    alone += range(i)
+    if j or len(alone) != len(a) - len(b):
+        return None
+    for k in sorted(alone):
+        for p in pairs:
+            if k + 1 == p[0][0] or k - 1 == p[0][-1]:
+                whole = sum(a[x][0] for x in [*p[0], k])
+                if abs(math.log(b[p[1]][0] / whole / usual)) < abs(math.log(b[p[1]][0] / sum(a[x][0] for x in p[0]) / usual)) and b[p[1]][0] / whole / usual > 0.6:
+                    p[0] = sorted([*p[0], k])
+                    alone.remove(k)
+                    break
+    return [("\n".join(one[x] for x in xs), two[y]) for xs, y in reversed(pairs)], [one[k] for k in sorted(alone)]
 
 
 def check(source, result, names=()):
@@ -497,8 +620,12 @@ def check(source, result, names=()):
         if n in source and n not in result and not (THAI.search(n) and not THAI.search(result) and any(spell.alike(n, w) >= 0.78 for w in re.findall(r"[A-Za-z]+", result))) and not (not THAI.search(n) and heard(n, result)):
             out.append(("name", "wrong", f"'{n}' is gone", ""))
     one, two = lines_of(source), lines_of(result)
+    line_up = aligned(one, two) if len(two) < len(one) and len(one) * len(two) <= 250000 else None
     if len(one) == len(two):
         pairs = list(zip(one, two))
+    elif line_up:
+        pairs, alone = line_up
+        out += [("part missing", "wrong", "this line of the source has nothing in the translation", l.strip()[:80]) for l in alone]
     else:
         pairs = [(source, result)]
         if len(two) < len(one):
@@ -516,7 +643,7 @@ def check(source, result, names=()):
     return list(dict.fromkeys(out))
 
 
-KINDS = {"date": "วันที่", "time": "เวลา", "number": "ตัวเลข", "unit": "หน่วย", "name": "ชื่อ", "code": "โค้ด", "link": "ลิงก์", "address": "อีเมล", "file": "ชื่อไฟล์", "phone": "เบอร์โทร", "word": "คำที่ไม่มีในต้นฉบับ", "third language": "ภาษาอื่นปน", "left as it was": "ยังไม่แปล",
+KINDS = {"date": "วันที่", "day": "วันในสัปดาห์", "measure": "หน่วยตวง", "colour": "สี", "period": "ต่อวัน ต่อเดือน หรือต่อปี", "place": "จังหวัดหรือเมือง", "time": "เวลา", "number": "ตัวเลข", "unit": "หน่วย", "name": "ชื่อ", "code": "โค้ด", "link": "ลิงก์", "address": "อีเมล", "file": "ชื่อไฟล์", "phone": "เบอร์โทร", "word": "คำที่ไม่มีในต้นฉบับ", "third language": "ภาษาอื่นปน", "left as it was": "ยังไม่แปล",
          "negation": "คำว่าไม่", "limit": "ขอบเขตหรือเงื่อนไข", "exception": "ข้อยกเว้น", "warning": "คำเตือน", "certainty": "ความแน่นอน", "must": "ข้อบังคับ", "opposite": "ความหมายตรงข้าม", "question": "คำถาม", "part missing": "เนื้อหาหาย", "added": "เนื้อหาเกิน"}
 
 

@@ -24,7 +24,7 @@ jobs:
         with: {persist-credentials: false}
       - uses: actions/setup-python@v5
         with: {python-version: "3.13"}
-      - run: python tests/typhoon/documents.py thai-saver out fifth ${{ matrix.service }}
+      - run: python tests/typhoon/documents.py thai-saver out sixth ${{ matrix.service }}
         env:
           TYPHOON_API_KEY: ${{ matrix.service == 'typhoon' && secrets.TYPHOON_API_KEY || '' }}
           SEALION_API_KEY: ${{ matrix.service == 'sealion' && secrets.SEALION_API_KEY || '' }}

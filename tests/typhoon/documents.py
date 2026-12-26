@@ -9,8 +9,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [os.path.join(os.path.abspath(sys.argv[1]), "scripts"), HERE]; sys.dont_write_bytecode = True
 for x in (sys.stdout, sys.stderr): x.reconfigure(encoding="utf-8")
 import ask, wrap
-# fourth and fifth were written by a session that had not seen the word lists of the code; the fifth is added only for its round
-SETS = {"new": 2, "third": 3, "fourth": 4, "fifth": 5}
+# fourth, fifth and sixth were written by a session that had not seen the word lists of the code; the fifth and the sixth are added only for their rounds
+SETS = {"new": 2, "third": 3, "fourth": 4, "fifth": 5, "sixth": 6}
 N = next((SETS[x] for x in sys.argv[3:] if x in SETS), 1)
 FILES = "files" + ("" if N == 1 else str(N))
 if not os.path.isdir(os.path.join(HERE, FILES)):

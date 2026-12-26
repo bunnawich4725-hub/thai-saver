@@ -4,7 +4,7 @@
 import glob, importlib, io, os, re, sys, tempfile, zipfile, zlib
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [os.path.join(os.path.abspath(sys.argv[1]), "scripts"), os.path.join(HERE, "docs")]
-import ask, paper, pdf, word
+import ask, paper, pdf, word, figures
 for f in (sys.stdout, sys.stderr):
     f.reconfigure(encoding="utf-8", errors="replace")
 bad = done = 0
@@ -268,7 +268,7 @@ top = ask.answer([quarter, "ไตรมาส 2 สาขาไหนยอด�
 
 # ---------------------------------------------------------------- everyday words for formal ones
 
-every = "|".join(map(paper.norm, ["รถจักรยานยนต์จอดฟรีห้องละ 1 คัน", "ผู้เช่าที่เสียชีวิต", "ผู้ป่วยพบแพทย์"]))
+every = "|".join(map(figures.norm, ["รถจักรยานยนต์จอดฟรีห้องละ 1 คัน", "ผู้เช่าที่เสียชีวิต", "ผู้ป่วยพบแพทย์"]))
 for q, want in (("มอเตอร์ไซค์คันที่สองเสียเงินไหม", "จักรยานยนต์คันที่สองเสียเงินไหม"), ("มอไซจอดที่ไหน", "จักรยานยนต์จอดที่ไหน"), ("พ่อตายต้องแจ้งใคร", "พ่อเสียชีวิตต้องแจ้งใคร"), ("ต้องหาหมอไหม", "ต้องหาแพทย์ไหม"), ("หมอนกี่ใบ", "หมอนกี่ใบ"), ("ใช้เน็ตฟรีไหม", "ใช้เน็ตฟรีไหม"), ("รถจักรยานยนต์จอดที่ไหน", "รถจักรยานยนต์จอดที่ไหน")):
     check("in the document's words: " + q, paper.formal(q, every) == want, paper.formal(q, every))
 paper.ROOM = 0  # the short way, step by step; the generous one is tested below
@@ -344,14 +344,14 @@ import proof
 tie = docx("tie.docx", para(r("ของให้ยืมสมมติ"), style("H1")) + table([("ของ", "ค่าเช่า (บาท)", "เก็บที่")] + [(f"กล่องแบบ{'กขคงจชซดตถทนบปผพฟมยร'[i % 20]}{'หอฮ'[i // 20]}", "10" if i in (4, 21, 40) else str(20 + i), f"ชั้นที่ {i} ห้ามวางของหนักทับและต้องเช็ดให้แห้งก่อนคืนทุกครั้ง") for i in range(60)]) + "".join(para(r(f"ย่อหน้าที่ {i} เล่าเรื่องสวนหลังอาคาร " + " ".join(f"แปลง{(i * j) % 97} ปลูกพืช{(i + j) % 53}" for j in range(1, 60)))) for i in range(40)))
 sent = ask.answer([tie, "เช่าอะไรถูกสุด"]).split("\n"); line = next((l for l in sent if l.startswith("the least in ค่าเช่า")), ""); names = re.findall(r"กล่องแบบ\S+", line)
 out = proof.shown(f"{names[0] if names else ''} 10 บาท\nQUOTE: {line}", sent, "เช่าอะไรถูกสุด"); check("a long document, one of three tied rows answered: code names all three", len(names) == 3 and "เท่ากัน 3 รายการ" in out and all(n in out.split("ข้อความในเอกสาร")[0] for n in names) and "the least" not in out, out + line)
-doc, words = paper.read(book), "|".join(map(paper.norm, ["ผู้อื่นรับแทนได้", "บริการ โทร. 12", "ชำรุด"]))
+doc, words = paper.read(book), "|".join(map(figures.norm, ["ผู้อื่นรับแทนได้", "บริการ โทร. 12", "ชำรุด"]))
 for q, want in (("ขยายเวลาได้ไหม", ""), ("พยายามแล้วไม่ได้", ""), ("ต่างกับแตกต่างกันยังไง", ""), ("มีไฟเบอร์ไหม", ""), ("ให้ยายมารับได้ไหม", "ผู้อื่น"), ("แก้วแตก", "ชำรุด")):
     check("other words for: " + q, paper.other_words(q, words) == want, paper.other_words(q, words))
 for q, texts_, want in (("เลี้ยงกระต่ายได้ไหม", ["ห้ามนำสัตว์เลี้ยงเข้า"], "สัตว์เลี้ยง สัตว์"), ("ใช้หม้อหุงข้าวในห้องได้ไหม", ["เครื่องใช้ไฟฟ้าต้องแจ้งก่อน"], "เครื่องใช้ไฟฟ้า"),
                        ("เอาหมามาได้ไหม", ["หมายเหตุ ห้ามนำสัตว์เลี้ยงเข้า"], "สัตว์เลี้ยง สัตว์"), ("เลี้ยงนกได้ไหม", ["ห้องเอนกประสงค์", "ห้ามนำสัตว์เลี้ยงเข้า"], "สัตว์เลี้ยง สัตว์"), ("พกมีดเข้างานได้ไหม", ["ไม่มีดอกเบี้ย", "ห้ามนำอาวุธเข้า"], "อาวุธ"),
                        ("เหมาะกับคนกี่คน", ["ห้ามนำสัตว์เลี้ยงเข้า"], ""), ("หมายเลขห้องอะไร", ["ห้ามนำสัตว์เลี้ยงเข้า"], ""), ("อยู่จังหวัดไหน", ["ผู้ป่วยโรคติดต่อหยุดเรียน"], "")):
-    got = paper.kinds(q, "|".join(map(paper.norm, texts_))); check("the kind a rule names in place of the thing: " + q, got == want, got)
-first = lambda q, *some: (lambda doc: paper.choose(doc, q, doc.parts, paper.kinds(q, "|".join(paper.norm(p.text) for p in doc.parts)))[0][0][1].text)(paper.read(docx("some.docx", "".join(para(r(f"หมวด {i}"), style("H1")) + para(r(x)) for i, x in enumerate((*some, "ห้องประชุมจองล่วงหน้า", "ขยะแยกสามถัง", "ประตูหลังปิดสี่ทุ่ม"), 1)))))
+    got = paper.kinds(q, "|".join(map(figures.norm, texts_))); check("the kind a rule names in place of the thing: " + q, got == want, got)
+first = lambda q, *some: (lambda doc: paper.choose(doc, q, doc.parts, paper.kinds(q, "|".join(figures.norm(p.text) for p in doc.parts)))[0][0][1].text)(paper.read(docx("some.docx", "".join(para(r(f"หมวด {i}"), style("H1")) + para(r(x)) for i, x in enumerate((*some, "ห้องประชุมจองล่วงหน้า", "ขยะแยกสามถัง", "ประตูหลังปิดสี่ทุ่ม"), 1)))))
 check("หมา with หมายเหตุ in the document: the rule on pets comes first", "สัตว์เลี้ยง" in first("เอาหมามาได้ไหม", "หมายเหตุ เอกสารนี้ใช้ภายใน", "ห้ามนำสัตว์เลี้ยงทุกชนิดเข้า"))
 check("a document that really has หมา: that passage comes before the one on pets", "หมาของยาม" in first("ให้อาหารหมากี่โมง", "สัตว์เลี้ยงของผู้พักต้องลงทะเบียน", "หมาของยามกินอาหารตอนหกโมงเย็น"))
 for q, good, near_ in (("อยากได้ยาทำไง", "ตู้ข้างประตูมียาสามัญให้หยิบ ลงชื่อทุกครั้ง", "เปลี่ยนยางทุกสองปี ผู้ดูแลยางลงบันทึก"), ("นมหมดซื้อเพิ่มตรงไหน", "ชั้นล่างจำหน่ายนมกล่อง", "ขนมหมดก่อนเที่ยง ขนมปังอบใหม่ทุกเช้า"), ("แก้วแตกทำไง", "ของในครัวที่เสียหาย เช่น แก้วหรือจาน ชดใช้ชิ้นละ 40 บาท", "รถออกจากวัดพระแก้วทุกชั่วโมง ผู้ร่วมทางพบกันหน้าวัดพระแก้ว"), ("ปลาตายใครรับผิดชอบ", "ผู้ดูแลบ่อเป็นผู้ให้อาหารปลาและเก็บซาก", "ปลายสายใครรับให้จดชื่อ ปลายท่อปิดฝา")):
@@ -361,7 +361,7 @@ both = docx("both.docx", para(r("คู่มือหอพัก"), style("H1"
 for q, one, other in (("เลี้ยงปลาทองได้ไหม", "ไม่เกิน 2 ตัว", "ร้านปลาทอง"), ("ปลาทองเปิดกี่โมง", "ร้านปลาทอง", "ไม่เกิน 2 ตัว"), ("ตากลมได้ถึงกี่โมง", "ลานตากลม", "ตากลมโต"), ("ตากลมผิดปกติต้องบอกใคร", "ตากลมโต", "ลานตากลม")):
     d = paper.read(both); top = paper.choose(d, q, d.parts)[0][0][1].text; out = ask.answer([both, q])
     check("two readings: " + q, one in top and one in out and other in out and "whole document" not in out, (top[:80], out[:200]))
-check("an everyday word with other meanings is added, never put in place of the question's own", paper.formal("หยุดกี่วัน", "|".join(map(paper.norm, ["ปิดวันอาทิตย์"]))) == "หยุดกี่วัน")
+check("an everyday word with other meanings is added, never put in place of the question's own", paper.formal("หยุดกี่วัน", "|".join(map(figures.norm, ["ปิดวันอาทิตย์"]))) == "หยุดกี่วัน")
 paper.ROOM = 0
 floors = "ชื่อ,แสง,ค่าจ้าง (บาท),คงเหลือ (ต้น)\nชั้น 1,แดดจัด,100,7\nชั้น 2,รำไร,200,3\nดาดฟ้า,แดดจัด,50,9\n"
 open("floors.csv", "w", encoding="utf-8").write(floors)

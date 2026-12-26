@@ -141,7 +141,7 @@ def loaded(words):
     """(the document, the question) when the request is for a Word or PDF file, else (None, ""). Read once for all that one question needs."""
     try:
         path, rest, _ = ask.find(list(words))
-        if not path.lower().endswith(ask.DOCS):
+        if not path.lower().endswith(paper.DOCS):
             return None, ""
         if path not in READ:
             READ[path] = ask.load(path)[0][1]
@@ -153,7 +153,7 @@ def loaded(words):
 def likely(words, talk):
     """For a long document: up to six words it may use for what is asked, by the AI, in one small request that holds the question alone. A question in everyday words finds its place by them; without an answer the search goes on with the question's own."""
     doc, q = loaded(words)
-    if not doc or len(doc.parts) <= paper.MANY or "//" in words or paper.OUTLINE.search(q) or paper.asked_place(doc, q)[1] or ask.WHOLE_PAPER.search(q.lower()) or re.search(ask.TRANSLATE, q.lower()):
+    if not doc or len(doc.parts) <= paper.MANY or "//" in words or paper.OUTLINE.search(q) or paper.asked_place(doc, q)[1] or paper.WHOLE.search(q.lower()) or re.search(ask.TRANSLATE, q.lower()):
         return []
     try:
         text = talk.second(FORMAL, f"QUESTION: {q}", 80)

@@ -359,3 +359,12 @@ def plain_totals(t, low, out, some, prices, each, total):
         else:
             out.says.append((f, qty[0]))
     return out
+
+
+def money(t):
+    """{a column of prices beside a quantity: the formula that gives money, or "" when it is not certain which quantity}."""
+    w = worth(t, "มูลค่ารวม")
+    if not w.hide or not (w.sums or re.search("more than one column could be the quantity|may count something else|different things|not told whether", " ".join(x for x in w.says if isinstance(x, str)))):
+        return {}
+    times = next((x.split(" * ", 1)[1] for x in w.sums if " * " in x), "")
+    return {f: f"{f} * {times}" if times else "" for f in w.hide} if times or not w.sums else {}

@@ -4,7 +4,7 @@ import json, os, random, re, sys, tempfile, threading, time
 S = os.path.join(os.path.abspath(sys.argv[1]), "scripts"); sys.path.insert(0, S); sys.dont_write_bytecode = True
 for x in (sys.stdout, sys.stderr): x.reconfigure(encoding="utf-8")
 os.environ["THAI_SAVER_CACHE"] = "0"
-import api, ask, job, reader
+import api, ask, job, reader, table
 ok = bad = 0; TMP = tempfile.mkdtemp(); os.chdir(TMP)
 
 
@@ -35,8 +35,8 @@ t("and every later piece says which row goes on", all("หมวก" in x for x 
 start = time.time(); job.pieces([("x", [(None, "กขค " * 400000)])], 5000); t("a very long one is cut fast", time.time() - start < 20, time.time() - start)
 # a question on plain writing: the parts it is looked for in are never cut inside a number either
 text = "".join(f"เงื่อนไขที่{i}จอดรถซ้อนคันปรับ{i * 1111 + 100000}บาทต่อครั้งโดยไม่มีข้อยกเว้น" for i in range(400)); numbers = set(re.findall(r"\d{6}", text))
-parts = ask.load_text(text); t("plain writing: every number whole, nothing lost", "".join(b for _, b in parts) == text and all(any(n in b for _, b in parts) for n in numbers) and max(len(b) for _, b in parts) <= 1200, [b[-12:] for _, b in parts][:5])
-rows = "\n".join(json.dumps({"messages": [{"role": "user", "content": text}]}, ensure_ascii=False) for _ in range(2)); parts = ask.load_text(rows); t("and so in long records", all(any(n in b for _, b in parts) for n in numbers), len(parts))
+parts = table.load_text(text); t("plain writing: every number whole, nothing lost", "".join(b for _, b in parts) == text and all(any(n in b for _, b in parts) for n in numbers) and max(len(b) for _, b in parts) <= 1200, [b[-12:] for _, b in parts][:5])
+rows = "\n".join(json.dumps({"messages": [{"role": "user", "content": text}]}, ensure_ascii=False) for _ in range(2)); parts = table.load_text(rows); t("and so in long records", all(any(n in b for _, b in parts) for n in numbers), len(parts))
 
 
 # ---------------------------------------------------------------- the pace of a service

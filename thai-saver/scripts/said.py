@@ -4,7 +4,7 @@ Every function here returns nothing when the file does not make the meaning cert
 import re
 
 import dates
-from worth import ANY, MEASURE, NOT_QTY, NOUNS, PER, QTY, STOCK, bare, counts_in, stem, unit, worth
+from worth import ANY, MEASURE, NOT_QTY, NOUNS, PER, QTY, STOCK, bare, counts_in, unit, worth
 
 COMPARED = r"เทียบ|(?:ต่าง|ห่าง)(?:กัน|จาก)|กว่ากัน|(?:ใคร|ไหน).*กว่า(?!\s*\d)|กว่า(?!\s*\d).*(?:กี่บาท|เท่าไ|เท่าใด)|(?:โต|เพิ่ม|ลด)(?:ขึ้น|ลง|จาก).*(?:กี่|เท่าไ|เท่าใด)"
 COMPARING = r"ระหว่าง|(?:เปรียบ)?เทียบ(?:กับ|กัน)?|(?:ใคร|(?:ที่|อัน|ฝั่ง|เจ้า|FIELDS)?ไหน)(?=.*กว่า)|(?:มาก|น้อย|สูง|ต่ำ|เยอะ|ดี)กว่า(?:กัน)?|(?:ต่าง|ห่าง)(?:กัน|จาก)|(?:โต|เพิ่ม|ลด)(?:ขึ้น|ลง)?(?:จาก)?|หรือ(?=\s|$)|กี่\s*(?:เปอร์เซ็นต์|เปอร์เซนต์|%|บาท)|เท่าไห?ร่?|เท่าใด"
@@ -164,11 +164,3 @@ def rows_told(t, q):
     more = f" and {len(names) - 150} more" if len(names) > 150 else ""
     return [f"worked out from {'all' if len(pool) == len(t.rows) else 'only the'} {len(pool)} rows{'' if s.rows is None else f' of {s.said!r}'}:", f"{head}: {len(hit)} rows" + (": " + "; ".join(names[:150]) + more if hit else "")] + t.unsaid([a] + ([b] if b in t.calc else []), pool)
 
-
-def difference(kinds, values, dated):
-    """The line below two groups: how far apart they are."""
-    (a, x), (b, y) = zip(kinds, values)
-    if None in (x, y):
-        return []
-    share = f" ({(y - x) / x * 100:+.1f}% of {a})" if x > 0 else ""
-    return [f"from {a} to {b}: {y - x:+,.15g}{share}" if dated else f"{b if y > x else a} is more by {abs(y - x):,.15g}" if x != y else "both are the same"]

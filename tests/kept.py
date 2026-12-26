@@ -4,7 +4,7 @@ import gzip, json, os, re, shutil, stat, subprocess, sys, tempfile, threading, t
 S = os.path.join(os.path.abspath(sys.argv[1]), "scripts"); sys.path.insert(0, S); sys.dont_write_bytecode = True
 for x in (sys.stdout, sys.stderr): x.reconfigure(encoding="utf-8")
 HOME = tempfile.mkdtemp(); os.environ["THAI_SAVER_CACHE"] = C = os.path.join(HOME, "ความจำ ของฉัน")
-import ask, kept, paper
+import ask, kept, paper, table
 FILES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "docs", "files"); ok = bad = 0
 
 
@@ -14,9 +14,9 @@ def t(name, right, seen=""):
     if not right: print("BAD", name, "|", str(seen)[:500])
 
 
-reads = []; real = ask.read_paper
+reads = []; real = table.read_paper
 def counted(p): reads.append(p); return real(p)
-ask.read_paper = counted; kept.SLOW = 0
+table.read_paper = counted; kept.SLOW = 0
 ASKS = ["ลาป่วยกี่วันต้องมีใบรับรองแพทย์", "ข้อ 2 ว่าอย่างไร", "สาขาไหนมากที่สุด", "มีหัวข้ออะไรบ้าง", "หน้า 2 พูดถึงอะไร"]
 for name in ("handbook-chrome.pdf", "bylaw-libre.pdf", "handbook.docx", "bylaw.docx", "bylaw-lab.pdf"):
     f = os.path.join(HOME, name); shutil.copy(os.path.join(FILES, name), f)

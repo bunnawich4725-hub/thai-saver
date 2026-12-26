@@ -3,19 +3,10 @@ a sum of prices never passes for money, and a word that leaves something out nev
 import re
 
 from words import OVER_UNDER
-from worth import worth
+from worth import money
 
 OUT = re.compile(r"ยกเว้น|นอกจาก|เว้นแต่|ตัด(?=.*ออก)|หัก|ไม่(?!เกิน|ถึง|" + OVER_UNDER + r"|แพงกว่า|ถูกกว่า|เท่ากับ|ทราบ|รู้|แน่ใจ|ต้อง|ตรง|(?:นับ|เอา)?(?:ซ้ำ|คำอธิบาย|รายละเอียด|ทศนิยม|เศษ)|ใช่เหรอ|ใช่หรือ)[ก-๙]{0,3}|\b(?:except|excluding|exclude|without|not)\b")
 IDLE = r"(?:หรือ|ใช่|ได้|ไหม)ไม่(?=\s|$|คะ|ครับ)"
-
-
-def money(t):
-    """{a column of prices beside a quantity: the formula that gives money, or "" when it is not certain which quantity}."""
-    w = worth(t, "มูลค่ารวม")
-    if not w.hide or not (w.sums or re.search("more than one column could be the quantity|may count something else|different things|not told whether", " ".join(x for x in w.says if isinstance(x, str)))):
-        return {}
-    times = next((x.split(" * ", 1)[1] for x in w.sums if " * " in x), "")
-    return {f: f"{f} * {times}" if times else "" for f in w.hide} if times or not w.sums else {}
 
 
 def prices(t, q, out, rows, fmt):

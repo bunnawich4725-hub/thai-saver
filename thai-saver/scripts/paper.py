@@ -934,15 +934,15 @@ def choose(paper, q, pool, also=""):
     if over and not counts:  # no column is named in full: the table whose headings come closest
         ask_for = set().union(*(grams(w) for w in clean.split())) if clean.split() else set()
         money = re.search(r"แพง|ถูก|ราคา|เงิน|บาท|งบ|จ่าย", low)
-        near = []
-        for _, p in out:
+        near, place = [], {id(p): i for i, p in enumerate(paper.parts)}
+        for s, p in out:
             if p.rows and len(p.rows) > 3:
                 heads = [norm(re.sub(r"\(.*?\)", "", c)) for c in p.rows[0]]
                 same = sum(max((len(g) for g in ask_for if g in h), default=0) for h in heads) + 2 * bool(money and any(re.search(r"ราคา|บาท|เงิน|ค่า", c) for c in p.rows[0]))
-                near.append((same, len(p.rows), id(p)))
+                near.append((same, len(p.rows), s, -place[id(p)], id(p)))  # alike: the closest, then the first in the document
         if near and max(near)[0] >= 3:
-            here = [x for x in near if names and x[2] in inside and x[0] >= 2]
-            counts.add(max(here or near)[2])
+            here = [x for x in near if names and x[4] in inside and x[0] >= 2]
+            counts.add(max(here or near)[4])
     return sorted(((most if id(p) in counts else s, p) for s, p in out), key=lambda x: -x[0]), docs
 
 

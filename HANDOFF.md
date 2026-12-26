@@ -238,3 +238,13 @@ In `worth.py`:
 - `thai.py`: a month written ม.ค. stood in รวมค่า (มค), so "รวมค่าไฟเท่าไร" added up January only. A word shortened with dots now counts only where it stands alone or has its dots.
 
 One old check changed on purpose: "จำนวนรวมเท่าไหร่ ขายรวมเท่าไหร่" used to expect the sum of the unit prices.
+
+## What the first round on real Claude showed (1.8 code, 79 runs)
+
+`scripts/said.py` turns a question as people say it into one the code already answers, and returns nothing when the file does not make the meaning certain: two groups compared, a figure for every month, a share of the whole, the average of a sale, what is below the reorder point, what has run out, the most days, a column left out (ไม่รวมโอที), what is left of a budget or a debt. `tests/questions_said.py` holds the questions, on three sets of tables; 16 of the last 20 were right at first sight, one of the four faults was silent (จังหวัดไหนขายได้เท่าไร added up bare prices).
+
+- What is left out ends at a space, unless the next word is of the same column or stands beside it in a name. ไม่นับที่ยกเลิก ผัดไทย... keeps the dish; the same at the end of a question is refused as not clear.
+- `sum "ราคา"` by command gives the money too when a quantity stands beside the price.
+- `FILE // question` is read as the question. 16 of 25 Haiku runs wrote it so, each costing one more step.
+- A title with no text of its own is part of the document.
+- Two tables that fit a question alike were chosen by their address in memory, so that the same question could send another part. Now the closer one, then the first.

@@ -470,5 +470,15 @@ for q in ("มูลค่าสต็อกรวมเท่าไร", "ม�
     check(f"document, {q}: price times quantity, not the sum of the prices", worth_ in o and not re.search(rf"ราคา: [^\n]*{prices}", o), o)
 o = ask.answer([docx("goods2.docx", listed("ชั้น")), "มูลค่ารวมเท่าไร"])
 check("document, no quantity: the sum of the prices is not given for the value", ("NOT CALCULATED" in o or "one price for each row, not times how many" in o) and not re.search(rf"{prices}(?! \(one price)", o), o)
+# two tables whose headings fit alike: the one whose words fit better, whatever their places in memory
+def twins(turned):
+    make = lambda: paper.Part(["รหัสข้อผิดพลาด"], rows=[["รหัส", "สาเหตุที่พบบ่อย", "ความหมาย"]] + [[f"E0{j}", "ขจัดคราบ", "ท่ออุดตัน"] for j in range(1, 6)], title="ตารางที่ 3")
+    first, second = sorted((make(), make()), key=id, reverse=turned)
+    second.heads = ("รหัสข้อผิดพลาด", "การล้าง")
+    return paper.Paper("x.pdf", [first, second, paper.Part(["อื่น"], "ข้อความอื่น")], [], [], 8)
+got = set()
+for turned in (False, True):
+    doc = twins(turned); ranked, _ = paper.choose(doc, "ต้องล้างบ่อยแค่ไหนทั้งหมด", doc.parts); got.add(doc.parts.index(ranked[0][1]))
+check("two tables alike: the one whose words fit better", got == {1}, got)
 print(f"{done - bad} of {done} ok")
 sys.exit(bool(bad))

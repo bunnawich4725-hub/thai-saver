@@ -83,7 +83,7 @@ def worth(t, q):
     left_over = [f for f in some if SALES.search(f)] and re.search("(?<!ค่า)ใช้จ่าย|รายจ่าย|expense", " ".join(some).lower().replace("ค่าใช้จ่าย", "รายจ่าย")) and re.search("เหลือเงิน|เงินเหลือ|เหลือกี่บาท|สุทธิ", low)
     if left_over and not each:
         value, gain, paid, sales = False, True, False, False
-    if not value and not gain and not (paid and prices) and (total or spent or sales) and not each and not any(stem(f) in low for f in t.why if len(stem(f)) > 2):
+    if not value and not gain and not (paid and prices) and (total or spent or sales) and not each and not any(stem(f) in low for f in t.why if len(stem(f)) > 2 and ("words" not in t.why[f] or re.match("ค่า|เงิน|ราคา|ยอด|ทุน|รวม", f))):  # แผนก only chooses the rows
         if not (sales and (prices or lines)) or any(re.search(NOUNS[-1][1], f.lower()) for f in some):
             said = plain_totals(t, low, Worth(), some, prices, each, total) if not sales else Worth()
             if said.on or said.says:
@@ -211,7 +211,7 @@ def ratios(some):
 
 def chain(t, u, some, tied):
     """The columns that multiplied give how many of u there are: [จำนวนลัง, ชิ้นต่อลัง]; None when there is no way, or more than one."""
-    plain = [f for f in some if f not in tied and not PER.search(f) and not MONEY.search(f) and unit(f, t.label.get(f, "")) == u]
+    plain = [f for f in some if f not in tied and not PER.search(f) and not MONEY.search(f) and not NOT_QTY.search(bare(f)) and unit(f, t.label.get(f, "")) == u]
     if plain:
         return plain if len(plain) == 1 else None
     last = [f for f, (what, _) in tied.items() if what == u]
@@ -283,7 +283,7 @@ def by_name(t, low, out, some):
     rest, hit = low, []
     for f in sorted(some, key=lambda f: -len(stem(f))):
         for w in dict.fromkeys((bare(f), stem(f), re.sub("^(?:ยอด|หัก|เงิน(?!เดือน))", "", stem(f)))):
-            if len(w) > 2 and w in rest and not (w.isascii() and not re.search(rf"\b{re.escape(w)}\b", rest)):
+            if len(w) > 2 and w in rest and not re.search(rf"{re.escape(w)}\s*(?:ที่)?\s*\d", rest) and not (w.isascii() and not re.search(rf"\b{re.escape(w)}\b", rest)):
                 hit.append(f)
                 rest = rest.replace(w, " ")
                 break

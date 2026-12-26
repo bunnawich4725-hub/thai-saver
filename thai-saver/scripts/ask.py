@@ -24,6 +24,7 @@ import kept
 from paper import DOCS, Paper, WHOLE as WHOLE_PAPER, answer as ask_paper, read as read_paper, table_of
 from dates import cell_date, column, today
 from marks import DASH, explained
+from said import difference, reworded, rows_told, share, stands_for
 from spell import closest, perhaps, split
 from thai import DIGITS, NOT, cut, norm, scope
 from worth import STOCK, counts, known, pieces, worth
@@ -121,6 +122,8 @@ class Table:
         self.common, self.changes, self.warn = common, changes, []
         self.name, self.titles, self.totals, self.base, self.sheetcol, self.first = "", [], [], {}, None, ""
         self.parts, self.file, self.asked, self.valued = [], "", (None, None), (None, None)
+        self.late = False  # does the question leave something out at its end, see thai.scope
+        self.two = False  # are two groups compared, see said.compared
         self.given = None  # a formula that the words of the question stand for, see worth.pieces
         # move what every row repeats (units, prefixes, identical text) out of the rows
         self.shared, self.fields, self.label, self.rows = [], [], {}, {n: {} for n, _ in rows}
@@ -361,6 +364,10 @@ class Table:
         out += [f"{k}|{cells(rows)}" for k, rows in kinds[:most]]
         if len(kinds) > most:
             out.append(f"({len(kinds) - most} more groups together)|" + cells([n for _, rows in kinds[most:] for n in rows]))
+        if self.two and len(kinds) == 2 and len(exprs) == 1:
+            when = lambda rows: min(filter(None, (cell_date(self.base.get(n, n) if f == self.first else self.raw[f].get(n, ""), today()) for n in rows for f in [self.first, *self.raw] if f)), default=None)
+            order = sorted(kinds, key=lambda x: when(x[1])) if by in ("ช่วง", "เดือน") else kinds
+            out += difference([k for k, _ in order], [size(rows) for _, rows in order], order is not kinds)
         return out + ["(all)|" + cells(names)] + self.unsaid([f for _, used in got for f in used], names, 12)
 
     def by(self, name):
@@ -468,7 +475,7 @@ class Table:
             bare += [x for x in (re.sub(r"\s*(?:ต่อ|/).*", "", f) for f in bare) if len(x) > 3 and x not in bare]  # น้ำหนัก of น้ำหนักต่อชิ้น
             bare += known(self, q)
             about = [self.name, self.file, *self.parts, *(w for t in self.titles for w in t.split())]
-            self.asked = whole, scope(q, {n: "" if self.by_date() else self.base.get(n, n) for n in self.rows}, values, [self.first, *self.raw, *bare], about, self.noun())
+            self.asked = whole, scope(q, {n: "" if self.by_date() else self.base.get(n, n) for n in self.rows}, values, [self.first, *self.raw, *bare], about, self.noun(), self.late)
         return self.asked[1]
 
     def noun(self):
@@ -597,6 +604,7 @@ def load_text(text):
     info = [l.lstrip("- ") for n, b in parts if n in COMMON for l in b]
     changes = [tuple(p.strip() for p in l.lstrip("- ").split("|", 2)) for n, b in parts if n == CHANGES for l in b]
     items = [(n, b) for n, b in parts if n and b and n not in COMMON and n != CHANGES]
+    info += [n for n, b in parts if n and not b and n not in COMMON and n != CHANGES]  # a title over the list, or a name with nothing below it
     count, rows = Counter(), []
     for n, b in items:
         r, last = {}, []
@@ -625,9 +633,10 @@ def load_text(text):
         block = block.strip()
         m = re.match(r"#+ +(.+)", block)
         if m:
+            out += [(head, "")] if head and (not out or out[-1][0] != head) else []  # a title over the next heading, with no text of its own
             head, block = m[1].strip(), block[m.end():].strip()
         out += [(head, x) for x in cut(block, 1200, True)]
-    return out
+    return out + ([(head, "")] if head and (not out or out[-1][0] != head) else [])
 
 
 def ask_text(parts, q, room=1500):
@@ -658,6 +667,8 @@ def ask_groups(t, q, by):
     k, (kind, members) = norm(q), t.group(q)
     said = [f for f in dict.fromkeys([*t.fields, *t.counts]) if f in t.calc and norm(re.sub(r"\(.*", "", f)) in k]
     sums = t.formulas(q)
+    if not sums and re.search("ขายได้|ยอดขาย|รายได้|มูลค่า", q) and not said:  # จังหวัดไหนขายได้เท่าไร: the money of each, not the sum of its prices
+        sums = [x for x in t.worth("มูลค่ารวม" if "มูลค่า" in q else "ยอดขายรวม").sums]
     for a, b in WORDS.items():
         if not sums and re.search(a, q.lower()) and not any(re.search(b, f.lower()) for f in said):
             said += [f for f in t.numeric if re.search(b, f.lower()) and f not in said]
@@ -860,8 +871,13 @@ def with_conditions(t, q):
     """The answer over the rows that fit the period and the ranges in the question."""
     if re.search(BULK, q.lower()):
         return answer_table(t, q)
+    q, say, t.two = reworded(t, q)
+    t.late, t.asked = bool(NOT.search(norm(q), 1)) and not NOT.match(norm(q)), (None, None)
     t.given, none = pieces(t, q)
-    if t.given:  # the pieces of all boxes: two columns together
+    meant = None if t.given or none or t.two else stands_for(t, q)
+    if meant:
+        t.given, q, read_as = meant
+    elif t.given:  # the pieces of all boxes: two columns together
         q, read_as = re.sub(r"กี่\s*", " รวม", q, count=1), f"READ AS: the question as {t.given}. Say so"
     elif none:
         read_as = ""
@@ -873,8 +889,13 @@ def with_conditions(t, q):
     elif none:  # the rows of one thing are few: show them, and say what is missing
         read_as = f"CHECK: {none}. Tell the user what the figures are"
     q, read = respelled(t, q) if not stop else (q, [])
-    read += [read_as] if read_as and not stop else []
+    read += say + ([read_as] if read_as else []) if not stop else []
+    out = rows_told(t, q) if keep is None and not stop else None
+    if out:
+        return t.common + t.about() + out + say + t.warn
     out = kept_rows(t, q, keep, lines, stop, used)
+    if not stop and not t.scope(q).stop:
+        out += share(t, q, t.formulas(q), t.scope(q).rows, list(t.rows))
     return out + [l for l in read if l != read_as or not any(x.startswith("NOT CALCULATED: no name") or x.startswith("NO DATA") for x in out)]
 
 
@@ -1207,8 +1228,11 @@ def command(t, cmd, rest):
             raise ValueError(f"'{expr}' compares nothing. Write it like: คงเหลือ < 5")
         hit = [x for x in names if get(x)]
         return [f"{len(hit)} of {len(names)} rows: {expr}"] + t.unsaid(used, names) + [f"{x}: " + ", ".join(f"{f} {t.rows[x].get(f) or t.raw[f].get(x)}" for f in used) for x in hit] + t.notes(hit)
+    w = worth(t, "มูลค่ารวม") if cmd == "sum" and expr in t.calc else None  # the bare sum of a column of prices
+    more = w.sums if w and expr in w.hide else []
+    note = [f"CHECK: '{expr}' is a price, and its sum is not the money. The money is {more[0]}: total {fmt(sum(x[1] for x in t.ranked(more[0], names)[0]))}. Use that figure"] if more else []
     if by:
-        return t.grouped(t.by(by), [expr] if expr else [], names, mean=True)
+        return t.grouped(t.by(by), more[:1] + ([expr] if expr else []), names, mean=True) + note
     r, used = t.ranked(expr, names, low)
     more = t.unsaid(used, names)
     lost = [x for x in names if all(f in t.num[x] for f in used) and x not in dict(r)]
@@ -1218,7 +1242,7 @@ def command(t, cmd, rest):
     if not v:
         raise ValueError("no numbers there. " + " ".join(more))
     if cmd == "sum":
-        return [f"{expr}: count {len(v)}, total {fmt(sum(v))}, average {fmt(sum(v) / len(v))}"] + more
+        return [f"{expr}: count {len(v)}, total {fmt(sum(v))}, average {fmt(sum(v) / len(v))}"] + note + more
     cut = v[min(n, len(v)) - 1]
     hit = [x for x in r if (x[1] <= cut if low else x[1] >= cut)]
     return [f"{expr}, {'lowest' if low else 'highest'} of {len(names)}:"] + [f"{x}: {fmt(y)}" for x, y in hit] + more + t.notes([x for x, _ in hit])
@@ -1245,6 +1269,8 @@ def run(words):
     sheet, cheap = flag(words, "--sheet"), "--haiku" in words
     words, hint = hinted([w for w in words if w != "--haiku"])
     path, words, how = find(words[1:] if big else words)
+    if not words and hint and not big:  # FILE // question: nothing stands before the //, so what follows is the question
+        words, hint = hinted([hint])
     first = f"FILE {os.path.relpath(path) if os.path.splitdrive(os.path.abspath(path))[0] == os.path.splitdrive(os.getcwd())[0] else path}" + (f" ({how})" if how else "")
     cmd = words[0] if words and words[0] in ("table", "get", "top", "where", "sum") else "ask"
     data = load(path, sheet)

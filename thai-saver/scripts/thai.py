@@ -92,15 +92,15 @@ def places(word, k):
 DOTTED = re.compile(r"(?<![ก-๙.])(?:เ?[ก-ฮ][ิี]?\.){2}")
 
 
-def scope(q, names, values, fields=(), about=(), noun=""):
-    """The rows a question means; its pieces are the stretches of the question that hold a word no row has, for spell.py."""
+def scope(q, names, values, fields=(), about=(), noun="", late=False):
+    """The rows a question means (late: what it leaves out is told at its end); its pieces are the stretches of the question that hold a word no row has, for spell.py."""
     pieces = []
-    s = _scope(q, names, values, fields, about, pieces, norm(noun))
+    s = _scope(q, names, values, fields, about, pieces, norm(noun), late)
     s.pieces = list(dict.fromkeys(pieces))
     return s
 
 
-def _scope(q, names, values, fields, about, pieces, noun=""):
+def _scope(q, names, values, fields, about, pieces, noun="", late=False):
     """names: {row: its name}; values: {field: {row: text}}; fields: headings; about: words of the file, sheet and title. Neither says which rows are meant."""
     k, cuts = squeeze(q)
     every, found = set(names), {}
@@ -275,6 +275,8 @@ def _scope(q, names, values, fields, about, pieces, noun=""):
         chain = []
         for t in after:
             gap = k[end:t.at[0]]
+            if chain and gap == "" and end in cuts and not (t.field and t.field == chain[-1].field or any(k[chain[0].at[0]:t.at[1]] in plain(n) for n in names.values())):
+                break  # ไม่นับที่ยกเลิก ผัดไทยขายได้กี่จาน: what is left out ends at the space
             if not chain and re.fullmatch("(?:ของ|จาก|สินค้า|ที่|เป็น|รุ่น|ยี่ห้อ|สี|สาขา|หมวด|ผู้ขาย|พวก|กลุ่ม|ตัว|รายการ|from|the)*", gap) or chain and (gap == "" or ALSO.search(gap)):
                 chain.append(t)
                 end = t.at[1]
@@ -283,7 +285,7 @@ def _scope(q, names, values, fields, about, pieces, noun=""):
         if not chain:
             return Scope(stop=f"the question leaves something out ({m[0]} ...), but no name or value in the file matches what follows", odd=odd)
         far = [t for t in after if t not in chain]
-        if far and not NOT.search(k[end:far[0].at[0]]):
+        if far and not NOT.search(k[end:far[0].at[0]]) and (late or end not in cuts):
             return Scope(stop=f"it is not clear whether '{far[0].text}' is also left out or is what to keep", odd=odd)
         for t in chain:
             t.out = True

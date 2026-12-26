@@ -249,6 +249,9 @@ def from_pdf(path):
 
     # "3.2 น้ำและไฟฟ้า" on a short line before a line without a number is a heading, also in plain letters
     steps_only = {a.text for a, z in zip(lines, lines[1:]) if STEPS.match(a.text) and not STEPS.match(z.text)}
+    dotted = [l for l in lines if STEPS.match(l.text) and "." in STEPS.match(l.text)[1].strip(".")]
+    if sum(len(l.text) >= 60 for l in dotted) > max(1, 0.15 * len(dotted)):  # some of the numbers begin whole sentences: they are clauses, and the short ones among them too
+        steps_only = set()
     every = []
     for i, s in enumerate(sheets):
         here = [Line(x[1], i + 1) if x[0] == "line" else x for x in s.blocks]
@@ -359,6 +362,41 @@ def asked_place(paper, q):
         if kind not in ("ข้อ", "ส่วน", "บท") and any(re.match(kind[:3], h) for _, h, _ in paper.outline):
             return None, f"{m[0]}: the headings there are {', '.join(short(h, 40) for _, h, _ in paper.outline if re.match(kind[:3], h))[:300]}"
     return None, ""
+
+
+# everyday words, and what documents write for them: used only when the document has the second and not the first
+FORMAL = [(re.compile(a), b.split()) for a, b in (x.split("=") for x in """มอเตอร์ไซ(?:ค์|ด์|ต์|ร์|)|มอไซ(?:ค์|ด์|ต์|)|รถเครื่อง=จักรยานยนต์
+รถเก๋ง=รถยนต์
+คุณหมอ|หมอ(?!น)=แพทย์
+โรงบาล=โรงพยาบาล
+เมีย|ผัว|สามี|ภรรยา=คู่สมรส
+พ่อแม่|พ่อหรือแม่=บิดามารดา บิดา
+ตาย=เสียชีวิต ถึงแก่กรรม ถึงแก่ความตาย
+เมา(?!ส์)=มึนเมา สุรา แอลกอฮอล์
+เหล้า|เบียร์=สุรา แอลกอฮอล์ เครื่องดื่มมึนเมา
+ไล่ออก|โดนให้ออก=เลิกจ้าง ให้ออก
+โอที=ล่วงเวลา
+ท้อง(?!ถิ่น|ที่|ฟ้า|ตลาด|เสีย)=ตั้งครรภ์ มีครรภ์
+ขโมย=ลักทรัพย์ โจรกรรม สูญหาย
+มือถือ=โทรศัพท์
+แอร์(?!พอร์ต)=เครื่องปรับอากาศ
+ทีวี=โทรทัศน์
+ไวไฟ|วายฟาย|เน็ต=อินเทอร์เน็ต อินเตอร์เน็ต Wi-Fi WiFi
+พัง=ชำรุด เสียหาย
+ห้องน้ำ=สุขา
+ตึก=อาคาร
+ใบขับขี่=ใบอนุญาตขับ
+ตังค์|ตัง(?!ก|ค)=เงิน""".split("\n"))]
+
+
+def formal(q, every):
+    """The question in the document's words: มอเตอร์ไซค์ is จักรยานยนต์ there."""
+    for day, words in FORMAL:
+        m = day.search(q)
+        if m and norm(m[0]) not in every:
+            word = next((w for w in words if norm(w) in every), None)
+            q = day.sub(word, q) if word else q
+    return q
 
 
 def unknown(paper, q, every):
@@ -497,8 +535,9 @@ def answer(paper, q, kit, room=1100):
         size = kit.tokens("\n".join(paper.words(p) for p in pool))
         if size <= 1500 and not any(p.rows and len(p.rows) > 12 for p in pool):
             return note + shown(paper, pool, kit)
+    every = "|".join(norm(paper.words(p)) + "|" + norm(" ".join(p.heads) + p.clause) for p in paper.parts)
+    rest = formal(rest, every)
     ranked, docs = choose(paper, rest, pool or paper.parts)
-    every = "".join(a + "|" + h + "|" for a, h in docs.values())
     lost = unknown(paper, rest, every)
     best = ranked[0][0]
     picked, used = [], 0
@@ -521,7 +560,7 @@ def answer(paper, q, kit, room=1100):
     if not lost and not pool and not any(p.rows for p in picked) and g and held < 0.3 * sum(map(weight, g)):
         lost = [clean.strip()]
     out = list(note)
-    out += [f"CHECK: '{', '.join(lost)}' is not in the document in these words. If the parts below do not answer the question, say that the document does not tell"] if lost else []
+    out += [f"CHECK: '{', '.join(lost)}' is not in the document in these words. If the parts below do not answer the question, say that you did not find it and that the document may use another word for it; never say that the document does not have it"] if lost else []
     for p in sorted(picked, key=paper.parts.index):
         out += show_table(paper, p, rest, kit) if p.rows else [f"[{paper.place(p)}] {kit.quiet(p.text)}"]
     if lost and len(paper.outline) > 1:  # other words than the document's: its headings may tell where to look

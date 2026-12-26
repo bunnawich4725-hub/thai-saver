@@ -3,7 +3,7 @@
 
     python tests/wrap.py thai-saver
 """
-import http.server, json, os, subprocess, sys, tempfile, threading, time
+import http.server, json, os, re, subprocess, sys, tempfile, threading, time
 
 S = os.path.join(os.path.abspath(sys.argv[1]), "scripts")
 HERE = os.path.dirname(os.path.abspath(__file__)); ROUND = os.path.join(HERE, "typhoon", "round.py")
@@ -35,6 +35,7 @@ class Service(http.server.BaseHTTPRequestHandler):
         if self.headers.get("Authorization") != f"Bearer {KEY}": return self.send(401, {"error": {"message": f"bad key {self.headers.get('Authorization')}"}})
         if step in (429, 500, 400): return self.send(step, {"error": {"message": f"told {step} for {KEY}"}})
         if step == "away": return self.send(302, {}, Location=f"http://127.0.0.1:{PORT}/stolen")
+        if step == "hang": return time.sleep(2)  # takes the request and never answers in time
         if step == "junk": return self.send(200, b"<html>")
         text = b["messages"][-1]["content"]
         size = api.estimate(text) + b["max_tokens"]
@@ -139,6 +140,26 @@ t("nothing found in a document: the AI picks a heading and gets what stands belo
 a = new([("ไม่พบข้อมูลเรื่องนี้ในเอกสาร", "stop"), ("0", "stop")]); text = wrap.respond([DOC, "มีรถรับส่งจากสนามบินไหม"], a)[0]
 t("no heading fits: the first answer stands", len(LOG) == 2 and text == "ไม่พบข้อมูลเรื่องนี้ในเอกสาร", text)
 a = new([("ไม่พบสินค้านี้ในไฟล์", "stop")]); wrap.respond(["stock.csv", "คงเหลือรวมของหมวดน้ำ"], a); t("a data file is asked about once", len(LOG) == 1)
+ASKED, wrap.PATIENCE = ["stock.csv", "คงเหลือรวมของหมวดน้ำเท่าไหร่"], 0.4
+spare = lambda: api.Api(URL, "sealion-test", 8192, KEY, sleep=lambda s: None)
+models = lambda: [x[2]["model"] for x in LOG]
+a = new(["hang", ("ยอดรวม 22,500 ชิ้น", "stop")]); at = time.time(); text = wrap.respond(ASKED, a)[0]
+t("a request that hangs is cut and asked once more", text == "ยอดรวม 22,500 ชิ้น" and models() == ["typhoon-test"] * 2 and time.time() - at < 1.5, (text, models(), time.time() - at))
+a, b = new(["hang", ("ยอดรวม 22,500 ชิ้น", "stop")]), spare(); text = wrap.respond(ASKED, a, b)[0]
+t("with a backup the second request goes there, and the user is told", models() == ["typhoon-test", "sealion-test"] and "คำตอบนี้มาจาก sealion-test" in text and b.used["prompt"] == 100, (text, models()))
+a, b = new(["hang", "hang"]), spare(); text = wrap.respond(ASKED, a, b)[0]
+t("no AI answers: what code found, in Thai, after two requests", len(LOG) == 2 and "ยังไม่ตอบ" in text and "150 แถว, รวม 22,500" in text and not re.search("total|Tell the user|Say so|rows", text), text)
+a = new([500] * 9); text = wrap.respond(ASKED, a)[0]; t("a service that is down: also what code found", "ยังไม่ตอบ" in text and "รวม 22,500" in text, text)
+a, b = new(key="wrong"), spare(); t("a refused key is told and goes to no backup", fails(lambda: wrap.respond(ASKED, a, b), "key was refused") and len(LOG) == 1, models())
+a, b = new([("ไม่พบข้อมูลเรื่องนี้ในเอกสาร", "stop"), "hang", ("7", "stop"), "hang"]), spare(); text = wrap.respond([DOC, "ปิ้งย่างด้วยถ่านได้ไหม"], a, b)[0]
+t("one more request for slowness in a question, not one for each step", len(LOG) == 4 and "ห้ามก่อไฟทุกชนิด" in text, (len(LOG), text))
+wrap.PATIENCE = 30
+os.environ["SEALION_API_KEY"] = KEY; ty, _ = wrap.setup([]); w = ["--no-backup", "x"]
+t("the backup needs its own key, and can be switched off", wrap.second([], ty).model == "aisingapore/Qwen-SEA-LION-v5-27B" and wrap.second(w, ty) is None and w == ["x"] and wrap.second([], a) is None)
+t("--show names the backup", "SEA-LION" in cli("--show", *ASKED, SEALION_API_KEY=KEY)[1] and "SEA-LION" not in cli("--show", *ASKED, SEALION_API_KEY="")[1] and KEY not in cli("--show", *ASKED, SEALION_API_KEY=KEY)[1])
+del os.environ["SEALION_API_KEY"]; t("without a key there is no backup", wrap.second([], ty) is None)
+new([("ตอบ", "stop")]); s = api.KNOWN["sealion"]; api.Api(URL, s["model"], s["room"], KEY, s["more"]).call("s", "p")
+t("SEA-LION's request as its documents say", LOG[0][2]["chat_template_kwargs"] == {"enable_thinking": False} and LOG[0][2]["model"] == s["model"] and "repetition_penalty" not in LOG[0][2])
 new(); code, out = go("none"); t("the round without a key sends nothing", code == 0 and "NOT RUN" in out and not os.path.exists("none"), out)
 new(); ELSE[0] = "echo"; code, out = go("some", *to, **env); ELSE[0] = "ok"
 got = json.load(open("some/results.json", encoding="utf-8")) if os.path.exists("some/results.json") else []

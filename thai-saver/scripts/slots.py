@@ -10,7 +10,7 @@ import dates, guard, query, worth
 from collections import Counter
 from figures import DIGITS, few, fmt, norm
 from reader import FILES
-from table import Table, difference
+from table import KINDS, Table, difference
 from words import MONTHS
 from worth import STOCK, counts, counts_in, money, pieces, rate_of
 
@@ -268,7 +268,21 @@ def valued(t, words):
     return [], says[:1]
 
 
-def measure(t, base):
+COUNTED = re.compile(STOCK + r"|ขั้นต่ำ|จุดสั่ง|จุดเติม|รับ|เบิก|ขาย|ซื้อ|สั่ง|ใช้ไป|reorder|minimum|sold|received", re.I)
+
+
+def how_many(t, q):
+    """(the one column that says how many, or None; the columns that may). A price is never one of them."""
+    f = counts(t)
+    if f:
+        return f, [f]
+    some = [f for f in t.numeric if not MONEY.search(f) and (COUNTED.search(f) or worth.QTY.fullmatch(tidy(f)))]
+    said = [f for f in some if norm(tidy(f)) in norm(q)] or [f for f in some if re.search(STOCK, f.lower())] * bool(re.search(STOCK, q.lower()))
+    best = said if len(said) == 1 else some
+    return (best[0] if len(best) == 1 else None), some
+
+
+def measure(t, base, q=""):
     """(formulas, lines, why not) for what a figure is of: a heading, a formula, or an everyday word for money or quantity. No formulas when it is not certain."""
     f = heading(t, base)
     if f:
@@ -294,6 +308,9 @@ def measure(t, base):
         sums, says = valued(t, (["ยอดขายรวม"] if word(SALES) else ["มูลค่ารวม", "ยอดขายรวม"] if stock else ["ยอดขายรวม", "มูลค่ารวม"]))
         columns = [f for f in t.numeric if MONEY.search(f)]
         if not sums and len(columns) == 1 and not rate_of(columns[0]) and columns[0] not in money(t):
+            others = [f for f in t.numeric if f not in columns and f != t.first and not re.search(KINDS, f.lower())]
+            if others and re.search(r"ราคา|ทุน|price|cost", columns[0], re.I) and not re.search("รวม|total", columns[0], re.I):  # the price of one: how many is not certain
+                return [], [], f"{columns[0]} may be the price of one, and it is not certain that {' or '.join(others)} says how many. Write the formula, such as ขอ={columns[0]} * {others[0]}"
             return columns, [], ""
         return sums, [], " ".join(says) or ("the file has more than one column of money: " + ", ".join(columns) if len(columns) > 1 else "")
     if word(LEFT):
@@ -308,8 +325,8 @@ def measure(t, base):
         some = [f for f in t.numeric if counts_in(f, re.escape(unit)) and not MONEY.search(f)]
         if len(some) == 1:
             return some, [], ""
-        f = counts(t)
-        return ([f], [], "") if f else ([], [], "no single column says how many: " + ", ".join(t.numeric))
+        f, may = how_many(t, q)
+        return ([f], [], "") if f else ([], [], "more than one column says how many: " + ", ".join(may) if may else "no column says how many")
     # ค่าแรง, ค่าโอที, กำไร: another word for a heading, and a rate times what it goes with
     sums, says = valued(t, [f"{base}รวมเท่าไร", f"{base}รวม"])
     k = norm(base)
@@ -383,9 +400,9 @@ def wanted(t, text, q):
         if count:
             says += count.says  # the number of rows stands in every line
             continue
-        got, more, why = measure(t, w)
+        got, more, why = measure(t, w, q)
         if not got and " " in w:  # ค่าน้ำ ค่าไฟ
-            each = [measure(t, x) for x in w.split()]
+            each = [measure(t, x, q) for x in w.split()]
             if all(x[0] for x in each):
                 got, more = [y for x in each for y in x[0]], [y for x in each for y in x[1]]
         if not got:
@@ -395,7 +412,7 @@ def wanted(t, text, q):
         base = next((w for p in (IN_MONEY, r"กี่\s*(?:ชิ้น|อัน|ลัง|กล่อง|ขวด|แก้ว)") for w in re.findall(p, q.lower())), "")
         named = [f for f in t.calc if len(norm(tidy(f))) > 2 and norm(tidy(f)) in norm(q)]
         base = named[0] if len(named) == 1 else re.sub("^เป็น", "", base) or "เงิน"
-        sums, says, why = measure(t, base)
+        sums, says, why = measure(t, base, q)
         if not sums:
             raise lost(t, "ขอ", text, f"does not say of what, and {base} can't be told from the columns{': ' + why if why else ''}")
         says = [f"READ AS: ขอ='{text}' as of {base}. Say so"] + says

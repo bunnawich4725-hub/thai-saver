@@ -4,7 +4,7 @@ The sum of a column of unit prices looks like an answer and is none, so it is ne
 import re
 from words import IN_STOCK
 
-STOCK = IN_STOCK + r"|balance"
+STOCK = IN_STOCK + r"|balance|มีอยู่|คงคลัง"
 SOLD = r"ขายต่อ|ขายได้|ขายไป|ขายออก|จำนวนขาย|จำนวนที่ขาย|sold|(?:qty|quantity|units?) sales?|^ขาย$"
 PIECE = "ชิ้น|หน่วย|อัน|ตัว|ชุด|units?|pcs|pieces?|each|ea|รายการ|item"  # any single thing
 MEASURE = {"kg": r"กก\.?|กิโล(?:กรัม)?|kgs?|kilos?|โล", "g": r"กรัม|g|grams?", "ขีด": "ขีด", "ton": "ตัน|tons?|tonnes?", "l": r"ลิตร|l|lit(?:er|re)s?", "m": r"เมตร|ม\.|met(?:er|re)s?|m", "m2": r"ตร\.?\s*ม\.?|ตารางเมตร|sq\.?\s*m|m2|ตร\.?ว\.?|ตารางวา",

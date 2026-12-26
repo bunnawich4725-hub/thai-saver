@@ -1,7 +1,7 @@
 name: check
 on:
   push:
-    branches: [main, windows-mac, claude/v2-phase1-correct-totals, claude/v2-step2-thai, claude/v2-step3-any-ai, claude/v2-step4-documents]
+    branches: [main, windows-mac, claude/v2-phase1-correct-totals, claude/v2-step2-thai, claude/v2-step3-any-ai, claude/v2-step4-documents, claude/v2-step5-long]
   workflow_dispatch:
 permissions:
   contents: read

@@ -1,6 +1,7 @@
 """Which rows a Thai question means: the names it says, those it leaves out, and the words no row has."""
 import re, unicodedata
 from figures import norm
+from words import GROUPS, JOINS, OVER_UNDER
 
 # words of a question that never say which rows are meant
 ASKING = sorted("""
@@ -32,13 +33,13 @@ pls please thanks thank you hi hello ok just now all my our we i want need know 
 LONG = re.compile(either(w for w in TALK if len(w) > 4))  # หัวหน้า is not the หัว of หัวเทียน
 SAID = re.compile(rf"(?:(?:{either(TALK)}|{WORD.pattern})ๆ?)+")
 # after these comes a name, not talk (ของคุณหนู), unless it is only the goods or the shop: ของอะไหล่ทั้งหมด
-OWNER = re.compile("(?:ของ|เฉพาะ|ยี่ห้อ|แบรนด์|รุ่น|สี|สาขา|หมวด|ประเภท|ชนิด|กลุ่ม|ผู้ขาย)$")
+OWNER = re.compile("(?:ของ|เฉพาะ|" + GROUPS + "|ผู้ขาย)$")
 GOODS = re.compile(rf"(?:{either('การจอง การขาย การสั่งซื้อ บิล ใบเสร็จ ออเดอร์ คำสั่งซื้อ ธุรกรรม รถ รถยนต์ อะไหล่ วัสดุ อุปกรณ์ ของใช้ สินค้าคงคลัง คงคลัง ผลิตภัณฑ์ คลัง คลังสินค้า ในคลัง โกดัง ในร้าน หน้าร้าน บริษัท กิจการ นี้ นี่ ไฟล์นี้ พวกนี้ ทุกชิ้น ทุกอัน ทุกรุ่น ทุกยี่ห้อ ทุกแบบ ทุกชนิด ทุกประเภท ทุกคน ทุกเจ้า ทุกราย ทั้งคลัง'.split())}|{WORD.pattern})+")
 NOT = re.compile("ไม่ใช่|ที่ไม่ได้มาจาก|ยกเว้น|ไม่รวม(?:ถึง)?|ไม่นับ(?:รวม)?|ไม่เอา|นอกจาก|เว้นแต่|excluding|exclude|except|without|otherthan|notfrom|not")
 # "not" before any other word is a condition nobody has worked out yet: ยังไม่เสร็จ, ไม่มีราคา
-UNDONE = re.compile("(?:ที่|ซึ่ง|ยัง)ไม่(?!เกิน|ถึง|ต่ำกว่า|น้อยกว่า|มากกว่า|สูงกว่า|ใช่|รวม|นับ|เอา)[^\\d]{2,12}")
-ALSO = re.compile("และ|กับ|หรือ|รวมถึง|รวมทั้ง|and|or|[,/+&]")
-OF = re.compile("(?:เฉพาะ|ของ|จาก|ยี่ห้อ|แบรนด์|รุ่น|สี|สาขา|หมวด|ประเภท|ชนิด|กลุ่ม|เจ้า|ผู้ขาย|ที่เป็น|เป็น|of|from|only|for)$")
+UNDONE = re.compile("(?:ที่|ซึ่ง|ยัง)ไม่(?!เกิน|ถึง|" + OVER_UNDER + "|ใช่|รวม|นับ|เอา)[^\\d]{2,12}")
+ALSO = re.compile(JOINS + "|and|or|[,/+&]")
+OF = re.compile("(?:เฉพาะ|ของ|จาก|" + GROUPS + "|เจ้า|ผู้ขาย|ที่เป็น|เป็น|of|from|only|for)$")
 
 
 # words of ASKING that names begin with too: มาสด้า, ดีเซล, ทีวี, ไปรษณีย์; and, only after ของ and the like, ร้านกาแฟ, วันจันทร์
@@ -48,7 +49,7 @@ AFTER = re.compile("(?:ร้าน|วัน|ปี|เดือน|ราย|�
 
 SIDE = re.compile("หน้า|หลัง|ซ้าย|ขวา|บน|ล่าง|นอก|ใน|เล็ก|ใหญ่|กลาง")
 LIKES = re.compile("ชอบ|ทนต่อ|ทน|เหมาะ(?:กับ|สำหรับ|แก่)?|ถูกกับ|นิยม")
-SORT = re.compile("(?:ยี่ห้อ|แบรนด์|รุ่น|สี|สาขา|หมวด|ประเภท|ชนิด|กลุ่ม|brand)$")
+SORT = re.compile("(?:" + GROUPS + "|brand)$")
 
 
 class Term:

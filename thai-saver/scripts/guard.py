@@ -2,9 +2,10 @@
 a sum of prices never passes for money, and a word that leaves something out never passes unheard."""
 import re
 
+from words import OVER_UNDER
 from worth import worth
 
-OUT = re.compile(r"ยกเว้น|นอกจาก|เว้นแต่|ตัด(?=.*ออก)|หัก|ไม่(?!เกิน|ถึง|ต่ำกว่า|น้อยกว่า|มากกว่า|สูงกว่า|แพงกว่า|ถูกกว่า|เท่ากับ|ทราบ|รู้|แน่ใจ|ต้อง|ตรง|(?:นับ|เอา)?(?:ซ้ำ|คำอธิบาย|รายละเอียด|ทศนิยม|เศษ)|ใช่เหรอ|ใช่หรือ)[ก-๙]{0,3}|\b(?:except|excluding|exclude|without|not)\b")
+OUT = re.compile(r"ยกเว้น|นอกจาก|เว้นแต่|ตัด(?=.*ออก)|หัก|ไม่(?!เกิน|ถึง|" + OVER_UNDER + r"|แพงกว่า|ถูกกว่า|เท่ากับ|ทราบ|รู้|แน่ใจ|ต้อง|ตรง|(?:นับ|เอา)?(?:ซ้ำ|คำอธิบาย|รายละเอียด|ทศนิยม|เศษ)|ใช่เหรอ|ใช่หรือ)[ก-๙]{0,3}|\b(?:except|excluding|exclude|without|not)\b")
 IDLE = r"(?:หรือ|ใช่|ได้|ไหม)ไม่(?=\s|$|คะ|ครับ)"
 
 

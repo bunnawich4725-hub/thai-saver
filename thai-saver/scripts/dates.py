@@ -1,9 +1,10 @@
 """Dates as Thai files and Thai questions write them. Plain rules, no model: 5/12/2569, 5 ธ.ค. 69, เดือนที่แล้ว, ไตรมาส 3."""
 import calendar, datetime, os, re
+from words import JOINS, MONTHS
 
 D = datetime.date
 FULL = "มกราคม กุมภาพันธ์ มีนาคม เมษายน พฤษภาคม มิถุนายน กรกฎาคม สิงหาคม กันยายน ตุลาคม พฤศจิกายน ธันวาคม".split()
-LOOSE = "มกรา กุมภา มีนา เมษา พฤษภา มิถุนา กรกฎา สิงหา กันยา ตุลา พฤศจิกา ธันวา".split()
+LOOSE = MONTHS.split("|")
 SHORT = "ม.ค. ก.พ. มี.ค. เม.ย. พ.ค. มิ.ย. ก.ค. ส.ค. ก.ย. ต.ค. พ.ย. ธ.ค.".split()
 ENGLISH = "january february march april may june july august september october november december".split()
 _dots = lambda s: r"\.\s?".join(map(re.escape, s.rstrip(".").split("."))) + r"\.?"
@@ -211,7 +212,7 @@ def periods(q, days, now):
     if len(set(out)) > 1:
         return q, [], False, cut[0][2], "one period is kept and another left out: ask for them one at a time"
     for i in range(1, len(cut)):
-        if not re.fullmatch(r"\s*(?:และ|กับ|หรือ|รวมถึง|รวมทั้ง|เทียบกับ|and|or|vs\.?|[,&+/])\s*", q[cut[i - 1][1]:cut[i][0]]):
+        if not re.fullmatch(r"\s*(?:" + JOINS + r"|เทียบกับ|and|or|vs\.?|[,&+/])\s*", q[cut[i - 1][1]:cut[i][0]]):
             both = max(spans[i - 1][0], spans[i][0]), min(spans[i - 1][1], spans[i][1])
             if both[0] > both[1] or len(cut) > 2:
                 return q, [], False, cut[i][2], f"'{cut[i - 1][2]}' and '{cut[i][2]}' are two periods, and it is not clear how they go together: ask for them one at a time"

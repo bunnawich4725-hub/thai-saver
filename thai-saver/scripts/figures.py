@@ -1,5 +1,6 @@
 """Numbers and text as they go in and out: Thai digits, a cell as a number, how a figure is written, how many tokens a text costs, the log of that."""
 import datetime, functools, json, os, re, unicodedata
+from words import HUNDREDS
 
 
 NUM = r"-?\d[\d,]*(?:\.\d+)?"
@@ -20,7 +21,7 @@ GONE = {"หมด", "ของหมด", "สินค้าหมด", "ห�
 NONE = {"", "na", "nan", "null", "none", "nil", "ไม่มี", "ไม่มีข้อมูล", "ไม่ระบุ", "ไม่ทราบ", "ยังไม่ระบุ"}  # norm() turns - and ? into ""
 BAHT, MONEY = {"฿", "บาท", "บ.", "บ", "thb", "baht", ".-", "-"}, "฿$€£¥"
 # next to a bare number these change what it means, so "24" and "2 โหล" are never added up
-SCALE = r"โหล|คู่|กุรุส|ลัง|กล่อง|แพ็?[คก]|ห่อ|มัด|พาเลท|กระสอบ|ร้อย|พัน|หมื่น|แสน|ล้าน|%|เปอร์เซ็นต์|^k$|^m$|dozen|pair|box|pack|case|carton|percent|thousand|million"
+SCALE = r"โหล|คู่|กุรุส|ลัง|กล่อง|แพ็?[คก]|ห่อ|มัด|พาเลท|กระสอบ|" + HUNDREDS + r"|%|เปอร์เซ็นต์|^k$|^m$|dozen|pair|box|pack|case|carton|percent|thousand|million"
 ONE = {"ชิ้น", "อัน", "ตัว", "pcs", "pcs.", "pc", "pc.", "piece", "pieces"}  # words for one single piece: these count alike
 
 

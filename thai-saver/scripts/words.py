@@ -1,0 +1,22 @@
+"""Thai words that mean the same thing in more than one file, each list once, to be put into a pattern with | around it.
+
+A list belongs here only when two files mean the same by it. A pattern that merely shares a few words with another stays where it is used.
+The order inside a list is part of it: a pattern takes the first word that fits."""
+
+# time and money
+SPANS = "วัน|คืน|สัปดาห์|อาทิตย์|เดือน|ปี"  # how long something lasts: paper, proof, refs
+MONTHS = "มกรา|กุมภา|มีนา|เมษา|พฤษภา|มิถุนา|กรกฎา|สิงหา|กันยา|ตุลา|พฤศจิกา|ธันวา"  # months as people say them: dates, lookup, paper, proof
+# counting
+SMALL_NUMBERS = "หนึ่ง|สอง|สาม|สี่|ห้า|หก|เจ็ด|แปด|เก้า|สิบ"  # a number written in words: paper, proof
+HUNDREDS = "ร้อย|พัน|หมื่น|แสน|ล้าน"  # what a number is multiplied by: figures, lookup, proof
+MILLIONS = "ล้าน|แสน|หมื่น|พัน|ร้อย"  # the same from the largest, as a unit behind a number: paper, refs
+COUNTED_THINGS = "คน|ราย|ท่าน|ครั้ง|รอบ|ชิ้น|อัน|ตัว|ใบ|เล่ม|แผ่น"  # what a number behind it counts: paper, refs
+PACKED = "ชุด|กล่อง|ขวด|ถุง|ห้อง|หลัง|คัน|เครื่อง|ที่นั่ง"  # the same, larger: paper, refs
+# headings of a table
+IN_STOCK = r"เหลือ|สต็?๊?[อ็]?[กค]|stock|on.?hand"  # a column of what is left: query, worth
+GROUPS = "ยี่ห้อ|แบรนด์|รุ่น|สี|สาขา|หมวด|ประเภท|ชนิด|กลุ่ม"  # what rows are grouped by, said before a name: thai
+# how rows are chosen
+OVER_UNDER = "ต่ำกว่า|น้อยกว่า|มากกว่า|สูงกว่า"  # guard, lookup, thai
+REORDER = "ใกล้หมด|ต้องสั่ง|ต้องเติม|ควรสั่ง|ควรเติม"  # what has to be bought: lookup
+JOINS = "และ|กับ|หรือ|รวมถึง|รวมทั้ง"  # between two names or two dates: dates, thai
+BUT = "ยกเว้น|เว้นแต่|นอกจาก|เฉพาะ"  # words that turn a rule around: proof

@@ -8,6 +8,7 @@ import math, re
 
 from figures import DIGITS
 from refs import unplaced
+from words import BUT, HUNDREDS, MONTHS, SMALL_NUMBERS, SPANS
 
 ASK = "\n- After the answer write one more line that starts with QUOTE: and holds the words of RESULT that show it, copied letter by letter, at most 25 words. Write a second QUOTE: line only when the answer rests on two places. When RESULT does not hold the answer, say that you did not find it and write no QUOTE line."
 LINE = re.compile(r"(?mi)^[ \t*>-]*QUOTES?[ \t*]*:[ \t*]*(.*)$")
@@ -15,7 +16,7 @@ DOCUMENT = re.compile("The parts closest to|The whole document is|Say in the ans
 WHOLE = re.compile("The whole document is")
 MISSED = re.compile(r"ไม่พบ|ไม่เจอ|ไม่(?:ได้)?(?:มีการ)?(?:ระบุ|บอก|กล่าว)|ไม่มีข้อมูล|ไม่สามารถ(?:ระบุ|บอก|ตอบ)|ไม่ปรากฏ|หาไม่|ไม่มีคำตอบ|(?:เอกสาร|ข้อความ|ไฟล์)(?:นี้|ที่ให้มา)?ไม่มี(?:เรื่อง|เนื้อหา|ส่วนที่|ข้อความ)")
 SIDES = [("ผู้ว่าจ้าง", "ผู้รับจ้าง"), ("ผู้ให้เช่า", "ผู้เช่า"), ("นายจ้าง", "ลูกจ้าง"), ("ผู้ซื้อ", "ผู้ขาย"), ("ผู้ให้กู้", "ผู้กู้"), ("ผู้โอน", "ผู้รับโอน")]
-NO = re.compile("ห้าม|ไม่|งด|มิ(?:ได้|ให้)|ยกเว้น|เว้นแต่|นอกจาก|เฉพาะ|เกิน|หลัง|ก่อน")
+NO = re.compile("ห้าม|ไม่|งด|มิ(?:ได้|ให้)|" + BUT + "|เกิน|หลัง|ก่อน")
 BAN = re.compile("ห้าม|ไม่อนุญาต|ไม่ได้รับอนุญาต|ไม่รับ|เบิกไม่ได้|งด")
 CLOCK = re.compile("(?<!ชั่ว)โมง|บ่าย|ทุ่ม|เที่ยง|ตี[สหน]")
 YES = re.compile("ได้|ใช่|อนุญาต")
@@ -230,12 +231,12 @@ def elsewhere(question, rests, parts):
 
 
 # what kind of thing is asked for: (in the question, what a sentence that tells it holds, how the user is told)
-TIME = r"วินาที|นาที|ชั่วโมง|ชม\.|วัน|คืน|สัปดาห์|อาทิตย์|เดือน|ปี|ขวบ|งวด"
-MONTH = "มกรา|กุมภา|มีนา|เมษา|พฤษภา|มิถุนา|กรกฎา|สิงหา|กันยา|ตุลา|พฤศจิกา|ธันวา|(?:ม|ก|มี|เม|พ|มิ|ส|ต|ธ)\\.\\s?[คพยม]\\."
+TIME = r"วินาที|นาที|ชั่วโมง|ชม\.|" + SPANS + r"|ขวบ|งวด"
+MONTH = MONTHS + "|(?:ม|ก|มี|เม|พ|มิ|ส|ต|ธ)\\.\\s?[คพยม]\\."
 KINDS = [(re.compile(a), re.compile(b), c) for a, b, c in (
     (r"กี่โมง|กี่ทุ่ม", r"(?<![\d.,])(?:[01]?\d|2[0-4])[.:][0-5]\d(?!\d)|\d\s*(?:น\.|นาฬิกา)|(?<!ชั่ว)โมง|ทุ่ม|เที่ยง|ตี[สหน]", "เวลา"),
     (r"วันไหน|วันที่เท่าไห?ร่?", rf"วัน(?:จันทร์|อังคาร|พุธ|พฤหัส|ศุกร์|เสาร์|อาทิตย์|ที่|หยุด)|ทุกวัน|{MONTH}", "วัน"),
-    (r"กี่\s*(?:วัน|ชั่วโมง|ชม|นาที|เดือน|ปี|สัปดาห์|อาทิตย์)", rf"(?:\d|ครึ่ง|หนึ่ง|สอง|สาม|สี่|ห้า|หก|เจ็ด|แปด|เก้า|สิบ)\s*(?:{TIME})|(?:{TIME})(?:.*\|)+.*\d|ตลอด", "จำนวนวันหรือเวลา"),
+    (r"กี่\s*(?:วัน|ชั่วโมง|ชม|นาที|เดือน|ปี|สัปดาห์|อาทิตย์)", rf"(?:\d|ครึ่ง|{SMALL_NUMBERS})\s*(?:{TIME})|(?:{TIME})(?:.*\|)+.*\d|ตลอด", "จำนวนวันหรือเวลา"),
     (r"กี่\s*บาท|(?:ค่า|ราคา|จ่าย|เสียเงิน|ปรับ)(?!ไฟ(?!ฟ้า|เท่า)).*เท่าไห?ร่?|(?:วัน|คืน|เดือน|ชั่วโมง|ปี|ตัว)ละเท่าไห?ร่?", r"บาท|ร้อยละ|%|เปอร์เซ็นต์|ฟรี|ไม่เสีย|ไม่คิด|ไม่เก็บ|เท่าของ|\d\s*(?:เท่า|วัน)|ครึ่ง|ราคา|รวมอยู่|รวมใน", "จำนวนเงิน"),
     (r"เดือนไหน", rf"{MONTH}|ทุกเดือน", "เดือน"),
     (r"เบอร์", r"\d{2,}-\d|\d{4,}|เบอร์|หมายเลข", "หมายเลข"))]
@@ -388,7 +389,7 @@ def working(value, quotes, question):
     want = re.search(r"กี่\s*([ก-๙]+)", asked)
     result = steps[0][1] if products else want[1] if want else ""
     # a figure of quite another unit (5 กิโลเมตร beside รอบละ 30 บาท) has no part in it; one of the same unit, without a unit or that multiplies has to be used or told
-    counts = [(n, u if own or not result or not u or same(u, result) or re.search(f"{re.escape(result)}|เท่า|ร้อย|พัน|หมื่น|แสน|ล้าน|เปอร์", u) else None, own) for n, u, own in counts]
+    counts = [(n, u if own or not result or not u or same(u, result) or re.search(f"{re.escape(result)}|เท่า|{HUNDREDS}|เปอร์", u) else None, own) for n, u, own in counts]
     steps += [(n, u, figure(n)) for i, (n, u, own) in enumerate(counts) if i not in used and not own and u is not None]
     if len(steps) < 2 and not products or not all(same(s[1], steps[0][1]) for s in steps):
         return None
@@ -470,7 +471,7 @@ def doubts(text, quotes, lines, question):
         return f"โค้ดคิดจากทั้งตารางได้ว่า ขาดทุนคือ {', '.join(lost)}", []
     if re.search("กี่โมง|กี่ทุ่ม|เวลาไหน|เวลาใด", question) and not re.search(r"\d{1,2}[.:]\d\d|\d\s*น\.|โมง|ทุ่ม|เที่ยง|ตี[สหน]", text.translate(DIGITS)):
         return "ถามเวลา แต่คำตอบไม่มีเวลา", []
-    if re.search("เท่าไห?ร่?|เท่าใด|กี่(?!โมง|ทุ่ม)", question) and not re.search(r"\d|ครึ่ง|หนึ่ง|สอง|สาม|สี่|ห้า|หก|เจ็ด|แปด|เก้า|สิบ|ร้อย|พัน|ฟรี|ไม่เสีย|ไม่คิด|ไม่มี|ไม่ได้", re.sub(r"\[.*?\]", "", text).translate(DIGITS)):
+    if re.search("เท่าไห?ร่?|เท่าใด|กี่(?!โมง|ทุ่ม)", question) and not re.search(r"\d|ครึ่ง|" + SMALL_NUMBERS + r"|ร้อย|พัน|ฟรี|ไม่เสีย|ไม่คิด|ไม่มี|ไม่ได้", re.sub(r"\[.*?\]", "", text).translate(DIGITS)):
         return "ถามจำนวน แต่คำตอบไม่มีจำนวน", []
     if not quotes:
         return (None, []) if any(p[2] for p in parts) and numbers(text) <= numbers("\n".join(p[1] for p in parts if p[2]) + question + " ".join(p[0] for p in parts)) else ("AI ไม่ได้ยกข้อความในเอกสารมายืนยัน", [])
@@ -523,7 +524,7 @@ def doubts(text, quotes, lines, question):
     return another(question, quotes, parts), rests
 
 
-TURNS = re.compile("ยกเว้น|เว้นแต่|นอกจาก|เฉพาะ|แต่(?!ละ)|หาก|ถ้า|กรณี|ห้าม|ไม่เกิน|ทั้งนี้")
+TURNS = re.compile(BUT + "|แต่(?!ละ)|หาก|ถ้า|กรณี|ห้าม|ไม่เกิน|ทั้งนี้")
 
 
 def after(p, quote, text):

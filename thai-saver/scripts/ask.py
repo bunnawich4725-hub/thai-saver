@@ -27,6 +27,7 @@ from reader import EXCEL, FILES, Sheet, broken_json, clean, json_of, read_text, 
 from said import difference, reworded, rows_told, share, stands_for
 from spell import closest, perhaps, split
 from thai import NOT, cut, scope
+from words import HUNDREDS, MONTHS, OVER_UNDER, REORDER
 from worth import STOCK, counts, known, pieces, worth
 import kept
 import guard
@@ -37,21 +38,21 @@ WORDS = {  # question word: words to look for in field names
     "ทุน|กำไร|margin|profit": "ทุน|cost|ส่ง", "กำไร|margin|profit": "ราคาขาย|ราคาปลีก|price",
     "ขายดี|ขายได้|ขายออก|ยอดขาย": "ขายต่อ|ยอดขาย|sold|sales", "สั่ง|เติมของ|ใกล้หมด|ของหมด": "จุดสั่ง|reorder|คงเหลือ|สต|stock"}
 RANK = (r"สุด|เรียง|อันดับ|รวม|ทั้งหมด|ทุก|เฉลี่ย|กี่รายการ|กี่อย่าง|กี่ตัว|กี่แห่ง|กี่ราย|กี่คน|กี่สาขา|กี่เส้นทาง|กี่ชนิด|อะไรบ้าง|ไหนบ้าง|ตัวไหน|อันไหน|แบบไหน|รุ่นไหน|สินค้าไหน|อะไรที่|มีอะไร"
-        r"|ต่ำกว่า|น้อยกว่า|มากกว่า|สูงกว่า|เกิน|ไม่ถึง|ใกล้หมด|ขายดี|บ้าง|most|least|highest|lowest|cheapest|total|average|all |which|under|over|below|above")
+        r"|" + OVER_UNDER + r"|เกิน|ไม่ถึง|ใกล้หมด|ขายดี|บ้าง|most|least|highest|lowest|cheapest|total|average|all |which|under|over|below|above")
 WHOLE = int(os.environ.get("ASK_WHOLE", 4500))  # a file this small (tokens) is sent whole
 BULK = r"ทุกแถว|ทีละแถว|ทุกข้อความ|ทุกรีวิว|แยกหมวด|จัดหมวด|แยกรีวิว|แยกความเห็น|ติดป้าย|แปลทุก|แปลทีละ|แต่ละแถว|classify|label|each row|every row"
 TRANSLATE = r"แปล(?!ว่า|ก|ง)|translate"  # แปลว่าอะไร asks what something means
 ALL = r"สรุป|ไหนบ้าง|ทั้งไฟล์|ทั้งหมด|ทุก(?:ข้อ|ชุด|หัวข้อ|เรื่อง|บท|ส่วน|หน้า)|กี่(?:ข้อ|ครั้ง|คน|เรื่อง)|เรียบเรียง|summar"
 FIGURE = r"รวม|ยอด|มูลค่า|เฉลี่ย|กี่|นับ|จำนวน|sum|total|average|how many|count"  # asks for figures per group
 # a figure per group does not answer these: a condition on the rows, or one item of the group
-PICKED = (r"ใกล้หมด|ของหมด|หมดสต|หมดแล้ว|ต่ำกว่า|น้อยกว่า|มากกว่า|สูงกว่า|เกิน|ไม่ถึง|ขึ้นไป|ลงมา|ต้องสั่ง|ต้องเติม|ที่ไม่(?!ใช่)|แพง|ถูก|[<>≤≥]|below|above|under |over |less than|more than"
+PICKED = (r"ใกล้หมด|ของหมด|หมดสต|หมดแล้ว|" + OVER_UNDER + r"|เกิน|ไม่ถึง|ขึ้นไป|ลงมา|ต้องสั่ง|ต้องเติม|ที่ไม่(?!ใช่)|แพง|ถูก|[<>≤≥]|below|above|under |over |less than|more than"
           r"|(?:สินค้า|ตัว|อัน|รุ่น|ของ|รายการ|ชิ้น)(?:ไหน|ใด|อะไร)|อะไรบ้าง")
 OUT = r"หมดสต|ของหมด|สินค้าหมด|(?<!ทั้ง)หมด(?:แล้ว|กี่|เกลี้ยง)|(?:ไหน|อะไร|ที่|ตัว|ชิ้น|รายการ)หมด(?!อายุ)|เหลือ\s*(?:เป็น\s*)?(?:0|ศูนย์)(?![\d.,])|sold.?out|out of stock"
 SELL = r"(?<!ที่)ขาย.{0,60}?หมด(?!แล้ว|อายุ).{0,20}?ได้"  # "if all of it sells, how much money": the value of the stock, not what is sold out
 LIMITS = {r"ไม่เกิน|<=|≤": "<=", r"ไม่ต่ำกว่า|ไม่น้อยกว่า|ตั้งแต่|>=|≥": ">=", r"น้อยกว่า|ต่ำกว่า|ไม่ถึง|<|below|under|less than": "<", r"มากกว่า|สูงกว่า|เกิน|>|above|over|more than": ">"}
 # conditions that limits() may miss: they must not be passed over in silence
 CONDITION = (r"ไม่เกิน|ไม่ต่ำกว่า|ไม่น้อยกว่า|ไม่ถึง|น้อยกว่า|ต่ำกว่า|มากกว่า|สูงกว่า|เกิน|ขึ้นไป|ลงมา|ระหว่าง|หมดอายุ|วันที่|<=|>=|[<>≤≥]|(?:below|above|under|over|less than|more than|between)(?![a-z])"
-             r"|(?:เดือน|ปี)\s*\d+|มกรา|กุมภา|มีนา|เมษา|พฤษภา|มิถุนา|กรกฎา|สิงหา|กันยา|ตุลา|พฤศจิกา|ธันวา|เมื่อวาน|สัปดาห์|ไตรมาส|เดือนที่แล้ว|เดือนก่อน|ปีที่แล้ว|ปีก่อน")
+             r"|(?:เดือน|ปี)\s*\d+|" + MONTHS + r"|เมื่อวาน|สัปดาห์|ไตรมาส|เดือนที่แล้ว|เดือนก่อน|ปีที่แล้ว|ปีก่อน")
 # asks for one figure and for no list of rows: then the rows stay out of the answer
 FIGURE_ONLY = r"รวม|เฉลี่ย|มูลค่า|กี่|นับ|ผลบวก|total|average|sum|how many|count"
 LISTS = (r"อะไร|ไหน|ใด|บ้าง|ใคร|รายชื่อ|รายละเอียด|แสดง|ลิสต์|เรียง|อันดับ|สุด|สรุป|แต่ละ|แยก|แบ่ง|ทีละ|เทียบ|ต่างกัน|ทำไม|วิเคราะห์|แนะนำ|ควร|ชื่อ|ตาราง|ตรวจ|เช็[คก]|พร้อม"
@@ -653,7 +654,7 @@ def limits(t, q):
     out = []
     for f in sorted(t.calc, key=len, reverse=True):
         k = re.escape(re.sub(r"\s*\(.*?\)", "", f).strip().lower())
-        for m in re.finditer(rf"{k}(?:\s|ที่|รวม|เหลือ|อยู่|มี|ชิ้น|ละ)*({'|'.join(LIMITS)})\s*(หรือเท่ากับ)?\s*({NUM})(?![\d.,]*\d)\s*(%|โหล|ร้อย|พัน|หมื่น|แสน|ล้าน|เท่า|k\b)?", q.lower()):
+        for m in re.finditer(rf"{k}(?:\s|ที่|รวม|เหลือ|อยู่|มี|ชิ้น|ละ)*({'|'.join(LIMITS)})\s*(หรือเท่ากับ)?\s*({NUM})(?![\d.,]*\d)\s*(%|โหล|{HUNDREDS}|เท่า|k\b)?", q.lower()):
             sign = next(v for w, v in LIMITS.items() if re.fullmatch(w, m[1]))
             if not m[4] and not any(m[0] in q.lower() and m[0] in x[1] for x in out):
                 out.append((f"{f} {sign if not m[2] or '=' in sign else sign + '='} {m[3]}", m[0]))
@@ -678,7 +679,7 @@ def facts(t, q, pool, cannot):
             out.append(f"{f} = 0: {len(hit)} of {len(pool)} rows" + (f": {few(hit, most)}" if hit else ""))
             only(OUT, hit, f"{f} = 0")
             used, done = used + [f], done | {f}
-    if re.search("ใกล้หมด|ต้องสั่ง|ต้องเติม|ควรสั่ง|ควรเติม|จุดสั่ง|เติมของ|reorder", low):
+    if re.search(REORDER + "|จุดสั่ง|เติมของ|reorder", low):
         left, point = ([f for f in t.calc if re.search(w, f.lower())] for w in (STOCK, "จุดสั่ง|จุดเติม|ขั้นต่ำ|reorder|minimum"))
         if len(left) == len(point) == 1 and left != point:
             a, b = left[0], point[0]
@@ -688,7 +689,7 @@ def facts(t, q, pool, cannot):
             show = lambda names: few((f"{n} {fmt(t.num[n][a])}/{fmt(t.num[n][b])}" for n in names), most)
             out.append(f"{a} < {b}: {len(hit)} rows" + (f", shortest first, written {a}/{b}: {show(hit)}" if hit else ""))
             out.append(f"{a} = {b}: {len(even)} rows" + (f": {show(even)}" if even else ""))
-            only("ใกล้หมด|ต้องสั่ง|ต้องเติม|ควรสั่ง|ควรเติม", hit, f"{a} < {b}")
+            only(REORDER, hit, f"{a} < {b}")
             used, done = used + [a, b], done | {a, b}
     m = re.search(r"(เกิน|เหลือ(?:จาก)?|ต่ำกว่า|ไม่ถึง|ขาด)\s*(?:จาก)?\s*(งบ|เป้า|แผน)", low)
     over = ""

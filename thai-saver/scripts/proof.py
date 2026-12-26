@@ -82,6 +82,24 @@ def near(text, some):
     return best[1] if best[0] else ""
 
 
+def elsewhere(question, rests, parts):
+    """Whether the question names a heading and no quote stands below it or says its name: one branch's hours for another's. A name of the whole document tells nothing."""
+    texts, heads = [plain(p[0] + " " + p[1]) for p in parts], [plain(p[0]) for p in parts]
+    title = plain(re.split(" > | · ", parts[0][0])[0]) if parts else ""
+    found = []
+    for w in map(plain, re.split(r"กี่|เท่าไห?ร่?|เท่าใด|ยังไง|อย่างไร|อะไร|ไหน|ใคร|ไหม|มั้ย|หรือ|เมื่อ|ได้|ต้อง|ถ้า|จะ|เปิด|ปิด|เวลา|ราคา|ค่า|วัน|ของ|ที่|มี|เป็น|ให้|กับ|แล้ว|ใน|จาก|ไป|มา|[\s,?]", question)):
+        i = 0
+        while i + 7 <= len(w):
+            j = i + 7
+            while j <= len(w) and any(w[i:j] in t for t in texts):
+                j += 1
+            s, i = w[i:j - 1], max(j - 1, i + 1)
+            if len(s) >= 7 and s not in title and sum(s in t for t in texts) <= max(1, len(texts) / 2) and any(s in h for h in heads):
+                found.append(s)
+    home = plain(" ".join(p[0] + " " + p[1] for p in rests))
+    return bool(found) and not any(s in home for s in found)
+
+
 def doubts(text, quotes, lines, question):
     """(why the answer is doubted, or nothing; the passages it rests on)."""
     parts = passages(lines)
@@ -102,6 +120,8 @@ def doubts(text, quotes, lines, question):
         if not home:
             return "ข้อความที่ AI ยกมาไม่มีในเอกสาร", []
         rests.append(home)
+    if elsewhere(question, rests, parts):
+        return "ข้อความที่ AI ยกมาอยู่คนละหัวข้อกับที่ถาม", rests
     named = [p for p in parts if p[0] in text or p[0].split(" · ")[-1] in text]
     told = "\n".join([p[0] + "\n" + p[1] for p in rests + named] + [l for l in lines if l.startswith("CHECK")])
     said, short = " ".join(quotes), re.sub(r"\[.*?\]", "", text)

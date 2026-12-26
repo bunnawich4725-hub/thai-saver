@@ -148,4 +148,31 @@ s = see("นมกล่อง 960\nQUOTE: นมกล่อง|960|31", "จ�
 s = see("นมกล่อง\nQUOTE: นมกล่อง|960|31", "ของอะไรคุ้มสุด", GOODS); t("a most or least that no column plainly tells is left alone", UNSURE not in s, s)
 s = see("ห้ามจ้างช่วงต่อ\nQUOTE: ห้ามจ้างช่วงต่อไม่ว่าบางส่วนหรือทั้งหมด", "ข้อไหนเข้มงวดสุด", DOC + GOODS[2:]); t("a question that is not about the table", UNSURE not in s or "โค้ด" not in s, s)
 
+# a sum or a product the AI worked out from the figures it quoted: code does it again
+SUMS = HEAD + ["[ส่วนที่ 3 หุ้น] สมาชิกใหม่ถือหุ้นขั้นต่ำ 10 หุ้น หุ้นละ 50 บาท และชำระค่าธรรมเนียมแรกเข้า 100 บาท", "[ส่วนที่ 4 บุคลากร] สหกรณ์มีพนักงานประจำ 27 คน และลูกจ้างรายวัน 14 คน ในปีนี้มีผู้ลาออก 3 คน", "[หมวด 4 การฝากเลี้ยง] สุนัขคืนละ 350 บาท แมวคืนละ 260 บาท"]
+JOIN, STAFF, CATS = "\nQUOTE: สมาชิกใหม่ถือหุ้นขั้นต่ำ 10 หุ้น หุ้นละ 50 บาท และชำระค่าธรรมเนียมแรกเข้า 100 บาท", "\nQUOTE: สหกรณ์มีพนักงานประจำ 27 คน และลูกจ้างรายวัน 14 คน", "\nQUOTE: สุนัขคืนละ 350 บาท แมวคืนละ 260 บาท"
+ASKJ = "จะสมัครเป็นสมาชิกต้องมีเงินอย่างน้อยเท่าไหร่"
+s = see("ต้องมีอย่างน้อย 600 บาท" + JOIN, ASKJ, SUMS); t("a sum that uses every figure of the quote is shown with its working", UNSURE not in s and "10 × 50 + 100 = 600" in s, s)
+s = see("หุ้น 500 บาท กับค่าแรกเข้า 100 บาท รวม 600 บาท" + JOIN, ASKJ, SUMS); t("a step of the working is no made-up figure", UNSURE not in s, s)
+s = see("ต้องมีอย่างน้อย 500 บาท" + JOIN, ASKJ, SUMS); t("a right product that leaves a figure out stays doubted, and says which", s.startswith(UNSURE) and "10 × 50 = 500" in s and "ไม่ได้ใช้ 100" in s, s)
+s = see("ต้องมีอย่างน้อย 650 บาท" + JOIN, ASKJ, SUMS); t("a wrong sum stays doubted", s.startswith(UNSURE), s)
+s = see("รวม 41 คน" + STAFF, "มีคนทำงานรวมกี่คน", SUMS); t("two of a kind added for a question about all", UNSURE not in s and "27 + 14 = 41" in s, s)
+s = see("44 คน" + STAFF + " ในปีนี้มีผู้ลาออก 3 คน", "ตอนนี้เหลือพนักงานกี่คน", SUMS); t("those who left are not added for a question about who is left", s.startswith(UNSURE), s)
+s = see("780 บาท" + CATS, "ฝากแมว 3 คืนจ่ายเท่าไร", SUMS); t("the price of the one asked about, times the nights in the question", UNSURE not in s and "3 × 260 = 780" in s, s)
+s = see("1,050 บาท" + CATS, "ฝากแมว 3 คืนจ่ายเท่าไร", SUMS); t("the price of the other one", s.startswith(UNSURE), s)
+s = see("1,830 บาท" + CATS, "ฝากแมว 3 คืนจ่ายเท่าไร", SUMS); t("both prices added up", s.startswith(UNSURE), s)
+s = see("260 บาท" + CATS, "ฝากแมว 3 คืนจ่ายเท่าไร", SUMS); t("the price of one night is a figure of the document and is not touched here", "×" not in s, s)
+# true sentences in other words than the answer
+SHOP = HEAD + ["[ส่วนที่ 2 สินค้า] สมาชิกคืนสินค้าได้ภายใน 7 วันพร้อมใบเสร็จ ยกเว้นอาหารสดและสินค้าลดราคา", "[บทที่ 5 > เรือนราชพฤกษ์] เครื่องทำน้ำอุ่นไม่ทำงาน งดขายจนกว่าจะเปลี่ยนเครื่อง", "[หมวด 3] งดอาหารอย่างน้อย 8 ชั่วโมง และงดน้ำ 4 ชั่วโมงก่อนวางยาสลบ\nสัตว์อายุเกิน 7 ปีต้องตรวจเลือดก่อนทุกครั้ง"]
+s = see("ห้องที่ยังขายไม่ได้คือ เรือนราชพฤกษ์ [บทที่ 5 > เรือนราชพฤกษ์]\nQUOTE: เครื่องทำน้ำอุ่นไม่ทำงาน งดขายจนกว่าจะเปลี่ยนเครื่อง", "มีห้องไหนที่ตอนนี้ยังขายไม่ได้", SHOP); t("the answer is the name in the heading of its quote", UNSURE not in s, s)
+s = see("สุนัขอายุ 9 ขวบต้องงดอาหารอย่างน้อย 8 ชั่วโมง งดน้ำ 4 ชั่วโมงก่อนวางยาสลบ และต้องตรวจเลือดก่อนทุกครั้ง\nQUOTE: สัตว์อายุเกิน 7 ปีต้องตรวจเลือดก่อนทุกครั้ง", "หมา 9 ขวบจะผ่าตัดต้องทำอะไรก่อน", SHOP); t("a longer answer that holds the words of its short quote", UNSURE not in s, s)
+s = see("เรือนบุนนาคอยู่ใกล้ห้องเครื่อง เสียงดังตอนกลางคืน\nQUOTE: เครื่องทำน้ำอุ่นไม่ทำงาน งดขายจนกว่าจะเปลี่ยนเครื่อง", "มีห้องไหนที่ตอนนี้ยังขายไม่ได้", SHOP); t("a quote about something else is still doubted", s.startswith(UNSURE), s)
+# "not found" beside the very figures
+s = see("ไม่พบข้อมูลจำนวนคนทำงานรวมในเอกสารนี้ เนื่องจากระบุเพียงพนักงานประจำ 27 คน และลูกจ้างรายวัน 14 คนเท่านั้น", "มีคนทำงานรวมกี่คน", SUMS); t("not found, but the answer itself gives figures of the document", s.startswith(UNSURE) and "27" in s, s)
+s = see("ไม่พบค่าอาบน้ำในเอกสาร [หมวด 4 การฝากเลี้ยง]", "ค่าอาบน้ำ 2 ตัวเท่าไร", SUMS); t("not found with no figure but a heading's stays as it is", UNSURE not in s, s)
+s = proof.shown("ไม่พบข้อมูลในเอกสาร", SUMS, ASKJ, near_by=["สมาชิกใหม่ถือหุ้นขั้นต่ำ 10 หุ้น หุ้นละ 50 บาท"]); t("not found, but a second look brought a true line", s.startswith(UNSURE) and "[ส่วนที่ 3 หุ้น]" in s and "หุ้นละ 50 บาท" in s, s)
+s = proof.shown("ไม่พบข้อมูลในเอกสาร", SUMS, ASKJ, near_by=["ค่าสมัคร 900 บาทตลอดชีพ"]); t("a line the second look made up is not shown", s == "ไม่พบข้อมูลในเอกสาร", s)
+
+t("only the figures of the working done again count as known", proof.again_done("รวม 600\n\n" + proof.AGAIN + "10 × 50 + 100 = 600") == {"500", "100", "600"} and not proof.again_done("รวม 600 = 10 × 60"), proof.again_done("รวม 600\n\n" + proof.AGAIN + "10 × 50 + 100 = 600"))
+
 print("proof", good, "ok", bad, "bad"); sys.exit(bad > 0)

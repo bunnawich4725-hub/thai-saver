@@ -312,6 +312,11 @@ check("one row alone is the least, with nothing added", line.endswith("least ช
 check("rows of a table that goes whole are sent once", out.count("ชมรมก|40") == 1, out)
 check("what code worked out from a table is sent once", out.count("WORKED OUT") == 1, out)
 out = ask.answer([tied(9, 3), "ห้องไหนมีชมรมมากที่สุด บอกตัวเลขทั้งหมด"]); check("more than eight share it: how many is told", "and 6 more rows, 9 in all, with the same value: 40" in out, out)
+def shop(name, cols, rows): return docx(name, para(r("ร้านสมมติ"), style("H1")) + table([cols] + rows))
+BRANCH = [("สาขาเหนือ", "3,000", "2,500"), ("สาขาใต้", "2,000", "2,300"), ("สาขากลาง", "4,000", "3,100"), ("สาขาออก", "1,000", "1,200")]
+out = ask.answer([shop("gain.docx", ("สาขา", "รายได้ (บาท)", "ค่าใช้จ่าย (บาท)"), BRANCH), "กำไรรวมทุกสาขาเท่าไร"]); check("the profit of a table with income and cost is worked out", "total 900" in out and "most สาขากลาง 900" in out and "(ขาดทุน): สาขาออก -200, สาขาใต้ -300" in out, out)
+out = ask.answer([shop("unit.docx", ("สาขา", "รายได้ (พันบาท)", "ค่าใช้จ่าย (บาท)"), BRANCH), "กำไรรวมทุกสาขาเท่าไร"]); check("no profit from two units", "minus" not in out, out)
+out = ask.answer([shop("own.docx", ("สาขา", "รายได้ (บาท)", "ค่าใช้จ่าย (บาท)", "กำไร (บาท)"), [(*x, "7") for x in BRANCH]), "กำไรรวมทุกสาขาเท่าไร"]); check("no second profit beside the file's own", "minus" not in out, out)
 open("many.csv", "w", encoding="utf-8").write("ชื่อ,คะแนน\n" + "\n".join(f"คน{i},{100 if i < 11 else 100 - i}" for i in range(60)) + "\n" + "\n".join(f"สมาชิกหมายเลข {i},{i % 7}" for i in range(1500)))
 out = ask.answer(["many.csv", "ใครได้คะแนนมากที่สุด"]); check("a long ranking in a data file: how many share the first place", "11 rows share the most, 100" in out, out)
 doc, words = paper.read(book), "|".join(map(paper.norm, ["ผู้อื่นรับแทนได้", "บริการ โทร. 12", "ชำรุด"]))

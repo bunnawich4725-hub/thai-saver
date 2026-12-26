@@ -604,6 +604,14 @@ def card(paper, p, kit):
             kinds = sorted(set(said), key=lambda x: (-said.count(x), x))
             if 1 < len(kinds) <= 12 and len(said) > len(kinds) * 1.5:
                 out.append(f"- {f}: " + ", ".join(f"{k} {said.count(k)}" for k in kinds) + " rows")
+    come, go = ([f for f in t.raw if f in t.numeric and re.match(x, f)] for x in ("รายได้|รายรับ|ยอดขาย(?!.*ชิ้น)", "ค่าใช้จ่าย|รายจ่าย|ต้นทุน"))
+    if len(come) == len(go) == 1 and re.findall(r"\(.*?\)", come[0]) == re.findall(r"\(.*?\)", go[0]) and not any(re.search("กำไร|ขาดทุน|คงเหลือ|ต่อหน่วย|ต่อชิ้น", f) for f in t.raw):
+        a, b = (dict(t.ranked(f, list(t.rows))[0]) for f in (come[0], go[0]))
+        if len(a) == len(t.rows) and set(a) == set(b):
+            left = sorted(((n, a[n] - b[n]) for n in a), key=lambda x: -x[1])
+            say = lambda x: f"{x:,.2f}".rstrip("0").rstrip(".") if not float(x).is_integer() else f"{int(x):,}"
+            lost = [f"{n} {say(x)}" for n, x in left if x < 0]
+            out.append(f"- กำไร: {come[0]} minus {go[0]}: total {say(sum(x for _, x in left))}, most {left[0][0]} {say(left[0][1])}, least {left[-1][0]} {say(left[-1][1])}" + (f"; below 0, a loss (ขาดทุน): {', '.join(lost)}" if 0 < len(lost) <= 8 else ""))
     return [f"WORKED OUT by code from all {len(t.rows)} rows of this table, use these for a total, the most, the least or how many:"] + out if out else []
 
 

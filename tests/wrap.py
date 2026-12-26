@@ -143,7 +143,7 @@ t("the AI's other words are searched for in the same request, and the quote is s
 a = new([("ก่อไฟได้ทุกที่\nQUOTE: อนุญาตให้ก่อไฟได้ทุกที่ในค่าย", "stop")] + [("0", "stop")]); text = wrap.respond([DOC, "ก่อไฟได้ไหม"], a)[0]
 t("words the AI made up: more of the document is looked for, and it is still not sure, first of all", len(LOG) == 2 and text.startswith("ยังไม่แน่ใจ") and "QUOTE:" in LOG[0][2]["messages"][0]["content"], text)
 a = new([("ไม่พบข้อมูลเรื่องนี้ในเอกสาร", "stop"), ("0", "stop")]); text = wrap.respond([DOC, "มีรถรับส่งจากสนามบินไหม"], a)[0]
-t("no heading fits: the first answer stands, and says that only parts were read", len(LOG) == 2 and text.startswith("ไม่พบข้อมูลเรื่องนี้ในเอกสาร") and "ยังไม่ได้อ่านทั้งเอกสาร" in text, text)
+t("no heading fits, and a last look brings nothing: the first answer stands, and says that only parts were read", len(LOG) == 3 and text.startswith("ไม่พบข้อมูลเรื่องนี้ในเอกสาร") and "ยังไม่ได้อ่านทั้งเอกสาร" in text, text)
 a = new([("เล่นน้ำได้ถึง 17.00 น.\nเอกสารไม่ได้ระบุเรื่องอื่น\nQUOTE: ลงเล่นน้ำได้ระหว่าง 08.00 ถึง 17.00 น.", "stop"), ("YES", "stop")]); wrap.respond([DOC, "เล่นน้ำได้ถึงกี่โมง"], a); t("an answer with a remark after it needs no second look", len(LOG) == 2 and "HEADINGS" not in LOG[1][2]["messages"][1]["content"], len(LOG))
 a = new([("ไม่พบสินค้านี้ในไฟล์", "stop")]); wrap.respond(["stock.csv", "คงเหลือรวมของหมวดน้ำ"], a); t("a data file is asked about once", len(LOG) == 1)
 true = "ก่อไฟได้เฉพาะในถังเหล็ก\nQUOTE: ก่อไฟได้เฉพาะในถังเหล็กของค่าย"
@@ -152,8 +152,14 @@ t("a small second request checks the quote, without the document", len(LOG) == 2
 a = new([(true, "stop"), ("NO", "stop")]); text = wrap.respond([DOC, "ก่อไฟได้ไหม"], a)[0]; t("refused by the second request: not sure", text.startswith("ยังไม่แน่ใจ") and "อาจไม่ได้ตอบ" in text, text)
 wrap.CHECK = False; a = new([(true, "stop"), ("NO", "stop")]); text = wrap.respond([DOC, "ก่อไฟได้ไหม"], a)[0]; wrap.CHECK = True; t("a round can leave the second request out", len(LOG) == 1 and text.startswith("ก่อไฟได้เฉพาะ"), text)
 a = new([(true, "stop"), "hang", "hang"]); wrap.PATIENCE = 0.4; text = wrap.respond([DOC, "ก่อไฟได้ไหม"], a)[0]; wrap.PATIENCE = 30; t("no answer to the check: the answer stands", text.startswith("ก่อไฟได้เฉพาะ"), text)
+MISS = [("ไม่พบข้อมูลเรื่องนี้ในเอกสาร", "stop"), ("0", "stop")]
+a = new(MISS + [("QUOTE: ก่อไฟได้เฉพาะในถังเหล็กของค่าย", "stop")]); text = wrap.respond([DOC, "ก่อไฟตรงไหนก็ได้ไหม"], a)[0]
+t("the last look brings a true line: the answer is not sure, and the line is shown", len(LOG) == 3 and text.startswith("ยังไม่แน่ใจ") and "ก่อไฟได้เฉพาะในถังเหล็กของค่าย" in text and "QUOTE" not in text and LOG[2][2]["max_tokens"] == 200, text)
+a = new(MISS + [("QUOTE: จุดไฟได้ทุกแห่งตามใจ", "stop")]); text = wrap.respond([DOC, "ก่อไฟตรงไหนก็ได้ไหม"], a)[0]; t("a line made up in the last look is not shown", text.startswith("ไม่พบ") and "ตามใจ" not in text, text)
+wrap.CHECK = False; a = new(MISS); wrap.respond([DOC, "ก่อไฟตรงไหนก็ได้ไหม"], a); wrap.CHECK = True; t("a round without checks has no last look", len(LOG) == 2, len(LOG))
+t("a document may be added up, a data file never by the AI", "Never add up" not in LOG[0][2]["messages"][0]["content"] and "2 x 30 + 40 = 100" in LOG[0][2]["messages"][0]["content"] and "Never add up" in wrap.rules(["FILE a.csv", "150 rows"]) and "2 x 30" not in wrap.rules(["FILE a.csv", "150 rows"]))
 wrap.AGAIN = 6000; a = new([("ไม่พบข้อมูลเรื่องนี้ในเอกสาร", "stop"), ("ไม่พบเรื่องนี้ในเอกสาร", "stop")]); text = wrap.respond([DOC, "มีรถรับส่งจากสนามบินไหม"], a)[0]
-t("not found is only believed of the whole document, when it fits", len(LOG) == 2 and "The whole document is below" in LOG[1][2]["messages"][1]["content"] and text == "ไม่พบเรื่องนี้ในเอกสาร", text)
+t("not found is only believed of the whole document, when it fits, and after a last look", len(LOG) == 3 and "The whole document is below" in LOG[1][2]["messages"][1]["content"] and text == "ไม่พบเรื่องนี้ในเอกสาร", text)
 wrap.AGAIN = 0
 ASKED, wrap.PATIENCE = ["stock.csv", "คงเหลือรวมของหมวดน้ำเท่าไหร่"], 0.4
 spare = lambda: api.Api(URL, "sealion-test", 8192, KEY, sleep=lambda s: None)

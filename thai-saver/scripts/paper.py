@@ -463,6 +463,33 @@ MORE = [(re.compile(a), b.split()) for a, b in (x.rsplit("=", 1) for x in """ห
 กี่ครั้ง=รอบ
 งานแต่ง=สมรส
 งานศพ|ตาย=งานศพ ฌาปนกิจ เสียชีวิต""".split("\n"))]
+# one thing, and the kind a rule may name in its place: looked for only when the document does not have the thing itself
+KINDS = [(re.compile(a), b.split()) for a, b in (x.rsplit("=", 1) for x in """หมา|สุนัข|แมว|นก|กระต่าย|หนู(?=แฮม|เลี้ยง)|ปลา(?=สวย|ทอง)=สัตว์เลี้ยง สัตว์
+เหล้า|เบียร์|ไวน์|วิสกี้|โซจู=แอลกอฮอล์ สุรา มึนเมา
+มีด|คัตเตอร์|กรรไกร=ของมีคม อาวุธ
+ปืน|ดาบ|สนับมือ=อาวุธ
+กัญชา|ยาบ้า|ยาไอซ์=ยาเสพติด สารเสพติด เสพติด
+ไพ่|ไฮโล|หวย|พนัน=การพนัน
+ไฟแช็ก|เบนซิน|แก๊ส|ประทัด|พลุ|ดอกไม้ไฟ=วัตถุไวไฟ ไวไฟ เชื้อเพลิง วัตถุอันตราย
+พัดลม|เตารีด|กาต้มน้ำ|ไมโครเวฟ|หม้อหุงข้าว|หม้อทอด|กระทะไฟฟ้า|ไดร์|ตู้เย็น|ทีวี|โทรทัศน์|แอร์(?!พอร์ต)=เครื่องใช้ไฟฟ้า อุปกรณ์ไฟฟ้า
+มือถือ|โทรศัพท์|แท็บเล็ต|ไอแพด|โน้ตบุ๊ก|โน๊ตบุ๊ค|คอมพิวเตอร์|หูฟัง|กล้อง=อุปกรณ์อิเล็กทรอนิกส์ อิเล็กทรอนิกส์ อุปกรณ์สื่อสาร
+ทองคำ|สร้อย|แหวน|นาฬิกา|กระเป๋าตัง|กระเป๋าสตางค์=ของมีค่า สิ่งของมีค่า ทรัพย์สิน
+โต๊ะ|เก้าอี้|เตียง|โซฟา|ตู้เสื้อผ้า=เฟอร์นิเจอร์ เครื่องเรือน ครุภัณฑ์
+กีตาร์|กลอง(?!ทด)|เปียโน=เครื่องดนตรี
+ปากกา|ดินสอ|สมุด=เครื่องเขียน วัสดุสำนักงาน
+กางเกง|กระโปรง|เสื้อ|หมวก|รองเท้า=เครื่องแต่งกาย แต่งกาย เครื่องแบบ
+จาน(?!วน)|ชาม|แก้วน้ำ|ช้อน=ภาชนะ
+ขนม|มาม่า|ข้าวกล่อง|ผลไม้|ลูกอม=อาหาร
+กาแฟ|ชาเย็น|น้ำอัดลม|น้ำหวาน=เครื่องดื่ม
+มอเตอร์ไซค์|มอไซ|จักรยาน|รถเก๋ง|กระบะ|รถตู้|รถยนต์=ยานพาหนะ พาหนะ
+แท็กซี่|รถทัวร์|รถไฟ|เครื่องบิน=พาหนะ ค่าเดินทาง ค่าโดยสาร
+โรงแรม|รีสอร์ต=ที่พัก
+ค่าน้ำ|ค่าไฟ=สาธารณูปโภค
+บัตรประชาชน|พาสปอร์ต|ใบขับขี่=บัตรประจำตัว เอกสารประจำตัว เอกสารแสดงตน
+แผ่นดินไหว|พายุ|น้ำท่วม|โรคระบาด=เหตุสุดวิสัย ภัยธรรมชาติ
+หวัด|โควิด|อีสุกอีใส|ตาแดง|มือเท้าปาก=โรคติดต่อ
+ฟุตบอล|เตะบอล|แบดมินตัน|บาสเกตบอล=กีฬา
+ขวดพลาสติก|กระดาษเก่า|กระป๋อง=รีไซเคิล ขยะ""".split("\n"))]
 
 
 MOST = re.compile(r"(?:มาก|น้อย|สูง|ต่ำ|แพง|ถูก|ใหญ่|เล็ก|นาน|เร็ว|ช้า|ยาว|สั้น|ไกล|ใกล้|เก่า|ใหม่|บ่อย|หนัก|เบา)\s*(?:ที่)?สุด|อันดับ|เรียงจาก|\bmost\b|\bleast\b|(?:high|low|larg|small)est")
@@ -474,6 +501,10 @@ def other_words(q, every):
     for day, words in FORMAL + MORE:
         if day.search(q):
             found += [w for w in words if norm(w) in every and norm(w) not in norm(q)]
+    for thing, words in KINDS:
+        m = thing.search(q)
+        if m and norm(m[0]) not in every:
+            found += [w for w in words if norm(w) in every]
     return " ".join(dict.fromkeys(found))
 
 
@@ -535,7 +566,11 @@ def card(paper, p, kit):
             if len(v) < 3:
                 continue
             show = lambda x: f"{x:,.2f}".rstrip("0").rstrip(".") if not float(x).is_integer() else f"{int(x):,}" if not re.search(r"ปี|พ\.ศ|ค\.ศ|year", f.lower()) else str(int(x))
-            ends = lambda x: ", ".join([n for n, y in r if y == x][:3]) + " " + show(x)
+
+            def ends(x):
+                """The names that share the value: all of them up to eight, else how many there are, so that none is left out without a word."""
+                same = [n for n, y in r if y == x]
+                return (", ".join(same) if len(same) <= 8 else f"{', '.join(same[:3])} and {len(same) - 3} more rows, {len(same)} in all, with the same value:") + " " + show(x) + (f" ({len(same)} rows share it)" if 1 < len(same) <= 8 else "")
             add = not re.search(r"ปี|พ\.ศ|ค\.ศ|อายุ|ร้อยละ|%|อัตรา|เวลา|วันที่|year|age|rate", f.lower())
             out.append(f"- {f}: " + (f"total {show(sum(v))}, " if add else "") + f"most {ends(v[0])}, least {ends(v[-1])}")
         else:
@@ -726,7 +761,7 @@ def answer(paper, q, kit, room=1100):
     for p in sorted(picked, key=paper.parts.index):
         some = show_table(paper, p, rest, kit) if p.rows else [f"[{paper.place(p)}] {kit.quiet(p.text)}"]
         if p.rows and any(re.match("no name matches|no exact name", l) for l in some):  # names alone answer nothing
-            some = [l for l in some if not re.match("no name matches|All names:", l)] + card(paper, p, kit)
+            some = [l for l in some if not re.match("no name matches|All names:", l) and l not in card(paper, p, kit)] + card(paper, p, kit)
         out += some
     if held < UNSURE and FIGURE.search(q):  # it asks for a figure of many rows and named no column: the tables that were not chosen, in brief
         for p in [p for p in paper.parts if p.rows and p not in picked][:3]:
@@ -753,8 +788,8 @@ def sure(q, docs, part, title=""):
     return sum(v for x, v in w.items() if any(x in t for t in docs[id(part)])) / sum(w.values()) if g else 1
 
 
-def laid(paper, parts, kit):
-    """Passages in a row, small tables cell by cell. A place is written when it changes; under the same heading and page only the clause is."""
+def laid(paper, parts, kit, told=()):
+    """Passages in a row, small tables cell by cell. A place is written when it changes; under the same heading and page only the clause is. What code worked out from a table is left out when it was told already."""
     out, last = [], (None, None)
     for p in parts:
         clause, p.clause = p.clause, ""
@@ -762,7 +797,8 @@ def laid(paper, parts, kit):
         p.clause = clause
         head = "" if (over, clause) == last else f"[{paper.place(p)}] " if over != last[0] or not clause else f"[{clause}] "
         out.append(head + kit.quiet("\n".join([p.title] * bool(p.title) + ["|".join(r) for r in p.rows]) if p.rows else p.text))
-        out += card(paper, p, kit) if p.rows else []
+        brief = card(paper, p, kit) if p.rows else []
+        out += [] if set(brief) <= set(told) else brief
         last = over, clause
     return out
 
@@ -784,8 +820,16 @@ def wider(paper, q, picked, held, kit):
 def generous(paper, q, ranked, picked, kit, lost):
     """Right before short: all of a document that fits, with what code worked out from its tables in front; of a longer one the closest passages up to LONG, in the order of the document."""
     tables = [p for p in picked if p.rows]
-    first = [l for p in tables[:2] for l in show_table(paper, p, q, kit)]
-    full = first + laid(paper, paper.parts, kit)
+    told = [(p, show_table(paper, p, q, kit)) for p in tables[:2]]
+    first = [l for _, some in told for l in some]
+    # with the whole table below, a listing of all its rows says nothing new; one of only some rows shows what the question chose
+    new = []
+    for p, some in told:
+        lines = "\n".join(some[1:]).split("\n")
+        if sum("|" in l for l in lines) >= len(p.rows):
+            lines = [l for l in lines if "|" not in l and not re.match(r"ทุกรายการ |\d+ rows in the file", l)]
+        new += some[:1] + lines if any(l.strip() for l in lines) else []
+    full = new + laid(paper, paper.parts, kit, new)
     if kit.tokens("\n".join(full)) <= min(ROOM, LEFT):
         return [ALL] + full
     if FIGURE.search(q):  # the other tables in brief, so that the AI can see which column is meant

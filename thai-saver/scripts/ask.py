@@ -939,6 +939,8 @@ def answer_table(t, q):
             if LEAST.search(q.lower()) and not re.search("มาก(?:ที่)?สุด|สูง(?:ที่)?สุด|แพง(?:ที่)?สุด|highest|most", q.lower()):
                 r, down = r[::-1], "low to high"
             ends = "" if f in done or figure_only(q) else f"; {down}: " + (line(r) if len(r) <= (150 if full else 24) else line(r[:8]) + f" ... {len(r) - 16} more ... " + line(r[-8:]))
+            if " more ... " in ends and r[0][1] == r[7][1]:  # the head of the list holds only some of those that are first
+                ends += f". CHECK: {sum(x[1] == r[0][1] for x in r)} rows share the {'least' if down[0] == 'l' else 'most'}, {fmt(r[0][1])}: say how many, do not name these as the only ones"
             out.append(plain(f, v) + ends)
         out += less + t.unsaid(dict.fromkeys([*want, *used]), pool, 12, done, base)
         out += t.notes([n for n in t.note if n not in shown][:20])

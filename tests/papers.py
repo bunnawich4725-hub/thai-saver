@@ -268,9 +268,22 @@ paper.LONG = 60
 out = ask.answer([book, "ตู้เย็นเช็ดกี่วันครั้ง"]); check("the closest passage is sent even when it alone is over the size", "ตู้เย็น" in out and re.search(r"(?m)^\[", out), out[:300])
 paper.LONG = 4000
 out = ask.answer([book, "จะออกจากงานต้องบอกก่อนกี่วัน"]); check("an everyday word brings the passage with the document's word", "45 วัน" in out, out[:400])
+def table(rows): return "<w:tbl>" + "".join("<w:tr>" + "".join(map(cell, x)) + "</w:tr>" for x in rows) + "</w:tbl>"
+def tied(n, more=6): return docx("tied.docx", para(r("ชมรมสมมติ"), style("H1")) + table([("ชมรม", "สมาชิก (คน)", "ห้อง", "ค่าสมัคร (บาท)")] + [(f"ชมรม{'กขคงจฉชซฌญฎฏ'[i]}", "40" if i < n else str(20 + i), "ก" if i % 2 else "ข", "50") for i in range(n + more)]))
+out = ask.answer([tied(6), "ห้องไหนมีชมรมมากที่สุด บอกตัวเลขทั้งหมด"]); line = next((l for l in out.split("\n") if l.startswith("- สมาชิก")), "")
+check("six rows share the most: all six are named", all(f"ชมรม{x}" in line.split(", least")[0] for x in "กขคงจฉ") and "(6 rows share it)" in line, line)
+check("one row alone is the least, with nothing added", line.endswith("least ชมรมช 26"), line)
+check("rows of a table that goes whole are sent once", out.count("ชมรมก|40") == 1, out)
+check("what code worked out from a table is sent once", out.count("WORKED OUT") == 1, out)
+out = ask.answer([tied(9, 3), "ห้องไหนมีชมรมมากที่สุด บอกตัวเลขทั้งหมด"]); check("more than eight share it: how many is told", "and 6 more rows, 9 in all, with the same value: 40" in out, out)
+open("many.csv", "w", encoding="utf-8").write("ชื่อ,คะแนน\n" + "\n".join(f"คน{i},{100 if i < 11 else 100 - i}" for i in range(60)) + "\n" + "\n".join(f"สมาชิกหมายเลข {i},{i % 7}" for i in range(1500)))
+out = ask.answer(["many.csv", "ใครได้คะแนนมากที่สุด"]); check("a long ranking in a data file: how many share the first place", "11 rows share the most, 100" in out, out)
 doc, words = paper.read(book), "|".join(map(paper.norm, ["ผู้อื่นรับแทนได้", "บริการ โทร. 12", "ชำรุด"]))
 for q, want in (("ขยายเวลาได้ไหม", ""), ("พยายามแล้วไม่ได้", ""), ("ต่างกับแตกต่างกันยังไง", ""), ("มีไฟเบอร์ไหม", ""), ("ให้ยายมารับได้ไหม", "ผู้อื่น"), ("แก้วแตก", "ชำรุด")):
     check("other words for: " + q, paper.other_words(q, words) == want, paper.other_words(q, words))
+words = "|".join(map(paper.norm, ["ห้ามนำสัตว์เลี้ยงเข้า", "เครื่องใช้ไฟฟ้าต้องแจ้งก่อน", "พัดลมเพดานมีทุกห้อง"]))
+for q, want in (("เลี้ยงกระต่ายได้ไหม", "สัตว์เลี้ยง สัตว์"), ("ใช้หม้อหุงข้าวในห้องได้ไหม", "เครื่องใช้ไฟฟ้า"), ("พัดลมเสียแจ้งใคร", "")):
+    check("the kind a rule names in place of the thing: " + q, paper.other_words(q, words) == want or not want and "เครื่องใช้ไฟฟ้า" not in paper.other_words(q, words), paper.other_words(q, words))
 check("an everyday word with other meanings is added, never put in place of the question's own", paper.formal("หยุดกี่วัน", "|".join(map(paper.norm, ["ปิดวันอาทิตย์"]))) == "หยุดกี่วัน")
 paper.ROOM = 0
 floors = "ชื่อ,แสง,ค่าจ้าง (บาท),คงเหลือ (ต้น)\nชั้น 1,แดดจัด,100,7\nชั้น 2,รำไร,200,3\nดาดฟ้า,แดดจัด,50,9\n"

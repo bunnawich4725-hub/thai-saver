@@ -143,5 +143,9 @@ def job(path, data, task, cheap=False, ask_big=True):
     log(cmd="job", model=model, q=task[:200], job_tokens=used, job_cost=cost)
     small = tokens(text) <= SHOW
     checked = "" if bad else (f"The {'translation' if change else 'result'} covers the whole file and is saved in the same folder as it; the original is unchanged. " if os.path.dirname(os.path.abspath(out)) == folder else "") + (numbers_kept(whole, text) if change else "")
+    checks = []
+    if change and os.environ.get("THAI_SAVER_CHECK_TRANSLATION"):
+        from translated import report
+        checks = report([(a, g[0]) for a, g in zip(texts, got) if not isinstance(g, ValueError)])
     return [l for l in (note.strip(), f"JOB DONE by {model}, {used:,} tokens. Full result saved: {out if os.path.splitdrive(out)[0] != os.path.splitdrive(os.getcwd())[0] else os.path.relpath(out)}",
-            checked.strip(), "Result:" if small else f"Start of the result, only to show you what it looks like ({tokens(text):,} tokens in all; the user reads the rest in the file):", text if small else text[:500] + " ...") if l]
+            checked.strip(), "Result:" if small else f"Start of the result, only to show you what it looks like ({tokens(text):,} tokens in all; the user reads the rest in the file):", text if small else text[:500] + " ...") if l] + checks

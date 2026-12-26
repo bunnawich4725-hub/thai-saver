@@ -1,0 +1,544 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""Checks a translation between Thai and English by code alone: what was lost, added or turned to its opposite. No AI, no network.
+
+translated.py SOURCE_FILE TRANSLATION_FILE     prints what is wrong or unsure
+In the skill it is off. THAI_SAVER_CHECK_TRANSLATION=1 switches it on for whole-file translations.
+
+The checks for numbers, links, code, names, invented words, a third language, phrases left in English and questions come from OpenNative by OpenNative Team
+(https://github.com/Kanompung1988/OpenNative, MIT, see LICENSE-OpenNative.txt), ported to Python and changed for Thai dates, years, units and spelled numbers.
+Negations, limits, exceptions, warnings and opposites are ours. The kinds follow the critical errors of the WMT21 task on translation quality. Counting negation words is known to mistake
+rephrasings for faults (Tang et al., arXiv 2107.12203), so words that carry a "no" inside them (หมด, ฟรี, unlikely, without) are weighed too, and what stays open is "unsure", never passed over in silence.
+"""
+import functools, os, re, sys, unicodedata
+from collections import Counter
+
+import spell
+
+I = re.I
+THAI = re.compile("[\u0E00-\u0E7F]")
+ARABIC = str.maketrans("๐๑๒๓๔๕๖๗๘๙", "0123456789")
+CODE = re.compile(r"```[\s\S]*?```|`[^`\n]+`")
+LINK = re.compile(r"https?://[^\s<>\"')\]\u0E00-\u0E7F]+|www\.[^\s<>\"')\]\u0E00-\u0E7F]+")
+EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+", re.A)
+FILE = re.compile(r"(?<![\w.])(?![\d/]+(?!\w))(?:(?:[\w@~.-]+[\\/])+[\w@*.-]+|[\w-]{2,}\.(?:[A-Za-z][A-Za-z0-9]{0,4}))(?![\w])", re.A)
+IDENT = re.compile(r"\b(?:[a-z]+[A-Z]\w*|\w+_\w+)\b", re.A)
+MODEL = re.compile(r"(?<![\w-])(?=[\w-]*\d)(?=[\w-]*[A-Z])(?!\d+(?:st|nd|rd|th|k|m|g|kg|mm|cm|km|ml|l|x|am|pm|h|s|min|AM|PM)\b)(?![Qq][1-4]\b)[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*(?![\w-])", re.A)
+PHONE = re.compile(r"(?<![\w-])\d{2,4}(?:-\d{3,4}){1,2}(?![\w-])|(?<!\d)0\d{8,9}(?!\d)", re.A)
+YEARS = re.compile(r"(?:1[89]|2[0-7])\d\d-(?:1[89]|2[0-7])\d\d")
+
+
+def tidy(s):
+    return unicodedata.normalize("NFC", s.replace("\r\n", "\n")).replace("ํา", "ำ").replace("\u200b", "").replace("’", "'").translate(ARABIC)
+
+
+def is_thai(s):
+    s = LINK.sub(" ", CODE.sub(" ", s))
+    return len(THAI.findall(s)) > 0.3 * max(1, len(re.findall(r"[A-Za-z\u0E00-\u0E7F]", s)))
+
+
+def literals(text):
+    """({what has to be repeated as it is: kind}, the text without them)."""
+    found = {}
+
+    def keep(kind):
+        def one(m):
+            v = m[0].strip().rstrip(".,:;!?") if kind != "code" else m[0]
+            if kind == "phone" and YEARS.fullmatch(v) or kind == "file" and re.fullmatch(r"[A-Z]+(?:/[A-Z]+)+|\w+/\w+|[A-Z][a-z]+\.[A-Z][a-z]+", v):  # HIV/AIDS, and/or
+                return m[0]
+            if v:
+                found[v] = kind
+            return " \x00 "
+        return one
+    for kind, x in (("code", CODE), ("link", LINK), ("address", EMAIL), ("file", FILE), ("name", IDENT), ("phone", PHONE), ("name", MODEL)):
+        text = x.sub(keep(kind), text)
+    return found, text
+
+
+# ---------------------------------------------------------------- numbers, dates, times and units
+
+MONTHS = [("january|jan", "มกราคม|มกรา|ม\\.ค\\.?"), ("february|feb", "กุมภาพันธ์|กุมภา|ก\\.พ\\.?"), ("march|mar", "มีนาคม|มีนา|มี\\.ค\\.?"), ("april|apr", "เมษายน|เมษา|เม\\.ย\\.?"), ("may", "พฤษภาคม|พฤษภา|พ\\.ค\\.?"), ("june|jun", "มิถุนายน|มิถุนา|มิ\\.ย\\.?"),
+          ("july|jul", "กรกฎาคม|กรกฎา|ก\\.ค\\.?"), ("august|aug", "สิงหาคม|สิงหา|ส\\.ค\\.?"), ("september|sept|sep", "กันยายน|กันยา|ก\\.ย\\.?"), ("october|oct", "ตุลาคม|ตุลา|ต\\.ค\\.?"), ("november|nov", "พฤศจิกายน|พฤศจิกา|พ\\.ย\\.?"), ("december|dec", "ธันวาคม|ธันวา|ธ\\.ค\\.?")]
+EN_MONTH = "(?P<m>" + "|".join(a for a, _ in MONTHS) + r")\b\.?"
+TH_MONTH = "(?P<m>" + "|".join(b for _, b in MONTHS) + ")"
+month_no = lambda s: next(i + 1 for i, pair in enumerate(MONTHS) if any(re.fullmatch(x, s, I) for x in pair))
+YEAR = r"(?:พ\.ศ\.|ค\.ศ\.|ปี)?\s*(?P<y>\d{4}|\d{2}(?!\d|[.,:]\d|\s*(?:วัน|คน|บาท|ชิ้น|ครั้ง|น\.)))?"
+DATES = [re.compile(r"(?P<y>\d{4})-(?P<n>\d{1,2})-(?P<d>\d{1,2})(?!\d)"), re.compile(r"(?<![\d/])(?P<d>\d{1,2})/(?P<n>\d{1,2})/(?P<y>\d{4}|\d{2})(?![\d/])"),
+         re.compile(rf"(?<!\d)(?P<d>\d{{1,2}})\s*{TH_MONTH}\s*{YEAR}"), re.compile(rf"{TH_MONTH}\s*{YEAR}"),
+         re.compile(rf"\b{EN_MONTH}\s+(?P<d>\d{{1,2}})(?:st|nd|rd|th)?\b(?:,?\s+(?P<y>\d{{4}}))?", I), re.compile(rf"(?<!\d)(?P<d>\d{{1,2}})(?:st|nd|rd|th)?\s+(?:of\s+)?{EN_MONTH}(?:,?\s+(?P<y>\d{{4}}))?", I)]
+MONTH_ALONE = re.compile(rf"\b(?!may\b){EN_MONTH}(?:,?\s+(?:of\s+)?(?P<y>\d{{4}}))?|(?<=\bin )(?P<m2>May)\b(?:\s+(?P<y2>\d{{4}}))?", I)
+common_year = lambda y: None if not y else (y - 543 if y >= 2400 else y if y >= 1900 else y + 2500 - 543 if y >= 43 else y + 2000)
+
+
+def dates(text):
+    """(the dates as (year or None, month, day or None, other reading), the text without them)."""
+    found = []
+
+    def one(m):
+        g = m.groupdict()
+        name = g.get("m") or g.get("m2")
+        y, d = common_year(int(g.get("y") or g.get("y2") or 0)), int(g["d"]) if g.get("d") else None
+        n = month_no(name) if name else int(g["n"])
+        if not 1 <= n <= 31 or d and not 1 <= d <= 31 or n > 12 and (d or 99) > 12:
+            return m[0]
+        if n > 12:
+            n, d = d, n
+        found.append((y, n, d, not name and "/" in m[0] and d <= 12))
+        return " "
+    for x in DATES + [MONTH_ALONE]:
+        text = x.sub(one, text)
+    return found, text
+
+
+def same_date(a, b):
+    y = not a[0] or not b[0] or a[0] == b[0]
+    return y and ((a[1], a[2]) == (b[1], b[2]) or a[2] is None and a[1] == b[1] and b[2] is None or (a[3] or b[3]) and (a[1], a[2]) == (b[2], b[1]))
+
+
+TH_NUM = {"ศูนย์": 0, "หนึ่ง": 1, "สอง": 2, "สาม(?!ารถ)": 3, "สี่": 4, "ห้า(?!ม)": 5, "หก(?!ล้ม)": 6, "เจ็ด": 7, "แปด": 8, "เก้า(?!อี้)": 9}
+ONE = "(?:" + "|".join(TH_NUM) + "|เอ็ด|ยี่)"
+TH_NUMBER = re.compile(rf"(?:(?P<h>{ONE})ร้อย)?(?:(?P<t>{ONE})?สิบ)?(?P<o>{ONE})?(?!ฟ้า)")
+EN_NUM = dict(zip("zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty".split(), range(21)))
+EN_TENS = dict(zip("twenty thirty forty fifty sixty seventy eighty ninety".split(), range(20, 100, 10)))
+EN_NUMBER = re.compile(rf"\b(?:(?P<t>{'|'.join(EN_TENS)})(?:[- ](?P<o>{'|'.join(list(EN_NUM)[1:10])}))?|(?P<u>{'|'.join(EN_NUM)}))\b", I)
+EN_ORD = {"first": 1, "second": 2, "third": 3, "fourth": 4, "fifth": 5, "sixth": 6, "seventh": 7, "eighth": 8, "ninth": 9, "tenth": 10, "once": 1, "twice": 2, "both": 2, "double": 2, "dozen": 12, "single": 1, "pair": 2}
+thai_digit = lambda s: 1 if s == "เอ็ด" else 2 if s == "ยี่" else next(v for k, v in TH_NUM.items() if re.match(k, s) or k.startswith(s))
+SCALE = {"ร้อย(?!ละ)|hundred": 100, "พันล้าน|billion|bn": 1e9, "พัน(?!ธ)|thousand|k": 1e3, "หมื่น": 1e4, "แสน": 1e5, "ล้าน|million|mn|m": 1e6}
+TIMES = [(re.compile(r"(?<![\d.:])(?P<h>\d{1,2})(?:[:.](?P<m>\d{2}))?\s*(?P<ap>[ap])\.?m\b\.?", I), "en"), (re.compile(r"(?<![\d.:])(?P<h>\d{1,2})[.:](?P<m>\d{2})(?=\s*(?:น\.|นาฬิกา|(?:ถึง|-|–)\s*\d{1,2}[.:]\d{2}\s*(?:น\.|นาฬิกา)))\s*(?:น\.|นาฬิกา)?"), "th"),
+         (re.compile(r"(?<![\d.:])(?P<h>\d{1,2}):(?P<m>\d{2})(?![\d:])"), "plain"), (re.compile(r"(?P<w>บ่าย)\s*(?P<h>\d{1,2})?\s*โมง(?P<half>ครึ่ง)?|(?<![\d.])(?P<h2>\d{1,2})\s*โมง\s*(?P<w2>เช้า|เย็น)?(?P<half2>ครึ่ง)?"), "โมง"),
+         (re.compile(r"(?<![\d.])(?P<h>\d)\s*ทุ่ม(?P<half>ครึ่ง)?"), "ทุ่ม"), (re.compile(r"ตี\s*(?P<h>[1-5])(?!\d)(?P<half>ครึ่ง)?"), "ตี"), (re.compile(r"เที่ยงคืน|\bmidnight\b", I), 0), (re.compile(r"(?<!มื้อ)(?<!อาหาร)(?<!ข้าว)(?<!พัก)เที่ยง(?:วัน)?(?!คืน)(?!ตรง\s*ถึง)|\bnoon\b", I), 720)]
+
+
+def spelled(text, thai):
+    """Numbers written in words, as digits marked with ~, which need not be repeated."""
+    if not thai:
+        def one(m):
+            v = EN_TENS[m["t"].lower()] + (EN_NUM[m["o"].lower()] if m["o"] else 0) if m["t"] else EN_NUM[m["u"].lower()]
+            return f"~{v} "
+        return EN_NUMBER.sub(one, text)
+
+    def one(m):
+        if not (m["h"] or m["o"] or "สิบ" in m[0]):
+            return m[0]
+        v = (thai_digit(m["h"]) * 100 if m["h"] else 0) + ((thai_digit(m["t"]) if m["t"] else 1) * 10 if "สิบ" in m[0] else 0) + (thai_digit(m["o"]) if m["o"] else 0)
+        return f" ~{v} "
+    return TH_NUMBER.sub(one, text)
+
+
+def times(text):
+    """(the times as minutes and whether they may also be twelve hours later, the text without them)."""
+    text = re.sub(r"(\d)\s*ทุ่ม\s*(\d{2})(?!\d)", lambda m: f"{int(m[1]) + 18}:{m[2]}", text)
+    found = []
+
+    def add(kind):
+        def one(m):
+            if isinstance(kind, int):
+                found.append((kind, False)); return " "
+            g = m.groupdict(); h = int(g.get("h") or g.get("h2") or 1); half = 30 if g.get("half") or g.get("half2") else int(g.get("m") or 0)
+            if h > 24 or half > 59:
+                return m[0]
+            word = g.get("w") or g.get("w2")
+            loose = kind == "plain" and h <= 12 or kind == "โมง" and not word
+            if kind == "en":
+                h = h % 12 + (12 if g["ap"].lower() == "p" else 0)
+            elif kind == "ทุ่ม":
+                h += 18
+            elif word in ("บ่าย", "เย็น"):
+                h += 12 if h < 12 else 0
+            found.append((h % 24 * 60 + half, loose)); return " "
+        return one
+    for x, kind in TIMES:
+        text = x.sub(add(kind), text)
+    return found, text
+
+
+UNITS = [  # one name for each unit, with what it is in the smallest of its kind
+    ("mg", "มก\\.?|มิลลิกรัม", "mg|milligrams?", ("w", .001)), ("kg", "กก\\.?|กิโลกรัม|กิโล(?!เมตร)|โล(?![ก-๙])", "kgs?|kilograms?|kilos?", ("w", 1000)), ("g", "กรัม|ก\\.(?![ก-๙])", "g|grams?", ("w", 1)), ("ton", "ตัน", "tons?|tonnes?", ("w", 1e6)),
+    ("mm", "มม\\.?|มิลลิเมตร|มิล(?!ลิ)", "mm|millimet(?:er|re)s?", ("d", 1)), ("cm", "ซม\\.?|เซนติเมตร|เซน(?!ต)", "cm|centimet(?:er|re)s?", ("d", 10)), ("km", "กม\\.?|กิโลเมตร", "km|kilomet(?:er|re)s?", ("d", 1e6)), ("m", "เมตร|ม\\.(?![ก-๙])", "m|met(?:er|re)s?", ("d", 1000)),
+    ("inch", "นิ้ว", "inch(?:es)?", ("d", 25.4)), ("foot", "ฟุต(?!บอล)", "foot|feet|ft", ("d", 304.8)), ("mile", "ไมล์", "miles?", ("d", 1609344)),
+    ("ml", "มล\\.?|มิลลิลิตร|ซีซี", "ml|millilit(?:er|re)s?|cc", ("v", 1)), ("l", "ลิตร|ล\\.(?![ก-๙])", "l|lit(?:er|re)s?", ("v", 1000)),
+    ("second", "วินาที", "seconds?|secs?", ("t", 1)), ("minute", "นาที", "minutes?|mins?", ("t", 60)), ("hour", "ชั่วโมง|ชม\\.?", "hours?|hrs?", ("t", 3600)), ("night", "คืน(?!เงิน|สินค้า|ของ|ภายใน|ได้)", "nights?", ("n", 1)), ("day", "วัน(?!ที่|ละ)", "days?", ("t", 86400)),
+    ("week", "สัปดาห์|อาทิตย์", "weeks?", ("t", 604800)), ("month", "เดือน(?!ละ)", "months?", ("mo", 1)), ("year", "ปี|ขวบ", "years?(?:[- ]old)?", ("mo", 12)),
+    ("baht", "บาท|฿", "baht|thb|฿", ("baht", 1)), ("dollar", "ดอลลาร์|เหรียญ", "dollars?|usd|\\$", ("usd", 1)), ("euro", "ยูโร", "euros?|eur|€", ("eur", 1)), ("yen", "เยน", "yen|jpy|¥", ("jpy", 1)),
+    ("%", "%|เปอร์เซ็นต์", "%|percent|per cent", ("%", 1)), ("celsius", "°\\s*[Cc]|องศา(?:เซลเซียส)?", "°\\s*c|degrees?(?: celsius)?", ("c", 1)), ("fahrenheit", "°\\s*[Ff]|องศาฟาเรนไฮต์", "°\\s*f|degrees fahrenheit", ("f", 1))]
+KIND = {n: k for n, _, _, k in UNITS}
+AFTER = {True: [(n, re.compile(rf"\s*(?:{a})")) for n, a, _, _ in UNITS], False: [(n, re.compile(rf"\s*-?(?:{b})(?![A-Za-z])", I)) for n, _, b, _ in UNITS]}
+FRONT = {"$": "dollar", "฿": "baht", "€": "euro", "¥": "yen"}
+VALUE = re.compile(r"(?P<soft>~)?(?<![\d.,])(?P<front>[$฿€¥]\s*)?(?P<n>\d+(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)*)(?P<ord>st|nd|rd|th)?(?![\d])", I)
+
+
+def values(text, thai):
+    """[(value, unit or "", soft)]: soft ones, written in words, may be left out."""
+    out = []
+    for m in VALUE.finditer(text):
+        n = m["n"].replace(",", "")
+        if n.count(".") > 1:
+            out.append((n, "", False)); continue
+        v, rest = float(n), text[m.end():]
+        for x, by in SCALE.items():
+            s = re.match(rf"\s*(?:{x})(?![A-Za-z])", rest, I)
+            if s and not (s[0].strip().lower() in ("m", "k") and s[0][:1].isspace()):
+                v, rest = v * by, rest[s.end():]
+                break
+        unit = FRONT.get((m["front"] or "").strip(), "") or next((u for u, x in AFTER[thai] if x.match(rest)), "")
+        if thai and re.search(r"ร้อยละ\s*$", text[:m.start()]):
+            unit = "%"
+        if thai and re.match(r"\s*(?:[ก-๙]{1,9})?ครึ่ง", rest) and v == int(v):
+            v += .5
+        elif not thai and re.match(r"\s*(?:and a half|½)", rest):
+            v += .5
+        out.append((v, unit, bool(m["soft"])))
+    low = text.lower()
+    if not thai:
+        out += [(float(EN_ORD[w]), "", True) for w in re.findall(r"[a-z]+", low) if w in EN_ORD] + [(.5, "", True)] * len(re.findall(r"\bhalf\b|½", low)) + [(.25, "", True)] * low.count("quarter")
+    else:
+        out += [(12.0, "", True)] * low.count("โหล") + [(1.0, "", True)] * low.count("แรก") + [(2.0, "", True)] * len(re.findall("คู่(?!มือ|แข่ง|สมรส)|ทั้งสอง", low)) + [(.5, "", True)] * low.count("ครึ่ง") + ([(1.5, "hour", True)] if "ชั่วโมงครึ่ง" in low else [])
+    return out
+
+
+def equal(a, b):
+    """How two values fit: 2 the same, 1 the same but in another unit, 0 not. A year may be counted from Christ or from Buddha."""
+    if isinstance(a[0], str) or isinstance(b[0], str):
+        return 2 if a[0] == b[0] else 0
+    ka, kb = KIND.get(a[1]), KIND.get(b[1])
+    if ka and kb and ka[0] == kb[0] and abs(a[0] * ka[1] - b[0] * kb[1]) < 1e-6 * max(1, a[0] * ka[1]):
+        return 2
+    if abs(a[0] - b[0]) < 1e-9:
+        return 1 if ka and kb and a[1] != b[1] and {a[1], b[1]} != {"day", "night"} else 2
+    lo, hi = sorted((a[0], b[0]))
+    return 2 if hi - lo == 543 and 1900 <= lo <= 2100 else 0
+
+
+show = lambda v: v[0] if isinstance(v[0], str) else (f"{v[0]:,.10g}" if v[0] < 1e15 else str(v[0])) + (f" {v[1]}" if v[1] else "")
+
+
+def numbers(source, result, thai, extra=("", "")):
+    """Findings about figures. thai: whether the source is Thai."""
+    out, sides = [], []
+    for text, th in ((source, thai), (result, not thai)):
+        text = re.sub(r"(?m)^\s*(?:\d{1,2}[.)]|\(\d{1,2}\)|\d{1,2}(?:\.\d{1,2}){1,3}\.?(?=\s))\s*", " ", text)
+        text = re.sub(r"\b[Qq]([1-4])\b", r"\1 ", text)
+        d, text = dates(text)
+        c, text = times(spelled(text, th).replace("~ ", "~") if th and re.search("โมง|ทุ่ม|ตี", text) else text)
+        c = [x for x in c]
+        text = text if "~" in text else spelled(text, th)
+        sides.append((d, c, values(text, th)))
+    (d1, t1, v1), (d2, t2, v2) = sides
+    say = lambda d: "-".join(str(x) for x in (d[2], d[1], d[0]) if x)
+    for a, b, word in ((d1, d2, "lost"), (d2, d1, "not in the source")):
+        left = list(b)
+        for x in a:
+            hit = next((y for y in left if same_date(x, y)), None)
+            if hit:
+                left.remove(hit)
+            elif not any(same_date(x, y) for y in b) and not (x[2] and not x[0] and any(v[0] == x[2] for v in (v2 if a is d1 else v1))):
+                out.append(("date", "wrong", f"{say(x)} {word}"))
+    fits = lambda x, y: (x[0] - y[0]) % 1440 == 0 or (x[1] or y[1]) and (x[0] - y[0]) % 720 == 0
+    for a, b, word, vs in ((t1, t2, "lost", v2), (t2, t1, "not in the source", v1)):
+        for x in a:
+            if not any(fits(x, y) for y in b) and not any(not isinstance(v[0], str) and v[0] in (x[0] // 60, x[0] // 60 % 12, x[0] // 60 + x[0] % 60 / 100) for v in vs):
+                out.append(("time", "wrong", f"{x[0] // 60:02d}:{x[0] % 60:02d} {word}"))
+    left, right = list(v1), list(v2)
+    for need in (2, 1):
+        for hard in (False, True):  # figures first, then those in words
+            for x in list(left):
+                if x[2] != hard:
+                    continue
+                hit = next((y for y in sorted(right, key=lambda y: y[2]) if equal(x, y) == need), None)
+                if hit:
+                    left.remove(x); right.remove(hit)
+                    if need == 1:
+                        out.append(("unit", "wrong", f"{show(x)} became {show(hit)}"))
+    clock = [t for t, _ in t1 + t2]
+    near = re.search(r"\b(?:couple|few|several)\b", source + result, I)
+    loose = re.search("ทุ่ม|โมง", source + result)
+    years = {d[0] for d in d1 + d2 if d[0]}
+    known = lambda v, vs: not isinstance(v[0], str) and (v[0] - 543 in years or v[0] in years or near and v[0] <= 5 or loose and v[0] <= 12) or any(equal(v, y) for y in vs) or not isinstance(v[0], str) and any(v[0] in (t // 60, t // 60 % 12) for t in clock) or any(v[0] in (d[2], d[1], d[0]) for d in d1 + d2)
+    for side, all_, word in ((left, v2, "lost"), (right, v1, "not in the source")):
+        for x in side:
+            if known(x, all_) and not x[2]:
+                continue
+            if not isinstance(x[0], str) and not x[1] and x[0] in {float(n) for n in re.findall(r"\d+", extra[1 if word == "lost" else 0])}:
+                continue  # the 52 of บี-52 and B-52  # said once where the other side says it twice
+            if not x[2] and (word == "lost" or x[0] != 1):
+                out.append(("number", "wrong", f"{show(x)} {word}"))
+            elif x[2] and x[0] not in (0, 1, .5, .25) and not known(x, all_) and x[1]:
+                out.append(("number", "unsure", f"{show(x)}, written in words, {word}"))
+    return out
+
+
+# ---------------------------------------------------------------- names and stray words
+
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "ordinary_words.txt"), encoding="utf-8") as f:
+    COMMON = {w for l in f if not l.startswith("#") for w in l.split()}
+PLACES = {"cambodia": "กัมพูชา|เขมร", "burma": "พม่า|เมียนมา", "burmese": "พม่า|เมียนมา", "european": "ยุโรป", "british": "อังกฤษ|บริเตน", "britain": "อังกฤษ|บริเตน", "asian": "เอเชีย|อาเซียน", "pacific": "แปซิฟิก", "greek": "กรีก", "greece": "กรีซ|กรีก", "spanish": "สเปน", "spain": "สเปน", "italian": "อิตาลี", "dutch": "ดัตช์|เนเธอร์แลนด์|ฮอลแลนด์", "swiss": "สวิส", "egypt": "อียิปต์", "turkey": "ตุรกี|ไก่งวง", "roman": "โรม", "buddhist": "พุทธ", "christian": "คริสต์", "muslim": "มุสลิม|อิสลาม", "islamic": "อิสลาม", "bangkok": "กรุงเทพ|กทม", "phuket": "ภูเก็ต", "chiang": "เชียง", "mai": "ใหม่", "rai": "ราย", "nonthaburi": "นนทบุรี", "thailand": "ไทย|ประเทศ", "thai": "ไทย|บาท", "khon": "ขอนแก่น", "kaen": "ขอนแก่น", "korat": "โคราช|นครราชสีมา", "nakhon": "นคร", "songkhla": "สงขลา", "japan": "ญี่ปุ่น", "japanese": "ญี่ปุ่น", "china": "จีน", "chinese": "จีน", "english": "อังกฤษ", "england": "อังกฤษ", "korea": "เกาหลี", "korean": "เกาหลี", "german": "เยอรม", "germany": "เยอรมนี|เยอรมัน", "france": "ฝรั่งเศส", "french": "ฝรั่งเศส", "american": "อเมริกัน|อเมริกา|สหรัฐ", "america": "อเมริกา|สหรัฐ", "europe": "ยุโรป", "asia": "เอเชีย", "buddha": "พุทธ", "christmas": "คริสต์มาส", "songkran": "สงกรานต์", "singapore": "สิงคโปร์", "malaysia": "มาเลเซีย", "vietnam": "เวียดนาม", "laos": "ลาว", "myanmar": "พม่า|เมียนมา", "hong": "ฮ่องกง", "kong": "ฮ่องกง", "india": "อินเดีย", "russia": "รัสเซีย"}
+ORDINARY = re.compile(r"(?:mon|tues|wednes|thurs|fri|satur|sun)days?|mr|mrs|ms|miss|dr|khun|company|co|ltd|limited|section|chapter|page|table|note|part|step|day|room|floor|branch|article|clause|i|i'm|i've|i'll|i'd|god|ok|internet|web|led|warning|caution|important|may|also", I)
+
+
+def proper(english):
+    """Names in an English text: words with a capital that do not begin a sentence. Those that stand together are one name: (Franklin, County, Judge)."""
+    text = re.sub(r"(?m)^\s*(?:#{1,6}|[-*+]|\d+[.)])\s+", "", english)
+    out = []
+    for m in re.finditer(r"[A-Z][a-z]+(?:'s)?\b", text):
+        before = text[:m.start()].rstrip()
+        if before and not re.search(r"[.!?:\n\"“(|]$", before) and text[:m.start()][-1:] != "\n":
+            w = re.sub("'s$", "", m[0])
+            if len(w) > 2 and w.lower() not in COMMON and w.lower().rstrip("s") not in COMMON and not ORDINARY.fullmatch(w) and not re.fullmatch(EN_MONTH, w, I):
+                if out and re.fullmatch(r"(?:'s)?[ -](?:(?:of|the|and|for) )?(?:[A-Z][\w'.-]* )*", text[end:m.start()]):
+                    out[-1] += (w,)
+                else:
+                    out.append((w,))
+                end = m.end()
+    return [w for w in dict.fromkeys(out) if len(re.findall(r"[A-Za-z]+", text)) < 5 or len(re.findall(r"[A-Z][a-z]+", text)) < 0.6 * len(re.findall(r"[A-Za-z]+", text))]  # a title in capitals names nothing
+
+
+@functools.lru_cache(4096)
+def heard(word, thai_text):
+    """Whether some run of the Thai text sounds like the English word."""
+    if re.search(PLACES.get(word.lower(), "$^"), thai_text) or word.lower() in thai_text.lower():
+        return True
+    root = re.sub(r"(?<=[a-z]{4})(?:ian|an|ese|ish)$", "", word)  # Malaysian, Belgian: ชาวมาเลเซีย, ชาวเบลเยียม
+    if root != word and re.search("ชาว|ภาษา|คน|ของ|สัญชาติ", thai_text) and (heard(root + "ia", thai_text) or heard(root, thai_text) or heard(root + "um", thai_text)):
+        return True
+    best = 0
+    for run in re.findall("[\u0E00-\u0E7F]+", thai_text):
+        starts = [i for i, c in enumerate(run) if c in spell.CONSONANT + "เแโใไ"]
+        for i in starts:
+            for n in range(3, min(15, len(run) - i) + 1):
+                if i + n < len(run) and not (run[i + n] in spell.CONSONANT + "เแโใไ"):
+                    continue
+                best = max(best, spell.alike(word, run[i:i + n]))
+                if best >= 0.78:
+                    return True
+    return False
+
+
+# ---------------------------------------------------------------- meaning: no, limits, exceptions, warnings, opposites
+
+def cues(*pairs):
+    return [(re.compile(a, I), re.compile(b)) for a, b in pairs]
+
+
+# said with a "no" that is not one, taken out before anything is counted
+EMPTY = (re.compile(r"\bnon-?\s?stop\b|\bdon't forget\b|\bdo not forget\b|\bwhether or not\b|\bnot (?:only|just)\b|\botherwise\b|\bnot to mention\b|\bno problem\b|\bno doubt\b|\bno matter\b|\bNo\.\s*\d", I), re.compile("อย่าลืม|ไม่งั้น|ไม่อย่างนั้น|มิฉะนั้น|ไม่เช่นนั้น|(?<=[ก-๙])(?<!หรือ)ไม่ก็|ไม่มีที่ติ|ไม่เหมือนใคร|ไม่เพียงแค่|หรือไม่(?!ก็)|ใช่ไหม|ไม่เพียง|ไม่ใช่แค่|ไม่ว่า(?!ง|จ้าง)|ไม่กี่|ไม่นาน|ไม่ช้า|ไม่มีวันหยุด|ไม่เป็นไร|ไม่มีปัญหา|หรือไม่ก็ได้"))
+STRONG = (re.compile(r"\b(?:not|no|never|none|nothing|nobody|nowhere|neither|nor|without|cannot|can't|\w+n't|(?:do|did|does|wo|ca|is|are|was|were|would|could|should|have|has|had)nt)\b", I), re.compile("ไม่|มิ(?=ได้|ให้|ควร|อาจ|ต้อง|ชอบ)|อย่า(?!ง)|ห้าม|ไร้|ปราศจาก|(?:^|(?<=[ (]))งด|งด(?=เว้น|ให้|รับ|จำหน่าย|ใช้|สูบ|ขาย|เข้า|บริการ|ดื่ม)"))
+# words with a "no" inside: each may stand for one of the other language. The second pattern is what the word itself says there: when the other text has it, the word is used up by that
+WEAK_EN = cues((r"\bun(?!it|ion|iq|der|til|less|iver|ite|ify)[a-z]{3,}|\bin(?:valid|correct|complete|accurate|active|sufficient|eligible|visible|accessible|ability|secure|capable|expensive)\w*|\bim(?:possible|passable|proper|mature)\w*|\bnon-?[a-z]{3,}|\b(?:irregular|irrelevant|irreversible|illegal|illegible)\w*|\bdis(?:allow|able|agree|connect|continu|qualif|approv|regard)\w*", "$^"),
+               (r"\bfail\w*|\black\w*|\bunable\b", "ล้มเหลว|ขาดแคลน"), (r"\bmissing\b|\blos[et]s?\b|\blosing\b", "หาย|เสีย(?!ค่า|เงิน)|แพ้"), (r"\brefus\w*|\breject\w*|\bden(?:y|ie[sd])\b|\bdeclin\w*", "ปฏิเสธ|ลดลง"), (r"\bavoid\w*|\bprevent\w*|\bkeep (?:out|away|off)\b|\bbeware\b|\brefrain\w*", "หลีกเลี่ยง|ป้องกัน|พ้น"),
+               (r"\bforbid\w*|\bprohibit\w*|\bbann?(?:ed)?\b", "$^"), (r"\bfree\b|\bwaive\w*|\bexempt\w*", "ฟรี|ยกเว้น"), (r"\bout of\b|\bsold out\b|\brun out\b|\bexpir\w*", "หมด|พ้น"), (r"\bunless\b|\bexcept\w*|\bexclud\w*|\bother than\b|\binstead\b|\brather than\b", "ยกเว้น|เว้น|นอกจาก|แทน"),
+               (r"\bhardly\b|\bbarely\b|\brarely\b|\bseldom\b|\bfew\b|\blittle\b", "แทบ|นานๆ|น้อย"), (r"\bstop\w*|\bclosed\b|\bcancel\w*|\bbroken\b|\boptional\b|\bfar from\b|\beven if\b", "หยุด|ปิด|ยกเลิก|พัง|เสีย"))
+WEAK_TH = cues((r"\bout of\b|\bsold out\b|\bexpir\w*|\ball\b|\bend(?:s|ed)?\b", "หมด"), (r"\bmissing\b|\blost\b|\blos[et]s?\b|\bdisappear\w*", "หาย(?!ใจ)|สูญ"), (r"\bbroken\b|\bdamag\w*|\bout of order\b|\bpay\w*", "เสีย(?!ง|ค่า|ภาษี|เงิน)|พัง"), (r"\brefus\w*|\breject\w*|\bden(?:y|ie[sd])\b", "ปฏิเสธ"), (r"\bfail\w*", "ล้มเหลว|พลาด|สอบตก"),
+               (r"\bexcept\w*|\bunless\b|\bwaive\w*|\bexempt\w*", "ยกเว้น|เว้น(?!ระยะ|วรรค)|นอกจาก"), (r"\bclos\w*|\bshut\w*|\bturn(?:s|ed)? off\b|\bswitch(?:es|ed)? off\b|\boff\b", "ปิด"), (r"\bstop\w*|\bpaus\w*|\bholiday\w*", "หยุด"), (r"\bcancel\w*|\bquit\w*", "เลิก"), (r"\bavoid\w*|\bwarning\b|\bcaution\w*|\bcareful\w*|\bbeware\b", "ระวัง|หลีกเลี่ยง"), (r"\bfree\b", "ฟรี"),
+               (r"\black\w*", "ขาด(?!ทุน)"), (r"\bonly\b", "เท่านั้น|เฉพาะ"), (r"\bout of (?:the )?reach\b|\baway\b", "พ้น"), (r"\bban\w*|\bprohibit\w*|\bforbid\w*", "ต้องห้าม"))
+# limits, with the "no" that belongs to them
+MOST = (r"\b(?:no|not|never)\b(?: \w+){0,3} (?:(?:more|longer|later|greater|higher|heavier|older)(?= than\b)(?: than)|exceed(?:ing)?)\b|\b(?:must|may|can|should|do|does|will|shall)(?:n't| not) exceed\b|\bcannot exceed\b|\bup to\b|\bat (?:the )?most\b|\bmaximum\b|\bmax\b|\blimited to\b|\blimit of\b|\bor (?:less|fewer|under|below|younger|earlier)\b|≤|<=", "ไม่(?:ได้|ควร|ให้|ต้อง)?เกิน|ไม่มากกว่า|ไม่สูงกว่า|สูงสุด|มากสุด|อย่างมาก(?=\\s*\\d|ไม่)|ได้ถึง|จำกัด|≤")
+LEAST = (r"\bat least\b|\bminimum\b|\bno (?:less|fewer|lower|younger|earlier) than\b|\bnot (?:less|fewer|lower) than\b|\bor (?:more|older|above|over|higher|longer|later)\b|\band (?:over|above|older|up)\b|≥|>=", "อย่างน้อย|ขั้นต่ำ|ไม่ต่ำกว่า|ไม่น้อยกว่า|ขึ้นไป|ครบ(?=\\s*~?\\d)|ตั้งแต่(?=\\s*~?\\d+(?![\\d.:]*\\s*(?:น\\.|ม\\.ค|ก\\.พ|มี|เม|พ\\.|มิ|ก\\.|ส\\.|ต\\.|ธ|ถึง))[^ถ]{0,12}(?:ต้อง|ลด|ได้|ส่ง))|≥")
+MORE = (r"\b(?:more|greater|higher|longer|later|older|heavier) than\b|\bover(?= (?:the age of )?[\d~$])|\babove\b|\bexceed\w*|\bbeyond\b", "เกิน(?!ไป)|มากกว่า|สูงกว่า|นานกว่า|กว่า(?=\\s*~?\\d)")
+LESS = (r"\b(?:less|fewer|lower|shorter|younger|smaller) than\b|\bunder(?= (?:the age of )?[\d~$])|\bbelow\b", "น้อยกว่า|ต่ำกว่า|ไม่ถึง|ไม่ครบ")
+BEFORE = (r"\bbefore\b|\buntil\b|\btill\b|\bwithin\b|\bno later than\b|\bby(?= (?:the )?(?:[\d~]|end|noon|midnight|mon|tue|wed|thu|fri|sat|sun|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|next|tomorrow|tonight))|\bdue\b|\badvance\b|\bprior\b|\bnotice\b", "ก่อน(?!หน้านี้)|ภายใน|จนถึง|จนกว่า|ล่วงหน้า|กำหนด|ได้ถึง|ไม่เกินวันที่")
+LATER = (r"\bafter\b|\bsince\b|\bfollowing\b|\bstarting\b|\bonwards?\b|\bfrom the (?:date|day)\b|\bonce\b", "หลัง(?!คา|บ้าน)|นับจาก|นับแต่|พ้น|เป็นต้นไป")
+EXCEPT = (r"\bexcept\w*|\bunless\b|\bexclud\w*|\bother than\b|\bapart from\b|\baside from\b|\bnot includ\w*|\bwaive\w*|\bexempt\w*|\bbut not\b", "ยกเว้น|เว้น(?!ระยะ|วรรค)|นอกจาก|ไม่รวม|ไม่นับ|เว้นแต่")
+ONLY = (r"\bonly\b|\bsolely\b|\bexclusively\b|\bnothing but\b|\bjust\b|\bnot suitable\b|\bmembers-only\b", "เฉพาะ(?!เจาะจง)|เท่านั้น|แค่(?!ไหน|ใด|นี้)|เพียง(?!ใด|พอ)|อย่างเดียว")
+WARN = (r"\bwarning\b|\bcaution\w*|\bdanger\w*|\bbeware\b|\brisk\w*|\bcareful\w*|\bhazard\w*|\bwatch out\b|\bmind the\b|\bavoid\w*|\bunsafe\b", "คำเตือน|(?<!เฝ้า)ระวัง|อันตราย|เสี่ยง|หลีกเลี่ยง")
+PERHAPS = (r"\bmay\b|\bmight\b|\bpossibl[ey]\b|\bperhaps\b|\bprobabl[ey]\b|\b(?:un)?likely\b|\bcould\b|\bcan\b|\ballowed\b|\bpermitted\b|\bable\b", "อาจ|คง(?!เหลือ|ที่)|น่าจะ|บางที|เป็นไปได้|ได้|สามารถ|มีสิทธิ")
+MUST = (r"\bmust\b|\bhave to\b|\bhas to\b|\bneed(?:s|ed)?\b|\brequire\w*|\bmandatory\b|\bshall\b|\bcompulsory\b|\bshould\b", "ต้อง|บังคับ|จำเป็น|ควร")
+FREE_TO = (r"\boptional\b|\bnot (?:required|necessary|needed)\b|\bneed not\b|\bno need\b|\bvoluntary\b", "หรือไม่ก็ได้|ก็ได้|ไม่จำเป็น|ไม่บังคับ|ไม่ต้อง")
+OPPOSITE = [((r"\bincreas\w*|\bris(?:e|es|en|ing)\b|\brose\b|\bgr(?:ew|ow|owth|own)\w*|\bup (?:by|from)\b|\bhigher\b", "เพิ่ม(?!เติม)|สูงขึ้น|เติบโต|โตขึ้น|ปรับขึ้น"), (r"\bdecreas\w*|\bf[ae]ll(?:s|en|ing)?\b|\bdrop\w*|\bdown (?:by|from)\b|\bdeclin\w*|\breduc\w*|\blower\b|\bless\b|\bshr[aiu]nk\w*", "ลด|ตกลง|ร่วง|น้อยลง|ต่ำลง")),
+            ((r"\bturn(?:s|ed|ing)? on\b|\bswitch(?:es|ed)? on\b|\bopen\w*|\benabl\w*", "เปิด"), (r"\bturn(?:s|ed|ing)? off\b|\bswitch(?:es|ed)? off\b|\bclos\w*|\bshut\w*|\bdisabl\w*|\bunplug\w*", "ปิด|ถอดปลั๊ก")),
+            ((r"\binclud\w*|\bincluding\b|\bplus\b", "(?<!ไม่)(?<!ยอด)(?<!ผล)รวม(?!กัน)"), (r"\bexclud\w*|\bnot includ\w*|\bn't includ\w*|\bwithout\b|\bbefore tax\b", "ไม่รวม|ยังไม่ได้รวม|ไม่นับ|ยกเว้น")),
+            ((r"\bbuy(?:s|ing)?\b|\bbought\b|\bpurchas\w*", "(?<!สั่ง)ซื้อ"), (r"\bsell(?:s|ing)?\b|\bsold\b(?! out)", "ขาย(?!หมด)")),
+            ((r"\baccept\w*|\bapprov\w*", "ยอมรับ|อนุมัติ|ผ่านการอนุมัติ"), (r"\breject\w*|\brefus\w*|\bden(?:y|ied)\b", "ปฏิเสธ|ไม่อนุมัติ|ไม่รับ")),
+            ((r"\bprofit\w*", "กำไร"), (r"\bloss(?:es)?\b", "ขาดทุน")), ((r"\bpass(?:es|ed)?\b", "ผ่าน"), (r"\bfail\w*", "ไม่ผ่าน|สอบตก|ล้มเหลว"))]
+ASKS = re.compile("ไหม(?!้)|มั้ย|มั๊ย|หรือเปล่า|รึเปล่า|หรือยัง|รึยัง|หรือไม่(?!ก็)(?=\\s|$|[?.])|ใช่หรือไม่")
+ASKS_TOO = re.compile("(?:^|\\s)(?:ใคร|ทำไม|เมื่อไ|อะไร)|เท่าไ|กี่|ที่ไหน|ตรงไหน|อย่างไร|ยังไง|ทำไม|เมื่อไ|อะไร|สีไหน|อันไหน|ใด(?=\\s|$)|ใคร(?=\\s|$)|ไหน")
+
+
+def both(pair, en, th):
+    """How often each side says it: (in the English, in the Thai)."""
+    return len(re.findall(pair[0], en, I)), len(re.findall(pair[1], th))
+
+
+def meaning(source, result, thai):
+    """Findings about what a sentence says yes or no to. Works on one line of the source and its line in the result."""
+    out = []
+    en, th = (result, source) if thai else (source, result)
+    whole = en, th
+    en, th = EMPTY[0].sub(" ", en), EMPTY[1].sub(" ", th)
+    first = (lambda e, t: (t, e)) if thai else (lambda e, t: (e, t))  # (in the source, in the result)
+    # limits
+    en_, th_ = en, th
+    say = {}
+    for name, pair in (("most", MOST), ("least", LEAST), ("less", LESS), ("more", MORE)):
+        say[name] = both(pair, en_, th_)
+        en_, th_ = re.sub(pair[0], " ", en_, flags=I), re.sub(pair[1], " ", th_)
+    up, down = first(*(say["least"][i] + say["more"][i] for i in (0, 1))), first(*(say["most"][i] + say["less"][i] for i in (0, 1)))
+    if up[0] and not down[0] and down[1] and not up[1] or down[0] and not up[0] and up[1] and not down[1]:
+        out.append(("limit", "wrong", "an upper limit became a lower one" if down[0] else "a lower limit became an upper one"))
+    elif (up[0] or down[0]) and not up[1] and not down[1]:
+        when = first(*both(BEFORE, en, th))
+        if not when[1] and not (first(*both(EXCEPT, en, th))[1]):
+            out.append(("limit", "unsure", "the source gives a limit and the translation shows none"))
+    b, a = first(*both(BEFORE, en, th)), first(*both(LATER, en, th))
+    if b[0] and not a[0] and a[1] and not b[1] or a[0] and not b[0] and b[1] and not a[1]:
+        out.append(("limit", "wrong", "before and after are changed round"))
+    # no
+    strong = [len(STRONG[0].findall(en_)), len(STRONG[1].findall(th_))]
+    weak = [sum(len(x.findall(en_)) for x, own in WEAK_EN if not own.search(th_)), sum(len(x.findall(th_)) for own, x in WEAK_TH if not own.search(en_))]
+    s, w = first(*strong), first(*weak)
+    if s[0] > s[1] + w[1]:
+        out.append(("negation", "wrong" if not s[1] and not w[1] else "unsure", 'a "not" of the source is gone'))
+    elif s[0] and s[0] + w[0] > s[1] + w[1] + 0:
+        out.append(("negation", "unsure", 'the source says "not" more often than the translation'))
+    elif s[1] > s[0] + w[0]:
+        out.append(("negation", "wrong" if not s[0] and not w[0] else "unsure", 'the translation has a "not" that the source does not have'))
+    # exceptions, only, warnings
+    x = first(*both(EXCEPT, en, th))
+    if not thai:  # unless may be said as "if not"
+        x = x[0], x[1] + len(re.findall("(?:ถ้า|หาก)ไม่|จนกว่า", th))
+    if x[0] > x[1]:
+        out.append(("exception", "wrong" if not x[1] and not (s[1] > s[0]) else "unsure", "an exception of the source is gone"))
+    o = first(*both(ONLY, re.sub(r"(?i)\bjust\b", " ", en) if not thai else en, th))  # just now, just show it: seldom a limit
+    if o[0] and not o[1] and not x[1]:
+        out.append(("limit", "unsure", '"only" of the source is gone'))
+    v = first(*both(WARN, en, th))
+    if v[0] and not v[1] and not s[1] > s[0]:
+        out.append(("warning", "wrong", "a warning of the source is gone"))
+    # may and must
+    m, p, f = first(*both(MUST, en, th)), first(*both(PERHAPS, en, th)), first(*both(FREE_TO, *whole))
+    if p[0] and not p[1] and not s[1] and not w[1] and re.search(r"\bmay\b|\bmight\b|\bpossibl|\bperhaps\b|\bprobabl|\blikely\b|อาจ|น่าจะ|บางที", en if not thai else th, I):
+        out.append(("certainty", "unsure", "what the source calls possible is said as certain"))
+    if m[0] and not m[1] and (f[1] and not f[0]):
+        out.append(("must", "wrong", "what the source demands is left open in the translation"))
+    # opposites
+    for one, other in OPPOSITE:
+        a, b = first(*both(one, en, th)), first(*both(other, en, th))
+        if one[1].startswith("(?<!ไม่)"):  # รวม inside ไม่รวม, include inside not include
+            a = first(both(one, en, th)[0] - len(re.findall(r"n[o']t includ\w*", en, I)), both(one, en, th)[1])
+        if a[0] and not b[0] and b[1] and not a[1] or b[0] and not a[0] and a[1] and not b[1]:
+            if s[0] == s[1]:
+                out.append(("opposite", "wrong", "a word became its opposite, such as more and less or on and off"))
+    # questions
+    asks = "?" in source if not thai else bool(ASKS.search(source) or "?" in source)
+    if asks:
+        ok = "?" in result or thai and re.search(r"(?:^|[.!,]\s+)(?:please |so |and |or )?(?:can|could|would|will|do|does|did|are|is|was|were|have|has|may|shall|should|what|where|when|who|why|how|which)\b(?! (?:not|n't))", result, I) or bool(not thai and (ASKS.search(result) or ASKS_TOO.search(result)))
+        if not ok:
+            out.append(("question", "wrong", "a question of the source is a statement in the translation"))
+    elif thai and ASKS_TOO.search(source) and re.search("^\\s*(?:ใคร|ทำไม)|(?:เท่าไร|เท่าไหร่|อะไร|ที่ไหน|เมื่อไร|เมื่อไหร่|ยังไง|อย่างไร|กี่[ก-๙]{1,6})\\s*(?:ครับ|คะ|ค่ะ)?\\s*$", source) and "?" not in result:
+        out.append(("question", "unsure", "the source seems to ask, the translation does not"))
+    return out
+
+
+def words(source, result, thai):
+    """Findings about names, words from nowhere and text left as it was."""
+    out = []
+    _, a = literals(source)
+    _, b = literals(result)
+    if not thai:
+        own = set(re.findall(r"[a-z]+", source.lower()))
+        for n in proper(a):
+            if not any(heard(w, b) for w in n):
+                out.append(("name", "unsure", f"'{' '.join(n)}' is not found in the translation, in English or by its sound"))
+        for w in dict.fromkeys(re.findall(r"[A-Za-z]{3,}", b)):
+            if not any(o.startswith(w.lower()[:max(3, -(-len(w) * 6 // 10))]) for o in own) and w.lower() not in source.lower():
+                out.append(("word", "unsure", f"'{w}' has no source"))
+        left = re.search(r"[A-Za-z][\w'-]*(?:[ ,]+[A-Za-z][\w'-]*){3,}", re.sub(r"\"[^\"\n]*\"|“[^”\n]*”", " ", b))
+        if left and left[0] in a and not re.fullmatch(r"(?:[A-Z][\w'-]*[ ,]*)+", left[0]):
+            out.append(("left as it was", "wrong", f"'{left[0][:60]}' was not translated"))
+    else:
+        for n in proper(b):
+            if not any(w in source or heard(w, a) for w in n):
+                out.append(("name", "unsure", f"'{' '.join(n)}' is not found in the source by its sound"))
+        for w in dict.fromkeys(re.findall(r"[A-Za-z][A-Za-z0-9-]{2,}", a)):
+            if re.search("[A-Z]", w) and w.lower() not in result.lower():
+                out.append(("name", "unsure", f"'{w}' is not found in the translation"))
+        left = re.search("[\u0E00-\u0E7F]{4,}", re.sub(r"\"[^\"\n]*\"|“[^”\n]*”|\([^)\n]*\)", " ", b))
+        if left:
+            out.append(("left as it was", "wrong", f"'{left[0][:60]}' was not translated"))
+    others = re.findall(r"[^\W\d_]+", re.sub("[\u0E00-\u0E7F]+", " ", b))
+    for w in dict.fromkeys(others):
+        if re.search(r"[^\x00-\u024F]|[ăđơưĂĐƠƯ\u1EA0-\u1EF9]", w) and w not in source:
+            out.append(("third language", "wrong", f"'{w}' is neither Thai nor English"))
+    return out
+
+
+def lines_of(text):
+    return [l for l in text.split("\n") if l.strip()]
+
+
+def check(source, result, names=()):
+    """[(kind, "wrong" or "unsure", what, the line of the source)] for a translation between Thai and English. names: words the translation has to repeat as they are, or by their sound."""
+    source, result = tidy(source), tidy(result)
+    thai, out = is_thai(source), []
+    share = [len(THAI.findall(x)) / max(1, len(re.findall(r"[A-Za-z\u0E00-\u0E7F]", x))) for x in (source, result)]
+    if max(share) > 0.05 and min(share) < 0.02:
+        thai = share[0] > share[1]  # Thai full of English names
+    if not source.strip():
+        return []
+    if not result.strip():
+        return [("part missing", "wrong", "the translation is empty", source.strip()[:80])]
+    if (thai == is_thai(result) and not (max(share) > 0.05 and min(share) < 0.02)) and len(re.findall(r"[A-Za-z\u0E00-\u0E7F]", LINK.sub("", CODE.sub("", source)))) > 8:
+        return [("left as it was", "wrong", "source and translation are in the same language", source.strip()[:80])]
+    bare = lambda t: re.sub(r"(?m)^```[\s\S]*?^```", " ", t)
+    for what, x in (("headings", r"(?m)^#{1,6} "), ("list items", r"(?m)^\s*(?:[-*+]|\d{1,2}[.)]) ")):
+        a, b = len(re.findall(x, bare(source))), len(re.findall(x, bare(result)))
+        if a > b:
+            out.append(("part missing", "wrong", f"{a} {what} in the source, {b} in the translation", ""))
+    had, have = literals(source)[0], literals(result)[0]
+    for v, kind in had.items():
+        whole = re.search(rf"(?<![A-Za-z0-9-]){re.escape(v)}(?![A-Za-z0-9])", result, I if kind == "name" else 0) if kind in ("name", "phone") else v in result
+        if not whole:
+            tail = re.findall(r"\d+", v)
+            soft = kind == "name" and tail and all(t in result for t in tail) and not any(re.findall(r"\d+", h) != tail and re.match(re.escape(re.split(r"\d", v)[0]), h, I) for h in have)
+            out.append((kind, "unsure" if soft and not any(k == "name" for k in have.values()) else "wrong", f"'{v[:80]}' is gone", ""))
+    for v, kind in have.items():
+        if v not in had and kind in ("link", "address", "phone") and v not in source:
+            out.append((kind, "wrong", f"'{v[:80]}' is not in the source", ""))
+    for n in names:
+        if n in source and n not in result and not (THAI.search(n) and not THAI.search(result) and any(spell.alike(n, w) >= 0.78 for w in re.findall(r"[A-Za-z]+", result))) and not (not THAI.search(n) and heard(n, result)):
+            out.append(("name", "wrong", f"'{n}' is gone", ""))
+    one, two = lines_of(source), lines_of(result)
+    if len(one) == len(two):
+        pairs = list(zip(one, two))
+    else:
+        pairs = [(source, result)]
+        if len(two) < len(one):
+            out.append(("part missing", "unsure", f"{len(one)} lines in the source, {len(two)} in the translation", ""))
+    for a, b in pairs:
+        x, y = literals(a)[1], literals(b)[1]
+        x, y = x.replace("\x00", " "), y.replace("\x00", " ")
+        size = lambda t: len(re.findall(r"[A-Za-z\d\u0E01-\u0E30\u0E32\u0E33\u0E40-\u0E46]", t))
+        found = numbers(x, y, thai, (" ".join(literals(a)[0]), " ".join(literals(b)[0]))) + words(a, b, thai) + meaning(x, y, thai)
+        if size(x) >= 40 and size(y) < size(x) * (0.5 if thai else 0.38):
+            found.append(("part missing", "unsure", "the translation is much shorter than its source"))
+        elif size(x) >= 12 and size(y) > size(x) * 3 + 20:
+            found.append(("added", "unsure", "the translation is much longer than its source"))
+        out += [(*f, a.strip()[:80]) for f in found]
+    return list(dict.fromkeys(out))
+
+
+KINDS = {"date": "วันที่", "time": "เวลา", "number": "ตัวเลข", "unit": "หน่วย", "name": "ชื่อ", "code": "โค้ด", "link": "ลิงก์", "address": "อีเมล", "file": "ชื่อไฟล์", "phone": "เบอร์โทร", "word": "คำที่ไม่มีในต้นฉบับ", "third language": "ภาษาอื่นปน", "left as it was": "ยังไม่แปล",
+         "negation": "คำว่าไม่", "limit": "ขอบเขตหรือเงื่อนไข", "exception": "ข้อยกเว้น", "warning": "คำเตือน", "certainty": "ความแน่นอน", "must": "ข้อบังคับ", "opposite": "ความหมายตรงข้าม", "question": "คำถาม", "part missing": "เนื้อหาหาย", "added": "เนื้อหาเกิน"}
+
+
+def report(pairs, wrongs=8, doubts=3):
+    """What the checks find in [(source, translation)], as lines for the AI that answers. A fault is shown with its line; of what is only unsure a few are."""
+    try:
+        found = list(dict.fromkeys(f for a, b in pairs for f in check(a, b)))
+    except Exception as e:  # the translation is done and paid for: it has to come out
+        return [f"TRANSLATION: could not be checked by code ({type(e).__name__}). Say that the figures and names were not compared"]
+    sure, unsure = [f for f in found if f[1] == "wrong"], [f for f in found if f[1] != "wrong"]
+    if not found:
+        return ["TRANSLATION checked by code: no fault found in numbers, names, links, limits or negations. Style and finer meaning were not checked"]
+    show = lambda f: f"- {KINDS.get(f[0], f[0])}: {f[2]}" + (f" | {f[3]}" if f[3] else "")
+    out = [f"TRANSLATION checked by code: {len(sure)} likely faults, {len(unsure)} places it is not sure of. Tell the user to look at these lines of the source; code can be wrong about them"]
+    out += [show(f) for f in sure[:wrongs]] + ([f"- and {len(sure) - wrongs} more likely faults"] if len(sure) > wrongs else [])
+    return out + (["not sure:"] + [show(f) for f in unsure[:doubts]] if unsure else []) + ([f"- and {len(unsure) - doubts} more"] if len(unsure) > doubts else [])
+
+
+if __name__ == "__main__":
+    for x in (sys.stdout, sys.stderr):
+        x.reconfigure(encoding="utf-8", errors="replace")
+    if len(sys.argv) != 3:
+        sys.exit(__doc__)
+    a, b = (open(p, encoding="utf-8-sig").read() for p in sys.argv[1:])
+    print("\n".join(report([(a, b)])))

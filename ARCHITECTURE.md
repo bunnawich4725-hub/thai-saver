@@ -9,7 +9,7 @@ A question goes down the layers and its answer comes back up. A file may use the
 | 3 | The words of a question | `dates.py` periods. `query.py` ranges, limits, counting words. `refs.py` "page 3", "clause 5.2". `spell.py` misspelled names |
 | 4 | Calculating | `table.py` a table, its groups and formulas. `worth.py` price times quantity, rates, units |
 | 5 | What a question wants | `files.py` which file. `said.py` everyday ways to ask, turned into ones the code answers. `slots.py` what the calling AI wrote behind ขอ= เฉพาะ= ไม่นับ= แยก= เทียบ=, matched with the file. `lookup.py` rows and figures for a table. `paper.py` passages for a document. `guard.py` the last look at a table's figures: nothing uncertain leaves unmarked |
-| 6 | Checking an answer | `proof.py` figures, quotes, conditions of what an AI wrote |
+| 6 | Checking an answer | `proof.py` figures, quotes, conditions of what an AI wrote `translated.py` a translation against its source, off unless `THAI_SAVER_CHECK_TRANSLATION=1`; parts of it from OpenNative (MIT, `LICENSE-OpenNative.txt`) |
 | 7 | Jobs over a whole file | `job.py` in pieces, `rows.py` row by row |
 | 8 | The way in | `ask.py` for Claude, `wrap.py` for any other AI |
 | | Services, beside the layers | `api.py`, `claude.py`. They know nothing of the rest. Only layers 7 and 8 call them |

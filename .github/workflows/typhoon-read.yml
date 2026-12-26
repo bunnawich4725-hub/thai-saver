@@ -1,0 +1,15 @@
+name: typhoon results
+# Prints the saved results of one typhoon round. Asks no AI and uses no secret of the repository.
+on:
+  push:
+    branches: [typhoon-read]
+permissions:
+  actions: read
+jobs:
+  read:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v4
+        with: {name: typhoon-results, run-id: "51873117999", github-token: "${{ github.token }}", path: out}
+      - run: base64 -w 180 out/results.json

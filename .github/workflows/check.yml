@@ -31,6 +31,9 @@ jobs:
       - run: python tests/mk.py fx
       - name: every check
         run: python tests/check.py thai-saver fx ${{ matrix.shell }}
+      - name: imports go down the layers, no list of words twice
+        if: always()
+        run: python tests/layers.py thai-saver
       - name: figures cover the rows the question means
         if: always()
         run: python tests/totals.py thai-saver

@@ -119,34 +119,52 @@ def worth(t, q):
         return out  # told by the columns' own names, or no prices whose sum could mislead
     goods = len(prices) > 1 or bool(sale) or any(PER.search(f) for f in prices)
     counted = [f for f in some if f not in prices and f not in lines and not SALES.fullmatch(bare(f))]
+    left, sold, plain, maybe = quantities(counted)
+    if not goods and not (left or sold or plain or maybe):
+        return out  # โครงการ, รายได้, ต้นทุน: one amount for each row, and the sum is right
+    out.on, out.hide = True, set(prices)
+    want = next(w for w, on in (("value", value), ("gain", gain), ("paid", paid), ("sales", sales), ("money", money)) if on)
+    found = price_of(low, out, want, cost, sale, named)
+    return times_quantity(t, low, out, want, *found, some, counted, named) if found else out
+
+
+def quantities(counted):
+    """Columns that may say how many: what is left, what was sold, a count and nothing more, and those that may count something else."""
     left = [f for f in counted if re.search(STOCK, f.lower()) and not NOT_QTY.search(f)]
     sold = [f for f in counted if re.search(SOLD, f.lower())]
     plain = [f for f in counted if QTY.fullmatch(bare(f)) and not NOT_QTY.search(bare(f))]
     maybe = [f for f in counted if COUNTS.search(f) and not NOT_QTY.search(bare(f)) and f not in left + sold + plain]
-    if not goods and not (left or sold or plain or maybe):
-        return out  # โครงการ, รายได้, ต้นทุน: one amount for each row, and the sum is right
-    out.on, out.hide = True, set(prices)
-    # the price
+    return left, sold, plain, maybe
+
+
+def price_of(low, out, want, cost, sale, named):
+    """The price the question means: (what is multiplied, the columns it is made of), or None when that is not certain and out says why."""
     at = [w for w, x in (("cost", r"ทุน|\bcost"), ("sale", r"ราคา(?!\s*(?:ต้น)?ทุน)|(?<!ผู้)(?<!ร้าน)ขาย(?!หมด|ไป|ได้)|\bprice|selling")) if re.search(x, low)]
-    if gain:
+    if want == "gain":
         if len(cost) != 1 or len(sale) != 1:
             what = "no cost column" if not cost else "no selling price column" if not sale else f"more than one price that could be meant ({', '.join(cost + sale)})"
-            return missing(out, f"profit, because the file has {what}")
-        price = [f"({sale[0]} - {cost[0]})"]
-        basis = [sale[0], cost[0]]
+            missing(out, f"profit, because the file has {what}")
+            return None
+        return [f"({sale[0]} - {cost[0]})"], [sale[0], cost[0]]
     else:
-        pick = cost if paid or value and at == ["cost"] else sale if sales or money or at == ["sale"] else cost + sale
+        pick = cost if want == "paid" or want == "value" and at == ["cost"] else sale if want == "sales" or want == "money" or at == ["sale"] else cost + sale
         said = [f for f in pick if named(f)]
         pick = said if len(said) == 1 else pick
         if pick == cost and not cost and len(sale) == 1 and stem(sale[0]) in ("ราคา", "price", "unit price"):
             pick = sale
             out.says.append(f"READ AS: the file has no cost column; the figure uses '{sale[0]}'. Say so")
         if not pick:
-            return missing(out, "the cost, because the file has no cost column" if paid or at == ["cost"] else "the figure, because the file has no selling price column")
+            missing(out, "the cost, because the file has no cost column" if want == "paid" or at == ["cost"] else "the figure, because the file has no selling price column")
+            return None
         if len(pick) > 1 and not (len(cost) == len(sale) == 1):
-            return missing(out, f"the figure, because more than one price could be meant: {', '.join(pick)}. Ask the user which")
-        price, basis = list(pick), list(pick)
-    # the quantity
+            missing(out, f"the figure, because more than one price could be meant: {', '.join(pick)}. Ask the user which")
+            return None
+        return list(pick), list(pick)
+
+
+def times_quantity(t, low, out, want, price, basis, some, counted, named):
+    """The Worth with the price times the one column that says how many of what the price is for, or with why there is none."""
+    left, sold, plain, maybe = quantities(counted)
     per = {unit(f, t.label.get(f, "")) for f in basis} - {""}
     by = [f for f in counted if per and unit(f, t.label.get(f, "")) in per - {"piece"}]
     tied = ratios(some)
@@ -170,15 +188,15 @@ def worth(t, q):
             other = left + plain + maybe
             return missing(out, f"the figure, because {basis[0]} is not for one of what " + (f"'{other[0]}' counts" if other else "any column counts"))
         sets = [some_]
-    elif re.search(STOCK + r"|คลัง|inventory", low) and value:
+    elif re.search(STOCK + r"|คลัง|inventory", low) and want == "value":
         sets = [left, plain]
-    elif sales or gain:
-        sets = [sold, plain, [] if left and sales else maybe, left if gain else []]
+    elif want == "sales" or want == "gain":
+        sets = [sold, plain, [] if left and want == "sales" else maybe, left if want == "gain" else []]
     else:
         sets = [left, plain, maybe + sold]
     have = [asked] if len(asked) == 1 else sets
     qty = next((s for s in have if s), [])
-    if not qty and money and not maybe and not per:  # a list of what was paid has one amount for each row
+    if not qty and want == "money" and not maybe and not per:  # a list of what was paid has one amount for each row
         out.sums = price
         out.says.append(f"CHECK: '{price[0]}' was added up once for each row, because no column tells how many of each there are. If it is the price of one piece, this is not the value of the goods. Say so")
         return out
@@ -186,11 +204,11 @@ def worth(t, q):
         return missing(out, f"the figure, because no column tells what is in stock; {', '.join(repr(f) for f in maybe[:6])} may count something else. Ask the user")
     if not qty:
         why = [f for f in t.why if (QTY.fullmatch(bare(f)) or re.search(STOCK, f.lower())) and f not in t.calc]
-        what = "how many were sold" if sales or gain else "how many of each there are"
+        what = "how many were sold" if want == "sales" or want == "gain" else "how many of each there are"
         return missing(out, f"the figure, because no column tells {what}" + (f" ({why[0]} can't be used: {t.why[why[0]]})" if why else "") + f". {' and '.join(basis)} is for one piece, so adding up that column is not the answer")
     if len(qty) > 1:
         return missing(out, f"the figure, because more than one column could be the quantity: {', '.join(repr(f) for f in qty[:6])}. Ask the user which")
-    if gain and qty[0] in left:
+    if want == "gain" and qty[0] in left:
         out.says.append(f"READ AS: no column tells how many were sold, so the profit is what comes in if all of '{qty[0]}' is sold. Say so")
     out.sums = [f"{p} * {qty[0]}" for p in price]
     off = [f for f in t.raw if re.search("ส่วนลด|discount", f.lower())]

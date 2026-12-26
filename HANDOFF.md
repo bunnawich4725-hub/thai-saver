@@ -1,5 +1,7 @@
 # HANDOFF: thai saver Demo on Windows and Mac, and .xlsb
 
+**Where things are now:** `ARCHITECTURE.md`. Older notes below name `ask.py` and `paper.py` for code that has since moved: tables to `table.py` and `lookup.py`, finding the file to `files.py`, reading Word and PDF to `build.py`, shared Thai words to `words.py`.
+
 Releases are made by GitHub Actions from `main` (see Release). `V.1` and `demo` were made by hand. The licence is the owner's to decide.
 
 ## Tested

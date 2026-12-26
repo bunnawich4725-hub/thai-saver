@@ -1,0 +1,37 @@
+# How the code is laid out
+
+A question goes down the layers and its answer comes back up. A file may use the files of its own layer and of the layers below it, never one above. `tests/layers.py` checks this at every push.
+
+| | Layer | Files in `thai-saver/scripts/` |
+|---|---|---|
+| 1 | Words and numbers | `words.py` lists of Thai words that two or more files share. `figures.py` Thai digits, a cell as a number, how a figure is written, counting tokens |
+| 2 | Reading files | `reader.py` csv, Excel, json, text. `pdf.py`, `word.py` the letters and tables of a page. `build.py` makes them passages with headings and pages. `marks.py` what "-" or an empty cell means. `kept.py` remembers a file already read. `thai.py` cutting text, names in a question |
+| 3 | The words of a question | `dates.py` periods. `query.py` ranges, limits, counting words. `refs.py` "page 3", "clause 5.2". `spell.py` misspelled names |
+| 4 | Calculating | `table.py` a table, its groups and formulas. `worth.py` price times quantity, rates, units |
+| 5 | What a question wants | `files.py` which file. `said.py` everyday ways to ask, turned into ones the code answers. `lookup.py` rows and figures for a table. `paper.py` passages for a document. `guard.py` the last look at a table's figures: nothing uncertain leaves unmarked |
+| 6 | Checking an answer | `proof.py` figures, quotes, conditions of what an AI wrote |
+| 7 | Jobs over a whole file | `job.py` in pieces, `rows.py` row by row |
+| 8 | The way in | `ask.py` for Claude, `wrap.py` for any other AI |
+| | Services, beside the layers | `api.py`, `claude.py`. They know nothing of the rest. Only layers 7 and 8 call them |
+
+## Where a new piece goes
+
+- **What the AI understood, sent along with the question** (ขอ= เฉพาะ= ไม่นับ=): a file of its own in layer 5, beside `said.py`. It matches the words with headings and values and hands rows and formulas to `table.py`. `ask.py` only passes the text on.
+- **A new way people ask for the same thing**: not a new rule. See the line above. `said.py` only shrinks from here.
+- **A new check of an answer**: `proof.py`. **One retry that tells the AI what looked wrong**: `wrap.py`.
+- **A question over several files**: a new file in layer 5 that uses `table.py` and `paper.py`. They do not know of it.
+- **Checking a translation**: a file of its own in layer 6, called by `job.py` only when switched on.
+- **A new kind of file, or scans**: a reader in layer 2 that gives the same rows or passages as the others.
+- **A new AI service**: a line in the list in `api.py`.
+
+## What does not belong
+
+- A list of words copied into a second file. Move it to `words.py`, under a name for its meaning, with one line on who uses it. Lists that only look alike stay apart, each where it is used.
+- An import that goes up, or inside a function to hide a circle. The three late imports named in `tests/layers.py` are there for start time only.
+- A call to a service from layers 1 to 6.
+- A figure without its source, or a doubt without a line that says so.
+- A package to install, or a layer nobody uses yet.
+
+## Changing code without changing answers
+
+`python tests/same.py --base thai-saver` compares every question of the tests with the commit in `tests/same_base.txt`, byte for byte. Moving code: not one may differ. Mending a fault: a failing test first, then look at every answer that changed. When a change is meant, put the new commit in that file.

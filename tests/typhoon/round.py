@@ -1,6 +1,6 @@
 """Asks a real second AI the questions of make.py: through thai saver, and with the whole file where it fits. Made-up files only.
 
-    TYPHOON_API_KEY=... python tests/typhoon/round.py thai-saver OUT_FOLDER       (--api URL --model NAME for another service)
+    TYPHOON_API_KEY=... python tests/typhoon/round.py thai-saver OUT_FOLDER       (--api URL --model NAME for another service, --skip-whole for thai saver only)
 Without a key nothing is sent. 39 requests at most, tries again not counted. Writes results.json and results.md.
 """
 import json, os, re, sys, tempfile, time
@@ -26,6 +26,8 @@ def judge(text, want, question):
 
 def main():
     words, out = sys.argv[3:], os.path.abspath(sys.argv[2])
+    ways = ("thai saver",) if "--skip-whole" in words else ("thai saver", "whole file")
+    words = [w for w in words if w != "--skip-whole"]
     first, name = wrap.setup(list(words))
     if not first._key and first.url.startswith("https://"):
         print(f"NOT RUN: no key in {name}. Nothing was sent"); return 0
@@ -38,7 +40,7 @@ def main():
         for n, x in files.items():
             with open(n, "w", encoding="utf-8", newline="") as f: f.write(x)
         for id_, file, q, want in asked:
-            for way in ("thai saver", "whole file"):
+            for way in ways:
                 api, _ = wrap.setup(list(words))
                 job.API, text, at = api, "", time.time()
                 if way == "whole file" and kind == "big": continue  # the same questions, files too big for one request
@@ -48,17 +50,17 @@ def main():
                 except ValueError as e:
                     text, verdict = str(e), "not run"
                 all_.append(dict(set=kind, id=id_, file=file, question=q, want=want, way=way, verdict=verdict, requests=api.asked, **api.used, seconds=round(time.time() - at, 1), file_tokens_estimate=estimate(files[file]), answer=text))
-                print(kind, id_, way, verdict, api.used, flush=True); time.sleep(0.4)
+                print(kind, id_, way, verdict, api.used, " / ".join(text.split("\n")), flush=True); time.sleep(0.4)
     with open(os.path.join(out, "results.json"), "w", encoding="utf-8") as f: json.dump(all_, f, ensure_ascii=False, indent=1)
     row = lambda kind, way: [r for r in all_ if r["set"] == kind and r["way"] == way]
     total = lambda rs: sum(r["prompt"] + r["completion"] for r in rs)
     lines = [f"# {first.model}, 13 questions", "", "| files | way | right | warned | silent wrong | not run | tokens |", "|---|---|---|---|---|---|---|"]
-    for kind, way in (("small", "thai saver"), ("small", "whole file"), ("big", "thai saver")):
+    for kind, way in [k for k in (("small", "thai saver"), ("small", "whole file"), ("big", "thai saver")) if k[1] in ways]:
         rs = row(kind, way); n = lambda v: sum(r["verdict"] == v for r in rs)
         lines.append(f"| {kind} | {way} | {n('right')}/13 | {n('warned')} | {n('silent')} | {n('not run')} | {total(rs):,} |")
     both = {r["id"]: r for r in row("small", "whole file")}
     size = lambda r: both[r["id"]]["prompt"]
-    fair = [r for r in row("small", "thai saver") if r["verdict"] != "not run" and both[r["id"]]["verdict"] != "not run" and size(r) > 2000]
+    fair = [r for r in row("small", "thai saver") if r["id"] in both and r["verdict"] != "not run" and both[r["id"]]["verdict"] != "not run" and size(r) > 2000]
     less = [r for r in fair if r["prompt"] + r["completion"] < size(r) + both[r["id"]]["completion"]]
     lines += ["", f"Fewer tokens than reading the file, files above 2,000 tokens: {len(less)} of {len(fair)} questions. The big files do not fit one request, so there is no figure for reading them whole."]
     lines += ["", "| files | question | way | verdict | in | out | answer |", "|---|---|---|---|---|---|---|"] + [f"| {r['set']} | {r['question']} | {r['way']} | {r['verdict']} | {r['prompt']} | {r['completion']} | {' '.join(r['answer'].split())[:300].replace('|', '/')} |" for r in all_]

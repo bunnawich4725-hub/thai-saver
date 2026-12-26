@@ -87,6 +87,12 @@ t("tokens are the service's own count", a.used == {"prompt": 100, "completion": 
 a = new([("ยอดรวม 22,500 ชิ้น", "stop")]); t("a figure from the result passes", "คำเตือน" not in wrap.respond(["stock.csv", "คงเหลือรวมของหมวดน้ำเท่าไหร่"], a)[0])
 a = new([("ยอดรวม 22,600 ชิ้น", "stop")]); t("a figure code did not give is told", "คำเตือน: ตัวเลข 22600" in wrap.respond(["stock.csv", "คงเหลือรวมของหมวดน้ำเท่าไหร่"], a)[0])
 a = new([("ยอดรวม ๒๒,๕๐๐ ชิ้น", "stop")]); t("Thai digits are the same figure", "คำเตือน" not in wrap.respond(["stock.csv", "คงเหลือรวมของหมวดน้ำเท่าไหร่"], a)[0])
+a = new([("ยอดรวมคือ 22,500 หน่วย  \nCOUNTED AS 0  \nUNIT หน่วย", "stop")]); text = wrap.respond(["stock.csv", "คงเหลือรวมของหมวดน้ำเท่าไหร่"], a)[0]
+t("labels the AI made up are left out, with no false warning", text == "ยอดรวมคือ 22,500 หน่วย", text)
+t("no labels in the result: none are named to the AI", "NOT CALCULATED" not in LOG[0][2]["messages"][0]["content"], LOG[0][2])
+a = new([("เหลือ 0 ชิ้น", "stop")]); t("a wrong 0 is still told", "คำเตือน" in wrap.respond(["stock.csv", "คงเหลือรวมของหมวดน้ำเท่าไหร่"], a)[0])
+a = new([("ให้ยอดไม่ได้\nNOT CALCULATED: ไม่มีชื่อนี้", "stop")]); text = wrap.respond(["stock.csv", "คงเหลือรวมของน้ำแข็งแห้งเท่าไหร่"], a)[0]
+t("a label the result held stays, and the AI was told how to read it", "ไม่มีชื่อนี้" in text and "After NOT CALCULATED" in LOG[0][2]["messages"][0]["content"], text)
 a = new(["echo"]); t("a name the file does not have", "NOT CALCULATED" in wrap.respond(["stock.csv", "คงเหลือรวมของน้ำแข็งแห้งเท่าไหร่"], a)[0])
 a = new(); t("no file: no request", "NO DATA" in wrap.respond(["none.csv", "ยอดรวม"], a)[0] and not LOG)
 a = new(["echo"]); out, _ = wrap.respond(["big.csv", "table"], a)

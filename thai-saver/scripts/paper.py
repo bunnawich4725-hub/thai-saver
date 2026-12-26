@@ -449,7 +449,7 @@ def choose(paper, q, pool):
             s *= 1.4  # a figure over a column of this table
             if over:
                 counts.add(id(p))
-        if figure and p.rows and len(p.rows) > 3 and any(len(c) > 3 and c in norm(q) for r in p.rows[1:] for c in map(norm, r)):
+        if (figure or over) and p.rows and len(p.rows) > 3 and any(len(c) > 3 and c in norm(q) for r in p.rows[1:] for c in map(norm, r)):
             counts.add(id(p))  # a figure for the rows that hold this very word: ครุภัณฑ์ที่ชำรุดรวมกี่ชิ้น
             if unit and any(norm(m) == norm(unit[1][:len(m)]) for c in p.rows[0] for m in re.findall(r"\((.+?)\)", c)):
                 counts.add(id(p))  # and the column counts what the question counts: พนักงาน (คน)

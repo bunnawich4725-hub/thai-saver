@@ -1,3 +1,4 @@
+# -*- coding: utf-8 -*-  (Python 3.9 on Windows cuts a long line inside a Thai letter without it)
 """The wrapper for other AIs against a stand-in service that speaks the same requests: no account, no key, nothing leaves this computer.
 
     python tests/wrap.py thai-saver

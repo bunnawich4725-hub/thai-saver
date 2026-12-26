@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# -*- coding: utf-8 -*-  (Python 3.9 on Windows cuts a long line inside a Thai letter without it)
 """Word and PDF files: the odd ones are built here byte by byte, those of real PDF programs are in tests/docs/files. papers.py SKILL_FOLDER"""
 import glob, importlib, io, os, re, sys, tempfile, zipfile, zlib
 HERE = os.path.dirname(os.path.abspath(__file__))

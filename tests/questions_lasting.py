@@ -16,6 +16,7 @@ SETS = [("days", HEAD, ROWS, [
 f = "วันที่เช่า,จำนวนวัน,ค่าเช่า\n2026-11-02,3,900\n2026-12-01,10,500\n2026-12-12,2,300\n"
 rate = "สินค้า,ขายต่อเดือน,ราคา\nก,3,900\nข,10,500\nค,2,300\n"
 CHECKS = [
+    ("how many places in one province", {"a.csv": "ชื่ออู่,จังหวัด,ช่องซ่อม\nอู่ก้อง,ระยอง,5\nศูนย์สี,ระยอง,8\nอู่ทะเล,สงขลา,11\n" + "".join(f"อู่ที่{i},ตราด,{i}\n" for i in range(400))}, "a.csv อู่ในระยองมีกี่แห่ง", (), lambda o: "NOT CALCULATED" not in o and "all 2 rows" in o or "2 rows" in o),
     ("the last five days are a period", {"a.csv": f}, "a.csv ค่าเช่ารวม 5 วันที่ผ่านมา", (), lambda o: "จำนวนวัน >" not in o and "จำนวนวัน <" not in o),
     ("within the last 30 days starts 30 days ago", {"a.csv": f}, "a.csv ค่าเช่ารวมไม่เกิน 30 วันที่ผ่านมา", (), lambda o: "until" not in o),
     ("a rate per month counts no months", {"a.csv": rate}, "a.csv ราคารวม 3 เดือนขึ้นไป", (), lambda o: "ขายต่อเดือน >=" not in o),

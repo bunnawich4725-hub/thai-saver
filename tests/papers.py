@@ -235,9 +235,32 @@ check("an old .doc is named, not guessed", "cannot read .doc" in ask.answer(["ol
 every = "|".join(map(paper.norm, ["รถจักรยานยนต์จอดฟรีห้องละ 1 คัน", "ผู้เช่าที่เสียชีวิต", "ผู้ป่วยพบแพทย์"]))
 for q, want in (("มอเตอร์ไซค์คันที่สองเสียเงินไหม", "จักรยานยนต์คันที่สองเสียเงินไหม"), ("มอไซจอดที่ไหน", "จักรยานยนต์จอดที่ไหน"), ("พ่อตายต้องแจ้งใคร", "พ่อเสียชีวิตต้องแจ้งใคร"), ("ต้องหาหมอไหม", "ต้องหาแพทย์ไหม"), ("หมอนกี่ใบ", "หมอนกี่ใบ"), ("ใช้เน็ตฟรีไหม", "ใช้เน็ตฟรีไหม"), ("รถจักรยานยนต์จอดที่ไหน", "รถจักรยานยนต์จอดที่ไหน")):
     check("in the document's words: " + q, paper.formal(q, every) == want, paper.formal(q, every))
-many = docx("m.docx", "".join(para(r(f"โครงการ{n}"), style("H1")) + para(r(f"โครงการ{n}ใช้เงินไป {m} บาท และทำกับชุมชนริมน้ำมาตั้งแต่ต้นปี " + "มีคนในหมู่บ้านมาช่วยกันทุกวันเสาร์ " * 6)) for n, m in (("ปลาบึก", 900), ("กุ้งฝอย", 4200), ("หอยขม", 310), ("ปูนา", 7000), ("เต่านา", 1500), ("กบนา", 880), ("นกยาง", 640))))
+many = docx("m.docx", "".join(para(r(f"โครงการ{n}"), style("H1")) + para(r(f"โครงการ{n}ใช้เงินไป {m} บาท และทำกับชุมชนริมน้ำมาตั้งแต่ต้นปี " + "มีคนในหมู่บ้านมาช่วยกันทุกวันเสาร์ " * 60)) for n, m in (("ปลาบึก", 900), ("กุ้งฝอย", 4200), ("หอยขม", 310), ("ปูนา", 7000), ("เต่านา", 1500), ("กบนา", 880), ("นกยาง", 640))))
 out = ask.answer([many, "โครงการไหนใช้เงินมากที่สุด"])
 check("the most of all, from only some passages, is told", "can't tell which is the most" in out, out)
+
+# ---------------------------------------------------------------- how much is sent when the question has other words than the document
+
+deal = docx("deal.docx", para(r("สัญญาจ้างทำความสะอาด"), style("H1")) + "".join(para(r(h), style("H2")) + "".join(para(r(x)) for x in some) for h, some in (
+    ("งานและเวลา", ["ข้อ 1 สัญญามีอายุ 18 เดือน เริ่มวันที่ 1 กุมภาพันธ์ 2570", "ข้อ 2 พนักงานเข้างานวันจันทร์ถึงวันเสาร์ เวลา 06.00 ถึง 15.00 น."]),
+    ("การเงิน", ["ข้อ 3 จ่ายค่าจ้างภายใน 30 วันหลังได้รับใบแจ้งหนี้ จ่ายช้าเสียดอกเบี้ยร้อยละ 7.5 ต่อปี", "ข้อ 4 ผู้รับจ้างวางเงินประกันสัญญา 53,000 บาท " + "คืนให้หลังจบสัญญาโดยไม่มีดอกเบี้ย " * 12]),
+    ("ความเสียหาย", ["ข้อ 5 ทรัพย์สินสูญหายเพราะพนักงาน ผู้รับจ้างชดใช้ตามราคาซื้อใหม่", "ข้อ 6 ห้ามจ้างช่วงต่อไม่ว่าบางส่วนหรือทั้งหมด"]))))
+out = ask.answer([deal, "เอางานไปโยนให้เจ้าอื่นทำต่อได้หรือเปล่า"])
+check("unsure in a small document: all of it", "The whole document is below" in out and "ห้ามจ้างช่วง" in out and "06.00" in out, out)
+out = ask.answer([deal, "วางเงินประกันสัญญาเท่าไร"]); check("sure: only the passage", "53,000" in out and "06.00" not in out and "whole document" not in out, out)
+out = ask.answer([deal, "คนทำความสะอาดต้องมาถึงตอนไหน"]); check("words of the title make no passage sure", "06.00" in out, out)
+long = docx("long.docx", para(r("คู่มือ"), style("H1")) + "".join(para(r(f"ข้อ {n} " + "เรื่องทั่วไปของหน่วยงานและการติดต่อประสานงานระหว่างกัน " * 12)) for n in range(1, 40)) + para(r("ห้ามจ้างช่วงต่อ")))
+out = ask.answer([long, "เอางานไปโยนให้เจ้าอื่นทำต่อได้หรือเปล่า"]); check("a long document never goes whole", "whole document" not in out and ask.tokens(out) < 2500, ask.tokens(out))
+floors = "ชื่อ,แสง,ค่าจ้าง (บาท),คงเหลือ (ต้น)\nชั้น 1,แดดจัด,100,7\nชั้น 2,รำไร,200,3\nดาดฟ้า,แดดจัด,50,9\n"
+open("floors.csv", "w", encoding="utf-8").write(floors)
+import paper as P
+for q in ("ค่าจ้างรวมทุกชั้นเดือนละเท่าไร", "ค่าจ้างรวมทุกชั้นเท่าไร"):
+    out = ask.answer(["floors.csv", q]); check("ทุกชั้น leaves no row out: " + q, "350" in out or "of 'ชั้น'" not in out, out)
+rank = ["คงเหลือ (ต้น): count 9, total 45, average 5; low to high: ก 1; ข 1; ค 3; ง 4; จ 5; ฉ 6; ช 7"]
+check("the least is said in full, before a short list", P.first_of(rank, "ต้นไหนเหลือน้อยที่สุด") == ["the least in คงเหลือ (ต้น): ก 1; ข 1", "คงเหลือ (ต้น): count 9, total 45, average 5; low to high: ก 1; ข 1; ค 3; ง 4; จ 5 ..."], P.first_of(rank, "ต้นไหนเหลือน้อยที่สุด"))
+check("a list asked for in order stays whole", P.first_of(rank, "เรียงจากน้อยสุด ต้นไหนบ้าง") == rank)
+t = [t for _, t in ask.load("floors.csv")][0]
+check("a word of liking beside a value chooses by the value", t.scope("ต้นที่ชอบแดดจัดมีกี่ต้น").rows == {"ชั้น 1", "ดาดฟ้า"} and t.scope("ลูกค้าชอบอะไรรวมกี่บาท").rows is None, (t.scope("ต้นที่ชอบแดดจัดมีกี่ต้น").stop,))
 os.chdir(os.path.join(HERE, "typhoon", "files2"))
 out = ask.answer(["schools.docx", "โรงเรียนที่มีนักเรียนไม่ถึง 100 คนมีกี่แห่ง"]); check("a count with a limit goes to the table", "นักเรียน (คน) < 100: 4 rows" in out, out)
 out = ask.answer(["coffee.pdf", "ไฟแดงกระพริบแปลว่าอะไร"]); check("what a word means is no translating", "ยังไม่" not in out and "อ่านให้จบก่อน" not in out and "เครื่องร้อนเกิน" in out, out)

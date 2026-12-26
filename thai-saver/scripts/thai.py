@@ -54,6 +54,7 @@ AFTER = re.compile("(?:ร้าน|วัน|ปี|เดือน|ราย|�
 
 
 SIDE = re.compile("หน้า|หลัง|ซ้าย|ขวา|บน|ล่าง|นอก|ใน|เล็ก|ใหญ่|กลาง")
+LIKES = re.compile("ชอบ|ทนต่อ|ทน|เหมาะ(?:กับ|สำหรับ|แก่)?|ถูกกับ|นิยม")
 SORT = re.compile("(?:ยี่ห้อ|แบรนด์|รุ่น|สี|สาขา|หมวด|ประเภท|ชนิด|กลุ่ม|brand)$")
 
 
@@ -283,6 +284,8 @@ def _scope(q, names, values, fields, about, pieces, noun=""):
     undone = next((m for m in UNDONE.finditer(k) if not inside(m.span(), [t.at for t in got]) and not NOT.match(k, m.start())), None)
     if undone and not any(t.at[0] <= undone.start() < t.at[1] for t in got):
         return Scope(stop=f"the condition '{undone[0]}' has not been worked out", odd=odd)
+    if got:  # plants that like แดดจัด: the value beside it chooses the rows
+        lost, odd = ([w for w in some if not LIKES.fullmatch(w)] for some in (lost, odd))
     if lost:
         return Scope(stop=f"no name or value in the file matches '{', '.join(lost)}'", odd=odd)
 

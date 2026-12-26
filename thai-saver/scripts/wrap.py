@@ -17,7 +17,7 @@ If that brings no answer either, what the code found is shown as it is.
 import os, re, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import ask, job, proof
+import ask, job, paper, proof
 from api import KNOWN, Api, Silent, estimate, known
 from proof import DIGITS, numbers
 
@@ -31,6 +31,8 @@ SUM = "\n- When the answer is a sum or a product of figures in RESULT, RESULT do
 NEVER = " Never add up or work out a figure yourself."
 # sent only when the result holds such a line: Typhoon fills in every label it is told of, also those that do not apply (26 Dec 2026)
 NOTES = "\n- A line of RESULT that starts with capitals is a note on the figures. Say in plain Thai what it means for the user, and do not copy the capitals. After NOT CALCULATED give no figure. After NOT APPLIED name no row as the most or the least."
+FORMAL = "A question will be looked up in a long formal Thai document, by its words. Reply with one line only: up to six formal Thai words or short phrases that such a document would use for what is asked, separated by spaces. Do not answer the question. Do not repeat names from it."
+READ = {}
 LABEL = re.compile(r"[ \t*-]*(NOT CALCULATED|NOT APPLIED|NO DATA|NO FIGURE|LEFT OUT|READ AS|INCOMPLETE|COUNTED AS 0|WARNING|CHECK|UNIT|TOTAL)\b")
 PATIENCE = 30  # seconds for one request, before it is given up
 AGAIN = 6000  # tokens: up to here a document goes whole before "not found" is believed
@@ -71,7 +73,6 @@ def free(api):
 
 def prepare(words, api):
     """What the code found: (lines for the AI, None), or (None, what to tell the user without asking any AI)."""
-    import paper
     ask.WHOLE = min(WHOLE, round(api.room * 0.3))
     paper.LEFT = free(api) - 200  # a document is cut to the room by what is closest, not from its end
     lines = ask.answer(words).split("\n")
@@ -133,16 +134,44 @@ def question(words):
     return " ".join(words)
 
 
+def loaded(words):
+    """(the document, the question) when the request is for a Word or PDF file, else (None, ""). Read once for all that one question needs."""
+    try:
+        path, rest, _ = ask.find(list(words))
+        if not path.lower().endswith(ask.DOCS):
+            return None, ""
+        if path not in READ:
+            READ[path] = ask.load(path)[0][1]
+        return READ[path], question(rest)
+    except (AttributeError, IndexError, OSError, ValueError):
+        return None, ""  # prepare() meets the same and tells the user
+
+
+def likely(words, talk):
+    """For a long document: up to six words it may use for what is asked, by the AI, in one small request that holds the question alone. A question in everyday words finds its place by them; without an answer the search goes on with the question's own."""
+    doc, q = loaded(words)
+    if not doc or len(doc.parts) <= paper.MANY or "//" in words or paper.OUTLINE.search(q) or paper.asked_place(doc, q)[1] or ask.WHOLE_PAPER.search(q.lower()) or re.search(ask.TRANSLATE, q.lower()):
+        return []
+    try:
+        text = talk.second(FORMAL, f"QUESTION: {q}", 80)
+    except (Silent, ValueError):
+        return []
+    found = re.findall(r"[ก-๙A-Za-z][ก-๙A-Za-z.\-]+", re.sub(r"^.*?:", "", next((l for l in text.split("\n") if l.strip()), "")))
+    return ["//", " ".join(found[:8])[:160]] if found else []
+
+
 def again(words, talk, lines):
     """A document that did not answer in the words of the question: in one request the AI picks the headings that may, and words the document may use; code sends what it finds by them."""
     if not lines[1:2] or not lines[1].startswith("The parts closest to"):
         return []
     try:
-        doc = ask.load(words[0])[0][1]
-        heads = [t for _, t, _ in doc.outline][:80]
+        doc = loaded(words)[0]
+        heads = [t for _, t, _ in doc.outline]
     except (AttributeError, IndexError, OSError, ValueError):
         return []
-    import paper
+    if len(heads) > 80:  # a long document: the headings above what stands closest, in their order
+        close = list(dict.fromkeys(h for _, p in paper.order(doc, question(words[1:]))[2][:120] for h in p.heads))[:80]
+        heads = [h for h in dict.fromkeys(heads) if h in close] or heads[:80]
     kit = ask.kit()
     full = paper.laid(doc, doc.parts, kit)
     if kit.tokens("\n".join(full)) <= min(AGAIN, free(talk.api) - 100):  # it fits: then "not found" is true of all of it
@@ -167,7 +196,7 @@ def again(words, talk, lines):
 def respond(words, api, backup=None, talk=None):
     """The answer for the user, and the lines it rests on."""
     talk = talk or Talk(api, backup)
-    lines, told = prepare(list(words), api)
+    lines, told = prepare(list(words) + likely(words, talk), api)
     if lines is None:
         return told, []
     first = api
@@ -256,6 +285,9 @@ def main(words):
                 lines, told = None, f"งานนี้ต้องส่งเนื้อหาทั้งไฟล์ให้ {api.model} ที่ {api.url}"
             if backup and lines is not None:
                 print(f"ถ้า {api.model} ไม่ตอบใน {PATIENCE} วินาที จะส่งบรรทัดเดียวกันให้ {backup.model} ที่ {backup.url} (ปิดได้ด้วย --no-backup)")
+            doc, _ = loaded(words)
+            if doc and len(doc.parts) > paper.MANY:
+                print(f"เอกสารนี้ยาว ก่อนอื่นจะส่งเฉพาะคำถามไปขอคำที่เอกสารน่าจะใช้ ส่วนที่เลือกส่งจริงจึงอาจต่างจากด้านล่าง")
             note = next((one["note"] for one in KNOWN.values() if one["url"] == api.url), "")
             if note:
                 print(f"ข้อควรรู้: {note}")

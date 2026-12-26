@@ -179,3 +179,14 @@ Left for step 6 (checking answers):
 - Quotes of other lines of code still show English (total, most, least, all 8 rows for), and 08.30 is shown as 8.3.
 
 For step 5: a document of 1,600 tokens costs as much as the whole file or more (18,252 to 24,792 against 19,404 over its questions).
+
+## Step 5: long documents (26 Dec, version 1.8, not released)
+Everything here was measured on made-up documents that we know. No real AI was asked.
+- **Finding the place.** `choose()` also reads the wider headings (`ABOVE`), and in a document of more than `MANY` passages prefers what stands below a heading the question names (`called()`, `NAMED`). A passage that holds the kind of thing asked for (a length of time, a price, a place, a person: `ANSWERS`) weighs 1.3 times as much.
+- **Everyday words.** Lists of word pairs do not carry over to topics nobody looked at: 100 more pairs written from general knowledge left the topics held aside at 48 of 59 without `ANSWERS` and at 52 of 59 with it, and made the other set slightly worse. Taken out. An AI knows the words, so it says them: after ` // ` in the request of the skill (`ask.hinted`), and for another AI in one small request that holds only the question (`wrap.likely`, about 150 tokens, long documents only). They count half and are no part of the question. Held aside: 59 of 59, with words written by the coder from the questions alone, so a real AI may do worse.
+- Right passage in the first five, 337 questions over all our made-up documents joined (186,349 tokens): 84 -> 94% when the question names the chapter, 78% when it doesn't (many of these documents answer the same question).
+- **The second search** (`wrap.again`) offered the first 80 headings of a book. It now offers those above the closest passages.
+- **Meaning without a download**: letter groups that keep company inside the document itself (from the closest passages, and by how often they occur together). 49 to 51 of 59 against 52, no gain on the joined set. Left out. A model that must be downloaded was not tried.
+- **Memory** (`kept.py`): the parts of a Word or PDF file that took a second or more to read, by the sha256 of the file and of the reading code. 519 pages of PDF: 43 s and 177 MB, then 1.3 s and 136 MB. 102 pages: 7.4 s, then 0.35 s. Word, 519 pages of text: 1.6 s each time.
+- **Short files**: `may_need()` leaves out what code worked out from a table when the question asks for no figure or choice and names nothing of the table. The rows are always sent. The waste report: 27,071 -> 24,836 tokens over 12 questions by our estimate.
+- `tests/ranked.py thai-saver FILE QUESTION [N] [--json]` prints the closest passages, for measuring.

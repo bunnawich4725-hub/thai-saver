@@ -487,7 +487,16 @@ MORE = [(re.compile(a), b.split()) for a, b in (x.rsplit("=", 1) for x in """ห
 ออกจากงาน|ออกงาน=ลาออก
 กี่ครั้ง=รอบ
 งานแต่ง=สมรส
-งานศพ|ตาย=งานศพ ฌาปนกิจ เสียชีวิต""".split("\n"))]
+งานศพ|ตาย=งานศพ ฌาปนกิจ เสียชีวิต
+รอนาน|รอกี่|ใช้เวลากี่|กี่วัน(?:เสร็จ|ได้|รู้ผล)|เมื่อไหร่(?:เสร็จ|ได้)=ระยะเวลา ภายใน แล้วเสร็จ
+เสีย(?:ตัง|เงิน)|คิดเงิน|เก็บเงิน|คิดตัง|เก็บตัง=ค่าธรรมเนียม ค่าบริการ ชำระ
+เช็ก|เช็ค(?!เงิน|อิน|เอา)=ตรวจ ตรวจสอบ
+อยู่(?:ตรง|ที่)?ไหน|อยู่แถว|ไปหา|(?:เดิน|ไป)(?:ไป)?ที่ไหน|ไปทางไหน=ตั้งอยู่ ที่ตั้ง สถานที่
+ทำผิด|ผิดกฎ|ผิดระเบียบ|แหกกฎ=ฝ่าฝืน ค่าปรับ โทษ
+ได้เงินมา|ได้งบ|ใช้งบ=งบประมาณ จัดสรร
+บ่อยแค่ไหน|ถี่แค่ไหน=ทุก ครั้ง
+คนงานรายวัน|รายวัน=ลูกจ้างชั่วคราว
+เช้าสุด|เย็นสุด|ดึกสุด=เปิด เวลา""".split("\n"))]
 # one thing, and the kind a rule may name in its place. Always looked for, at half the weight: whether the document has the thing itself can't be told by letters (หมา is in หมายเหตุ), and at half the weight the thing itself still comes first
 KINDS = [(re.compile(a), b.split()) for a, b in (x.rsplit("=", 1) for x in """(?<!เ)หมา(?![ยกะ])|สุนัข|แมว|(?<![คผาแเอ])นก(?![าลิำร])|กระต่าย|หนู(?=แฮม|เลี้ยง)|ปลา(?=สวย|ทอง)=สัตว์เลี้ยง สัตว์
 เหล้า|เบียร์|ไวน์|วิสกี้|โซจู=แอลกอฮอล์ สุรา มึนเมา
@@ -577,6 +586,18 @@ def pages_of(p, t, lines):
     if not shown or len(shown) > 12:
         return []
     return ["rows on: " + "; ".join(f"{n} {PAGE} {at.get(t.base.get(n, n), p.first)}" for n in shown)]
+
+
+# a question that may need a figure over the rows of a table, or a choice among them. Wide on purpose: a total sent for nothing costs a few tokens, one that is missing costs the answer
+SUMS = re.compile(r"[\d๐-๙]|สุด|กี่|รวม|เท่าไ|เท่าใด|ทั้งหมด|ทั้งหลาย|เฉลี่ย|จำนวน|ปริมาณ|ยอด|กว่า|เกิน|ไม่ถึง|น้อย|มาก|เยอะ|ทุก|แต่ละ|บ้าง|ขาดทุน|กำไร|เหลือ|ร้อยละ|เปอร์เซ็น|%|แพง|ราคา|คุ้ม|พอ|ดีที่|ขายดี|แย่|ท็อป|นิยม|เด่น|เทียบ|ต่าง|อันดับ|สรุป|ภาพรวม|(?<!ที่)(?<!ตรง)(?<!แถว)(?<!ทาง)(?<!อยู่)ไหน|ใด|how|most|least|total|average|which|summar|compar|all")
+
+
+def may_need(p, q):
+    """Whether what code worked out from this table may matter for the question: it asks for a figure or a choice, or names a column or a row of it. The rows themselves are sent either way."""
+    asked = norm(ASKING.sub(" ", q))
+    runs = {asked[i:i + 5] for i in range(len(asked) - 4)}
+    names = [norm(c) for c in [*p.rows[0], *(r[0] for r in p.rows[1:] if r)] if len(norm(c)) > 2]
+    return bool(SUMS.search(q.lower())) or any(n in asked or any(x in n for x in runs) for n in names)
 
 
 def card(paper, p, kit):
@@ -727,12 +748,47 @@ def toned(s):
     return {k[i:i + 4] for i in range(len(k) - 3) if re.search("[่้๊๋]", k[i:i + 4])}
 
 
+ABOVE = 0.6  # what a letter group is worth in a wider heading, against 1 in the passage and 0.8 in its own headings
+NAMED = 1.5  # a passage below a heading that the question calls by its name
+RUN = 5  # letters of that name at least
+
+
+# what kind of thing answers, and how a sentence that holds one looks: (in the question, in the sentence). A nudge between passages that share as much with the question, never a filter
+SPAN = r"(?:วินาที|นาที|ชั่วโมง|ชม\.|วัน|คืน|สัปดาห์|เดือน|ปี)"
+COUNTED = r"(?:[\d๐-๙]|ครึ่ง|หนึ่ง|สอง|สาม|สี่|ห้า|หก|เจ็ด|แปด|เก้า|สิบ)\s*(?:ถึง\s*[\d๐-๙]+\s*)?"
+ANSWERS = [(re.compile(a), re.compile(b)) for a, b in (
+    (r"นาน(?:แค่|เท่า|ไหม|มั้ย|กี่)|กี่\s*" + SPAN + r"|(?:อีก|ภายใน)กี่|เมื่อไห?ร่(?:เสร็จ|ได้)", COUNTED + SPAN),
+    (r"บ่อย(?:แค่|เท่า|ไหม)|ถี่แค่|ทุกกี่", r"ทุก(?:ๆ)?\s*" + COUNTED + SPAN + r"|" + COUNTED + r"ครั้ง\s*(?:ต่อ|/)|(?:วัน|เดือน|ปี|สัปดาห์)ละ\s*(?:[\d๐-๙]|ครั้ง)"),
+    (r"(?:เสีย|คิด|เก็บ|จ่าย|โดน|ได้)(?:เงิน|ตัง|ค่า)?\S{0,12}(?:กี่บาท|เท่าไห?ร่?)|กี่บาท|ตังค์|ราคา", r"[\d๐-๙][\d๐-๙,.]*\s*(?:บาท|สตางค์)|ร้อยละ|ไม่(?:เสีย|คิด)ค่า"),
+    (r"(?<!มี)ใคร(?!บ้าง|ที่)|คนไหน|ชื่ออะไร", r"คุณ(?!ภาพ|สมบัติ|ลักษณะ|ค่า)[ก-๙]{2}|นาย(?!จ้าง)[ก-๙]{2}|นาง(?:สาว)?[ก-๙]{2}|ผู้จัดการ|หัวหน้า|ประธาน|เจ้าหน้าที่|ผู้(?:รับผิดชอบ|ดูแล|อำนวยการ)"),
+    (r"ที่ไหน|ตรงไหน|ทางไหน|อยู่ไหน|แถวไหน", r"ตั้งอยู่|อยู่ที่|ณ |บริเวณ|ชั้น(?:ที่)?\s*[\d๐-๙ล]|ห้อง\s*[\d๐-๙]|อาคาร|ช่อง\s*[\d๐-๙]|ข้าง|ถนน"),
+    (r"เบอร์|โทร(?!ม|ทัศน์|ศัพท์มือถือ)", r"[\d๐-๙]{2,}-[\d๐-๙]{3}|(?:โทร|ภายใน|หมายเลข|สายด่วน)\S{0,8}\s*[\d๐-๙]{3}"))]
+FITS = 1.3
+
+
+MANY = 60  # passages: a document with more is a long one
+
+
+def called(paper, q):
+    """{heading: letters} of the headings that the question calls by a name few other headings have: พิพิธภัณฑ์ for the register of a museum inside a long book. The longest run of letters both share."""
+    texts, words = {h: norm(h) for p in paper.parts for h in p.heads if h}, [w for w in map(norm, ASKING.sub(" ", q).split()) if len(w) >= RUN]
+    many = {h: sum(h in p.heads for p in paper.parts) for h in texts}
+    out = {}
+    for h, t in texts.items():
+        best = max((k for w in words for i in range(len(w) - RUN + 1) for k in range(RUN, len(w) - i + 1) if w[i:i + k] in t), default=0)
+        runs = {w[i:i + best] for w in words for i in range(len(w) - best + 1) if best and w[i:i + best] in t}
+        if best and many[h] <= 0.5 * len(paper.parts) and min(sum(x in o for o in texts.values()) for x in runs) <= max(1, 0.05 * len(texts)):
+            out[h] = best
+    return out
+
+
 def choose(paper, q, pool, also=""):
     """[(score, part)] from the best down, by the rarest letter groups the question shares with it. also: words that count half."""
     clean = ASKING.sub(" ", q)
     qg = set().union(*(grams(w) for w in clean.split())) if clean.split() else grams(q)
     docs = {id(p): (norm(paper.words(p)), norm(" ".join(p.heads[-2:]) + p.clause)) for p in paper.parts}
-    df = {g: sum(g in a or g in h for a, h in docs.values()) for g in qg}
+    above = {id(p): norm(" ".join(p.heads[:-2])) for p in paper.parts}  # the wider headings: a chapter of a long book is often what the question names
+    df = {g: sum(g in a or g in h or g in above[i] for i, (a, h) in docs.items()) for g in qg}
     w = {g: math.log((len(docs) + 1) / (c + 0.5)) for g, c in df.items() if c}
     for g in set().union(set(), *(grams(x) for x in also.split())) - qg:
         c = sum(g in a or g in h for a, h in docs.values())
@@ -744,14 +800,17 @@ def choose(paper, q, pool, also=""):
     tones = {g: idf(sum(g in t for t in raw.values())) for w in clean.split() for g in toned(w)}
     clock = re.search(r"(?<!ชั่ว)โมง|กี่ทุ่ม|ตอนไหน|เวลาไหน|เวลาใด|เวลาอะไร", low)
     unit = re.search(r"กี่\s*([ก-ฮเ-ไ][ก-๙]*)", low)
+    answers = [holds for asks, holds in ANSWERS if asks.search(low)]
     figure = re.search(r"รวม|เฉลี่ย|ทั้งหมด|ทุก|สุด|กี่|total|average", low)
     over = re.search(r"ไหนบ้าง|อะไรบ้าง|ใดบ้าง|ใครบ้าง|รายชื่อ|รวม\S{0,8}กี่|กี่\S{0,20}(?:ที่|ซึ่ง)|ทั้งหมด|ทุก|สุด(?!ท้าย)|เฉลี่ย|(?:กี่|ไหน|ใด|อะไร).*(?:เกิน|มากกว่า|น้อยกว่า|ต่ำกว่า|สูงกว่า|ไม่ถึง|ตั้งแต่)|(?:เกิน|มากกว่า|น้อยกว่า|ต่ำกว่า|สูงกว่า|ไม่ถึง|ตั้งแต่)\s*[\d๐-๙].*(?:กี่|ไหน|ใด|อะไร)|most|least|highest|lowest|average|total", low)  # over all rows: only a table can tell
     for p in pool:
         a, h = docs[id(p)]
-        s = sum(x * (1 if g in a else 0.8) for g, x in w.items() if g in a or g in h)
+        s = sum(x * (1 if g in a else 0.8 if g in h else ABOVE) for g, x in w.items() if g in a or g in h or g in above[id(p)])
         s += sum(6 * v for x, v in alone.items() if x.search(p.text if p.rows is None else raw[id(p)])) + sum(0.5 * v for g, v in tones.items() if g in raw[id(p)])
         if unit and p.rows is None and any(re.search(rf"(?:[\d๐-๙]|หนึ่ง|สอง|สาม|ครึ่ง)\s*{re.escape(unit[1][:n])}", p.text) for n in range(len(unit[1]), min(len(unit[1]), 2) - 1, -1)):
             s *= 1.3  # "how many people": a passage that says a number of people
+        if answers and p.rows is None and any(x.search(p.text) for x in answers):
+            s *= FITS
         if clock and p.rows is None and re.search(r"[\d๐-๙]{1,2}[.:][\d๐-๙]{2}\s*(?:น\.|นาฬิกา)|[\d๐-๙]\s*(?:โมง|ทุ่ม)", p.text):
             s *= 1.5  # when: a passage that holds a time of day
         if figure and p.rows and any(len(k) > 2 and k in norm(q) for c in p.rows[0] for k in [norm(re.sub(r"\(.*?\)", "", c))]):
@@ -763,6 +822,11 @@ def choose(paper, q, pool, also=""):
             if unit and any(norm(m) == norm(unit[1][:len(m)]) for c in p.rows[0] for m in re.findall(r"\((.+?)\)", c)):
                 counts.add(id(p))  # and the column counts what the question counts: พนักงาน (คน)
         out.append((s / (1 + min(len(a), 3000) / 4000), p))
+    names = called(paper, q) if len(paper.parts) > MANY else {}
+    if names:
+        out = [(s * (NAMED if any(h in names for h in p.heads) else 1), p) for s, p in out]
+        inside = {id(p) for p in paper.parts if any(h in names for h in p.heads)}
+        counts = counts & inside if counts & inside or any(p.rows and len(p.rows) > 3 and id(p) in inside for p in pool) else counts
     most = max((s for s, _ in out), default=0)
     if over and not counts:  # no column is named in full: the table whose headings come closest
         ask_for = set().union(*(grams(w) for w in clean.split())) if clean.split() else set()
@@ -774,7 +838,8 @@ def choose(paper, q, pool, also=""):
                 same = sum(max((len(g) for g in ask_for if g in h), default=0) for h in heads) + 2 * bool(money and any(re.search(r"ราคา|บาท|เงิน|ค่า", c) for c in p.rows[0]))
                 near.append((same, len(p.rows), id(p)))
         if near and max(near)[0] >= 3:
-            counts.add(max(near)[2])
+            here = [x for x in near if names and x[2] in inside and x[0] >= 2]
+            counts.add(max(here or near)[2])
     return sorted(((most if id(p) in counts else s, p) for s, p in out), key=lambda x: -x[0]), docs
 
 
@@ -786,7 +851,14 @@ def outline(paper, most=80):
     return out
 
 
-def answer(paper, q, kit, room=1100):
+def order(paper, q, rest=None, pool=None, hint=""):
+    """hint: words beside the question that the document may use. The question in the document's words, the letters of the document, [(score, part)] from the closest down, and the letters of each part."""
+    every = "|".join(norm(paper.words(p)) + "|" + norm(" ".join(p.heads) + p.clause) for p in paper.parts)
+    rest = formal(q if rest is None else rest, every)
+    return (rest, every, *choose(paper, f"{rest} {other_words(q, every)}".strip(), pool or paper.parts, (kinds(q, every) + " " + hint).strip()))
+
+
+def answer(paper, q, kit, room=1100, hint=""):
     """The lines a question needs, each passage with its place in front."""
     if not any(p.rows for p in paper.parts) and kit.tokens("\n".join(b for _, b in paper)) <= 600 and not asked_place(paper, q)[0]:
         return ["Say in the answer which page or heading, in [ ], it comes from."] + shown(paper, paper.parts, kit)
@@ -806,9 +878,7 @@ def answer(paper, q, kit, room=1100):
         size = kit.tokens("\n".join(paper.words(p) for p in pool))
         if size <= (min(LONG, LEFT) if ROOM else 1500) and not any(p.rows and len(p.rows) > 12 for p in pool):
             return note + shown(paper, pool, kit)
-    every = "|".join(norm(paper.words(p)) + "|" + norm(" ".join(p.heads) + p.clause) for p in paper.parts)
-    rest = formal(rest, every)
-    ranked, docs = choose(paper, f"{rest} {other_words(q, every)}".strip(), pool or paper.parts, kinds(q, every))
+    rest, every, ranked, docs = order(paper, q, rest, pool or paper.parts, hint)
     lost = unknown(paper, rest, every)
     best = ranked[0][0]
     if pool and ROOM and not any(p.rows for p in pool):  # a long part that was named: what is closest, then from its beginning
@@ -833,7 +903,7 @@ def answer(paper, q, kit, room=1100):
     if any(p.rows for p in picked) and any(s == best and p.rows for s, p in ranked) and MOST.search(q) and re.search("ไหน|ใคร|ใด", q):
         picked = [p for p in picked if p.rows]  # the table ranks all the rows; a passage about one of them only leads astray
     if not picked and not pool and ROOM:  # in quite other words than the document's: one that fits goes whole, and the AI reads it
-        full = [ALL] + laid(paper, paper.parts, kit)
+        full = [ALL] + laid(paper, paper.parts, kit, q=q)
         if kit.tokens("\n".join(full)) <= min(ROOM, LEFT):
             return full
     if not picked:
@@ -883,8 +953,8 @@ def sure(q, docs, part, title=""):
     return sum(v for x, v in w.items() if any(x in t for t in docs[id(part)])) / sum(w.values()) if g else 1
 
 
-def laid(paper, parts, kit, told=()):
-    """Passages in a row, small tables cell by cell. A place is written when it changes; under the same heading and page only the clause is. What code worked out from a table is left out when it was told already."""
+def laid(paper, parts, kit, told=(), q=""):
+    """Passages in a row, small tables cell by cell. A place is written when it changes; under the same heading and page only the clause is. What code worked out from a table is left out when it was told already, and when the question (q) has no use for it."""
     out, last = [], (None, None)
     for p in parts:
         clause, p.clause = p.clause, ""
@@ -892,7 +962,7 @@ def laid(paper, parts, kit, told=()):
         p.clause = clause
         head = "" if (over, clause) == last else f"[{paper.place(p)}] " if over != last[0] or not clause else f"[{clause}] "
         out.append(head + kit.quiet("\n".join([p.title] * bool(p.title) + ["|".join(r) for r in p.rows]) if p.rows else p.text))
-        brief = card(paper, p, kit) if p.rows else []
+        brief = card(paper, p, kit) if p.rows and (not q or may_need(p, q)) else []
         out += [] if set(brief) <= set(told) else brief
         last = over, clause
     return out
@@ -900,13 +970,13 @@ def laid(paper, parts, kit, told=()):
 
 def wider(paper, q, picked, held, kit):
     """For a small document none of whose passages clearly answers: the whole sections of the closest ones, or all of it. None when it is not small."""
-    full = [ALL] + (laid(paper, paper.parts, kit) if picked[0].rows is None else show_table(paper, picked[0], q, kit) + laid(paper, [p for p in paper.parts if p is not picked[0]], kit))
+    full = [ALL] + (laid(paper, paper.parts, kit, q=q) if picked[0].rows is None else show_table(paper, picked[0], q, kit) + laid(paper, [p for p in paper.parts if p is not picked[0]], kit, q=q))
     size = kit.tokens("\n".join(full))
     if size > SMALL:
         return None
     if held >= 0.3 and not MOST.search(q):  # the most of all needs all of them
         near = {tuple(p.heads) for p in picked}
-        some = laid(paper, [p for p in paper.parts if tuple(p.heads) in near], kit)
+        some = laid(paper, [p for p in paper.parts if tuple(p.heads) in near], kit, q=q)
         if kit.tokens("\n".join(some)) < 0.7 * size:
             return [NEAR] + some
     return full
@@ -1028,7 +1098,7 @@ def generous(paper, q, ranked, picked, kit, lost):
         if sum("|" in l for l in lines) >= len(p.rows):
             lines = [l for l in lines if "|" not in l and not re.match(r"ทุกรายการ |\d+ rows in the file", l)]
         new += some[:1] + lines if any(l.strip() for l in lines) else []
-    full = new + laid(paper, paper.parts, kit, new)
+    full = new + laid(paper, paper.parts, kit, new, q)
     if kit.tokens("\n".join(full)) <= min(ROOM, LEFT):
         return [ALL] + full
     if FIGURE.search(q):  # the other tables in brief, so that the AI can see which column is meant

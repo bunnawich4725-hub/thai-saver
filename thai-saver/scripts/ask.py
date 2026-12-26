@@ -20,6 +20,7 @@ from collections import Counter
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from query import averages, counted, narrow
 from reader import EXCEL, FILES, Sheet, clean, read_text, readable, records, split_totals, tables
+import kept
 from paper import DOCS, Paper, WHOLE as WHOLE_PAPER, answer as ask_paper, read as read_paper, table_of
 from dates import cell_date, column, today
 from marks import DASH, explained
@@ -531,7 +532,7 @@ def joined(parts):
 def load(path, sheet=None):
     """[(sheet name, Table or list of text parts)]; the name is empty unless the file has several tables."""
     if path.lower().endswith(DOCS):
-        return [("", read_paper(path))]
+        return [("", kept.read(path, read_paper))]
     found = tables(path, sheet)
     if found:
         out = [(s.name, grid(s)) for s in found]
@@ -1101,6 +1102,7 @@ def listing(files):
     return "; ".join(os.path.relpath(p) for p in files[:20]) + (f"; and {len(files) - 20} more" if len(files) > 20 else "") if files else "there are no data files here"
 
 
+FORGET = ("forget", "ล้างความจำ", "ลืมไฟล์", "ลืมไฟล์ทั้งหมด")
 HELP = """HELP: show this to the user as it is.
 thai saver Demo: ถามเรื่องในไฟล์ โดยไม่ต้องให้ Claude อ่านทั้งไฟล์
 พิมพ์ /thai-saver ตามด้วยสิ่งที่อยากรู้ เช่น
@@ -1109,6 +1111,7 @@ thai saver Demo: ถามเรื่องในไฟล์ โดยไม�
 - /thai-saver คู่มือ.txt สรุปทั้งไฟล์
 - /thai-saver คู่มือ.txt สรุปทั้งไฟล์ --haiku  (ใช้รุ่นที่ถูกที่สุด)
 - /thai-saver review.csv แยกหมวดทุกแถว สินค้า ราคา จัดส่ง
+- /thai-saver ล้างความจำ  (ลบสำเนา Word และ PDF ที่จำไว้ในเครื่องนี้)
 ไม่ต้องพิมพ์ชื่อไฟล์ ถ้าในโฟลเดอร์มีไฟล์เดียวหรือชื่อสินค้าอยู่แค่ในไฟล์เดียว"""
 
 
@@ -1181,10 +1184,19 @@ def log(**x):
             f.write(json.dumps({"at": datetime.datetime.now().astimezone().isoformat(timespec="seconds"), **x}, ensure_ascii=False) + "\n")
 
 
+def hinted(words):
+    """The request, and what stands after a lone //: words the AI thinks the document may use. They only help to find the place, and are no part of the question."""
+    for i, w in enumerate(words):
+        m = re.search(r"(?:^|\s)//(?:\s|$)", w)
+        if m:
+            return [x for x in words[:i] + [w[:m.start()].strip()] if x], " ".join([w[m.end():]] + words[i + 1:]).strip()[:200]
+    return words, ""
+
+
 def run(words):
     big = words[0].lower() == "big"
     sheet, cheap = flag(words, "--sheet"), "--haiku" in words
-    words = [w for w in words if w != "--haiku"]
+    words, hint = hinted([w for w in words if w != "--haiku"])
     path, words, how = find(words[1:] if big else words)
     first = f"FILE {os.path.relpath(path) if os.path.splitdrive(os.path.abspath(path))[0] == os.path.splitdrive(os.getcwd())[0] else path}" + (f" ({how})" if how else "")
     cmd = words[0] if words and words[0] in ("table", "get", "top", "where", "sum") else "ask"
@@ -1241,7 +1253,7 @@ def run(words):
         if size <= (WHOLE if every else 0 if paper else 1500):
             out = (["Say in the answer which page or heading it comes from."] if paper and not change and not re.search("สรุป|summar", q.lower()) else []) + [quiet(whole)]
         elif paper:
-            out = ask_paper(paper, q, kit())
+            out, hint = ask_paper(paper, q, kit(), hint=hint), ""
         else:
             out = ask_text(parts, q)
             if every:
@@ -1250,6 +1262,8 @@ def run(words):
     else:
         out = ask_many(data, q) if many else ask_one(data[0][1], q)
     out += [w for w in warn if w not in out]
+    if hint and not paper:
+        out.append(f"CHECK: the words after // were not used: {quiet(hint)[:200]}. If they are part of the question, ask again without //")
     log(cmd=cmd, q=q, sent_tokens=tokens("\n".join(out)), file_tokens=size_of(data))
     return [first] + out
 
@@ -1268,6 +1282,9 @@ def split_words(text):
 
 def answer(words):
     """What to show for these words, as text. A failure is told in it too: nothing is raised."""
+    if " ".join(words).strip().lower() in FORGET:
+        gone, size, stuck = kept.forget()
+        return f"HELP: show this to the user as it is.\n" + (f"ลบไฟล์ที่จำไว้แล้ว {gone} ไฟล์ ({size / 1e6:.1f} MB)" if gone else "ไม่มีไฟล์ที่จำไว้") + (f" ลบไม่ได้ {stuck} ไฟล์ ให้ลบเองที่ {kept.folder()}" if stuck else "")
     try:
         return "\n".join(run(words)) if words else HELP + "\nไฟล์ในโฟลเดอร์นี้: " + listing([p for p in files_here() if not re.search(MADE, os.path.basename(p))])
     except PermissionError as e:

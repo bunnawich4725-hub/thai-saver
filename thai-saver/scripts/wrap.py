@@ -85,6 +85,10 @@ class Talk:
             self.api = self.backup or self.api
             return self.api.call(system, prompt, PATIENCE, most)[0]
 
+    def second(self, system, prompt):
+        """A short check, by the AI that answered: the backup is for silence only."""
+        return self.api.call(system, prompt, PATIENCE, 10)[0]
+
 
 # the lines of code in Thai, for the user who gets them with no AI in between
 THAI = [(re.compile(a), b) for a, b in (
@@ -155,7 +159,7 @@ def respond(words, api, backup=None, talk=None):
     except Silent:
         return f"{first.model}{' และ ' + backup.model if backup else ''} ยังไม่ตอบ จึงแสดงสิ่งที่โค้ดหาได้จากไฟล์โดยไม่มี AI เรียบเรียง:\n\n" + bare(lines), lines
     try:
-        more = again(words, talk, lines) if proof.MISSED.search(text.split("\n")[0]) else []
+        more = again(words, talk, lines) if proof.MISSED.search(text.split("\n")[0]) or proof.document(lines) and proof.unproved(text, lines, question(words)) else []
     except Silent:
         more = []
     if more:
@@ -165,7 +169,13 @@ def respond(words, api, backup=None, talk=None):
         except Silent:
             text += "\n\nส่วนที่ AI เลือกให้ดูเพิ่ม แต่ยังไม่ได้เรียบเรียง:\n" + bare(lines[2:])
     if proof.document(lines):
-        text = proof.shown(text, lines, question(words))
+        refused, short = False, proof.to_verify(text, lines, question(words[1:] if len(words) > 1 else words))
+        if short:  # a true sentence that answers another question passes every check of code; a small second request asks just that
+            try:
+                refused = bool(re.match(r"\W*(?:NO\b|ไม่)", talk.second(proof.VERIFY, short), re.I))
+            except (Silent, ValueError):
+                pass  # the answer stands with its quote; nothing is claimed of a check that did not happen
+        text = proof.shown(text, lines, question(words), refused)
     if lines[1:2] and lines[1].startswith("The parts closest to") and proof.MISSED.search(text.split("\n")[0]):  # only some parts were looked at, so "not there" is more than anyone knows
         text += "\n\n(ค้นจากส่วนที่ใกล้คำถามที่สุด ยังไม่ได้อ่านทั้งเอกสาร ลองถามด้วยคำที่เอกสารใช้ หรือบอกหัวข้อ)"
     odd = sorted(numbers(re.sub(r"(?m)^\s*\d+[.)]\s", "", text)) - numbers("\n".join(lines) + " " + question(words)))

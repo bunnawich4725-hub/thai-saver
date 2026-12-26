@@ -4,7 +4,7 @@
 import glob, importlib, io, os, re, sys, tempfile, zipfile, zlib
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [os.path.join(os.path.abspath(sys.argv[1]), "scripts"), os.path.join(HERE, "docs")]
-import ask, paper, pdf, word, figures, lookup
+import ask, paper, pdf, word, figures, lookup, build
 for f in (sys.stdout, sys.stderr):
     f.reconfigure(encoding="utf-8", errors="replace")
 bad = done = 0
@@ -250,11 +250,11 @@ for typed, name in pairs:
 
 TWO = [["สาขา", "ไตรมาส 1", "", "ไตรมาส 2", ""], ["สาขา", "จำนวน (ชิ้น)", "ยอดขาย (บาท)", "จำนวน (ชิ้น)", "ยอดขาย (บาท)"], ["ลพบุรี", "10", "1,000", "50", "3,000"], ["ชัยนาท", "20", "1,500", "40", "2,000"], ["อุทัย", "30", "1,200", "45", "4,000"]]
 ONE = ["สาขา", "ไตรมาส 1 จำนวน (ชิ้น)", "ไตรมาส 1 ยอดขาย (บาท)", "ไตรมาส 2 จำนวน (ชิ้น)", "ไตรมาส 2 ยอดขาย (บาท)"]
-check("two rows of headings become one", paper.one_head(TWO) == [ONE] + TWO[2:], paper.one_head(TWO)[0])
-check("also when the cell below a tall one is empty", paper.one_head([TWO[0], [""] + TWO[1][1:]] + TWO[2:])[0] == ONE)
-check("years under a wide cell are headings", paper.one_head([["รายการ", "ยอด", ""], ["", "2568", "2569"], ["ผ้า", "12", "15"]])[0] == ["รายการ", "ยอด 2568", "ยอด 2569"])
+check("two rows of headings become one", build.one_head(TWO) == [ONE] + TWO[2:], build.one_head(TWO)[0])
+check("also when the cell below a tall one is empty", build.one_head([TWO[0], [""] + TWO[1][1:]] + TWO[2:])[0] == ONE)
+check("years under a wide cell are headings", build.one_head([["รายการ", "ยอด", ""], ["", "2568", "2569"], ["ผ้า", "12", "15"]])[0] == ["รายการ", "ยอด 2568", "ยอด 2569"])
 for name, rows in (("a row of figures under a wide cell", [["สาขา", "ยอด ปี 2569", ""], ["บางนา", "ม.ค.", "10"], ["บางนา", "ก.พ.", "12"]]), ("a column with no name", [["ชื่อ", "จำนวน", ""], ["ปูน", "4", "ถุง"], ["หิน", "5", "คิว"]]), ("a table of words", [["ชื่อ", "หน้าที่", ""], ["กร", "ดูแลสวน", "เช้า"], ["ขิม", "ดูแลครัว", "เย็น"]]), ("one row of headings", [["ก", "ข", "ค"], ["ม", "1", "2"], ["น", "3", "4"]])):
-    check(f"{name} is left as it is", paper.one_head(rows) == rows, paper.one_head(rows))
+    check(f"{name} is left as it is", build.one_head(rows) == rows, build.one_head(rows))
 own = lambda x, w=1, d="": f'<w:tc><w:tcPr><w:gridSpan w:val="{w}"/>{d}</w:tcPr>{para(r(x))}</w:tc>'
 wide = docx("wide.docx", para(r("รายงาน"), style("H1")) + "<w:tbl><w:tr>" + own("สาขา", 1, '<w:vMerge w:val="restart"/>') + own("ไตรมาส 1", 2) + own("ไตรมาส 2", 2) + "</w:tr><w:tr>" + own("", 1, "<w:vMerge/>") + "".join(own(x) for x in TWO[1][1:]) + "</w:tr>" + "".join("<w:tr>" + "".join(map(own, x)) + "</w:tr>" for x in TWO[2:]) + "</w:tbl>")
 out = ask.answer([wide, "ยอดขายไตรมาส 2 รวมทุกสาขาเท่าไร"]); check("a total under a heading of two rows", "9,000" in out and "ไตรมาส 2 ยอดขาย" in out and "col3" not in out, out)
@@ -371,8 +371,8 @@ for q in ("ค่าจ้างรวมทุกชั้นเดือนล
 shop = docx("shop.docx", para(r("ทะเบียนของ"), style("H1")) + "".join(para(r(f"ของชิ้นที่ {n} " + "มีเรื่องเล่าต่อกันมาหลายรุ่นในหมู่บ้านและยังใช้งานได้ดี " * 20)) for n in range(1, 14)) + para(r("บัญชี"), style("H1")) + "<w:tbl>" + "".join(tr(*map(tc, x)) for x in [["ชื่อวัตถุ", "ปี พ.ศ.", "สภาพ", "ประเมิน (บาท)"], ["กลอง", "2470", "ดี", "9,000"], ["เรือ", "2399", "ชำรุด", "40,000"], ["หีบ", "2501", "ดี", "1,500"], ["ไห", "2480", "ชำรุด", "700"]]) + "</w:tbl>")
 ROWS = [["ชื่อ", "ปี พ.ศ.", "สภาพ", "ราคา (บาท)"]] + [[f"ชิ้น{c}", str(2400 + i), "ดี" if i % 2 else "ชำรุด", f"{1000 + i * 10:,}"] for i, c in enumerate("กขคงจฉชซฌญฎฏฐฑฒณดตถท")]
 def told(rows, q):
-    p = paper.Part(["บัญชี"], rows=rows, first=1)
-    return "\n".join(paper.show_table(paper.Paper("x.docx", [p], [(1, "บัญชี", 1)], [], 1), p, q, lookup.kit()))
+    p = build.Part(["บัญชี"], rows=rows, first=1)
+    return "\n".join(paper.show_table(build.Paper("x.docx", [p], [(1, "บัญชี", 1)], [], 1), p, q, lookup.kit()))
 note = lambda n: f"บันทึกของ{n} โดยเจ้าหน้าที่ห้องทะเบียนกลางและผู้ช่วยอีกหลายคน"
 big = [r + [note(r[0]) if i else "บันทึก"] for i, r in enumerate(ROWS)]  # too long to be shown whole
 out = told(big, "ของเก่าที่สุดคืออะไร"); check("the oldest has the lowest year", "the least in ปี พ.ศ.: ชิ้นก 2400" in out, out[:600])
@@ -472,10 +472,10 @@ o = ask.answer([docx("goods2.docx", listed("ชั้น")), "มูลค่า
 check("document, no quantity: the sum of the prices is not given for the value", ("NOT CALCULATED" in o or "one price for each row, not times how many" in o) and not re.search(rf"{prices}(?! \(one price)", o), o)
 # two tables whose headings fit alike: the one whose words fit better, whatever their places in memory
 def twins(turned):
-    make = lambda: paper.Part(["รหัสข้อผิดพลาด"], rows=[["รหัส", "สาเหตุที่พบบ่อย", "ความหมาย"]] + [[f"E0{j}", "ขจัดคราบ", "ท่ออุดตัน"] for j in range(1, 6)], title="ตารางที่ 3")
+    make = lambda: build.Part(["รหัสข้อผิดพลาด"], rows=[["รหัส", "สาเหตุที่พบบ่อย", "ความหมาย"]] + [[f"E0{j}", "ขจัดคราบ", "ท่ออุดตัน"] for j in range(1, 6)], title="ตารางที่ 3")
     first, second = sorted((make(), make()), key=id, reverse=turned)
     second.heads = ("รหัสข้อผิดพลาด", "การล้าง")
-    return paper.Paper("x.pdf", [first, second, paper.Part(["อื่น"], "ข้อความอื่น")], [], [], 8)
+    return build.Paper("x.pdf", [first, second, build.Part(["อื่น"], "ข้อความอื่น")], [], [], 8)
 got = set()
 for turned in (False, True):
     doc = twins(turned); ranked, _ = paper.choose(doc, "ต้องล้างบ่อยแค่ไหนทั้งหมด", doc.parts); got.add(doc.parts.index(ranked[0][1]))

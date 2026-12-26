@@ -17,7 +17,7 @@ If that brings no answer either, what the code found is shown as it is.
 import os, re, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import ask, files, job, lookup, paper, proof
+import ask, files, job, lookup, paper, proof, build
 from api import Api, KNOWN, Silent, estimate, known
 from proof import numbers
 
@@ -141,7 +141,7 @@ def loaded(words):
     """(the document, the question) when the request is for a Word or PDF file, else (None, ""). Read once for all that one question needs."""
     try:
         path, rest, _ = files.find(list(words))
-        if not path.lower().endswith(paper.DOCS):
+        if not path.lower().endswith(build.DOCS):
             return None, ""
         if path not in READ:
             READ[path] = ask.load(path)[0][1]

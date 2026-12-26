@@ -6,7 +6,8 @@ A true line that the AI understood wrongly in another way still passes: this is 
 """
 import math, re
 
-from figures import DIGITS
+from figures import DIGITS, norm
+from paper import ASKING, FORMAL, MORE, SHORT, grams, other_words
 from refs import unplaced
 from words import BUT, HUNDREDS, MONTHS, SMALL_NUMBERS, SPANS
 
@@ -265,7 +266,6 @@ def rows(text):
 
 def missing(question, parts):
     """The thing a price or an opening time is asked of, when neither its name nor another word for it is anywhere in what was sent."""
-    from paper import FORMAL, MORE
     every = plain(" ".join(p[0] + " " + p[1] for p in parts))
     for ask in SUBJECT:
         m = ask.search(question)
@@ -280,8 +280,6 @@ def missing(question, parts):
 
 def weighed(question, parts):
     """The lines of what was sent as (letters, letters of heading and table head, plain, place, line), a function that weighs one by the rare letter groups it shares with the question, everyday words read as the document's; the lines that hold the kind of thing asked for, the weight of all of the question, and its words."""
-    from paper import ASKING, SHORT, grams, other_words
-    from thai import norm
     lines = [(norm(l), norm(p[0] + " " + head), plain(l), p[0], l) for p in parts for l, head in rows(p[1])]  # a row counts with the head of its table
     words = (COMMON.sub(" ", ASKING.sub(" ", question)) + " " + other_words(question, norm(" ".join(p[0] + " " + p[1] for p in parts)))).split()
     asked = set().union(set(), *map(grams, words))
@@ -295,7 +293,6 @@ def weighed(question, parts):
 
 def far(question, quotes, parts):
     """(place, line) when another line of what was sent stands much closer to the question than every line that was quoted."""
-    from thai import norm
     lines, score, fit, whole, words = weighed(question, parts)
     if len(lines) < 4:
         return None
@@ -304,7 +301,6 @@ def far(question, quotes, parts):
     fit = [x for x in fit if SAME not in x[4]]  # a sentence written once for many headings has no place of its own to point at
     best = max(fit or lines, key=score)
     top = score(best) if fit else 0
-    from paper import SHORT
     own = "|".join(x[0] + "|" + x[1] for x in home)
     pieces = {norm(w)[i:i + 5] for one in words for w in re.split(f"{DOING.pattern}|{MOST.pattern}|\\s", one) if w for i in range(len(norm(w)) - 4)}
     telling = lambda x: any(g in x[0] + "|" + x[1] and g not in own for g in pieces) or any(one.search(question) and one.search(x[4]) and not any(one.search(h[4]) for h in home) for one in SHORT)

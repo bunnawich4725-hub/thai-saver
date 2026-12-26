@@ -2,10 +2,10 @@
 import difflib, json, math, re
 from collections import Counter
 import kept
+from build import DOCS, read as read_paper
 from dates import cell_date, column, today
 from figures import DIGITS, NUM, ONE, SCALE, cell, few, fmt, norm, num, quiet, tokens
 from marks import DASH
-from paper import DOCS, read as read_paper
 from reader import EXCEL, Sheet, broken_json, json_of, read_text, readable, split_totals, tables
 from thai import cut, scope
 from words import OVER_UNDER

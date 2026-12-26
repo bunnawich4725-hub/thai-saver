@@ -18,10 +18,11 @@ import os, re, shlex, subprocess, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import lookup
+from build import Paper
 from figures import few, fmt, log, quiet, tokens
 from files import MADE, files_here, find, listing, unnamed
 from lookup import ask_many, ask_one, ask_text, kit, titled
-from paper import Paper, WHOLE as WHOLE_PAPER, answer as ask_paper, table_of
+from paper import WHOLE as WHOLE_PAPER, answer as ask_paper, table_of
 from table import Parts, Table, joined, load, size_of, text_of
 import kept
 import guard

@@ -1,0 +1,186 @@
+"""What a question about value, cost, profit or sales multiplies: the right price by the right quantity, or what the file lacks for it.
+
+The sum of a column of unit prices looks like an answer and is none, so it is never given for one."""
+import re
+
+STOCK = r"เหลือ|สต็?๊?[อ็]?[กค]|stock|on.?hand|balance"
+SOLD = r"ขายต่อ|ขายได้|ขายไป|ขายออก|จำนวนขาย|จำนวนที่ขาย|sold|(?:qty|quantity|units?) sales?|^ขาย$"
+PIECE = "ชิ้น|หน่วย|อัน|ตัว|ชุด|units?|pcs|pieces?|each|ea|รายการ|item"  # any single thing
+MEASURE = {"kg": r"กก\.?|กิโล(?:กรัม)?|kgs?|kilos?|โล", "g": r"กรัม|g|grams?", "ขีด": "ขีด", "ton": "ตัน|tons?|tonnes?", "l": r"ลิตร|l|lit(?:er|re)s?", "m": r"เมตร|ม\.|met(?:er|re)s?|m", "m2": r"ตร\.?\s*ม\.?|ตารางเมตร|sq\.?\s*m|m2|ตร\.?ว\.?|ตารางวา",
+           "ไร่": "ไร่", "box": "กล่อง|ลัง|box(?:es)?|cartons?|cases?", "pack": "แพ็?[คก]|ห่อ|ถุง|ซอง|packs?|bags?", "dozen": "โหล|dozens?", "bottle": "ขวด|bottles?", "h": "ชั่วโมง|ชม\\.?|hours?|hrs?", "day": "วัน|คืน|days?|nights?", "piece": PIECE}
+ANY = "|".join(sorted(MEASURE.values(), key=len, reverse=True))
+PER = re.compile(rf"(?:ต่อ|/|\bper\s|ละ)\s*({ANY})(?![ก-ฮa-z])|(?:^|\W)(unit)\s+(?:price|cost)|(ต่อหน่วย|ต่อชิ้น)", re.I)
+QTY = re.compile(rf"(?:จำนวน|ปริมาณ|q'?ty\.?|quantity|count)\s*(?:สินค้า|ของ)?\s*(?:{ANY})?|(?:{ANY})", re.I)  # a heading that says "how many" and nothing more
+COUNTS = re.compile(r"จำนวน|ปริมาณ|q'?ty|quantity|\bunits?\b|\bpcs\b|pieces|รับเข้า|เบิก", re.I)
+NOT_QTY = re.compile(r"เงิน|บาท|ราคา|ทุน|มูลค่า|วัน|เดือน|ปี|ครั้ง|คน|ลูกค้า|ราย|สาขา|ต่อ|/|\bper\b|ขั้นต่ำ|สูงสุด|จุดสั่ง|จุดเติม|price|cost|amount|min|max|reorder|customer|days?\b|people", re.I)
+MONEY = re.compile(r"ราคา|ทุน|price|cost", re.I)
+LINE = re.compile(r"มูลค่า|เป็นเงิน|รวมเงิน|จำนวนเงิน|ยอดเงิน|เงินรวม|(?:ราคา|ทุน)\s*(?:รวม|ทั้งหมด|สุทธิ)|^รวม(?:\s|$|\()|ยอดรวม|\bamount\b|sub.?total|\btotal\b|^value\b|(?:stock|inventory) value|ext(?:ended)?\.? price", re.I)
+SALES = re.compile(r"ยอดขาย|รายได้|รายรับ|revenue|\bsales\b", re.I)
+PERIOD = re.compile("เดือน|วัน|ปี|ไตรมาส|สัปดาห์|สาขา|โครงการ|แผนก|month|date|day|year|quarter|week|branch|project|department", re.I)
+TOTAL = r"รวม|ทั้งหมด|ทั้งสิ้น|ทั้งร้าน|ทั้งคลัง|ทั้งไฟล์|ทุกรายการ|ทุกตัว|\btotal\b|\ball\b|\boverall\b"
+EACH = r"เฉลี่ย|สุด|อันดับ|เรียง|ต่อชิ้น|ต่อหน่วย|ชิ้นละ|หน่วยละ|ตัวละ|average|per unit|each|most|least|highest|lowest|ไหน|กว่า|เกิน|ไม่ถึง"
+bare = lambda f: re.sub(r"\s*\(.*?\)", "", f).strip().lower()
+
+
+class Worth:
+    """on: whether the question asks for such a figure; sums: the formulas; says: lines for the reader; hide: columns whose bare sum would mislead."""
+    def __init__(self):
+        self.on, self.sums, self.says, self.hide = False, [], [], set()
+
+
+def counts(t):
+    """The one column that says how many and nothing more, or None."""
+    hit = [f for f in t.numeric if QTY.fullmatch(bare(f)) and not NOT_QTY.search(bare(f)) and not MONEY.search(f) and unit(f) in ("", "piece")]
+    return hit[0] if len(hit) == 1 else None
+
+
+def unit(f, label=""):
+    """What one of a price is for, or what a quantity is counted in: "" when the heading does not say."""
+    m = PER.search(f)
+    if m:
+        w = m[1] or "ชิ้น"
+    else:
+        m = re.search(rf"\(\s*(?:บาท\s*/\s*)?({ANY})\s*\)|^(?:จำนวน|ปริมาณ|qty|quantity)?\s*({ANY})$", f, re.I) or re.search(rf"\(\s*({ANY})\s*\)$", label, re.I)
+        w = m and next((g for g in m.groups() if g), "")
+    return next((k for k, v in MEASURE.items() if w and re.fullmatch(v, w, re.I)), "")
+
+
+def worth(t, q):
+    """The Worth of a question about a Table."""
+    out, low = Worth(), re.sub(r"(?:ภาษี)?มูลค่าเพิ่ม|ขาดทุน|หุ้นทุน", " ", q.lower())
+    some = [f for f in t.calc if sum(f in v for v in t.num.values()) > len(t.num) / 2]
+    prices = [f for f in some if MONEY.search(f) and (not LINE.search(f) or PER.search(f)) and not SALES.search(f)]
+    cost = [f for f in prices if re.search("ทุน|cost", f.lower())]
+    sale = [f for f in prices if f not in cost and not re.search("ส่ง|wholesale", f.lower())] or [f for f in prices if f not in cost]
+    best = [f for f in sale if re.search("ราคาขาย|ขายปลีก|ราคาปลีก|sell|retail", f.lower())]
+    sale = best if len(best) == 1 else sale
+    come = [f for f in some if SALES.search(f) and not re.search(r"ชิ้น|จำนวน|qty|units|%|เป้า|target", f.lower()) and not PER.search(f)]
+    if cost and not sale and not any(PER.search(f) or "ราคา" in f or "price" in f.lower() for f in cost) and (come or PERIOD.match(t.first or "")):
+        prices, whole, cost = [], cost, []  # the cost of a month, a branch or a project, beside what it sold for: one amount for each row, and the sum is right
+    else:
+        whole = []
+    lines = [f for f in some if LINE.search(f) and not PER.search(f) and not re.search("ภาษี|vat|tax", f.lower())]
+    named = lambda f: len(bare(f)) > 1 and bare(f) in low
+    each, total = re.search(EACH, low), re.search(TOTAL, low)
+    value = bool(re.search(r"มูลค่า|\bworth\b|\bvalue\b", low))
+    gain = not value and bool(re.search(r"กำไร|\bprofit", low)) and bool(total or not each) and not (each and not total)
+    paid = not value and not gain and bool(re.search(r"ทุน|\bcosts?\b", low)) and bool(total) and not each
+    sales = not value and not gain and not paid and bool(SALES.search(low)) and bool(total or not each)
+    money = not value and not gain and not paid and not sales and bool(re.search(r"เป็นเงิน|เงินรวม|รวมเงิน|ยอดเงิน|เงินจม|จมอยู่|(?:รวม|ทั้งหมด|ทั้งสิ้น)\S{0,20}\s*กี่\s*บาท|กี่บาท(?:ทั้งหมด|รวม)|ยอดรวม\s*(?:ทั้งหมด|ทั้งสิ้น)?\s*(?:เท่าไ|เท่าใด|กี่บาท|คือ|$)|\btotal amount\b|\bgrand total\b", low)) and not each and not any(named(f) for f in some)
+    if not (value or gain or paid or sales or money):
+        return plain_totals(t, low, out, some, prices, each, total)
+    if t.match(q)[0] and not (value or total):
+        return out  # one thing by name: its own price or margin is meant
+    if gain and not any(re.search(r"กำไร|\bprofit", f.lower()) for f in some) and come and not sale:
+        go = whole or [f for f in some if re.search("ค่าใช้จ่าย|รายจ่าย|expense", f.lower())]
+        out.on = True
+        if len(come) == len(go) == 1:
+            out.sums = [f"{come[0]} - {go[0]}"]
+            return out
+        return missing(out, "profit, because " + ("the file has no cost column" if not go else f"more than one column could be meant: {', '.join(come + go)}. Ask the user which"))
+    # the file may hold the figure itself
+    own = {"gain": r"กำไร|\bprofit", "sales": SALES.pattern}.get("gain" if gain else "sales" if sales else "")
+    ready = [f for f in some if own and re.search(own, f.lower()) and not re.search(r"ชิ้น|จำนวน|%|อัตรา|margin|qty|units", f.lower()) and not PER.search(f)] or [f for f in some if named(f) and f not in prices and (LINE.search(f) or SALES.search(f))]
+    if not ready and (value or money or sales and not own) and lines and not re.search("ทุน|cost", low):
+        ready = lines
+    if len(ready) == 1 and (not value or LINE.search(ready[0])):
+        out.on, out.sums, out.hide = True, [ready[0]], set(prices)
+        return out
+    if len(ready) > 1 or not prices:
+        return out  # told by the columns' own names, or no prices whose sum could mislead
+    goods = len(prices) > 1 or bool(sale) or any(PER.search(f) for f in prices)
+    counted = [f for f in some if f not in prices and f not in lines and not SALES.fullmatch(bare(f))]
+    left = [f for f in counted if re.search(STOCK, f.lower()) and not NOT_QTY.search(f)]
+    sold = [f for f in counted if re.search(SOLD, f.lower())]
+    plain = [f for f in counted if QTY.fullmatch(bare(f)) and not NOT_QTY.search(bare(f))]
+    maybe = [f for f in counted if COUNTS.search(f) and not NOT_QTY.search(bare(f)) and f not in left + sold + plain]
+    if not goods and not (left or sold or plain or maybe):
+        return out  # โครงการ, รายได้, ต้นทุน: one amount for each row, and the sum is right
+    out.on, out.hide = True, set(prices)
+    # the price
+    at = [w for w, x in (("cost", r"ทุน|\bcost"), ("sale", r"ราคา(?!\s*(?:ต้น)?ทุน)|(?<!ผู้)(?<!ร้าน)ขาย(?!หมด|ไป|ได้)|\bprice|selling")) if re.search(x, low)]
+    if gain:
+        if len(cost) != 1 or len(sale) != 1:
+            what = "no cost column" if not cost else "no selling price column" if not sale else f"more than one price that could be meant ({', '.join(cost + sale)})"
+            return missing(out, f"profit, because the file has {what}")
+        price = [f"({sale[0]} - {cost[0]})"]
+        basis = [sale[0], cost[0]]
+    else:
+        pick = cost if paid or value and at == ["cost"] else sale if sales or money or at == ["sale"] else cost + sale
+        said = [f for f in pick if named(f)]
+        pick = said if len(said) == 1 else pick
+        if pick == cost and not cost and len(sale) == 1 and bare(sale[0]) in ("ราคา", "price", "unit price", "ราคาต่อหน่วย", "ราคาต่อชิ้น"):
+            pick = sale
+            out.says.append(f"READ AS: the file has no cost column; the figure uses '{sale[0]}'. Say so")
+        if not pick:
+            return missing(out, "the cost, because the file has no cost column" if paid or at == ["cost"] else "the figure, because the file has no selling price column")
+        if len(pick) > 1 and not (len(cost) == len(sale) == 1):
+            return missing(out, f"the figure, because more than one price could be meant: {', '.join(pick)}. Ask the user which")
+        price, basis = list(pick), list(pick)
+    # the quantity
+    per = {unit(f, t.label.get(f, "")) for f in basis} - {""}
+    by = [f for f in counted if per and unit(f, t.label.get(f, "")) in per - {"piece"}]
+    asked = [f for f in dict.fromkeys(left + sold + plain + maybe + by) if named(f) and len(bare(f)) > 3]
+    if per - {"piece"}:
+        some_ = by or [f for f in left + plain if unit(f, t.label.get(f, "")) in ("",)]
+        count = [f for f in plain + left + maybe if f not in by]
+        if by and count:
+            return missing(out, f"the figure, because the price is for one {'/'.join(sorted(per))} and it is not told whether '{by[0]}' is for the row or for one of '{count[0]}'. Ask the user")
+        if not some_:
+            other = left + plain + maybe
+            return missing(out, f"the figure, because {basis[0]} is not for one of what " + (f"'{other[0]}' counts" if other else "any column counts"))
+        sets = [some_]
+    elif re.search(STOCK + r"|คลัง|inventory", low) and value:
+        sets = [left, plain]
+    elif sales or gain:
+        sets = [sold, plain, [] if left and sales else maybe, left if gain else []]
+    else:
+        sets = [left, plain, maybe + sold]
+    have = [asked] if len(asked) == 1 else sets
+    qty = next((s for s in have if s), [])
+    if not qty and money and not maybe and not per:  # a list of what was paid has one amount for each row
+        out.sums = price
+        out.says.append(f"CHECK: '{price[0]}' was added up once for each row, because no column tells how many of each there are. If it is the price of one piece, this is not the value of the goods. Say so")
+        return out
+    if not qty and maybe:
+        return missing(out, f"the figure, because no column tells what is in stock; {', '.join(repr(f) for f in maybe[:6])} may count something else. Ask the user")
+    if not qty:
+        why = [f for f in t.why if (QTY.fullmatch(bare(f)) or re.search(STOCK, f.lower())) and f not in t.calc]
+        what = "how many were sold" if sales or gain else "how many of each there are"
+        return missing(out, f"the figure, because no column tells {what}" + (f" ({why[0]} can't be used: {t.why[why[0]]})" if why else "") + f". {' and '.join(basis)} is for one piece, so adding up that column is not the answer")
+    if len(qty) > 1:
+        return missing(out, f"the figure, because more than one column could be the quantity: {', '.join(repr(f) for f in qty[:6])}. Ask the user which")
+    if gain and qty[0] in left:
+        out.says.append(f"READ AS: no column tells how many were sold, so the profit is what comes in if all of '{qty[0]}' is sold. Say so")
+    out.sums = [f"{p} * {qty[0]}" for p in price]
+    off = [f for f in t.raw if re.search("ส่วนลด|discount", f.lower())]
+    if off:
+        out.says.append(f"CHECK: '{off[0]}' is not taken off in the figure. Say so")
+    return out
+
+
+def missing(out, what):
+    out.sums = []
+    out.says = [f"NOT CALCULATED: {what}. Tell the user" if "Ask the user" not in what else f"NOT CALCULATED: {what}"]
+    return out
+
+
+def plain_totals(t, low, out, some, prices, each, total):
+    """ราคารวม and น้ำหนักรวม: the column itself is added up, and what times the quantity gives is told beside it."""
+    if not total or each:
+        return out
+    plain = [f for f in some if QTY.fullmatch(bare(f)) and not NOT_QTY.search(bare(f)) and not (unit(f) not in ("", "piece"))]
+    left = [f for f in some if re.search(STOCK, f.lower()) and not NOT_QTY.search(f)]
+    qty = plain if len(plain) == 1 else left if not plain and len(left) == 1 else []
+    if any(bare(f) in low for f in plain + left):
+        return out  # the quantity itself is asked for, and the price only chooses the rows
+    for f in some:
+        stem = re.sub(r"\s*(?:ต่อ|/|per ).*", "", bare(f))
+        if not qty or f in qty or len(stem) < 3 or stem not in low or not (f in prices or re.search("น้ำหนัก|ปริมาตร|weight|volume", f.lower())):
+            continue
+        if PER.search(f) and unit(f) == "piece":
+            out.on, out.hide = True, {f}
+            out.sums.append(f"{f} * {qty[0]}")
+        else:
+            out.says.append((f, qty[0]))
+    return out

@@ -4,6 +4,7 @@ from collections import Counter
 
 import pdf, word
 from thai import DIGITS, cut, norm
+from worth import worth
 
 DOCS = (".docx", ".pdf")
 PAGE = "หน้า"
@@ -641,7 +642,7 @@ def card(paper, p, kit):
     t = table_of(paper, p, kit) if len(p.rows) > 3 else None
     if not t or len(t.rows) < 3:
         return []
-    out = []
+    out, goods = [], worth(t, "มูลค่ารวมเท่าไร")
     for f in t.raw:
         if f in t.numeric:
             r = t.ranked(f, list(t.rows))[0]
@@ -655,12 +656,15 @@ def card(paper, p, kit):
                 same = [n for n, y in r if y == x]
                 return (", ".join(same) if len(same) <= 8 else f"{', '.join(same[:3])} and {len(same) - 3} more rows, {len(same)} in all, with the same value:") + " " + show(x) + (f" ({len(same)} rows share it)" if 1 < len(same) <= 8 else "")
             add = not re.search(r"ปี|พ\.ศ|ค\.ศ|อายุ|ร้อยละ|%|อัตรา|เวลา|วันที่|year|age|rate|per |/|(?:บาท|ราคา|ค่า|จำนวน)[ก-๙]*\s*ต่อ|ต่อ(?:หน่วย|ชิ้น|คืน|วัน|เดือน|ปี|ชั่วโมง|คน|ครั้ง|ตัว|กิโล|ตาราง|ไร่)|(?:หน่วย|ชิ้น|คืน|วัน|เดือน|ชั่วโมง|คน|ครั้ง|ตัว)ละ|เฉลี่ย", f.lower())
-            out.append(f"- {f}: " + (f"total {show(sum(v))}, " if add else "") + f"most {ends(v[0])}, least {ends(v[-1])}")
+            out.append(f"- {f}: " + (f"total {show(sum(v))}{' (one price for each row, not times how many)' if f in goods.hide else ''}, " if add and not (f in goods.hide and goods.sums) else "") + f"most {ends(v[0])}, least {ends(v[-1])}")
         else:
             said = [x.strip() for x in map(str, t.raw[f].values()) if x.strip()]
             kinds = sorted(set(said), key=lambda x: (-said.count(x), x))
             if 1 < len(kinds) <= 12 and len(said) > len(kinds) * 1.5:
                 out.append(f"- {f}: " + ", ".join(f"{k} {said.count(k)}" for k in kinds) + " rows")
+    for x in goods.sums if goods.hide and "*" in "".join(goods.sums) else []:
+        v = t.ranked(x, list(t.rows))[0]
+        out.append(f"- {x}: total {round(sum(y for _, y in v), 2):,.15g}" + (f"; {len(t.rows) - len(v)} rows lack a number" if len(v) < len(t.rows) else "")) if v else None
     come, go = ([f for f in t.raw if f in t.numeric and re.match(x, f)] for x in ("รายได้|รายรับ|ยอดขาย(?!.*ชิ้น)", "ค่าใช้จ่าย|รายจ่าย|ต้นทุน"))
     if len(come) == len(go) == 1 and re.findall(r"\(.*?\)", come[0]) == re.findall(r"\(.*?\)", go[0]) and not any(re.search("กำไร|ขาดทุน|คงเหลือ|ต่อหน่วย|ต่อชิ้น", f) for f in t.raw):
         a, b = (dict(t.ranked(f, list(t.rows))[0]) for f in (come[0], go[0]))

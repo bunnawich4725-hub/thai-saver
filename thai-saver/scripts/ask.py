@@ -26,6 +26,7 @@ from dates import cell_date, column, today
 from marks import DASH, explained
 from spell import closest, perhaps, split
 from thai import DIGITS, NOT, cut, norm, scope
+from worth import STOCK, counts, worth
 
 NUM = r"-?\d[\d,]*(?:\.\d+)?"
 COMMON, CHANGES = ("ใช้บ่อย", "ข้อมูลร้าน", "เงื่อนไข"), "เปลี่ยนล่าสุด"
@@ -68,7 +69,6 @@ def num(s):
     return float(s.replace(",", ""))
 
 
-STOCK = r"เหลือ|สต็?๊?[อ็]?[กค]|stock|on.?hand|balance"  # fields where "sold out" means 0
 GONE = {"หมด", "ของหมด", "สินค้าหมด", "หมดแล้ว", "หมดสต็อก", "หมดสต๊อก", "soldout", "outofstock"}
 NONE = {"", "na", "nan", "null", "none", "nil", "ไม่มี", "ไม่มีข้อมูล", "ไม่ระบุ", "ไม่ทราบ", "ยังไม่ระบุ"}  # norm() turns - and ? into ""
 BAHT, MONEY = {"฿", "บาท", "บ.", "บ", "thb", "baht", ".-", "-"}, "฿$€£¥"
@@ -120,7 +120,7 @@ class Table:
     def __init__(self, fields, rows, common, changes):
         self.common, self.changes, self.warn = common, changes, []
         self.name, self.titles, self.totals, self.base, self.sheetcol, self.first = "", [], [], {}, None, ""
-        self.parts, self.file, self.asked = [], "", (None, None)
+        self.parts, self.file, self.asked, self.valued = [], "", (None, None), (None, None)
         # move what every row repeats (units, prefixes, identical text) out of the rows
         self.shared, self.fields, self.label, self.rows = [], [], {}, {n: {} for n, _ in rows}
         self.num = {n: {} for n, _ in rows}
@@ -388,7 +388,7 @@ class Table:
         """The fields for cost, selling price and what is left, each None when it is missing or not clear."""
         of = lambda words, but="$^": [f for f in self.numeric if re.search(words, f.lower()) and not re.search(but, f.lower())]
         one = lambda *sets: next((x[0] for x in sets if len(x) == 1), None)
-        return one(of("ทุน|cost")), one(of("ราคาขาย|ขายปลีก|ราคาปลีก"), of("ราคา|price", "ทุน|cost|ส่ง")), one(of(STOCK)), one(of("ขายต่อ|ขายได้|จำนวนขาย|sold"))
+        return one(of("ทุน|cost")), one(of("ราคาขาย|ขายปลีก|ราคาปลีก"), of("ราคา|price", "ทุน|cost|ส่ง")), one(of(STOCK)) or (None if of(STOCK) else counts(self)), one(of("ขายต่อ|ขายได้|จำนวนขาย|sold"))
 
     def sell(self, q):
         """The formula for "if all of it sells, how much will it bring": ถ้าขายของวีออสหมดสต็อกจะได้เงินเท่าไหร่."""
@@ -414,14 +414,29 @@ class Table:
             return out
         if self.sell(q):
             return self.sell(q)
-        cost, sale, left, sold = self.money()
-        if "มูลค่า" in q and left:  # at cost or at the selling price: both, unless the question says which
-            both = [x for x, w in ((cost, "ทุน"), (sale, "ขาย|ราคาปลีก")) if x and re.search(w, q)]
-            out += [f"{x} * {left}" for x in (both if len(both) == 1 else [cost, sale]) if x]
+        asked = self.worth(q)
+        if asked.on:  # value, cost, profit or sales of many rows, see worth.py
+            return asked.sums
+        cost, sale, _, sold = self.money()
         if re.search("กำไร|profit", q.lower()) and cost and sale:
             out.append(f"{sale} - {cost}")
             if sold and re.search("รวม|เดือน|ทั้งหมด|month|total", q.lower()):
                 out.append(f"({sale} - {cost}) * {sold}")
+        return out
+
+    def worth(self, q):
+        if self.valued[0] != q:
+            self.valued = q, worth(self, q)
+        return self.valued[1]
+
+    def beside(self, q, pool):
+        """What the reader has to know of a value, or of a column added up as it stands."""
+        out = []
+        for x in [] if self.sell(q) else self.worth(q).says:
+            if isinstance(x, tuple):
+                v, _ = self.ranked(f"{x[0]} * {x[1]}", pool)
+                x = f"CHECK: '{x[0]}' was added up once for each row. If it is for one piece, the total is {x[0]} * {x[1]}: {fmt(sum(y for _, y in v))}. Say which one you give"
+            out.append(x)
         return out
 
     def match(self, q):
@@ -447,6 +462,7 @@ class Table:
             whole, q = q, EVERY.sub("ทั้งหมด", q)  # ทุกกอง leaves no row out, though some names hold the word กอง
             values = {f: v for f, v in self.raw.items() if f in self.why and f not in self.mixed or re.search(KINDS, f.lower())}
             bare = [re.sub(r"\(.*?\)", "", f) for f in self.raw]
+            bare += [x for x in (re.sub(r"\s*(?:ต่อ|/).*", "", f) for f in bare) if len(x) > 3 and x not in bare]  # น้ำหนัก of น้ำหนักต่อชิ้น
             about = [self.name, self.file, *self.parts, *(w for t in self.titles for w in t.split())]
             self.asked = whole, scope(q, {n: "" if self.by_date() else self.base.get(n, n) for n in self.rows}, values, [self.first, *self.raw, *bare], about, self.noun())
         return self.asked[1]
@@ -641,9 +657,11 @@ def ask_groups(t, q, by):
     for a, b in WORDS.items():
         if not sums and re.search(a, q.lower()) and not any(re.search(b, f.lower()) for f in said):
             said += [f for f in t.numeric if re.search(b, f.lower()) and f not in said]
+    said = [f for f in said if f not in t.worth(q).hide]
     out = [f"figures for the {len(members)} rows of '{kind}' only:"] if members else []
-    out += t.grouped(by, (sums + [f for f in said if f not in sums] or t.numeric)[:4], members or list(t.rows), mean=bool(re.search("เฉลี่ย|average", q.lower())))
+    out += t.grouped(by, (sums + [f for f in said if f not in sums] or [f for f in t.numeric if not t.worth(q).on])[:4], members or list(t.rows), mean=bool(re.search("เฉลี่ย|average", q.lower())))
     out += [f"NOT CALCULATED: {f}, because {t.why[f]}. Tell the user" for f in wanted(t, q)[1]]
+    out += t.beside(q, members or list(t.rows))
     if t.part or by not in t.fields and by != t.first:  # a command would not know the period, nor the months
         return out
     return out + [f"Another figure per group: sum \"EXPR\" --by \"{by}\""]
@@ -894,6 +912,9 @@ def answer_table(t, q):
         return (t.pack() if small else top) + ask_groups(t, q, by) + check + ([] if small else t.notes(list(t.note)[:20]) + t.warn)
     rank = re.search(RANK, q.lower()) or t.part and re.search("สรุป|ภาพรวม|summar", q.lower())
     want, cannot = wanted(t, q)
+    asked = t.worth(q)
+    if asked.on and not t.sell(q):  # the bare sum of a column of prices would pass for the answer
+        want = [f for f in want if f not in asked.hide] if any(norm(re.sub(r"\(.*", "", f)) in norm(q) for f in want) else []
     pool = exact or members or list(t.rows)
     plain = lambda f, v: f"{f}: count {len(v)}, total {fmt(sum(v))}, average {fmt(sum(v) / len(v))}"
     known, used, done, met, missed = [], [], set(), False, []
@@ -912,13 +933,14 @@ def answer_table(t, q):
     if missed and (known or rank):
         check.append(f"NOT APPLIED: '{', '.join(dict.fromkeys(missed))}' in the question. The totals here also cover rows that do not meet it. Use where \"COND\", or tell the user")
     cant = [f"NOT CALCULATED: {f}, because {t.why[f]}. Tell the user" for f in cannot]
-    brief = figure_only(q) and known and not (stop or missed or cannot or exact and len(exact) < 4)
+    beside = t.beside(q, pool)
+    brief = figure_only(q) and (known or asked.on and beside) and not (stop or missed or cannot or exact and len(exact) < 4)
     if small and brief and tokens("\n".join(t.pack())) > 200:
         small, near, exact = False, [], exact and pool
         top = t.common + t.about()
-        return top + known + t.unsaid(used, pool, 12, done, base) + check + t.notes([n for n in t.note if n in set(pool)][:20]) + t.warn
+        return top + known + beside + t.unsaid(used, pool, 12, done, base) + check + t.notes([n for n in t.note if n in set(pool)][:20]) + t.warn
     if small:
-        return t.pack() + known + t.unsaid(used, pool, 12, done, base) + (cant + check if known else [])
+        return t.pack() + known + beside + t.unsaid(used, pool, 12, done, base) + (cant + check if known else [])
     out, shown = list(top), []
     if members:  # the kind is certain even when the rest is spelled another way
         close = [n for n in near if n in members]
@@ -966,7 +988,7 @@ def answer_table(t, q):
         if not known and not exact and not told and (score < 0.75 and not members or not shown):
             names = ", ".join(members or t.rows)
             out.append(("" if shown else f"no name matches the whole question; names of kind '{kind}': " if members else "no name matches. ") + (f"All names: {names}" if tokens(names) <= 1500 else "Fields: " + ", ".join(t.fields)))
-    out += cant
+    out += beside + cant
     return [l for l in out if l] + (check if known or rank else []) + t.warn
 
 

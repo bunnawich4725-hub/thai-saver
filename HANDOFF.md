@@ -198,3 +198,15 @@ Everything here was measured on made-up documents that we know. No real AI was a
 - **JSON** (`reader.json_of`): the whole text first (a list, one object, lists of records under names, up to four deep), then a record a line, then objects one after another. What stands beside the records is shown as lines above the table, long values are named as LEFT OUT. A broken line is named. A .json file that is not JSON is read as text, with a WARNING. Before, a broken .jsonl could be taken for a table cut at its colons.
 - Tests: tests/jobs.py (98) and papers.py (389).
 - **A thing asked for by its number** (ห้องประชุมหมายเลข 17): letters are compared in threes, so a number of two digits after a space weighed nothing. `named_numbers()` tells a number that names a thing from one that counts, measures or dates (by the words before and after it); `holds_number()` looks for it as a whole number (17 is not 170, 1.7, 1/17 or B17; Thai digits too), first behind the same word, else as any name. `missing_number()` says when a document that numbers such things has no such number. Numeric search work separates values with units from names in the same way. Known: a plain number with no naming word before it, such as a price typed without บาท, is taken for a name when no word in front says otherwise. tests/numbered.py (59).
+
+### A value that was the sum of the prices (26 Dec, in 1.7 and in 788d22f), fixed for 1.8
+
+A table with สินค้า, ราคา, จำนวน and "มูลค่าสต็อกรวมเท่าไร" gave the sum of the unit prices. The same happened to cost, profit and sales, and to every heading but คงเหลือ and สต็อก. `worth.py` now decides what such a question multiplies:
+
+- **Quantity:** stock columns for stock, sold columns for sales and profit, else the one column that says "how many" and nothing more (จำนวน, ชิ้น, Qty, Units). Two that could be it are named and asked about, unless the question names one. จำนวนต่อกล่อง, จำนวนลูกค้า and จุดสั่งซื้อ are never taken.
+- **Nothing to multiply by:** NOT CALCULATED with what is missing, and the bare sum of the prices is left out. "รวมทั้งหมดกี่บาท" on a list of what was paid still adds the column, with a CHECK line.
+- **A column that is the money of the row** (รวมเงิน, มูลค่า, Amount) is added up. So is ต้นทุน beside ยอดขาย, or in a table by month, branch or project: it is the cost of the whole row. กำไร there is ยอดขาย less ต้นทุน.
+- **Units:** ราคาต่อกก. goes with the column in กก.; a price for a box and a count of pieces are not multiplied. ราคารวม and น้ำหนักรวม add the column and tell price or weight times quantity beside it. A ส่วนลด column is told as not taken off.
+- **Tables in documents:** the figures worked out for each column give price times quantity in place of the sum of the prices.
+
+Tests: `tests/questions_value.py` (239, 177 of the first 206 failed before the change) and 6 in `papers.py`. Comparing the answers to 109 document questions before and after caught a fault the tests had passed: the cost of a month was multiplied by the pieces sold. Not done: a value question about a table in a long document whose text has no word of the question still ends in NO DATA.

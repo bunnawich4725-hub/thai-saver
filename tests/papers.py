@@ -461,5 +461,14 @@ for path in sorted(glob.glob("*.pdf") + glob.glob("*.docx")):
         out = ask.answer([path, q])
         places = re.findall(r"(?m)^\[(.*?)\]", out)
         check(f"{path}: {q}", all(flat(w) in flat(out) for w in want) and (not place or any(place in x for x in places)), out)
+# value: price times quantity in a table of a document, never the bare sum of the prices
+goods = [[f"ของ{i}", str(50 + i * 7), str(3 + i % 9)] for i in range(40)]
+worth_, prices = f"{sum(int(a) * int(b) for _, a, b in goods):,}", f"{sum(int(a) for _, a, _ in goods):,}"
+listed = lambda c: para(r("ร้านสมมติ"), style("H1")) + "<w:tbl>" + "".join("<w:tr>" + "".join(f"<w:tc>{para(r(x))}</w:tc>" for x in row) + "</w:tr>" for row in [["สินค้า", "ราคา", c], *goods]) + "</w:tbl>"
+for q in ("มูลค่าสต็อกรวมเท่าไร", "มูลค่ารวมเท่าไร", "รวมเป็นเงินเท่าไร", "สินค้าไหนมีมูลค่ามากที่สุด", "ของทั้งหมดในตารางเป็นอย่างไร"):
+    o = ask.answer([docx("goods.docx", listed("จำนวน")), q])
+    check(f"document, {q}: price times quantity, not the sum of the prices", worth_ in o and not re.search(rf"ราคา: [^\n]*{prices}", o), o)
+o = ask.answer([docx("goods2.docx", listed("ชั้น")), "มูลค่ารวมเท่าไร"])
+check("document, no quantity: the sum of the prices is not given for the value", ("NOT CALCULATED" in o or "one price for each row, not times how many" in o) and not re.search(rf"{prices}(?! \(one price)", o), o)
 print(f"{done - bad} of {done} ok")
 sys.exit(bool(bad))

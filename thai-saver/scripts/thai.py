@@ -20,7 +20,7 @@ ASKING = sorted("""
 โหล คู่ ลัง กล่อง แพ็ค แพค ห่อ ถุง ขวด กระป๋อง ร้อย พัน หมื่น แสน ล้าน เปอร์เซ็นต์ กิโล กก ลิตร มล กรัม เมตร เล่ม แผ่น ใบ เส้น ม้วน ก้อน
 ผ่าน ทำ ทำได้ ขายไป ออกไป ไปแล้ว เข้า ออก รับ จ่าย โอน ใช้ ใช้ไป ยัง อีก กำลัง น่าจะ คาดว่า พอ ครบ ก่อน หลัง ช่วง ภายใน ผ่านทาง ทาง ช่องทาง ผ่านมา ที่ผ่านมา เปิด ปิด วาง เก็บ พร้อม
 ภาพรวม แต่ ไม่ค่อย ดี เพิ่ม ส่ง ห่วง น่าห่วง ไหม มั้ย หรือเปล่า รึเปล่า ตรวจ เช็ค เช็ก แสดง ลิสต์ พวก เหล่านี้ ทีเดียว ประมาณ โดย ถึง เพราะ ทำไม ยังไง อย่างไร เมื่อ ตอน แต่ละตัว ละ เอง จริง
-the of in is are what which how many much total sum average count number price stock value cost profit all each every per by from and or with for a an to me show give please top highest lowest most least more less than under over below above between low high baht thb qty quantity x items item products product table sheet file
+the of in is are what which how many much total sum average count number price stock value worth inventory sales revenue cost profit all each every per by from and or with for a an to me show give please top highest lowest most least more less than under over below above between low high baht thb qty quantity x items item products product table sheet file
 """.split(), key=len, reverse=True)
 either = lambda words: "|".join(re.escape(w) if not w.isascii() else rf"(?<![a-z]){re.escape(w)}(?![a-z])" for w in dict.fromkeys(map(norm, words)))  # not the a of mazda
 WORD = re.compile(either(ASKING))

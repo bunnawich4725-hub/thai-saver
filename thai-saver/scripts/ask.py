@@ -25,7 +25,7 @@ from paper import DOCS, Paper, WHOLE as WHOLE_PAPER, answer as ask_paper, read a
 from dates import cell_date, column, today
 from marks import DASH, explained
 from spell import closest, perhaps, split
-from thai import DIGITS, NOT, norm, scope
+from thai import DIGITS, NOT, cut, norm, scope
 
 NUM = r"-?\d[\d,]*(?:\.\d+)?"
 COMMON, CHANGES = ("ใช้บ่อย", "ข้อมูลร้าน", "เงื่อนไข"), "เปลี่ยนล่าสุด"
@@ -546,7 +546,7 @@ def load(path, sheet=None):
 def load_text(text):
     rows = records(text)
     if rows:
-        return [(f"record {i + 1}", t[j:j + 1200]) for i, t in enumerate(map(readable, rows)) for j in range(0, len(t), 1200)]
+        return [(f"record {i + 1}", x) for i, t in enumerate(map(readable, rows)) for x in cut(t, 1200, True)]
     lines = [l for l in text.splitlines() if l.strip()]
     if lines and lines[0].strip() == "# START" and "# MIDDLE" in lines and "# END" in lines:  # a pack
         a, b = lines.index("# MIDDLE"), lines.index("# END")
@@ -594,8 +594,7 @@ def load_text(text):
         m = re.match(r"#+ +(.+)", block)
         if m:
             head, block = m[1].strip(), block[m.end():].strip()
-        for i in range(0, len(block), 1200):
-            out.append((head, block[i:i + 1200]))
+        out += [(head, x) for x in cut(block, 1200, True)]
     return out
 
 

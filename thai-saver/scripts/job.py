@@ -7,10 +7,12 @@ import concurrent.futures as cf, os, re, time
 
 from ask import Table, log, text_of, tokens
 from claude import call as call_claude, chat_model, claude
+from thai import cut
 
 API = None  # set by wrap.py only: another model than Claude, see api.py
 
 NOW = 100  # seconds a job may take while the skill loads (Claude Code allows 120)
+LONGEST = 560  # and one that the user has agreed to wait for
 PIECE = {True: 5000, False: 40000}  # tokens of file in one call: translating, summarising
 ONCE = {True: 30000, False: 60000}  # above this, ask the user first
 SHOW = 700  # an answer this small (tokens) is shown whole
@@ -23,8 +25,22 @@ def call(model, system, prompt, timeout):
     return API.call(system, prompt, timeout) if API else call_claude(model, system, prompt, timeout)
 
 
+def fitting(blocks, limit, table):
+    """The blocks, with any that is larger than a piece cut into several. The later parts of a table row say which row they go on with."""
+    for h, b in blocks:
+        if tokens(b) + 8 <= limit:
+            yield h, b
+        elif table:
+            name = f"({b.split('|')[0][:40]}, continued) "
+            first, *rest = cut(b, max(50, limit - 8 - tokens(name)))
+            yield h, first
+            yield from ((h, name + x) for x in rest)
+        else:
+            yield from ((h, x) for x in cut(b, max(50, limit - 8)))
+
+
 def pieces(data, limit):
-    """The file as texts of at most about `limit` tokens, cut between paragraphs or rows."""
+    """The file as texts of at most about `limit` tokens, cut between paragraphs or rows, and inside one only when it is larger than that."""
     out, now, used, last = [], [], 0, None
     for name, d in data:
         if isinstance(d, Table):
@@ -35,7 +51,7 @@ def pieces(data, limit):
             blocks = [(name, l) for l in rows]
         else:
             head, blocks = [], d
-        for h, b in blocks:
+        for h, b in fitting(blocks, max(100, limit - tokens("\n".join(head))), isinstance(d, Table)):
             cost = tokens(b) + 8
             if now and used + cost > limit:
                 out.append("\n".join(now))
@@ -78,10 +94,14 @@ def job(path, data, task, cheap=False, ask_big=True):
         model, limit = "haiku" if change or cheap or "haiku" in chat_model().lower() else "sonnet", PIECE[change]
         claude()
     texts = pieces(data, limit) if size > (limit if change or API else ONCE[False]) else [whole]
+    if API and API.pace.most and len(texts) >= API.pace.most:  # what the service takes in a minute decides how long it lasts
+        need = -(-(len(texts) + 1) // API.pace.most)
+        if need * 60 > LONGEST:
+            return [f"NO TIME: {model} takes about {API.pace.most} requests a minute, so the {len(texts)} pieces of this file need about {need} minutes, and one job may take {LONGEST // 60}. Nothing has been sent. Tell the user to ask about a part of the file or one topic, to split the file, or to use a service that takes more requests"]
     if (size > ONCE[change] or API and len(texts) > 8) and ask_big:
         return [f"BIG FILE: about {size:,} tokens. Nothing has been read yet. Tell the user it would go to {model} in {len(texts)} pieces, about {round(size * 1.6 if change else size * 1.1):,} tokens of their quota, and ask whether to go on. "
                 "On yes, run the skill's command once with: big FILE \"request\" (Bash timeout 600000). A question about one topic needs no such run."]
-    end = time.time() + (NOW if ask_big and not API else 560)
+    end = time.time() + (NOW if ask_big and not API else LONGEST)
     name, n = os.path.basename(path), len(texts)
     used = cost = 0
 

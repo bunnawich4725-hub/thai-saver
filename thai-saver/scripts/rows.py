@@ -11,6 +11,7 @@ import argparse, concurrent.futures as cf, csv, random, re
 from collections import Counter
 
 from ask import find, tokens
+import job
 from job import call, new_path
 from reader import read_text, readable, records, tables
 
@@ -85,6 +86,12 @@ def pairs(odd, labels):
     return {i: f"{a}-{b}" for i, (a, b) in two.items() if a in left and b in right}, [f"{a}-{b}" for a in left for b in right]
 
 
+def pace(n):
+    """How long n requests last when the service takes only so many a minute."""
+    most = job.API.pace.most if job.API else 0
+    return f"; {job.API.model} takes about {most} requests a minute, so this needs about {-(-n // most)} minutes" if most and n > most else ""
+
+
 def main(argv):
     p = argparse.ArgumentParser(prog="rows", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("file"), p.add_argument("task")
@@ -105,7 +112,7 @@ def main(argv):
         first.setdefault(t, i)
     ids = [i for t, i in first.items() if t.strip()]
     parts = [ids[i:i + a.size] for i in range(0, len(ids), a.size)]
-    print(f"FILE {path}: {len(items)} rows, {len(ids)} different, {len(parts)} parts for {a.model}; about {sum(tokens(items[i]) for i in ids) + len(parts) * FRAME:,} tokens to read")
+    print(f"FILE {path}: {len(items)} rows, {len(ids)} different, {len(parts)} parts for {a.model}; about {sum(tokens(items[i]) for i in ids) + len(parts) * FRAME:,} tokens to read" + pace(len(parts)))
     if a.dry:
         return 0
     got, by, total, cost, wrote, errors = {}, {}, Counter(), 0, 0, Counter()

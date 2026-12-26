@@ -46,6 +46,9 @@ jobs:
       - name: long documents
         if: always()
         run: python tests/long.py thai-saver
+      - name: whole-file jobs, the pace of a service, JSON
+        if: always()
+        run: python tests/jobs.py thai-saver
       - name: the memory of files already read
         if: always()
         run: python tests/kept.py thai-saver

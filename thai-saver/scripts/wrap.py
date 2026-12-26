@@ -76,7 +76,10 @@ def prepare(words, api):
     ask.WHOLE = min(WHOLE, round(api.room * 0.3))
     paper.LEFT = free(api) - 200  # a document is cut to the room by what is closest, not from its end
     lines = ask.answer(words).split("\n")
-    first = next((l for l in lines if l.startswith(("NO DATA", "BIG FILE", "JOB DONE", "ROW JOB", "HELP"))), "")
+    first = next((l for l in lines if l.startswith(("NO DATA", "BIG FILE", "JOB DONE", "ROW JOB", "HELP", "NO TIME"))), "")
+    if first.startswith("NO TIME"):
+        most, n, need = re.findall(r"\d+", first.split("about ", 1)[1])[:3]
+        return None, f"ยังไม่ได้ส่งอะไร ไฟล์นี้ยาวเกินกว่าจะทำทันในครั้งเดียว เพราะต้องแบ่งเป็น {n} ส่วน แต่ {api.model} รับได้ราว {most} ครั้งต่อนาที จึงต้องใช้ราว {need} นาที ลองถามเฉพาะเรื่อง แบ่งไฟล์ หรือใช้บริการอื่นด้วย --api"
     if first.startswith("BIG FILE"):
         return None, "ไฟล์ยาวมาก งานนี้ต้องส่งทั้งไฟล์ให้ AI หลายรอบ ถ้าให้ทำต่อ พิมพ์คำสั่งเดิมแล้วเติม --yes"
     if first.startswith("ROW JOB"):

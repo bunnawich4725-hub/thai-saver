@@ -2,11 +2,11 @@
 
 The key comes from the environment only: it is never an argument, never in a file of this skill and never printed.
 """
-import json, os, re, time, urllib.error, urllib.parse, urllib.request
+import email.utils, json, os, re, threading, time, urllib.error, urllib.parse, urllib.request
 
 # Every service in one list, and all that differs between them: a new one is one new entry. Nothing else in this skill knows them by name.
 # room: tokens one request may hold, question and answer together. key: the environment variable. more: extra settings of a request.
-# think: tokens the service writes to itself before the answer, kept free beside it. gap: seconds between requests of a long test.
+# think: tokens the service writes to itself before the answer, kept free beside it. gap: seconds between requests, on average, that the service allows.
 # backup: who is asked when it stays silent, only when that one's key is set too. note: what the user has to know before sending.
 KNOWN = {
     "typhoon": dict(url="https://api.opentyphoon.ai/v1", model="typhoon-v2.5-30b-a3b-instruct", room=8192, key="TYPHOON_API_KEY", more={"repetition_penalty": 1.05}, gap=0.4, backup="sealion",
@@ -22,10 +22,61 @@ KNOWN = {
 WAITS = (2, 5, 10)  # seconds before each new try when the service is busy
 
 
+class Pace:
+    """How many requests a service takes in a minute, shared by every thread that speaks to it. A few in a row go at once; only the one that would be too many waits."""
+    ALL, LOCK = {}, threading.Lock()
+
+    def __init__(self, gap):
+        self.most, self.space, self.said = max(1, int(60 / gap)) if gap else None, min(gap, 0.4), bool(gap)
+        self.turns, self.hold, self.lock = [], 0, threading.Lock()
+
+    @classmethod
+    def of(cls, url, gap):
+        with cls.LOCK:
+            one = cls.ALL.setdefault(url, cls(gap))
+            if gap and not one.said:
+                one.said, one.most, one.space = True, max(1, int(60 / gap)), min(gap, 0.4)
+            return one
+
+    def turn(self, now, room):
+        """The seconds to wait before the next request may go, or None when that is more than `room`; the turn is taken."""
+        with self.lock:
+            at = max(now, self.hold, self.turns[-1] + self.space if self.turns else 0)
+            if self.most and len(self.turns) >= self.most:
+                at = max(at, self.turns[-self.most] + 60.5)
+            if at > now and at - now > room:
+                return None
+            self.turns = [x for x in self.turns if x > now - 120][-1000:] + [at]
+            return at - now
+
+    def refused(self, now, wait):
+        """The service said 'too many': nobody asks before that time is over, and a pace that was not known is learnt from what went through in the last minute."""
+        with self.lock:
+            self.hold = max(self.hold, now + wait)
+            if self.turns:
+                self.turns.pop()
+            if not self.said:
+                went = len([x for x in self.turns if now - 60 < x <= now])
+                if went >= 5 or self.most:  # after fewer than that it is busy, not at its limit
+                    self.most = max(4, min(self.most - 1, went) if self.most else went)
+
+
 def estimate(s):
     """Tokens of a text for models other than Claude, a little high on purpose: most count every digit as one."""
     thai, digits = len(re.findall("[\u0E00-\u0E7F]", s)), len(re.findall(r"[0-9]", s))
     return round(thai * 0.9 + digits + (len(s) - thai - digits) * 0.5)
+
+
+def later(said):
+    """Seconds of a Retry-After line, which is a number or a date; None without one."""
+    try:
+        return max(0, float(said))
+    except (TypeError, ValueError):
+        pass
+    try:
+        return max(0, email.utils.parsedate_to_datetime(said).timestamp() - time.time())
+    except (TypeError, ValueError, AttributeError):
+        return None
 
 
 class Silent(ValueError):
@@ -35,7 +86,7 @@ class Silent(ValueError):
 def known(name, model=None, room=None):
     """An AI of the list, with its key from the environment."""
     one = KNOWN[name]
-    return Api(one["url"], model or one["model"], int(room or one["room"]), os.environ.get(one["key"], "").strip(), one.get("more"), think=one.get("think", 0))
+    return Api(one["url"], model or one["model"], int(room or one["room"]), os.environ.get(one["key"], "").strip(), one.get("more"), think=one.get("think", 0), gap=one.get("gap", 0))
 
 
 class Stay(urllib.request.HTTPRedirectHandler):
@@ -44,13 +95,14 @@ class Stay(urllib.request.HTTPRedirectHandler):
 
 
 class Api:
-    def __init__(self, url, model, room, key, more=None, sleep=time.sleep, think=0):
+    def __init__(self, url, model, room, key, more=None, sleep=time.sleep, think=0, gap=0, clock=time.monotonic):
         at = urllib.parse.urlsplit(url)
         if at.scheme != "https" and not (at.scheme == "http" and at.hostname in ("localhost", "127.0.0.1", "::1")):
             raise ValueError("the address of the AI has to start with https://")
         if at.username or at.query:
             raise ValueError("the address of the AI must hold no key or password")
         self.url, self.model, self.room, self.more, self.sleep, self.think = url.rstrip("/"), model, room, more or {}, sleep, think
+        self.pace, self.clock = Pace.of(self.url, gap), clock
         self._key, self.asked, self.used = key, 0, {"prompt": 0, "completion": 0}
 
     def __repr__(self):
@@ -71,11 +123,20 @@ class Api:
         body = {"model": self.model, "temperature": 0, "stream": False, "max_tokens": min(left, most + self.think if most else left), "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}], **self.more}
         head = {"Content-Type": "application/json", "User-Agent": "thai-saver", **({"Authorization": f"Bearer {self._key}"} if self._key else {})}
         ask = urllib.request.Request(self.url + "/chat/completions", json.dumps(body, ensure_ascii=False).encode(), head)
-        end, x, gone = time.monotonic() + timeout, None, ValueError
-        for wait in (*WAITS, None):
+        end, x, gone, refused = self.clock() + timeout, None, ValueError, 0  # refused: seconds spent waiting after "too many requests"
+        waits = list(WAITS)
+        while True:
+            pause = self.pace.turn(self.clock(), end - self.clock())
+            if pause is None and timeout <= 120:  # one question: it is sent all the same, and the service decides
+                pause = 0
+            if pause is None:
+                raise Silent(error if refused else f"{self.model} takes {self.pace.most} requests a minute, and the time was over before the turn of this one")
+            if pause > 0:
+                self.sleep(pause)
+            again = None
             try:
                 self.asked += 1
-                with urllib.request.build_opener(Stay).open(ask, timeout=max(1, end - time.monotonic())) as f:
+                with urllib.request.build_opener(Stay).open(ask, timeout=max(1, end - self.clock())) as f:
                     x = json.loads(f.read().decode("utf-8"))
                 break
             except urllib.error.HTTPError as e:
@@ -89,12 +150,24 @@ class Api:
                 if e.code != 429 and e.code < 500:
                     raise ValueError(error)
                 gone = Silent
+                if e.code == 429:
+                    again = later(e.headers.get("Retry-After"))
+                    if again is not None and self.clock() + again > end:
+                        raise Silent(f"{error}. It asks to come back in {again:,.0f} seconds, which is later than this job may take")
+                    if timeout > 120:  # a long job: the limit of a minute passes, so it waits for it instead of leaving a piece out; a quota of the day does not
+                        again = again if again is not None else min(20, 2 + refused)
+                        refused += max(2, again)
+                        if refused > 90:
+                            raise Silent(error)
+                        self.pace.refused(self.clock(), again)
+                        continue
             except (OSError, ValueError) as e:  # no connection, no time, or no JSON
                 gone = Silent
                 error = f"{self.model} did not answer: {self.clean(getattr(e, 'reason', e))[:200]}"
-            if wait is None or time.monotonic() + wait > end:
+            wait = waits.pop(0) if waits else None
+            if wait is None or self.clock() + max(wait, again or 0) > end:
                 raise gone(error)
-            self.sleep(wait)
+            self.sleep(max(wait, again or 0))
         try:
             one, u = x["choices"][0], x.get("usage") or {}
             text = re.sub(r"(?s)^\s*<think>.*?</think>", "", one["message"].get("content") or "").strip()

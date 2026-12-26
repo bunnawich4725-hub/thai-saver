@@ -3,7 +3,7 @@ import copy, math, os, re, statistics
 from collections import Counter
 
 import pdf, word
-from thai import DIGITS, norm
+from thai import DIGITS, cut, norm
 
 DOCS = (".docx", ".pdf")
 PAGE = "หน้า"
@@ -73,6 +73,9 @@ def deep(text):
     return len(m[1].split(".")) if m else 1 if TITLE.match(text) else 5
 
 
+HUGE = 3000  # letters of one paragraph
+
+
 class Build:
     """Puts headings, paragraphs and tables together into parts."""
     def __init__(self, room=600):
@@ -92,6 +95,11 @@ class Build:
         m = CLAUSE.match(text)
         if m:
             self.clause, self.open = re.sub(r"\s+", " ", m[0]), None
+        if len(text) > HUGE:  # one paragraph as long as many pages: in passages, so that the closest can be sent without all the rest
+            for x in cut(text, 800):
+                self.parts.append(Part(self.heads(), x.strip(), None, page, end or page, self.clause))
+            self.open, self.last = None, ""
+            return
         p = self.open
         if p and len(p.text) + len(text) <= self.room and p.rows is None:
             p.text += "\n" + text

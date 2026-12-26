@@ -434,6 +434,11 @@ p = paper.read(write("edge.pdf", [lines(LONG) + foot("เลขที่เอ�
 at = {x.heads[0]: x.text for x in p.parts if x.heads and x.heads[0].endswith("กระดาษ")}; check("PDF: a line at the edge of every page is kept once, without its page number", at == {"หัวกระดาษ": "เลขที่เอกสาร HR-2569/014", "ท้ายกระดาษ": "มีผลบังคับใช้ 1 มกราคม 2570"}, at)
 p = paper.read(write("edge2.pdf", [lines(LONG) + foot(f"สัญญาเลขที่ {n}", f"{i} / 6") for i, n in enumerate((71, 71, 71, 85, 85, 85), 1)])); at = {x.heads[0]: x.text for x in p.parts if x.heads and x.heads[0].endswith("กระดาษ")}; check("PDF: a number that is not the page number is kept, each one", at == {"หัวกระดาษ": "สัญญาเลขที่ 71\nสัญญาเลขที่ 85"}, at)
 
+big = "นายจ้างต้องแจ้งพนักงานล่วงหน้า " * 1200 + "ค่าปรับจอดรถซ้อนคัน 375 บาท " + "นายจ้างต้องแจ้งพนักงานล่วงหน้า " * 1800
+f = docx("one.docx", para(r("ข้อ 7 " + big))); p = paper.read(f); out = ask.answer([f, "ค่าปรับจอดรถซ้อนคันเท่าไหร่"])
+check("one paragraph of a hundred thousand tokens: the closest parts of it are sent, with their place", "375 บาท" in out and "[ข้อ 7]" in out and ask.tokens(out) < 6000, (ask.tokens(out), out[:200]))
+check("nothing of it is lost", "".join("".join(x.text for x in p.parts).split()) == "".join(("ข้อ 7 " + big).split()), len(p.parts))
+
 paper.ROOM = 6000
 
 # ---------------------------------------------------------------- files of real PDF programs

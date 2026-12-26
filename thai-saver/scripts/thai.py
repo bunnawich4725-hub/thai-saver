@@ -318,3 +318,33 @@ def _scope(q, names, values, fields, about, pieces, noun=""):
     if got and not rows:
         return Scope(stop=f"no row fits all of: {said}", odd=odd)
     return Scope(rows if rows != every else None, said, odd=odd, left_out=bool(some), each=[t.rows for t in got if not t.out])
+
+
+# where a text may be cut, the best first: after a line, after a sentence, at a space, between two cells
+BREAKS = [re.compile(x) for x in (r"\n+", r"(?<=[.!?ฯ])(?<!\d\.)\s+|(?<=[ก-๙])\s{2,}", r"(?<![\d๐-๙,.])\s+|\s+(?![\d๐-๙])", r"\|")]
+
+
+def cut(text, limit, letters=False):
+    """The text in parts of at most `limit` tokens (or letters) that together are the text itself: cut after a line, else a sentence, else a space, else between letters, but never inside a number or a Thai letter with its marks."""
+    out, a = [], 0
+    while a < len(text):
+        b, used = a, 0.0
+        while b < len(text) and used < limit:  # as ask.tokens counts
+            used += 1 if letters else 1.19 if "\u0e00" <= text[b] <= "\u0e7f" else 0.37
+            b += 1
+        if b < len(text):
+            b = b if letters else max(a + 1, b - 1)
+            half, best = a + (b - a) // 2, 0
+            for x in BREAKS:
+                best = max((m.end() for m in x.finditer(text, half, b)), default=0)
+                if best:
+                    break
+            if not best:
+                best = b
+                while best > half and (re.match(r"[\d๐-๙,.][\d๐-๙]|[\d๐-๙][,.]", text[best - 1:best + 1]) or re.match(r"[\u0E30-\u0E3A\u0E45\u0E47-\u0E4E]", text[best]) or "\u0e40" <= text[best - 1] <= "\u0e44"):
+                    best -= 1
+                best = best if best > half else b
+            b = best
+        out.append(text[a:b])
+        a = b
+    return out

@@ -116,3 +116,14 @@ CHECKS += [("every line of a short document is sent", {"วิธี.md": DOC}, 
 T = {"ขาย.csv": as_csv(["สินค้า", "ราคา"], [{"สินค้า": f"ของ {i}", "ราคา": i} for i in range(1, 41)])}
 for words in (("ขาย.csv // ราคารวมเท่าไร",), ("ขาย.csv", "//", "ราคารวมเท่าไร"), ("ขาย.csv // ราคารวมเท่าไร // ยอดเงิน",)):
     CHECKS.append((f"what follows // after a file name alone is the question: {words}", T, "", words, lambda o: "820" in o and "NO DATA" not in o))
+
+# whatever the words: a bare price is never money without a mark, and a word that leaves out is never passed over
+SHOP = [{"วันที่": f"{i % 28 + 1:02d}/{i % 4 + 1:02d}/2569", "จังหวัด": ["ตาก", "เลย", "แพร่"][i % 3], "สินค้า": ["ไข่", "ข้าว", "ปลา"][i % 7 % 3], "จำนวน": i * 7 % 19 + 1, "ราคา": [12, 35, 60][i % 7 % 3], "สถานะ": ["สำเร็จ", "ยกเลิก"][i % 5 == 0]} for i in range(240)]
+TEXT = as_csv(list(SHOP[0]), SHOP)
+MONEY_ = lambda o: "ราคา * จำนวน" in o or "is the price of one" in o or "prices of one" in o
+for q in ("ราคารวมของแต่ละจังหวัด", "ราคาเฉลี่ยแต่ละจังหวัด", "เฉลี่ยบิลละเท่าไร ราคา", "ราคาของตากเฉลี่ยครั้งละเท่าไร", "ราคาสูงสุดอยู่ที่ไหน", "เรียงราคาจากมากไปน้อย", "ตากมากกว่าเลยเท่าไร ราคา"):
+    CHECKS.append((f"a bare price is marked: {q}", {"ร้าน.csv": TEXT}, f"ร้าน.csv {q}", (), lambda o: "ราคา" not in o or "NOT CALCULATED" in o or MONEY_(o)))
+for q in ("หักที่ยกเลิก จำนวนรวมเท่าไร", "ตัดยกเลิกออก จำนวนรวมของไข่", "จำนวนรวมทั้งหมด ไม่สนใจที่ยกเลิก", "จำนวนรวมของตาก เว้นแต่ยกเลิก"):
+    CHECKS.append((f"what is left out is heard: {q}", {"ร้าน.csv": TEXT}, f"ร้าน.csv {q}", (), lambda o, f=sum(r["จำนวน"] for r in SHOP if r["สถานะ"] != "ยกเลิก"): "NOT APPLIED" in o or "NOT CALCULATED" in o or "without ยกเลิก" in o))
+for q in ("จำนวนรวมไม่เกินเดือนนี้ใช่หรือไม่", "ไม่ทราบว่าจำนวนรวมเท่าไร", "จำนวนรวมของตากเท่าไร"):
+    CHECKS.append((f"nothing is left out: {q}", {"ร้าน.csv": TEXT}, f"ร้าน.csv {q}", (), lambda o: "NOT APPLIED: 'ไม่" not in o))

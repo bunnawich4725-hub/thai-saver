@@ -99,5 +99,5 @@ CHECKS = [
     ("the quantity itself, and a price that chooses rows", {"shop.csv": T["shop.csv"].replace("ราคา", "ราคา/ชิ้น")}, "shop.csv จำนวนรวมของรายการราคา 250 บาทขึ้นไป", (), lambda o: "ราคา/ชิ้น *" not in o),
     ("a seller is no selling price", {"shop.csv": as_csv(["สินค้า", "ผู้ขาย", "ต้นทุน", "ราคาขาย", "คงเหลือ"], [{**r, "ผู้ขาย": "ร้าน" + "กขค"[i % 3]} for i, r in enumerate(table(["สินค้า", "ต้นทุน", "ราคาขาย", "คงเหลือ"]))])}, "shop.csv แต่ละผู้ขายมีมูลค่าสต็อกรวมเท่าไร", (), lambda o: "total ต้นทุน * คงเหลือ" in o and "total ราคาขาย * คงเหลือ" in o),
     ("a sum of what was paid says what it adds", B, "shop.csv รวมทั้งหมดกี่บาท", (), lambda o: "ราคา: count 78" in o and "CHECK" in o),
-    ("tax is no value", {"shop.csv": T["shop.csv"]}, "shop.csv ราคาเฉลี่ยก่อนภาษีมูลค่าเพิ่มเท่าไร", (), lambda o: "ราคา * จำนวน" not in o),
+    ("tax is no value", {"shop.csv": T["shop.csv"]}, "shop.csv ราคาเฉลี่ยก่อนภาษีมูลค่าเพิ่มเท่าไร", (), lambda o: "ราคา * จำนวน: count" not in o and "is the price of one" in o),
 ]

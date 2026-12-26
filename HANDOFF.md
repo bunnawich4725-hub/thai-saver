@@ -248,3 +248,5 @@ One old check changed on purpose: "จำนวนรวมเท่าไหร
 - `FILE // question` is read as the question. 16 of 25 Haiku runs wrote it so, each costing one more step.
 - A title with no text of its own is part of the document.
 - Two tables that fit a question alike were chosen by their address in memory, so that the same question could send another part. Now the closer one, then the first.
+
+`scripts/guard.py` looks at every table answer last, by the columns and not by the words. A price beside a quantity never goes out as a bare total, average, group or order without a CHECK line that gives the money or its formula. A word that leaves something out (ไม่, ยกเว้น, นอกจาก, ตัด...ออก, หัก) gives NOT APPLIED when no row was left out. On 23 wordings nobody had tuned for, silent wrong answers went from 4 to 0; 42 usual jobs cost 2% more tokens for it. New wordings are not to be answered by more rules in `said.py`.

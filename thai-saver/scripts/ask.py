@@ -24,6 +24,7 @@ import kept
 from paper import DOCS, Paper, WHOLE as WHOLE_PAPER, answer as ask_paper, read as read_paper, table_of
 from dates import cell_date, column, today
 from marks import DASH, explained
+import guard
 from said import difference, reworded, rows_told, share, stands_for
 from spell import closest, perhaps, split
 from thai import DIGITS, NOT, cut, norm, scope
@@ -347,6 +348,8 @@ class Table:
 
     def grouped(self, by, exprs, names, mean=False, most=60):
         """Count and totals for every value of a field, largest first. Exact: every group is worked out here."""
+        of = guard.money(self)
+        exprs = [y for x in exprs for y in ([of[x]] if of.get(x) and of[x] not in exprs else []) + [x]]  # money beside a bare price
         got = [self.value(x) for x in exprs]
         val = {n: [get(n) for get, _ in got] for n in names}
 
@@ -368,7 +371,9 @@ class Table:
             when = lambda rows: min(filter(None, (cell_date(self.base.get(n, n) if f == self.first else self.raw[f].get(n, ""), today()) for n in rows for f in [self.first, *self.raw] if f)), default=None)
             order = sorted(kinds, key=lambda x: when(x[1])) if by in ("ช่วง", "เดือน") else kinds
             out += difference([k for k, _ in order], [size(rows) for _, rows in order], order is not kinds)
-        return out + ["(all)|" + cells(names)] + self.unsaid([f for _, used in got for f in used], names, 12)
+        bare = [x for x in exprs if x in of]
+        note = [f"CHECK: total {', '.join(bare)} adds up prices of one, not money" + ("" if of[bare[0]] else ". It is not certain which column tells how many")] if bare else []
+        return out + ["(all)|" + cells(names)] + note + self.unsaid([f for _, used in got for f in used], names, 12)
 
     def by(self, name):
         """The field a person means by this name."""
@@ -818,6 +823,7 @@ def lost(t, q, why):
 
 def ask_table(t, q):
     q, zero, odd = explained(q.translate(DIGITS))
+    whole = q
     t.told(zero, q)
     chosen = t.yes_no(q) if not re.search(BULK, q.lower()) else None
     if chosen and chosen[0]:
@@ -827,6 +833,8 @@ def ask_table(t, q):
         t.asked = None, None
         return first + ask_table(t, q)
     out = averages(t, q, with_conditions(t, q), fmt)
+    s = t.asked[1]
+    out += guard.prices(t, whole, out, [n for n in t.rows if not s or s.stop or s.rows is None or n in s.rows], fmt) + guard.unheard(t, whole, out)
     return out + [f"NOT APPLIED: '{', '.join(dict.fromkeys(odd))}' in the question. Go by it when you answer"] if odd else out
 
 
@@ -1228,11 +1236,8 @@ def command(t, cmd, rest):
             raise ValueError(f"'{expr}' compares nothing. Write it like: คงเหลือ < 5")
         hit = [x for x in names if get(x)]
         return [f"{len(hit)} of {len(names)} rows: {expr}"] + t.unsaid(used, names) + [f"{x}: " + ", ".join(f"{f} {t.rows[x].get(f) or t.raw[f].get(x)}" for f in used) for x in hit] + t.notes(hit)
-    w = worth(t, "มูลค่ารวม") if cmd == "sum" and expr in t.calc else None  # the bare sum of a column of prices
-    more = w.sums if w and expr in w.hide else []
-    note = [f"CHECK: '{expr}' is a price, and its sum is not the money. The money is {more[0]}: total {fmt(sum(x[1] for x in t.ranked(more[0], names)[0]))}. Use that figure"] if more else []
     if by:
-        return t.grouped(t.by(by), more[:1] + ([expr] if expr else []), names, mean=True) + note
+        return t.grouped(t.by(by), [expr] if expr else [], names, mean=True)
     r, used = t.ranked(expr, names, low)
     more = t.unsaid(used, names)
     lost = [x for x in names if all(f in t.num[x] for f in used) and x not in dict(r)]
@@ -1242,7 +1247,8 @@ def command(t, cmd, rest):
     if not v:
         raise ValueError("no numbers there. " + " ".join(more))
     if cmd == "sum":
-        return [f"{expr}: count {len(v)}, total {fmt(sum(v))}, average {fmt(sum(v) / len(v))}"] + note + more
+        out = [f"{expr}: count {len(v)}, total {fmt(sum(v))}, average {fmt(sum(v) / len(v))}"]
+        return out + guard.prices(t, "", out, names, fmt) + more
     cut = v[min(n, len(v)) - 1]
     hit = [x for x in r if (x[1] <= cut if low else x[1] >= cut)]
     return [f"{expr}, {'lowest' if low else 'highest'} of {len(names)}:"] + [f"{x}: {fmt(y)}" for x, y in hit] + more + t.notes([x for x, _ in hit])

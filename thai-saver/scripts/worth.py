@@ -9,6 +9,7 @@ PIECE = "ชิ้น|หน่วย|อัน|ตัว|ชุด|units?|pcs|p
 MEASURE = {"kg": r"กก\.?|กิโล(?:กรัม)?|kgs?|kilos?|โล", "g": r"กรัม|g|grams?", "ขีด": "ขีด", "ton": "ตัน|tons?|tonnes?", "l": r"ลิตร|l|lit(?:er|re)s?", "m": r"เมตร|ม\.|met(?:er|re)s?|m", "m2": r"ตร\.?\s*ม\.?|ตารางเมตร|sq\.?\s*m|m2|ตร\.?ว\.?|ตารางวา",
            "ไร่": "ไร่", "box": "กล่อง|ลัง|box(?:es)?|cartons?|cases?", "pack": "แพ็?[คก]|ห่อ|ถุง|ซอง|packs?|bags?", "dozen": "โหล|dozens?", "bottle": "ขวด|bottles?", "h": "ชั่วโมง|ชม\\.?|hours?|hrs?", "day": "วัน|คืน|days?|nights?", "month": "เดือน|งวด|months?", "year": "ปี|years?", "week": "สัปดาห์|อาทิตย์|weeks?", "person": "คน|หัว|ท่าน|persons?|people|heads?", "trip": "เที่ยว|รอบ|trips?|rounds?", "times": "ครั้ง|times?", "room": "ห้อง|rooms?", "car": "คัน|cars?", "table": "โต๊ะ|tables?", "piece": PIECE}
 ANY = "|".join(sorted(MEASURE.values(), key=len, reverse=True))
+TIME = ("h", "day", "week", "month", "year")  # ขายต่อเดือน is how fast, not how many go into one
 RATE = {"daily": "day", "hourly": "h", "monthly": "month", "weekly": "week", "yearly": "year", "annual": "year", "nightly": "day"}
 PER = re.compile(rf"(?:ต่อ|/|\bper\s)\s*({ANY})(?![ก-ฮa-z])|({ANY})ละ|\b({'|'.join(RATE)})\b|(?:^|\W)(unit)\s+(?:price|cost)|(ต่อหน่วย|ต่อชิ้น)", re.I)
 ANY_RATE = re.compile(r"(?:ต่อ|/|\bper\s)\s*(?!เนื่อง|เติม|รอง|ไป|มา|อายุ|ภาษี)([ก-๙a-z.]+)|([ก-๙.]+?)ละ(?=\s|$|\()", re.I)  # ค่าสอนต่อคาบ: a rate, though nobody listed คาบ
@@ -147,6 +148,17 @@ def worth(t, q):
     # the quantity
     per = {unit(f, t.label.get(f, "")) for f in basis} - {""}
     by = [f for f in counted if per and unit(f, t.label.get(f, "")) in per - {"piece"}]
+    tied = ratios(some)
+    each_box = [f for f in left + sold + plain + maybe if unit(f, t.label.get(f, "")) not in ("", "piece", *TIME)]
+    if tied and per or per == {"piece"} and each_box:  # จำนวนลัง, ชิ้นต่อลัง, ราคาต่อชิ้น: one more step between the count and the price
+        way = chain(t, next(iter(per)), some, tied) if len(per) == 1 else None
+        if way:
+            out.sums = [f"{p} * {' * '.join(way)}" for p in price]
+            return out
+        if tied and any(v[1] in {unit(f, t.label.get(f, "")) for f in each_box} for v in tied.values()) or each_box and not [f for f in left + sold + plain if f not in each_box]:
+            return missing(out, f"the figure, because '{basis[0]}' and '{(each_box or list(tied))[0]}' are for different things, and no column tells how many of one go into the other. Ask the user")
+    elif each_box and any(v[1] == unit(each_box[0], t.label.get(each_box[0], "")) for v in tied.values()):
+        return missing(out, f"the figure, because it is not told whether '{basis[0]}' is for one piece or for one of '{each_box[0]}'. Ask the user")
     asked = [f for f in dict.fromkeys(left + sold + plain + maybe + by) if named(f) and len(bare(f)) > 3]
     if per - {"piece"}:
         some_ = by or [f for f in left + plain if unit(f, t.label.get(f, "")) in ("",)]
@@ -186,6 +198,45 @@ def worth(t, q):
     return out
 
 
+def ratios(some):
+    """The columns that tie two counts together: {ชิ้นต่อลัง: (piece, box)}."""
+    out = {}
+    for f in some:
+        if PER.search(f) and unit(f) not in TIME and not MONEY.search(f) and not re.match("ค่า|เงิน|เบี้ย|rate|fee|pay", bare(f)):
+            head = re.sub("^จำนวน\\s*", "", stem(f)) or "ชิ้น"
+            inside = re.search(rf"\(\s*({ANY})\s*\)", f, re.I)
+            out[f] = next((k for k, v in MEASURE.items() if re.fullmatch(v, (inside[1] if inside else head).strip(), re.I)), ""), unit(f)
+    return out
+
+
+def chain(t, u, some, tied):
+    """The columns that multiplied give how many of u there are: [จำนวนลัง, ชิ้นต่อลัง]; None when there is no way, or more than one."""
+    plain = [f for f in some if f not in tied and not PER.search(f) and not MONEY.search(f) and unit(f, t.label.get(f, "")) == u]
+    if plain:
+        return plain if len(plain) == 1 else None
+    last = [f for f, (what, _) in tied.items() if what == u]
+    if len(last) != 1:
+        return None
+    way = chain(t, tied[last[0]][1], some, {f: v for f, v in tied.items() if f != last[0]})
+    return way and way + last
+
+
+def pieces(t, q):
+    """มีของรวมกี่ชิ้น with จำนวนลัง and ชิ้นต่อลัง: (the formula, None), (None, why it can't be told), or (None, None) when the question is about something else."""
+    m = re.search(rf"กี่\s*({ANY})(?![ก-ฮa-z])", q.lower())
+    some = [f for f in t.calc if sum(f in v for v in t.num.values()) > len(t.num) / 2]
+    u = m and next(k for k, v in MEASURE.items() if re.fullmatch(v, m[1], re.I))
+    if not u or not re.search(TOTAL + "|มี", q.lower()) or re.search(EACH, q.lower()):
+        return None, None
+    tied = ratios(some)
+    counted = [f for f in some if QTY.fullmatch(bare(f)) and not NOT_QTY.search(bare(f))]
+    other = [f for f in counted if unit(f, t.label.get(f, "")) not in ("", "piece", u)]
+    if not other or len(other) < len(counted) or u != "piece" and u not in {a for a, _ in tied.values()}:
+        return None, None
+    way = chain(t, u, some, tied)
+    return (" * ".join(way), None) if way else (None, f"no column tells how many {m[1]}; '{other[0]}' counts something else")
+
+
 def apart(q):
     """A space where Thai and Latin letters touch: ขอยอดรวมrentหน่อย."""
     return re.sub(r"(?<=[ก-๙])(?=[a-z])|(?<=[a-z])(?=[ก-๙])", " ", q)
@@ -216,8 +267,9 @@ def rate_of(f):
 
 
 def counts_in(c, u):
-    """Does the column count or measure in this unit? จำนวนวัน, วันทำงาน, ระยะทาง (กม.); not วันที่ and วันเกิด."""
-    return bool(re.match(rf"(?:จำนวน|รวม|(?:no\.?|number) of )?\s*(?:{u})(?!ที่(?!ใช้|ทำ)|ละ|เกิด|หมด|รับ|เริ่ม)", bare(c)) or re.search(rf"\(\s*(?:{u})\s*\)", c.lower()))
+    """Does the column count or measure in this unit? จำนวนวัน, วันทำงาน, ระยะทาง (กม.), เช่ากี่วัน, and ผู้เรียน for people; not วันที่ and วันเกิด."""
+    return bool(re.match(rf"(?:จำนวน|รวม|(?:no\.?|number) of )?\s*(?:{u})(?!ที่(?!ใช้|ทำ)|ละ|เกิด|หมด|รับ|เริ่ม)", bare(c)) or re.search(rf"\(\s*(?:{u})\s*\)|กี่\s*(?:{u})$", c.lower())
+                or u == MEASURE["person"] and re.match("(?:จำนวน)?(?:ผู้(?:เรียน|เข้า|โดยสาร|สมัคร|ใช้|พัก)|นักเรียน|สมาชิก|แขก)", bare(c)))
 
 
 def one_of_each(t, u):

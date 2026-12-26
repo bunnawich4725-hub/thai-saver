@@ -228,6 +228,8 @@ Tests: `tests/refs.py`, 312 and 147 held aside; with the old pattern only 20 of 
 | common tables | 948 | 318 | 0 | 946 |
 | later tables | 413 | 140 | 0 | 376 |
 
+Boxes, pieces in a box, price of a piece: `worth.chain` multiplies the count, the column that ties the two units, and the price; without such a column, or with a bare ราคา, it refuses. `worth.pieces` does the same for มีของรวมกี่ชิ้น. A rate over time (ขายต่อเดือน) ties no counts together. The first version took ขายต่อเดือน for such a column and refused 12 right stock values; comparing every old answer with the new one showed it.
+
 In `worth.py`:
 - `by_name()` adds up the columns the question names, by their heading or another word for it (`NOUNS`); two of them are also added together. A column that is the same in every row counts too.
 - A rate (ค่าแรงต่อวัน, ราคาไร่ละ, Rate per hour, also units nobody listed: ต่อคาบ) is multiplied by the column that counts its unit; without one the figure is refused. A monthly rate with no count of months is added up and told as one month's.

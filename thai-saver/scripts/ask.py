@@ -26,7 +26,7 @@ from dates import cell_date, column, today
 from marks import DASH, explained
 from spell import closest, perhaps, split
 from thai import DIGITS, NOT, cut, norm, scope
-from worth import STOCK, counts, known, worth
+from worth import STOCK, counts, known, pieces, worth
 
 NUM = r"-?\d[\d,]*(?:\.\d+)?"
 COMMON, CHANGES = ("ใช้บ่อย", "ข้อมูลร้าน", "เงื่อนไข"), "เปลี่ยนล่าสุด"
@@ -121,6 +121,7 @@ class Table:
         self.common, self.changes, self.warn = common, changes, []
         self.name, self.titles, self.totals, self.base, self.sheetcol, self.first = "", [], [], {}, None, ""
         self.parts, self.file, self.asked, self.valued = [], "", (None, None), (None, None)
+        self.given = None  # a formula that the words of the question stand for, see worth.pieces
         # move what every row repeats (units, prefixes, identical text) out of the rows
         self.shared, self.fields, self.label, self.rows = [], [], {}, {n: {} for n, _ in rows}
         self.num = {n: {} for n, _ in rows}
@@ -401,6 +402,8 @@ class Table:
 
     def formulas(self, q):
         """Formulas the question writes out in brackets, or the value of the stock when it asks for that."""
+        if self.given:
+            return [self.given]
         out = []
         for x in re.findall(r"\(([^()]+)\)", q):
             x = re.sub(r"(?<=[\s\u0E00-\u0E7F])[xX](?=[\s\u0E00-\u0E7F])|คูณ(?:ด้วย|กับ)?", "*", x)
@@ -857,7 +860,13 @@ def with_conditions(t, q):
     """The answer over the rows that fit the period and the ranges in the question."""
     if re.search(BULK, q.lower()):
         return answer_table(t, q)
-    q, read_as, none = counted(t, q)
+    t.given, none = pieces(t, q)
+    if t.given:  # the pieces of all boxes: two columns together
+        q, read_as = re.sub(r"กี่\s*", " รวม", q, count=1), f"READ AS: the question as {t.given}. Say so"
+    elif none:
+        read_as = ""
+    else:
+        q, read_as, none = counted(t, q)
     q, keep, lines, stop, used = narrow(t, q, [w for _, w in limits(t, q)])
     if none and t.scope(q).rows is None:
         stop = stop or none
@@ -916,6 +925,8 @@ def answer_table(t, q):
     asked = t.worth(q)
     if asked.on and not t.sell(q):  # the bare sum of a column of prices would pass for the answer
         want = [f for f in want if f not in asked.hide] if any(norm(re.sub(r"\(.*", "", f)) in norm(q) for f in want) else []
+    if t.given:
+        want = []
     if asked.hide and not asked.on:
         want = [f for f in want if f not in asked.hide]
     pool = exact or members or list(t.rows)

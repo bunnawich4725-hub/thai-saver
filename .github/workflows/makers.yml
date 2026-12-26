@@ -3,28 +3,12 @@ on: {push: {branches: [pdf-makers]}}
 permissions: {contents: read}
 env: {PYTHONUTF8: "1"}
 jobs:
-  linux:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - run: |
-          cd tests/docs
-          for m in handbook bylaw projects washer contract; do python3 web.py $m Sarabun $m.html; google-chrome --headless --no-sandbox --print-to-pdf=$m-chrome.pdf file://$PWD/$m.html; done
-          for f in *-*.pdf; do echo "BEGIN $f"; base64 -w 180 $f; echo "FINISH"; done
-  windows:
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v4
-      - shell: bash
-        run: |
-          cd tests/docs
-          for m in handbook bylaw projects washer contract; do python web.py $m "Leelawadee UI" $m.html; "/c/Program Files (x86)/Microsoft/Edge/Application/msedge.exe" --headless --print-to-pdf="$(cygpath -w $PWD)\\$m-edge.pdf" "file:///$(cygpath -m $PWD)/$m.html"; sleep 8; done
-          for f in *-*.pdf; do echo "BEGIN $f"; base64 -w 180 $f; echo "FINISH"; done
   mac:
     runs-on: macos-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - run: |
           cd tests/docs
-          for m in handbook bylaw projects washer contract; do python3 web.py $m Thonburi $m.html; swift quartz.swift $m.html $m-quartz.pdf; done
+          for m in handbook bylaw projects washer contract; do python3 web.py $m Thonburi $m.html; swift safari.swift $m.html $m-safari.pdf || true; "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless --print-to-pdf=$m-macchrome.pdf file://$PWD/$m.html || true; done
           for f in *-*.pdf; do echo "BEGIN $f"; base64 -b 180 -i $f; echo; echo "FINISH"; done

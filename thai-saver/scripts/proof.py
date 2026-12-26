@@ -1,0 +1,128 @@
+"""Checks what another AI answered about a document against the very lines it was sent.
+
+The AI copies the words its answer rests on. Code looks them up, so words the AI made up, a figure from another
+passage, a yes where the document says no, or the wrong side of a contract turn into "not sure, look here".
+A true line that the AI understood wrongly in another way still passes: this is no proof that the answer is right.
+"""
+import re
+
+ASK = "\n- After the answer write one more line that starts with QUOTE: and holds the words of RESULT that show it, copied letter by letter, at most 25 words. Write a second QUOTE: line only when the answer rests on two places. When RESULT does not hold the answer, say that you did not find it and write no QUOTE line."
+LINE = re.compile(r"(?mi)^[ \t*>-]*QUOTE[ \t*]*:[ \t*]*(.*)$")
+DOCUMENT = re.compile("The parts closest to|The whole document is|Say in the answer which")
+MISSED = re.compile(r"ไม่พบ|ไม่เจอ|ไม่(?:ได้)?(?:มีการ)?(?:ระบุ|บอก|กล่าว)|ไม่มีข้อมูล|ไม่สามารถ(?:ระบุ|บอก|ตอบ)|ไม่ปรากฏ|หาไม่")
+DIGITS = str.maketrans("๐๑๒๓๔๕๖๗๘๙", "0123456789")
+SIDES = [("ผู้ว่าจ้าง", "ผู้รับจ้าง"), ("ผู้ให้เช่า", "ผู้เช่า"), ("นายจ้าง", "ลูกจ้าง"), ("ผู้ซื้อ", "ผู้ขาย"), ("ผู้ให้กู้", "ผู้กู้"), ("ผู้โอน", "ผู้รับโอน")]
+NO = re.compile("ห้าม|ไม่|งด|มิ(?:ได้|ให้)|ยกเว้น|เว้นแต่|นอกจาก|เฉพาะ|เกิน|หลัง|ก่อน")
+BAN = re.compile("ห้าม|ไม่อนุญาต|ไม่ได้รับอนุญาต|ไม่รับ|เบิกไม่ได้|งด")
+CLOCK = re.compile("(?<!ชั่ว)โมง|บ่าย|ทุ่ม|เที่ยง|ตี[สหน]")
+YES = re.compile("ได้|ใช่|อนุญาต")
+
+
+def document(lines):
+    """Whether the lines come from a document, so that the AI is asked for the words it rests on."""
+    return bool(lines[1:2]) and bool(DOCUMENT.match(lines[1]))
+
+
+def plain(s):
+    return "".join(c for c in s.translate(DIGITS).replace("ํา", "ำ").lower() if c.isalnum() or "ั" <= c <= "๎")
+
+
+def numbers(s):
+    return {x.replace(",", "").rstrip("0").rstrip(".") if "." in x else x.replace(",", "") for x in re.findall(r"\d[\d,]*(?:\.\d+)?", s.translate(DIGITS))}
+
+
+def passages(lines):
+    """[(place, text, is a table)] of what was sent."""
+    out = []
+    for l in lines[2:]:
+        if l.startswith(("CHECK", "Headings,")):
+            continue
+        m = re.match(r"\[(.+?)\] ?(.*)", l)
+        if m:
+            if re.fullmatch(r"(?:ข้อ|มาตรา)\s*\S+", m[1]):  # under the heading named before it
+                over = next((p[0] for p in reversed(out) if " · " in p[0] or not re.match("ข้อ|มาตรา", p[0])), "")
+                m = (0, re.sub(r"(?: · )?(?:ข้อ|มาตรา)\s*\S+$", "", over) + " · " + m[1], m[2]) if over else m
+            out.append([m[1], m[2], False])
+        elif out:
+            out[-1][1] += "\n" + l
+            out[-1][2] |= " rows in the file; " in l
+    return out
+
+
+def split(text):
+    """The answer without its QUOTE lines, and the quotes."""
+    said = [m.strip(" \"'“”«»*") for m in LINE.findall(text)]
+    return re.sub(r"\n{3,}", "\n\n", LINE.sub("", text)).strip(), [s for s in said if len(plain(s)) > 3]
+
+
+def close(text, parts):
+    """The sentence that shares most with a text, to show where to look."""
+    key = lambda s: {plain(s)[i:i + 4] for i in range(len(plain(s)) - 3)}
+    want, best = key(text), (0, None, "")
+    for place, body, table in parts:
+        for s in [] if table else re.split(r"\n|(?<=[ก-๙\d.])  +", body):
+            has = key(s)
+            score = len(want & has) / (len(has) + 40)
+            if score > best[0]:
+                best = (score, place, s.strip())
+    return best[1:]
+
+
+def near(text, some):
+    """The one of some texts that shares the most groups of three letters with a text; nothing when none shares any."""
+    key = lambda s: {plain(s)[i:i + 3] for i in range(len(plain(s)) - 2)}
+    want = key(text)
+    best = max(((len(want & key(s)), s) for s in some), default=(0, ""), key=lambda x: x[0])
+    return best[1] if best[0] else ""
+
+
+def doubts(text, quotes, lines, question):
+    """(why the answer is doubted, or nothing; the passages it rests on)."""
+    parts = passages(lines)
+    for l in lines:  # code has ranked the rows: the answer has to name the first
+        m = re.match(r"the (?:most|least) in (.+?): (.+)", l)
+        if m and not any(plain(r.rsplit(" ", 1)[0]) in plain(text) for r in m[2].split("; ")):
+            return "คำตอบไม่ตรงกับแถวที่โค้ดเรียงไว้", [p for p in parts if l in p[1]]
+    if re.search("กี่โมง|กี่ทุ่ม|เวลาไหน|เวลาใด", question) and not re.search(r"\d{1,2}[.:]\d\d|\d\s*น\.|โมง|ทุ่ม|เที่ยง|ตี[สหน]", text.translate(DIGITS)):
+        return "ถามเวลา แต่คำตอบไม่มีเวลา", []
+    if not quotes:
+        return (None, []) if any(p[2] for p in parts) and numbers(text) <= numbers("\n".join(p[1] for p in parts if p[2]) + question + " ".join(p[0] for p in parts)) else ("AI ไม่ได้ยกข้อความในเอกสารมายืนยัน", [])
+    rests = []
+    for q in quotes:
+        bits = [plain(b) for b in re.split(r"\.{2,}|…", re.sub(r"^\[.*?\]\s*", "", q)) if plain(b)]
+        home = next((p for p in parts if bits and all(b in plain(p[0] + p[1]) for b in bits)), None)
+        if not home:
+            return "ข้อความที่ AI ยกมาไม่มีในเอกสาร", []
+        rests.append(home)
+    named = [p for p in parts if p[0] in text or p[0].split(" · ")[-1] in text]
+    told = "\n".join([p[0] + "\n" + p[1] for p in rests + named] + [l for l in lines if l.startswith("CHECK")])
+    said, short = " ".join(quotes), re.sub(r"\[.*?\]", "", text)
+    odd = numbers(re.sub(r"(?m)^\s*\d+[.)]\s|(?:หน้า|ข้อ|ตาราง(?:ที่)?|บท(?:ที่)?|หมวด)\s*[\d๐-๙.]+(?:\s*[-–]\s*[\d๐-๙]+)?", " ", short)) - numbers(told + " " + question)
+    if CLOCK.search(question):  # บ่ายสาม is 15.00
+        odd = {n for n in odd if not n.isdigit() or int(n) > 24}
+    if odd:
+        return f"ตัวเลข {', '.join(sorted(odd)[:4])} ไม่อยู่ในข้อความที่ AI ยกมา", rests
+    if any(p[2] for p in rests):
+        return None, rests
+    clause = near(short + " " + question, re.split(r"\s+", said))
+    if re.search("ไหม|มั้ย|หรือเปล่า|หรือไม่|รึเปล่า", question) and BAN.search(clause) and not re.search("ยกเว้น|เว้นแต่|นอกจาก", said) and YES.search(short) and not NO.search(short):
+        return "คำตอบว่าได้ แต่ข้อความในเอกสารมีคำห้ามหรือปฏิเสธ", rests
+    for a, b in SIDES:
+        has = lambda s: ({a} if a in s else set()) | ({b} if b in s.replace(a, "") else set())
+        if len(has(said)) == 1 and has(short) and not has(said) & has(short):
+            return f"ข้อความในเอกสารพูดถึง{has(said).pop()} แต่คำตอบพูดถึง{has(short).pop()}", rests
+    return None, rests
+
+
+def shown(text, lines, question):
+    """The answer with the document's own words under it, or first of all that it is not sure, why, and where to look."""
+    text, quotes = split(text)
+    if MISSED.search(text.split("\n")[0]):
+        return text
+    why, rests = doubts(text, quotes, lines, question)
+    if not why:
+        real = [(p[0], q) for p, q in zip(rests, quotes) if not p[2]]
+        return text + "".join(f"\n\nข้อความในเอกสาร [{a}]: “{q}”" for a, q in real[:2])
+    place, words = (rests[0][0], "" if rests[0][2] else quotes[0]) if rests and quotes else (rests[0][0], "") if rests else close(text + " " + question, passages(lines))
+    look = f" ให้ดูที่ [{place}]" + (f": “{words[:300]}”" if words else "") if place else ""
+    return f"ยังไม่แน่ใจคำตอบนี้: {why}{look}\n\n{text}"

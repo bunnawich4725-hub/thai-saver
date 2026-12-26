@@ -7,6 +7,9 @@ from thai import DIGITS, norm
 
 DOCS = (".docx", ".pdf")
 PAGE = "หน้า"
+UNSURE = 0.45  # a passage that holds less of the question than this may be the wrong one
+NEAR = "The parts closest to the question. Say in the answer which page or heading, in [ ], it comes from; if they do not tell, say so."
+SMALL = 3500  # tokens: up to here a document goes whole when the code is unsure
 TITLE = re.compile(r"(?:หมวด|บท|บทที่|ส่วนที่|ส่วน|ตอนที่|ภาคผนวก|หัวข้อที่|chapter|section|part|appendix)\s*(?:[\d๐-๙]+|[ก-ฮ](?![ก-๙])|[A-Z]\b)", re.I)
 STEPS = re.compile(r"((?![0๐])[\d๐-๙]{1,2}(?:\.(?![0๐])[\d๐-๙]{1,2})*)\.?\s+\S")
 CLAUSE = re.compile(r"(?:ข้อ|มาตรา)\s*([\d๐-๙]+(?:[./][\d๐-๙]+)*)(?=[\s.:)]|$)|(?![0๐])[\d๐-๙]{1,2}(?:\.(?![0๐])[\d๐-๙]{1,2}){1,3}(?=\.?\s+[ก-๙A-Za-z(])")
@@ -467,7 +470,25 @@ def show_table(paper, p, q, kit):
     out = [l for l in out if l not in ("# START", "# MIDDLE", "# END")]
     if any(l.startswith("NOT CALCULATED") for l in out) and size <= 350:
         out = [l for l in out if l.startswith("NOT CALCULATED")][:1] + [kit.quiet("\n".join("|".join(r) for r in p.rows))]
-    return title + out + pages_of(p, t, out)
+    return title + first_of(out, q) + pages_of(p, t, out)
+
+
+def first_of(lines, q):
+    """The row that is the most or the least, said in full before a long ranking, of which only the head is kept."""
+    if not MOST.search(q) or not re.search("ไหน|ใคร|ใด|อะไร|which|who", q.lower()) or re.search(r"\d|อันดับ|เรียง|ทุก|ทั้งหมด", q):
+        return lines
+    out = []
+    for l in lines:
+        m = re.fullmatch(r"(.+?): (count .+?); (high to low|low to high): (.+)", l)
+        rows = m[4].split("; ") if m else []
+        if len(rows) < 2 or " more ... " in m[4]:
+            out.append(l)
+            continue
+        value = lambda r: r.rsplit(" ", 1)[-1]
+        top = [r for r in rows if value(r) == value(rows[0])]
+        out.append(f"{'the most' if m[3][0] == 'h' else 'the least'} in {m[1]}: {'; '.join(top)}")
+        out.append(f"{m[1]}: {m[2]}" + (f"; {m[3]}: {'; '.join(rows[:5])}" + (" ..." if len(rows) > 5 else "") if len(top) < 5 else ""))
+    return out
 
 
 def choose(paper, q, pool):
@@ -478,6 +499,7 @@ def choose(paper, q, pool):
     df = {g: sum(g in a or g in h for a, h in docs.values()) for g in qg}
     w = {g: math.log((len(docs) + 1) / (c + 0.5)) for g, c in df.items() if c}
     out, low, counts = [], q.lower(), set()
+    clock = re.search(r"(?<!ชั่ว)โมง|กี่ทุ่ม|ตอนไหน|เวลาไหน|เวลาใด|เวลาอะไร", low)
     unit = re.search(r"กี่\s*([ก-ฮเ-ไ][ก-๙]*)", low)
     figure = re.search(r"รวม|เฉลี่ย|ทั้งหมด|ทุก|สุด|กี่|total|average", low)
     over = re.search(r"ไหนบ้าง|อะไรบ้าง|ใดบ้าง|ใครบ้าง|รายชื่อ|รวม\S{0,8}กี่|กี่\S{0,20}(?:ที่|ซึ่ง)|ทั้งหมด|ทุก|สุด(?!ท้าย)|เฉลี่ย|(?:กี่|ไหน|ใด|อะไร).*(?:เกิน|มากกว่า|น้อยกว่า|ต่ำกว่า|สูงกว่า|ไม่ถึง|ตั้งแต่)|(?:เกิน|มากกว่า|น้อยกว่า|ต่ำกว่า|สูงกว่า|ไม่ถึง|ตั้งแต่)\s*[\d๐-๙].*(?:กี่|ไหน|ใด|อะไร)|most|least|highest|lowest|average|total", low)  # over all rows: only a table can tell
@@ -486,6 +508,8 @@ def choose(paper, q, pool):
         s = sum(x * (1 if g in a else 0.8) for g, x in w.items() if g in a or g in h)
         if unit and p.rows is None and any(re.search(rf"(?:[\d๐-๙]|หนึ่ง|สอง|สาม|ครึ่ง)\s*{re.escape(unit[1][:n])}", p.text) for n in range(len(unit[1]), min(len(unit[1]), 2) - 1, -1)):
             s *= 1.3  # "how many people": a passage that says a number of people
+        if clock and p.rows is None and re.search(r"[\d๐-๙]{1,2}[.:][\d๐-๙]{2}\s*(?:น\.|นาฬิกา)|[\d๐-๙]\s*(?:โมง|ทุ่ม)", p.text):
+            s *= 1.5  # when: a passage that holds a time of day
         if figure and p.rows and any(len(k) > 2 and k in norm(q) for c in p.rows[0] for k in [norm(re.sub(r"\(.*?\)", "", c))]):
             s *= 1.4  # a figure over a column of this table
             if over:
@@ -522,7 +546,7 @@ def answer(paper, q, kit, room=1100):
     """The lines a question needs, each passage with its place in front."""
     if not any(p.rows for p in paper.parts) and kit.tokens("\n".join(b for _, b in paper)) <= 600 and not asked_place(paper, q)[0]:
         return ["Say in the answer which page or heading, in [ ], it comes from."] + shown(paper, paper.parts, kit)
-    note = ["The parts closest to the question. Say in the answer which page or heading, in [ ], it comes from; if they do not tell, say so."]
+    note = [NEAR]
     if OUTLINE.search(q) and paper.outline:
         kind = re.search("หมวด|บท|ส่วน|ตอน", q)
         some = [f"{t}" + (f" ({PAGE} {p})" if p else "") for _, t, p in paper.outline if kind and re.match(rf"{kind[0]}(?:ที่)?\s*[\d๐-๙ก-ฮ]", t)]
@@ -554,14 +578,17 @@ def answer(paper, q, kit, room=1100):
         picked.append(p)
         if len(picked) == 5:
             break
+    if any(s == best and p.rows for s, p in ranked) and MOST.search(q) and re.search("ไหน|ใคร|ใด", q):
+        picked = [p for p in picked if p.rows]  # the table ranks all the rows; a passage about one of them only leads astray
     if not picked:
         return [f"NO DATA: nothing in this document has words of the question. Tell the user. Its headings:"] + outline(paper, 30)
-    clean = ASKING.sub(" ", rest)
-    g = set().union(set(), *(grams(w) for w in clean.split()))
-    weight = lambda x: math.log((len(docs) + 1) / (sum(x in a or x in h for a, h in docs.values()) + 0.5))
-    held = sum(weight(x) for x in g if any(x in t for t in docs[id(picked[0])])) if g else 1
-    if not lost and not pool and not any(p.rows for p in picked) and g and held < 0.3 * sum(map(weight, g)):
-        lost = [clean.strip()]
+    held = sure(rest, docs, picked[0], paper.outline[0][1] if paper.outline else "")
+    if not pool and held < (UNSURE if picked[0].rows is None else 0.1):
+        more = wider(paper, q, picked, held, kit)
+        if more:
+            return more
+    if not lost and not pool and not any(p.rows for p in picked) and held < 0.3:
+        lost = [ASKING.sub(" ", rest).strip()]
     out = list(note)
     out += [f"CHECK: '{', '.join(lost)}' is not in the document in these words. If the parts below do not answer the question, say that you did not find it and that the document may use another word for it; never say that the document does not have it"] if lost else []
     if MOST.search(q) and re.search("ไหน|ใคร|ใด|อะไร|which|who", q.lower()) and not any(p.rows for p in picked) and len(paper.parts) > len(picked):
@@ -578,6 +605,41 @@ def answer(paper, q, kit, room=1100):
 def under(paper, title):
     """The parts below one heading of the document."""
     return [p for p in paper.parts if title in p.heads or title == p.title]
+
+
+def sure(q, docs, part, title=""):
+    """How much of the question's rarer letter groups one passage holds, 0 to 1."""
+    g = set().union(set(), *(grams(w) for w in ASKING.sub(" ", q).split()))
+    g -= grams(title) if g - grams(title) else set()  # the name of the document tells nothing about which passage
+    w = {x: math.log((len(docs) + 1) / (sum(x in a or x in h for a, h in docs.values()) + 0.5)) for x in g}
+    return sum(v for x, v in w.items() if any(x in t for t in docs[id(part)])) / sum(w.values()) if g else 1
+
+
+def laid(paper, parts, kit):
+    """Passages in a row, small tables cell by cell. A place is written when it changes; under the same heading and page only the clause is."""
+    out, last = [], (None, None)
+    for p in parts:
+        clause, p.clause = p.clause, ""
+        over = paper.place(p)
+        p.clause = clause
+        head = "" if (over, clause) == last else f"[{paper.place(p)}] " if over != last[0] or not clause else f"[{clause}] "
+        out.append(head + kit.quiet("\n".join([p.title] * bool(p.title) + ["|".join(r) for r in p.rows]) if p.rows else p.text))
+        last = over, clause
+    return out
+
+
+def wider(paper, q, picked, held, kit):
+    """For a small document none of whose passages clearly answers: the whole sections of the closest ones, or all of it. None when it is not small."""
+    full = ["The whole document is below. Say in the answer which page or heading, in [ ], it comes from. What is not below is not in the document."] + (laid(paper, paper.parts, kit) if picked[0].rows is None else show_table(paper, picked[0], q, kit) + laid(paper, [p for p in paper.parts if p is not picked[0]], kit))
+    size = kit.tokens("\n".join(full))
+    if size > SMALL:
+        return None
+    if held >= 0.3 and not MOST.search(q):  # the most of all needs all of them
+        near = {tuple(p.heads) for p in picked}
+        some = laid(paper, [p for p in paper.parts if tuple(p.heads) in near], kit)
+        if kit.tokens("\n".join(some)) < 0.7 * size:
+            return [NEAR] + some
+    return full
 
 
 def shown(paper, parts, kit):

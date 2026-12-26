@@ -40,6 +40,9 @@ jobs:
       - name: another AI than Claude, against a stand-in service
         if: always()
         run: python tests/wrap.py thai-saver
+      - name: the check of what another AI answered
+        if: always()
+        run: python tests/proof.py thai-saver
       - name: Word and PDF files
         if: always()
         run: python tests/papers.py thai-saver

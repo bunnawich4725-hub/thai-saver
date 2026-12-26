@@ -21,10 +21,12 @@ NOTHING = {"", "-", "–", "ไม่มี", "ไม่ระบุ", "none", "
 JOIN = r"\s*(?:,(?!\d{3}(?!\d))|;|\||、|\n)\s*"
 AND = r"\s*(?:และ|กับ|หรือ|รวมถึง|\+|&|/|\band\b|\bor\b|\bvs\.?(?=\s))\s*"
 LEAD = r"^(?:(?:รายการ|บิล|แถว|ของ|สินค้า|ที่|ซึ่ง|เป็น|อยู่|ใน|เฉพาะ|rows?|the)\s*)+"
-MOST, LEAST = r"(?:ที่)?(?:มาก|สูง|เยอะ|แพง|นาน)\s*(?:ที่)?\s*สุด|\bmax(?:imum)?\b|highest|\bmost\b", r"(?:ที่)?(?:น้อย|ต่ำ|ถูก)\s*(?:ที่)?\s*สุด|\bmin(?:imum)?\b|lowest|\bleast\b"
+MOST, LEAST = r"(?:ที่)?(?:ขายดี|มาก|สูง|เยอะ|แพง|นาน)\s*(?:ที่)?\s*สุด|\bmax(?:imum)?\b|highest|\bmost\b", r"(?:ที่)?(?:น้อย|ต่ำ|ถูก)\s*(?:ที่)?\s*สุด|\bmin(?:imum)?\b|lowest|\bleast\b"
+LIST = r"(?:ราย)?ชื่อ|รายการ(?:ไหน|อะไร)?(?:บ้าง)?|อะไรบ้าง|ตัวไหน(?:บ้าง)?|names?|list|which"
+LEFT = r"(?:จำนวน)?(?:ที่|คง)*เหลือ(?:อยู่)?|(?:จำนวน)?สต[๊็]*อ?[กค]|stock|left"
 MEAN, SHARE = r"(?:ค่า|โดย)?เฉลี่ย(?:ต่อ(?:บิล|รายการ|แถว|ครั้ง))?|average|\bavg\b|\bmean\b", r"(?:คิดเป็น)?(?:สัดส่วน|(?:กี่)?เปอร์เซ็น(?:ต์|ต)?|ร้อยละ|(?:กี่\s*)?%|share|percent(?:age)?)(?:\s*ของ)?"
 ROWS = r"(?:มี)?(?:กี่|จำนวน|นับ)\s*(?:จำนวน)?\s*(รายการ|บิล|แถว|ใบเสร็จ|ออเดอร์|ครั้ง|คน|ราย|อย่าง|โครงการ|เรื่อง|แห่ง|ที่|ชนิด|ประเภท|รุ่น|งาน|ร้าน|สาขา)|count|rows?|number of rows|นับ"
-VALUE, SALES, BAHT = "มูลค่า|value|worth", r"ยอดขาย|รายได้|sales|revenue|ขายได้", r"เงิน|ยอดเงิน|จำนวนเงิน|บาท|กี่บาท|ยอด|ยอดรวม|amount|money|baht"
+VALUE, SALES, BAHT = "มูลค่า|value|worth", r"ยอดขาย|รายได้|sales|revenue|ขายได้", r"เงิน|ราคารวม|ยอดเงิน|จำนวนเงิน|บาท|กี่บาท|ยอด|ยอดรวม|amount|money|baht"
 QUANTITY = r"จำนวน|ปริมาณ|จำนวนชิ้น|จำนวนที่ขาย(?:ได้)?|qty|quantity|units?|pieces"
 PERIOD = r"(?:ราย|ตาม|แต่ละ|ทุก|ต่อ)*\s*(วัน|สัปดาห์|เดือน|ไตรมาส|ปี)(?:ที่)?"
 IN_MONEY = r"กี่บาท|เท่าไห?ร่?บาท|เป็นเงิน|เงิน|มูลค่า|ยอดขาย|รายได้|\bbaht\b|revenue|sales"
@@ -53,6 +55,7 @@ def cut(words):
         left += [more, *FILE.findall(value)]  # a file name or the question may stand behind the slots
         value = FILE.sub(" ", value).translate(DIGITS)
         value = re.sub(r"[\[\]{}\"“”'‘’]", "", value).strip(" \t\n,;|")
+        value = re.sub(r"(?<=\S)\s+[-.•]+$", "", value)
         if value:
             given.setdefault(name, []).append(value)
     question = re.sub(r"(?:^|\s)//(?=\s|$)", " ", " ".join(left))
@@ -181,6 +184,10 @@ def period(t, slot, word):
 def part(t, slot, word):
     """The rows one word of a slot means, or None."""
     word = " ".join(word.split())
+    m = re.fullmatch(r"(.*?)\s*(?:!=|≠|<>|(?:ที่)?ไม่(?:ใช่|เท่ากับ|เอา|รวม|นับ)|ยกเว้น|\bnot\b)\s*(.+)", word, re.I) if slot == "เฉพาะ" and not one_value(t, slot, word) else None
+    if m and (not m[1] or heading(t, m[1])):  # the others are what is kept
+        hit = part(t, slot, f"{m[1]}={m[2]}" if m[1] else m[2])
+        return hit and Part(set(t.rows) - hit.rows, f"not {hit.say}", f"not {hit.say}")
     hit = one_value(t, slot, word)
     if hit:
         return hit
@@ -257,7 +264,7 @@ def valued(t, words):
         t.valued = None, None
         if x.on and x.sums:
             return list(x.sums), []
-        says += [s for s in x.says if isinstance(s, str)]
+        says += [s for s in x.says if isinstance(s, str) and "names no column" not in s]
     return [], says[:1]
 
 
@@ -289,6 +296,9 @@ def measure(t, base):
         if not sums and len(columns) == 1 and not rate_of(columns[0]) and columns[0] not in money(t):
             return columns, [], ""
         return sums, [], " ".join(says) or ("the file has more than one column of money: " + ", ".join(columns) if len(columns) > 1 else "")
+    if word(LEFT):
+        some = [f for f in t.calc if re.search(STOCK, f.lower()) and not MONEY.search(f)]
+        return (some, [], "") if len(some) == 1 else ([], [], "more than one column of what is left: " + ", ".join(some) if some else "no column says what is left")
     m = re.match(r"กี่\s*(\S+)$|จำนวน\s*(\S+)$", base)
     if m or word(QUANTITY):
         unit = m and (m[1] or m[2]) or "ชิ้น"
@@ -304,17 +314,20 @@ def measure(t, base):
     sums, says = valued(t, [f"{base}รวมเท่าไร", f"{base}รวม"])
     k = norm(base)
     used = [f for x in sums for f in t.value(x)[1]]
-    if sums and (any(len(k) > 2 and (k in norm(f) or norm(tidy(f)) in k) for f in used) or re.search("กำไร|profit|ต้นทุน|ทุน|cost", base) and len(used) > 1):
+    rest = k  # every word of it has to be a heading or a filler: จำนวนของหมูปิ้ง is not the sum of จำนวน
+    for f in sorted(used, key=len, reverse=True):
+        rest = rest.replace(norm(tidy(f)), "")
+    if sums and (any(len(k) > 2 and (k in norm(f) or norm(tidy(f)) in k and re.fullmatch("(?:ของ|ที่|ได้|ไป|ขาย|มี|ยอด|ค่า|รวม|จำนวน|เงิน)*", rest)) for f in used) or re.search("กำไร|profit|ต้นทุน|ทุน|cost", base) and len(used) > 1):
         return sums, [], ""
     inside = [f for f in t.numeric if len(k) > 2 and k in norm(tidy(f))]
-    if len(inside) == 1 and not rate_of(inside[0]) and inside[0] not in money(t):
+    if len(inside) == 1 and not rate_of(inside[0]):
         return inside, [], ""
     return [], [], "" if not inside else "may be more than one column: " + ", ".join(inside) if len(inside) > 1 else " ".join(says)
 
 
 def counting(t, base, q=""):
     """The Want for กี่รายการ, กี่จังหวัด, กี่คน: rows, or the different values of a column; None when it is no such count."""
-    m = re.fullmatch(ROWS + r"|(?:มี)?กี่\s*(\S+)", base, re.I)
+    m = re.fullmatch(ROWS + r"|(?:มี)?(?:กี่|จำนวน)\s*(\S+)", base, re.I)
     unit = m and (m[1] or m[2]) or ""
     if not m or heading(t, base):
         return None
@@ -322,12 +335,12 @@ def counting(t, base, q=""):
         return Want([], "rows")
     some = [f for f in t.numeric if counts_in(f, re.escape(unit)) and not MONEY.search(f) and f != t.first]
     if some:
-        if m[1]:
+        if m[1] and "กี่" in base:
             raise Unclear(f"ขอ='{base}' may be the rows of the file or the column {', '.join(some)}. Ask again with ขอ=กี่รายการ or ขอ={some[0]}")
         return None
     known = lambda f: len(set(map(norm, cells(t, f).values()))) == len(t.rows)
     of = [f for f in headings(t) if (f in t.why or f == t.first or norm(tidy(f)) == norm(unit)) and norm(unit) in norm(tidy(f))]
-    if not of:  # ลูกค้ากี่คน: the question names the column
+    if not of and "กี่" in base:  # ลูกค้ากี่คน: the question names the column
         of = [f for f in headings(t) if f in t.why and norm(tidy(f)) in norm(q)] if t.first and (t.by_date() or not known(t.first)) else []
     exact = [f for f in of if norm(tidy(f)) in (norm(unit), norm("ชื่อ" + unit))] or of
     if len(exact) == 1:
@@ -343,13 +356,23 @@ def wanted(t, text, q):
     text = text.strip()
     if heading(t, text):
         return Want([heading(t, text)], "total", measure(t, text)[1])
+    if re.search(r"[<>≤≥]|[!=]=", text):
+        raise Unclear(f"ขอ='{text}' holds a condition. Write the condition in เฉพาะ=, and in ขอ= only the figure")
+    if re.fullmatch(LIST, text, re.I):
+        return Want([], "list")
+    names = values_said(t, text)
+    if names:
+        raise Unclear(f"ขอ='{text}' holds the name '{names[0][0]}'. Write it in เฉพาะ=, and in ขอ= only the figure")
     base, how, mean = tidy(text) if not re.search(r"[*/×÷()]|[^\s]\s*[-+−]\s*[^\s]", text) else text, "total", False
     for name, words in (("share", SHARE), ("mean", MEAN), ("most", MOST), ("least", LEAST)):
         if re.search(words, base, re.I) and not heading(t, base):
             base = " ".join(re.sub(words, " ", base, flags=re.I).split())
             how, mean = (how, True) if name == "mean" else (name, mean)
-    base = base.strip(" ,;")
+    base = re.sub(r"^(?:ส่วนต่าง|ผลต่าง|ต่างกัน|difference)|^(?:ของ|ที่)\s*", "", base.strip(" ,;")).strip()
+    if how in ("most", "least") and (re.fullmatch("(?:สาขา|บิล|สินค้า|ตัว|อัน|คน|เดือน|ร้าน|วัน|เมนู|รายการ|อะไร|ใคร)(?:ไหน|ใด|ที่)?", base) or heading(t, base) in t.why):
+        base = ""  # สาขาที่ขายดีสุด: the slot แยก says of what
     sums, says, whys = [], [], []
+    base = re.sub(r"^(?:ขาย|เหลือ|มี|ซื้อ|จ่าย|ได้|ไป|อยู่|แล้ว|รวม|ทั้งหมด)+(?=กี่)", "", base)
     pieces_ = [base] if heading(t, base) else [w for w in re.split(JOIN + r"|\s*(?:และ|กับ|\band\b)\s*", base) if w.strip()]
     for w in pieces_:
         w = re.sub(r"^(?:ผล)?รวม\s*|^(?:ยอดรวม|sum|total)(?:\s*(?:ของ|of))?\s+|\s*(?:ทั้งหมด|เท่าไห?ร่?)$", "", w.strip()).strip()
@@ -572,10 +595,15 @@ def joined(t, groups, rows):
 def of_table(t, q, given):
     """The lines for one table. Raises ValueError when a slot can't be matched, with what to say."""
     given = {s: [x for x in v if x.strip().lower() not in NOTHING or s in ("เฉพาะ", "ไม่นับ") and one_value(t, s, x)] for s, v in given.items()}
+    given["เฉพาะ"] = [x for x in given.get("เฉพาะ", []) if not re.fullmatch(r"ทั้งหมด|ทุก\S*|all|everything", x.strip(), re.I) or one_value(t, "เฉพาะ", x)]
     given = {s: v for s, v in given.items() if v}
     parts = lambda slot, of: [x for text in given.get(slot, []) for x in split(t, slot, text, of)]
     asides, away = [], []
     only = [p for _, p in parts("เฉพาะ", part)]
+    for text in given.get("เฉพาะ", []):  # two columns have to fit together, which is not what หรือ says
+        sides = [{p.key for _, p in split(t, "เฉพาะ", x, part)} for x in re.split(r"หรือ|\bor\b", text, flags=re.I) if x.strip()] if re.search(r"หรือ|\bor\b", text, re.I) and not one_value(t, "เฉพาะ", text) else []
+        if any(a != b for a, b in zip(sides, sides[1:])):
+            raise Unclear(f"เฉพาะ='{text}' says or between two columns, and only rows that fit both can be kept. Ask for them one at a time")
 
     def gone(t, slot, w):  # ไม่นับ=โอที where โอที is a column, not a value of one
         hit = part(t, slot, w)
@@ -668,7 +696,9 @@ def of_table(t, q, given):
         lines.append(line(t, want, left))
         if want.how in ("most", "least") and want.formulas:
             lines.append(ends([(t.base.get(n, n) if t.base else n, y) for n, y in t.ranked(want.formulas[0], left)[0]], want.how) + ", each row by itself")
-        if not want.formulas and not want.each:
+        if want.how == "list":
+            lines += t.table(left[:40]) + ([f"({len(left) - 40} more rows are not shown: say so)"] if len(left) > 40 else [])
+        elif not want.formulas and not want.each:
             few_ = [(f, len({norm(v) for n, v in cells(t, f).items() if n in keep and n not in dropped})) for f in headings(t) if f in t.why or f == t.first and t.base]
             lines += ["different ones among them: " + ", ".join(f"{f} {c}" for f, c in few_ if 1 < c < len(left))] if any(1 < c < len(left) for _, c in few_) else []
     tested = [f for p in only for f in t.calc if p.key.startswith("limit") and f in p.say]

@@ -150,6 +150,7 @@ true = "ก่อไฟได้เฉพาะในถังเหล็ก\nQ
 a = new([(true, "stop"), ("YES", "stop")]); text = wrap.respond([DOC, "ก่อไฟได้ไหม"], a)[0]
 t("a small second request checks the quote, without the document", len(LOG) == 2 and text.startswith("ก่อไฟได้เฉพาะ") and "RESULT" not in LOG[1][2]["messages"][1]["content"] and len(LOG[1][2]["messages"][1]["content"]) < 900, text)
 a = new([(true, "stop"), ("NO", "stop")]); text = wrap.respond([DOC, "ก่อไฟได้ไหม"], a)[0]; t("refused by the second request: not sure", text.startswith("ยังไม่แน่ใจ") and "อาจไม่ได้ตอบ" in text, text)
+wrap.CHECK = False; a = new([(true, "stop"), ("NO", "stop")]); text = wrap.respond([DOC, "ก่อไฟได้ไหม"], a)[0]; wrap.CHECK = True; t("a round can leave the second request out", len(LOG) == 1 and text.startswith("ก่อไฟได้เฉพาะ"), text)
 a = new([(true, "stop"), "hang", "hang"]); wrap.PATIENCE = 0.4; text = wrap.respond([DOC, "ก่อไฟได้ไหม"], a)[0]; wrap.PATIENCE = 30; t("no answer to the check: the answer stands", text.startswith("ก่อไฟได้เฉพาะ"), text)
 wrap.AGAIN = 6000; a = new([("ไม่พบข้อมูลเรื่องนี้ในเอกสาร", "stop"), ("ไม่พบเรื่องนี้ในเอกสาร", "stop")]); text = wrap.respond([DOC, "มีรถรับส่งจากสนามบินไหม"], a)[0]
 t("not found is only believed of the whole document, when it fits", len(LOG) == 2 and "The whole document is below" in LOG[1][2]["messages"][1]["content"] and text == "ไม่พบเรื่องนี้ในเอกสาร", text)

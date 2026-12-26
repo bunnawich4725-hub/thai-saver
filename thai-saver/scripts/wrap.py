@@ -32,6 +32,7 @@ LABEL = re.compile(r"[ \t*-]*(NOT CALCULATED|NOT APPLIED|NO DATA|NO FIGURE|LEFT 
 PATIENCE = 30  # seconds for one request, before it is given up
 AGAIN = 6000  # tokens: up to here a document goes whole before "not found" is believed
 WHOLE = ask.WHOLE
+CHECK = True  # the short YES or NO request about an answer from a document; a round of tests switches it off to see what it is worth
 ANSWER = 1000  # tokens kept free for the answer
 
 
@@ -182,7 +183,7 @@ def respond(words, api, backup=None, talk=None):
             text += "\n\nส่วนที่ AI เลือกให้ดูเพิ่ม แต่ยังไม่ได้เรียบเรียง:\n" + bare(lines[2:])
     if proof.document(lines):
         refused, short = False, proof.to_verify(text, lines, question(words[1:] if len(words) > 1 else words))
-        if short:  # a true sentence that answers another question passes every check of code; a small second request asks just that
+        if short and CHECK:  # a true sentence that answers another question passes every check of code; a small second request asks just that
             try:
                 refused = bool(re.match(r"\W*(?:NO\b|ไม่)", talk.second(proof.VERIFY, short), re.I))
             except (Silent, ValueError):

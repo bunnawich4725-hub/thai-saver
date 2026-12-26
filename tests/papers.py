@@ -246,6 +246,8 @@ out = ask.answer([wide, "ไตรมาส 2 สาขาไหนขายไ�
 quarter = docx("quarter.docx", para(r("รายงาน"), style("H1")) + "<w:tbl><w:tr>" + own("สาขา", 1, '<w:vMerge w:val="restart"/>') + own("ไตรมาส 1", 2) + own("ไตรมาส 2", 2) + "</w:tr><w:tr>" + own("", 1, "<w:vMerge/>") + "".join(own(x) for x in TWO[1][1:]) + "</w:tr>" + "".join("<w:tr>" + "".join(own(str(x)) for x in (f"สาขาที่ {i}", 10 + i, 1000 + i * 10, 90 - i, 3000 - i * 7)) + "</w:tr>" for i in range(60)) + "</w:tbl>")
 for q, want, other in (("ยอดขายไตรมาส 1 รวมทุกสาขาเท่าไร", "total 77,700", "167,610"), ("ยอดขายไตรมาส 2 รวมทุกสาขาเท่าไร", "total 167,610", "77,700")):
     top = ask.answer([quarter, q]).split("WORKED OUT")[0]; check("only the columns under the heading asked for: " + q, want in top and other not in top and "NOT APPLIED" not in top, top[:500])
+for q in ("ไตรมาส 1 ขายได้ทั้งหมดกี่ชิ้น", "ไตรมาส 2 สาขาไหนขายได้จำนวนชิ้นมากที่สุด", "ไตรมาส 2 สาขาไหนขายได้ชิ้นมากที่สุด"):
+    top = ask.answer([quarter, q]).split("WORKED OUT")[0].split("[รายงาน] ")[0]; check("the column counted in pieces: " + q, ("total 2,370" if "ทั้งหมด" in q else "the most in ไตรมาส 2 จำนวน (ชิ้น): สาขาที่ 0 90") in top and "NOT APPLIED" not in top, top[:600])
 top = ask.answer([quarter, "ไตรมาส 2 สาขาไหนยอดขายมากที่สุด"]).split("WORKED OUT")[0]; check("the first place under one wide heading", "the most in ไตรมาส 2 ยอดขาย (บาท): สาขาที่ 0 3,000" in top and "ไตรมาส 1 ยอดขาย (บาท): count" not in top, top[:500])
 
 # ---------------------------------------------------------------- everyday words for formal ones
@@ -299,9 +301,15 @@ out = ask.answer(["many.csv", "ใครได้คะแนนมากที�
 doc, words = paper.read(book), "|".join(map(paper.norm, ["ผู้อื่นรับแทนได้", "บริการ โทร. 12", "ชำรุด"]))
 for q, want in (("ขยายเวลาได้ไหม", ""), ("พยายามแล้วไม่ได้", ""), ("ต่างกับแตกต่างกันยังไง", ""), ("มีไฟเบอร์ไหม", ""), ("ให้ยายมารับได้ไหม", "ผู้อื่น"), ("แก้วแตก", "ชำรุด")):
     check("other words for: " + q, paper.other_words(q, words) == want, paper.other_words(q, words))
-words = "|".join(map(paper.norm, ["ห้ามนำสัตว์เลี้ยงเข้า", "เครื่องใช้ไฟฟ้าต้องแจ้งก่อน", "พัดลมเพดานมีทุกห้อง"]))
-for q, want in (("เลี้ยงกระต่ายได้ไหม", "สัตว์เลี้ยง สัตว์"), ("ใช้หม้อหุงข้าวในห้องได้ไหม", "เครื่องใช้ไฟฟ้า"), ("พัดลมเสียแจ้งใคร", "")):
-    check("the kind a rule names in place of the thing: " + q, paper.other_words(q, words) == want or not want and "เครื่องใช้ไฟฟ้า" not in paper.other_words(q, words), paper.other_words(q, words))
+for q, texts_, want in (("เลี้ยงกระต่ายได้ไหม", ["ห้ามนำสัตว์เลี้ยงเข้า"], "สัตว์เลี้ยง สัตว์"), ("ใช้หม้อหุงข้าวในห้องได้ไหม", ["เครื่องใช้ไฟฟ้าต้องแจ้งก่อน"], "เครื่องใช้ไฟฟ้า"),
+                       ("เอาหมามาได้ไหม", ["หมายเหตุ ห้ามนำสัตว์เลี้ยงเข้า"], "สัตว์เลี้ยง สัตว์"), ("เลี้ยงนกได้ไหม", ["ห้องเอนกประสงค์", "ห้ามนำสัตว์เลี้ยงเข้า"], "สัตว์เลี้ยง สัตว์"), ("พกมีดเข้างานได้ไหม", ["ไม่มีดอกเบี้ย", "ห้ามนำอาวุธเข้า"], "อาวุธ"),
+                       ("เหมาะกับคนกี่คน", ["ห้ามนำสัตว์เลี้ยงเข้า"], ""), ("หมายเลขห้องอะไร", ["ห้ามนำสัตว์เลี้ยงเข้า"], ""), ("อยู่จังหวัดไหน", ["ผู้ป่วยโรคติดต่อหยุดเรียน"], "")):
+    got = paper.kinds(q, "|".join(map(paper.norm, texts_))); check("the kind a rule names in place of the thing: " + q, got == want, got)
+first = lambda q, *some: (lambda doc: paper.choose(doc, q, doc.parts, paper.kinds(q, "|".join(paper.norm(p.text) for p in doc.parts)))[0][0][1].text)(paper.read(docx("some.docx", "".join(para(r(f"หมวด {i}"), style("H1")) + para(r(x)) for i, x in enumerate((*some, "ห้องประชุมจองล่วงหน้า", "ขยะแยกสามถัง", "ประตูหลังปิดสี่ทุ่ม"), 1)))))
+check("หมา with หมายเหตุ in the document: the rule on pets comes first", "สัตว์เลี้ยง" in first("เอาหมามาได้ไหม", "หมายเหตุ เอกสารนี้ใช้ภายใน", "ห้ามนำสัตว์เลี้ยงทุกชนิดเข้า"))
+check("a document that really has หมา: that passage comes before the one on pets", "หมาของยาม" in first("ให้อาหารหมากี่โมง", "สัตว์เลี้ยงของผู้พักต้องลงทะเบียน", "หมาของยามกินอาหารตอนหกโมงเย็น"))
+for q, good, near_ in (("อยากได้ยาทำไง", "ตู้ข้างประตูมียาสามัญให้หยิบ ลงชื่อทุกครั้ง", "เปลี่ยนยางทุกสองปี ผู้ดูแลยางลงบันทึก"), ("นมหมดซื้อเพิ่มตรงไหน", "ชั้นล่างจำหน่ายนมกล่อง", "ขนมหมดก่อนเที่ยง ขนมปังอบใหม่ทุกเช้า"), ("แก้วแตกทำไง", "ของในครัวที่เสียหาย เช่น แก้วหรือจาน ชดใช้ชิ้นละ 40 บาท", "รถออกจากวัดพระแก้วทุกชั่วโมง ผู้ร่วมทางพบกันหน้าวัดพระแก้ว"), ("ปลาตายใครรับผิดชอบ", "ผู้ดูแลบ่อเป็นผู้ให้อาหารปลาและเก็บซาก", "ปลายสายใครรับให้จดชื่อ ปลายท่อปิดฝา")):
+    check("a short word is not a piece of a longer one: " + q, first(q, near_, good) == good, first(q, near_, good))
 check("an everyday word with other meanings is added, never put in place of the question's own", paper.formal("หยุดกี่วัน", "|".join(map(paper.norm, ["ปิดวันอาทิตย์"]))) == "หยุดกี่วัน")
 paper.ROOM = 0
 floors = "ชื่อ,แสง,ค่าจ้าง (บาท),คงเหลือ (ต้น)\nชั้น 1,แดดจัด,100,7\nชั้น 2,รำไร,200,3\nดาดฟ้า,แดดจัด,50,9\n"

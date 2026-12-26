@@ -419,7 +419,7 @@ FORMAL = [(re.compile(a), b.split()) for a, b in (x.rsplit("=", 1) for x in """�
 แอร์(?!พอร์ต)=เครื่องปรับอากาศ
 ทีวี=โทรทัศน์
 ไวไฟ|วายฟาย|เน็ต=อินเทอร์เน็ต อินเตอร์เน็ต Wi-Fi WiFi
-พัง=ชำรุด เสียหาย
+พัง(?!งา)=ชำรุด เสียหาย
 ห้องน้ำ=สุขา
 ตึก=อาคาร
 ใบขับขี่=ใบอนุญาตขับ
@@ -434,7 +434,7 @@ MORE = [(re.compile(a), b.split()) for a, b in (x.rsplit("=", 1) for x in """ห
 เด็กเล็ก|ลูก(?!ค้า|จ้าง|บ้าน)=บุตร เด็ก
 พ่อ(?!ค้า)|แม่(?!น้ำ|ค้า|บ้าน)=ผู้ปกครอง บิดา มารดา
 (?<!ข)(?<!พ)ยาย|ตา(?=ไป|มา|รับ)|ปู่|ย่า|ญาติ|คนอื่น=ผู้อื่น บุคคลอื่น ผู้รับแทน ผู้มารับ
-แม่บ้าน|คนงาน|คนสวน|ยาม(?!า)=พนักงาน เจ้าหน้าที่
+แม่บ้าน|คนงาน|คนสวน|(?<!พยา)(?<!ส)ยาม(?!า)=พนักงาน เจ้าหน้าที่
 หัวหน้า|เจ้านาย|นาย(?=เซ็น|อนุมัติ)=ผู้บังคับบัญชา ผู้จัดการ
 ตัวร้อน|เป็นไข้|มีไข้=อุณหภูมิ ไข้
 ป่วย|ไม่สบาย=เจ็บป่วย อาการ
@@ -488,10 +488,10 @@ MORE = [(re.compile(a), b.split()) for a, b in (x.rsplit("=", 1) for x in """ห
 กี่ครั้ง=รอบ
 งานแต่ง=สมรส
 งานศพ|ตาย=งานศพ ฌาปนกิจ เสียชีวิต""".split("\n"))]
-# one thing, and the kind a rule may name in its place: looked for only when the document does not have the thing itself
-KINDS = [(re.compile(a), b.split()) for a, b in (x.rsplit("=", 1) for x in """หมา|สุนัข|แมว|นก|กระต่าย|หนู(?=แฮม|เลี้ยง)|ปลา(?=สวย|ทอง)=สัตว์เลี้ยง สัตว์
+# one thing, and the kind a rule may name in its place. Always looked for, at half the weight: whether the document has the thing itself can't be told by letters (หมา is in หมายเหตุ), and at half the weight the thing itself still comes first
+KINDS = [(re.compile(a), b.split()) for a, b in (x.rsplit("=", 1) for x in """(?<!เ)หมา(?![ยกะ])|สุนัข|แมว|(?<![คผาแเอ])นก(?![าลิำร])|กระต่าย|หนู(?=แฮม|เลี้ยง)|ปลา(?=สวย|ทอง)=สัตว์เลี้ยง สัตว์
 เหล้า|เบียร์|ไวน์|วิสกี้|โซจู=แอลกอฮอล์ สุรา มึนเมา
-มีด|คัตเตอร์|กรรไกร=ของมีคม อาวุธ
+มีด(?!อก)|คัตเตอร์|กรรไกร=ของมีคม อาวุธ
 ปืน|ดาบ|สนับมือ=อาวุธ
 กัญชา|ยาบ้า|ยาไอซ์=ยาเสพติด สารเสพติด เสพติด
 ไพ่|ไฮโล|หวย|พนัน=การพนัน
@@ -512,7 +512,7 @@ KINDS = [(re.compile(a), b.split()) for a, b in (x.rsplit("=", 1) for x in """�
 ค่าน้ำ|ค่าไฟ=สาธารณูปโภค
 บัตรประชาชน|พาสปอร์ต|ใบขับขี่=บัตรประจำตัว เอกสารประจำตัว เอกสารแสดงตน
 แผ่นดินไหว|พายุ|น้ำท่วม|โรคระบาด=เหตุสุดวิสัย ภัยธรรมชาติ
-หวัด|โควิด|อีสุกอีใส|ตาแดง|มือเท้าปาก=โรคติดต่อ
+(?<!จัง)หวัด|โควิด|อีสุกอีใส|ตาแดง|มือเท้าปาก=โรคติดต่อ
 ฟุตบอล|เตะบอล|แบดมินตัน|บาสเกตบอล=กีฬา
 ขวดพลาสติก|กระดาษเก่า|กระป๋อง=รีไซเคิล ขยะ""".split("\n"))]
 
@@ -526,11 +526,12 @@ def other_words(q, every):
     for day, words in FORMAL + MORE:
         if day.search(q):
             found += [w for w in words if norm(w) in every and norm(w) not in norm(q)]
-    for thing, words in KINDS:
-        m = thing.search(q)
-        if m and norm(m[0]) not in every:
-            found += [w for w in words if norm(w) in every]
     return " ".join(dict.fromkeys(found))
+
+
+def kinds(q, every):
+    """The wider kinds a rule may name for the things in the question, as far as the document has them."""
+    return " ".join(dict.fromkeys(w for thing, words in KINDS if thing.search(q) for w in words if norm(w) in every))
 
 
 def formal(q, every):
@@ -611,9 +612,14 @@ def show_table(paper, p, q, kit):
     if len(named) == 1:  # one of the wide headings is asked for: the columns under the others are not
         c = named.pop()
         keep, less = [i for i in range(len(p.rows[0])) if p.over.get(i, c) == c], copy.copy(p)
-        less.rows, less.over = [[r[i] for i in keep] for r in p.rows], {}
+        short_ = {re.sub(rf"^{re.escape(c)}\s+", "", p.rows[0][i]): p.rows[0][i] for i in keep if p.over.get(i)}
+        less.rows, less.over = [[re.sub(rf"^{re.escape(c)}\s+", "", p.rows[0][i]) for i in keep]] + [[r[i] for i in keep] for r in p.rows[1:]], {}
         q = re.sub(r"\s*".join(map(re.escape, re.sub(r"\s", "", c))), " ", q)
-        return show_table(paper, less, q, kit)
+        for name in less.rows[0]:  # จำนวนชิ้นมากที่สุด and ชิ้นมากที่สุด are the column จำนวน (ชิ้น)
+            m = re.fullmatch(r"(.+?)\s*\((.+?)\)", name)
+            q = re.sub(rf"(?:ขายได้|ทำได้)?\s*(?:{re.escape(m[1])})?\s*{re.escape(m[2])}\s*(?=(?:มาก|น้อย|สูง|ต่ำ)(?:ที่)?สุด)", f" {name} ", q) if m else q
+        full = re.compile("|".join(sorted(map(re.escape, short_), key=len, reverse=True)) or "$^")
+        return [full.sub(lambda m: short_[m[0]], l) for l in show_table(paper, less, q, kit)]
     t = table_of(paper, p, kit)
     title = [f"[{paper.place(p)}] {p.title}".rstrip()]
     if not t:
@@ -713,13 +719,16 @@ def toned(s):
     return {k[i:i + 4] for i in range(len(k) - 3) if re.search("[่้๊๋]", k[i:i + 4])}
 
 
-def choose(paper, q, pool):
-    """[(score, part)] from the best down, by the rarest letter groups the question shares with it."""
+def choose(paper, q, pool, also=""):
+    """[(score, part)] from the best down, by the rarest letter groups the question shares with it. also: words that count half."""
     clean = ASKING.sub(" ", q)
     qg = set().union(*(grams(w) for w in clean.split())) if clean.split() else grams(q)
     docs = {id(p): (norm(paper.words(p)), norm(" ".join(p.heads[-2:]) + p.clause)) for p in paper.parts}
     df = {g: sum(g in a or g in h for a, h in docs.values()) for g in qg}
     w = {g: math.log((len(docs) + 1) / (c + 0.5)) for g, c in df.items() if c}
+    for g in set().union(set(), *(grams(x) for x in also.split())) - qg:
+        c = sum(g in a or g in h for a, h in docs.values())
+        w.update({g: 0.5 * math.log((len(docs) + 1) / (c + 0.5))} if c else {})
     out, low, counts = [], q.lower(), set()
     raw = {id(p): re.sub(r"\s", "", " ".join(p.heads[-2:]) + paper.words(p)) for p in paper.parts}
     idf = lambda c: math.log((len(docs) + 1) / (c + 0.5)) if c else 0
@@ -791,7 +800,7 @@ def answer(paper, q, kit, room=1100):
             return note + shown(paper, pool, kit)
     every = "|".join(norm(paper.words(p)) + "|" + norm(" ".join(p.heads) + p.clause) for p in paper.parts)
     rest = formal(rest, every)
-    ranked, docs = choose(paper, f"{rest} {other_words(q, every)}".strip(), pool or paper.parts)
+    ranked, docs = choose(paper, f"{rest} {other_words(q, every)}".strip(), pool or paper.parts, kinds(q, every))
     lost = unknown(paper, rest, every)
     best = ranked[0][0]
     if pool and ROOM and not any(p.rows for p in pool):  # a long part that was named: what is closest, then from its beginning

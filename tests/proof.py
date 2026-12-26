@@ -51,4 +51,66 @@ ASKS = "สาขาอุบลราชธานีเปิดกี่โม
 s = see("เปิด 08.00 น.\nQUOTE: เปิดทำการ 08.00 ถึง 17.00 น. ทุกวันจันทร์ถึงวันเสาร์", ASKS, PLACES); t("a true line of another branch than the one asked about", s.startswith(UNSURE) and "คนละหัวข้อ" in s, s)
 s = see("เปิด 10.00 น.\nQUOTE: เปิดทำการ 10.00 ถึง 19.00 น. ทุกวันอังคารถึงวันอาทิตย์", ASKS, PLACES); t("the line of the branch asked about", UNSURE not in s, s)
 s = see("เปิด 08.00 น.\nQUOTE: เปิดทำการ 08.00 ถึง 17.00 น. ทุกวันจันทร์ถึงวันเสาร์", "คู่มือร้านสมมติบอกว่าเปิดกี่โมง", PLACES); t("the name of the whole document picks no heading", UNSURE not in s, s)
+# true sentences that answer another question
+SEA = HEAD + ["[ข้อมูลทั่วไป] พิพิธภัณฑ์สัตว์น้ำสมมติเปิดทุกวัน 09.30 ถึง 17.00 น. ปิดเฉพาะวันที่ 13 เมษายน", "[บัตรเข้าชม] ผู้ใหญ่ 120 บาท เด็กสูงไม่เกิน 100 เซนติเมตรเข้าฟรี บัตรใช้ได้ภายใน 30 วันนับจากวันซื้อ",
+              "[ที่จอดรถ] ลานจอดรถด้านหลังรับรถได้ 45 คัน คิดชั่วโมงละ 10 บาท", "[ข้อห้าม] ห้ามเคาะกระจกตู้ปลาและห้ามใช้แฟลช ผู้ฝ่าฝืนปรับ 500 บาท", "[รอบให้อาหาร] ให้อาหารฉลามวันเสาร์ เวลา 14.00 น."]
+HOURS = "\nQUOTE: พิพิธภัณฑ์สัตว์น้ำสมมติเปิดทุกวัน 09.30 ถึง 17.00 น."
+s = see("เปิด 09.30 ถึง 17.00 น." + HOURS, "ร้านกาแฟในพิพิธภัณฑ์เปิดกี่โมง", SEA); t("the hours of the museum for those of a coffee shop the document never names", s.startswith(UNSURE) and "ร้านกาแฟ" in s.split("\n")[0], s)
+s = see("เปิด 09.30 ถึง 17.00 น." + HOURS, "พิพิธภัณฑ์เปิดกี่โมง", SEA); t("the hours of the museum itself", UNSURE not in s, s)
+s = see("120 บาท\nQUOTE: ผู้ใหญ่ 120 บาท", "ค่าเช่าชุดดำน้ำเท่าไร", SEA); t("a price for another thing, which the document never names", s.startswith(UNSURE), s)
+s = see("ชั่วโมงละ 10 บาท\nQUOTE: คิดชั่วโมงละ 10 บาท", "ค่าจอดรถเท่าไร", SEA); t("the price of the thing asked about, named in its heading", UNSURE not in s, s)
+s = see("120 บาท\nQUOTE: ผู้ใหญ่ 120 บาท", "บัตรเข้าชมใช้ได้กี่วัน", SEA); t("asked for days, the sentence has only baht", s.startswith(UNSURE) and "วัน" in s.split("\n")[0], s)
+s = see("ใช้ได้ภายใน 30 วัน\nQUOTE: บัตรใช้ได้ภายใน 30 วันนับจากวันซื้อ", "บัตรเข้าชมใช้ได้กี่วัน", SEA); t("asked for days, the sentence has them", UNSURE not in s, s)
+s = see("ได้ รับรถได้ 45 คัน\nQUOTE: ลานจอดรถด้านหลังรับรถได้ 45 คัน", "เคาะกระจกตู้ปลาได้ไหม", SEA); t("another sentence stands far closer to the question", s.startswith(UNSURE), s)
+s = see("ไม่ได้ ห้ามเคาะกระจกตู้ปลา\nQUOTE: ห้ามเคาะกระจกตู้ปลาและห้ามใช้แฟลช", "เคาะกระจกตู้ปลาได้ไหม", SEA); t("the closest sentence", UNSURE not in s, s)
+s = see("ไม่ได้ ห้ามใช้แฟลช\nQUOTE: ห้ามเคาะกระจกตู้ปลาและห้ามใช้แฟลช", "ถ่ายรูปเปิดแฟลชได้มั้ย", SEA); t("everyday words for the right sentence", UNSURE not in s, s)
+RATE = SEA + ["[เงินกู้พนักงาน] คิดดอกเบี้ยร้อยละ 4.90 ต่อปี"]
+s = see("ร้อยละ 4.90 ต่อปี\nQUOTE: คิดดอกเบี้ยร้อยละ 4.90 ต่อปี", "พิพิธภัณฑ์เปิดกี่โมง", RATE); t("a rate is no time of day", s.startswith(UNSURE) and "ถามเวลา" in s, s)
+s = see("มี 45 คัน\nQUOTE: ลานจอดรถด้านหลังรับรถได้ 45 คัน", "มีรถเข็นเด็กให้ยืมไหม", SEA); t("whether there is a thing that the document never names", s.startswith(UNSURE) and "รถเข็นเด็ก" in s, s)
+s = see("มี รับรถได้ 45 คัน\nQUOTE: ลานจอดรถด้านหลังรับรถได้ 45 คัน", "มีที่จอดรถไหม", SEA); t("whether there is a thing that the document names", UNSURE not in s, s)
+CHEST = SEA + ["[หีบเก่า] ได้มาจากสมาคมประมงสมมติ\nเคยถูกงัดเมื่อปี 2512 แต่ผู้ร้ายเปิดไม่ได้", "[พนักงาน] ล่วงเวลาในวันหยุดจ่าย 3 เท่า", "[ค่าสมาชิก] ชำระค่าสมาชิกภายในวันที่ 7 ของเดือน", "[เพื่อนสมาชิก] ผู้ติดตามชำระ 60 บาทต่อครั้ง", "[คืนบัตร] บัตรที่ซื้อแล้วไม่คืนเป็นเงิน"]
+s = see("มาจากสมาคมประมงสมมติ\nQUOTE: ได้มาจากสมาคมประมงสมมติ", "หีบที่ถูกงัดเมื่อปี 2512 มาจากที่ไหน", CHEST); t("the closest line stands in the same passage as the quote", UNSURE not in s, s)
+s = see("3 เท่า\nQUOTE: ล่วงเวลาในวันหยุดจ่าย 3 เท่า", "ค่าล่วงเวลาวันหยุดคิดกี่เท่า", CHEST); t("a name that the document writes with a word in between", UNSURE not in s, s)
+s = see("ภายในวันที่ 7 ของเดือน\nQUOTE: ชำระค่าสมาชิกภายในวันที่ 7 ของเดือน", "จ่ายเงินได้ถึงวันที่เท่าไร", CHEST); t("until what day to pay asks for a day, not for money", UNSURE not in s, s)
+s = see("เสีย 60 บาทต่อครั้ง\nQUOTE: ผู้ติดตามชำระ 60 บาทต่อครั้ง", "พาแฟนมาด้วยเสียเงินไหม", CHEST); t("one everyday word in another line proves nothing", UNSURE not in s, s)
+COAT = SEA + ["[ฝากของ] รับฝากถึง 16.30 น. ที่ช่องหมายเลข 2", "[ค่ายเยาวชน] ค่ายเยาวชน 2,400 บาท แบ่งจ่ายได้ 3 งวด", "[ติดต่อ] โทร 02-000-4321", "[กางเต็นท์ริมน้ำ] ที่กางเต็นท์คืนละ 90 บาท", "[ออกจากพื้นที่] เก็บเต็นท์ให้เสร็จก่อน 11.00 น."]
+s = see("ถึง 16.30 น.\nQUOTE: รับฝากถึง 16.30 น.", "ฝากกระเป๋าได้ถึงกี่โมง", COAT); t("something one does is not a thing the document lacks", UNSURE not in s, s)
+s = see("3 งวด\nQUOTE: แบ่งจ่ายได้ 3 งวด", "ค่ายเยาวชนผ่อนได้กี่เดือน", COAT); t("months asked for, told as instalments", UNSURE not in s, s)
+s = see("02-000-4321\nQUOTE: โทร 02-000-4321", "เบอร์พิพิธภัณฑ์อะไร", COAT); t("a telephone number, though the hours name the museum", UNSURE not in s, s)
+s = see("ก่อน 11.00 น.\nQUOTE: เก็บเต็นท์ให้เสร็จก่อน 11.00 น.", "กางเต็นท์เสร็จต้องออกกี่โมง", COAT); t("the end of the name in the heading stands in the quote", UNSURE not in s, s)
+PRICES = HEAD + ["[ค่าเช่าอุปกรณ์] ตารางอุปกรณ์", "อุปกรณ์|ค่าเช่า (บาท)|ยืมได้ (วัน)", "หน้ากาก|60|3", "ตีนกบ|80|5"]
+s = see("60 บาท\nQUOTE: หน้ากาก|60|3", "ค่าเช่าหน้ากากเท่าไร", PRICES); t("the unit of a cell stands in the head of its table", UNSURE not in s, s)
+s = see("80 บาท\nQUOTE: ตีนกบ|80|5", "ค่าเช่าหน้ากากเท่าไร", PRICES); t("another row of the table", s.startswith(UNSURE), s)
+# a passage too long for the room is cut by wrap.fit: what stood after the cut may turn the sentence round
+import paper, wrap
+LEAVE = "[ข้อ 5 การลา] พนักงานประจำลาพักร้อนได้ปีละ 10 วัน " + "ให้ยื่นใบลาต่อหัวหน้างานตามแบบที่บริษัทกำหนดไว้ " * 60 + "พนักงานทดลองงานลาพักร้อนไม่ได้"
+def cut(end):
+    """The lines as wrap.fit leaves them when the passage is cut right after its first len(LEAVE) + end letters."""
+    whole = ["FILE x.docx", paper.ALL, LEAVE + " เว้นแต่ผู้จัดการฝ่ายอนุมัติเป็นหนังสือ" + " และแจ้งฝ่ายบุคคลภายใน 15 วัน" * 40]
+    return min((wrap.fit(whole, room) for room in range(400, wrap.estimate("\n".join(whole)), 1)), key=lambda x: abs(len(x[2]) - len(LEAVE) - end))
+CUT, ASKED = cut(6), "ทดลองงานลาพักร้อนได้ไหม"
+t("the test holds a passage that wrap.fit cut in the sentence", len(CUT) == 4 and CUT[3].startswith("INCOMPLETE") and 0 <= len(CUT[2]) - len(LEAVE) < 30, [l[-90:] for l in CUT[2:]])
+NOTE = "ไม่ได้\nQUOTE: พนักงานทดลองงานลาพักร้อนไม่ได้"
+s = see(NOTE, ASKED, CUT); t("a quote at the place where the passage was cut: what follows was never read", s.startswith(UNSURE) and "ถูกตัด" in s, s)
+t("and the search goes on", proof.unproved(NOTE, CUT, ASKED))
+s = see(NOTE, ASKED, ["FILE x.docx", paper.ALL, LEAVE]); t("the same sentence at the end of a whole passage", UNSURE not in s, s)
+s = see("10 วัน\nQUOTE: พนักงานประจำลาพักร้อนได้ปีละ 10 วัน", "พนักงานประจำลาพักร้อนได้กี่วัน", CUT); t("a quote far from the cut", UNSURE not in s, s)
+s = see("10 วัน\nQUOTE: พนักงานประจำลาพักร้อนได้ปีละ 10 วัน", "พนักงานประจำลาพักร้อนได้กี่วัน", CUT[:2] + ["[ข้อ 4 สิทธิ] พนักงานประจำลาพักร้อนได้ปีละ 10 วัน"] + CUT[2:]); t("a quote of the passage before the one that was cut", UNSURE not in s, s)
+# two ways taken from published work, off until a round with a real AI shows that they help
+OFF = proof.ASK, proof.VERIFY
+CAFE = "พิพิธภัณฑ์เปิด 09.30 น.\nQUOTE: พิพิธภัณฑ์สัตว์น้ำสมมติเปิดทุกวัน 09.30 ถึง 17.00 น.", SEA, "พิพิธภัณฑ์เปิดกี่โมง"
+seen = proof.to_verify(*CAFE); t("as a rule the second request shows the answer", "\nANSWER: " in seen, seen)
+proof.trial("blind"); seen = proof.to_verify(*CAFE)
+t("blind: the second request holds the question and the passage, not the answer", "ANSWER" not in seen + proof.VERIFY and "QUESTION: พิพิธภัณฑ์เปิดกี่โมง" in seen and "PASSAGE: [" in seen and "one word only: YES" in proof.VERIFY, seen)
+t("blind leaves the rules of the first request alone", proof.ASK == OFF[0])
+proof.trial("decline"); told = proof.DECLINE
+t("decline: the rules name the exact words", told in proof.ASK and "QUOTE:" in proof.ASK and proof.VERIFY == OFF[1] and "\nANSWER: " in proof.to_verify(*CAFE), proof.ASK)
+t("those words count as not found, so the search goes on", bool(proof.MISSED.search(told)))
+s = see(told, "ร้านกาแฟเปิดกี่โมง", SEA); t("and are not doubted", UNSURE not in s, s)
+proof.trial("blind", "decline"); t("both at once", told in proof.ASK and "ANSWER" not in proof.VERIFY)
+proof.trial(); t("off again", (proof.ASK, proof.VERIFY) == OFF and "\nANSWER: " in proof.to_verify(*CAFE))
+try:
+    proof.trial("blnd"); t("a misspelled trial is refused", False)
+except ValueError:
+    t("a misspelled trial is refused", True)
 print("proof", good, "ok", bad, "bad"); sys.exit(bad > 0)

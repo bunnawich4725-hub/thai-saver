@@ -12,7 +12,7 @@ from figures import DIGITS, few, fmt, norm
 from heard import MADE, cells, headings, left_away, listen, sorts, tidy, values_said
 from reader import FILES
 from table import KINDS, Table, difference
-from words import MONTHS
+from words import EARNED, MONTHS
 from worth import STOCK, counts, counts_in, money, pieces, rate_of
 
 NAMES = {"ขอ": "ขอ|want|ask", "เฉพาะ": "เฉพาะ|only|filter", "ไม่นับ": "ไม่นับ|ไม่รวม|not|exclude|without", "แยก": "แยก|group|by", "เทียบ": "เทียบ|compare"}
@@ -30,7 +30,7 @@ ROWS = r"(?:มี)?(?:กี่|จำนวน|นับ)\s*(?:จำนวน
 VALUE, SALES, BAHT = "มูลค่า|value|worth", r"ยอดขาย|รายได้|sales|revenue|ขายได้", r"เงิน|ราคารวม|ยอดเงิน|จำนวนเงิน|บาท|กี่บาท|ยอด|ยอดรวม|amount|money|baht"
 QUANTITY = r"จำนวน|ปริมาณ|จำนวนชิ้น|จำนวนที่ขาย(?:ได้)?|qty|quantity|units?|pieces"
 PERIOD = r"(?:ราย|ตาม|แต่ละ|ทุก|ต่อ)*\s*(วัน|สัปดาห์|เดือน|ไตรมาส|ปี)(?:ที่)?"
-IN_MONEY = r"กี่บาท|เท่าไห?ร่?บาท|เป็นเงิน|เงิน|มูลค่า|ยอดขาย|รายได้|\bbaht\b|revenue|sales"
+IN_MONEY = r"กี่บาท|เท่าไห?ร่?บาท|" + EARNED + r"|\bbaht\b|revenue|sales"
 MONEY = re.compile(worth.MONEY.pattern + "|งบ|จ่าย|กำไร|ค่า|ยอดขาย|ยอดเงิน|รายได้|sales|revenue|total", re.I)
 
 
@@ -603,7 +603,7 @@ def unread(ask, q, parts, groups, want):
     if not words:
         return []
     said = lambda p: any(norm(v) in norm(q) for v in p.values) or any(query.show(float(str(x).replace(",", "").rstrip(".") or 0)) in q.replace(",", "") for x in p.limits)
-    meant = [p.say for p in parts if not said(p)]
+    meant = [re.sub(r" in it \(.*", "", p.say) for p in parts if not said(p)]
     if meant:  # the AI put the asker's word into the file's: ของปลอม, เฉพาะ=ของเทียบ
         ask.lines.append(f"READ AS: '{', '.join(words)}' in the question as {'; '.join(meant)}, as the slots say. Say so")
         return []

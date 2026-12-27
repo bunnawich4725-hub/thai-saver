@@ -4,6 +4,7 @@
 set -euo pipefail
 stop() { echo "::error::$*"; exit 1; }
 
+if grep -Eq '^  version: "[0-9.]+-dev"' thai-saver/SKILL.md; then echo "A version still being worked on: nothing is released"; exit 0; fi
 version=$(sed -n 's/^  version: "\([0-9][0-9.]*\)"[[:space:]]*$/\1/p' thai-saver/SKILL.md)
 [[ $version =~ ^[0-9]+(\.[0-9]+)+$ ]] || stop "No version like 1.3 in thai-saver/SKILL.md (read: '$version')"
 tag=demo-$version

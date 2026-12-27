@@ -18,5 +18,6 @@ GROUPS = "ยี่ห้อ|แบรนด์|รุ่น|สี|สาขา
 # how rows are chosen
 OVER_UNDER = "ต่ำกว่า|น้อยกว่า|มากกว่า|สูงกว่า"  # guard, lookup, thai
 REORDER = "ใกล้หมด|ต้องสั่ง|ต้องเติม|ควรสั่ง|ควรเติม"  # what has to be bought: lookup
+EARNED = "เป็นเงิน|เงิน|มูลค่า|ยอดขาย|รายได้"  # a question for money: heard, slots
 JOINS = "และ|กับ|หรือ|รวมถึง|รวมทั้ง"  # between two names or two dates: dates, thai
 BUT = "ยกเว้น|เว้นแต่|นอกจาก|เฉพาะ"  # words that turn a rule around: proof

@@ -9,8 +9,8 @@ from figures import norm
 from lookup import OUT as SOLD_OUT, respelled
 from query import narrow
 from said import rows_of
-from thai import NOT, WORD
-from words import GROUPS, REORDER
+from thai import NOT, SAID, WORD
+from words import EARNED, GROUPS, REORDER
 from worth import STOCK
 
 MADE = "it was made from the dates"
@@ -37,7 +37,7 @@ def values_said(t, q):
             taken.append(m.span())
     some = {" ".join(v.split()): f for f in headings(t) if (f in t.why or f == t.first) and t.why.get(f) != MADE for v in cells(t, f).values() if re.search(r"[^\W\d]", v) and (len(norm(v)) > 1 or re.match("[A-Z]", v))}
     for v in sorted(some, key=len, reverse=True):
-        if re.fullmatch(r"กี่บาท|เท่าไห?ร่?บาท|เป็นเงิน|เงิน|มูลค่า|ยอดขาย|รายได้|baht|revenue|sales|ขาย|ซื้อ|รับ|จ่าย|รวม|ยอด|ทั้งหมด|มี|ไม่มี|สินค้า", v):
+        if re.fullmatch(r"กี่บาท|เท่าไห?ร่?บาท|" + EARNED + r"|baht|revenue|sales|ขาย|ซื้อ|รับ|จ่าย|รวม|ยอด|ทั้งหมด|มี|ไม่มี|สินค้า", v):
             continue
         edge = [x if re.search(y, v) else "" for x, y in ((r"(?<![A-Za-z0-9])", r"^[A-Za-z0-9]"), (r"(?![A-Za-z0-9])", r"[A-Za-z0-9]$"))]
         for m in re.finditer(edge[0] + re.escape(v) + edge[1], q, 0 if len(v) == 1 else re.I):
@@ -67,7 +67,7 @@ def left_away(low, leaves, names):
 
 OWNED = "ของ|ลาย|" + GROUPS
 NEAR = REORDER + r"|เหลือน้อย|ใกล้(?:ถึง|ครบ|จะ)|หมดอายุ|ค้างสต\S{0,3}"
-VAGUE = r"(?:ราคา|เหลือ|ทุน|ขาย|ที่|จำนวน)\s*(?:แพง|ถูก|เยอะ|น้อย|สูง|ต่ำ|ไม่ดี|ไม่ออก|ช้า|มาก)(?:ๆ|\s*ๆ)?(?!\s*(?:ที่)?\s*สุด|กว่า|ขึ้น|ลง|เท่า|ต้อง|แค่|[ะ-ฺ็-๎])"
+VAGUE = r"ขายดี(?!\s*(?:ที่)?\s*สุด|กว่า|ขึ้น|ไหม)|(?:\ue001|ราคา|เหลือ|ทุน|ขาย|ที่|จำนวน)\s*(?:แพง|ถูก|เยอะ|น้อย|สูง|ต่ำ|ไม่ดี|ไม่ออก|ช้า|มาก)(?:ๆ|\s*ๆ)?(?!\s*(?:ที่)?\s*สุด|กว่า|ขึ้น|ลง|เท่า|ต้อง|แค่|[ะ-ฺ็-๎])"
 
 
 class Heard:
@@ -88,6 +88,7 @@ def without(text, word):
 
 def plain_leaves(t, q):
     """ตัดที่ยกเลิกออก, หักของที่คืน, ไม่เอาฝ่ายขาย: written as ไม่รวม and the name, which the reader of names knows."""
+    q = re.sub(r"ใกล้\s*(?:จะ)?\s*หมด(?:แล้ว)?", "ใกล้หมด", q)
     q = re.sub(r"(?:ตัด|เอา|หัก|ลบ)((?:(?!ตัด|\s{2}).){1,60}?)\s*(?:ออก|ทิ้ง)(?:ไป)?(?:ก่อน)?(?:แล้ว)?(?=\s|$)", r" ไม่รวม\1 ", q)
     q = re.sub(r"(?:ตัด|หัก)(?=\s*(?:ของ|รายการ|บิล|ที่|แถว|สินค้า))", " ไม่รวม", q)
     q = re.sub(r"(?:ไม่รวม|ไม่นับ|ไม่เอา|นอกจาก|ยกเว้น)\s*(?:บิล|แถว|จังหวัด|ออเดอร์|ใบเสร็จ|คน|ถูก|สถานะ|\s)*(?:ที่)?\s*(?:ถูก|โดน|สถานะ)?", lambda m: " " + re.match("ไม่รวม|ไม่นับ|ไม่เอา|นอกจาก|ยกเว้น", m[0])[0], q)
@@ -110,6 +111,7 @@ def shared_front(t, text):
     return text
 
 
+CHAT = r"(?:ลูกค้า|เขา|มี|คน|เพื่อน|พี่|น้อง|แม่|พ่อ|หัวหน้า|เจ้านาย)?(?:โทร|ทัก|ไลน์|แชท|สอบถาม|อยาก|มา|ถาม)+(?:มา|ว่า|ถาม)*"
 LEAVE = "ไม่รวม|ไม่นับ|ไม่เอา|นอกจาก|ยกเว้น"
 
 
@@ -120,10 +122,11 @@ def by_owner(t, text, heard):
 
     def longest(a, least):
         """(word, rows, end) of the longest stretch from here that names hold and that ends where a word ends."""
-        w = norm(re.match(r"[^\s,/]*", text[a:])[0])
+        w = norm(re.match(r"[^,/]{0,60}", text[a:])[0])  # มาลี ศรีสุข has a space in it
         for i in range(min(len(w), 40), least - 1, -1):
             after = w[i:]
-            if after and not WORD.match(after) and not re.match(f"{LEAVE}|{OWNED}|\\d", after) or w[i - 1] in "เแโใไ":
+            edge = re.match(r"\s|$", rest_of(text[a:], w[:i])) if after else True
+            if not edge and not WORD.match(after) and not re.match(f"{LEAVE}|{OWNED}|\\d", after) or w[i - 1] in "เแโใไ":
                 continue
             hit = {n for n, k in kinds.items() if w[:i] in k}
             if hit:
@@ -211,18 +214,21 @@ def column_after(t, text):
 
 def by_stock(t, text, heard):
     """ใกล้หมด, ของหมด, ต่ำกว่าจุดสั่งซื้อ: the rows, where a column of what is left (and a reorder point) makes it certain. Returns the text without those words."""
-    what = rows_of(t, text)
+    soon = re.search(REORDER + "|เหลือน้อย(?!\\s*(?:ที่)?สุด)", text)
+    what = rows_of(t, text) if not soon else None
     if what and what[1] in ("<", "="):
         a, sign, b, rest = what
         heard.limit([n for n in t.rows if a in t.num[n] and (b not in t.calc or b in t.num[n]) and (t.num[n][a] < t.num[n][b] if sign == "<" else t.num[n][a] == b)], f"{a} {sign} {b}")
         return rest
     text = what[3] if what else text  # หลายวันสุด: the most, which is no name
     left, point = ([f for f in t.calc if re.search(w, f.lower())] for w in (STOCK, "จุดสั่ง|จุดเติม|ขั้นต่ำ|reorder|minimum"))
-    m = re.search(REORDER + "|เหลือน้อย(?!\\s*(?:ที่)?สุด)", text)
+    m = soon
     if m and len(left) == len(point) == 1 and left != point:
         a, b = left[0], point[0]
         heard.limit([n for n in t.rows if a in t.num[n] and b in t.num[n] and t.num[n][a] < t.num[n][b]], f"{a} < {b}")
-        return text[:m.start()] + " " + text[m.end():]
+        return re.sub(REORDER + "|เหลือน้อย", " ", text)
+    if soon:
+        return text
     m = re.search(SOLD_OUT, text.lower())
     if m and len(left) == 1:
         heard.limit([n for n in t.rows if t.num[n].get(left[0]) == 0], f"{left[0]} = 0")
@@ -270,6 +276,7 @@ def listen(t, q, known=(), figure=""):
     text = by_short(t, by_owner(t, text, heard), heard)
     text, read = respelled(t, text)
     asks = [m[1] for m in re.finditer(r"กี่\s*([ก-๙a-z]+)", text.lower())]
+    known_names = list({norm(v) for f in headings(t) if f in t.why or f == t.first for v in cells(t, f).values() if v and len(v) < 80})[:5000]
     for _ in range(12):
         s = t.scope(text)
         if not s.stop:
@@ -283,6 +290,13 @@ def listen(t, q, known=(), figure=""):
             heard.unsure = s.stop
             break
         for w in words:
+            name = next((w[i:j] for i in range(len(w)) for j in range(len(w), i + 2, -1) if i + len(w) - j and all(not x or SAID.fullmatch(x) or re.fullmatch(CHAT, x) for x in (w[:i], w[j:])) and any(w[i:j] in k for k in known_names)), None)
+            if name:  # อะไหล่รถซิตี้
+                text = re.sub(r"[^\w\u0E00-\u0E7F]*".join(map(re.escape, w)), f" {name} ", text, count=1, flags=re.I)
+                continue
+            if re.fullmatch(CHAT, w):
+                text = without(text, w)
+                continue
             talk = any(a.startswith(w) or w.startswith(a) for a in asks) or w in norm(figure) or any(w in norm(k) for k in known)
             if not talk and not any(w in x for x, _ in heard.owner):
                 heard.open.append(w)

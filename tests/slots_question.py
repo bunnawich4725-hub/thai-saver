@@ -73,7 +73,12 @@ for q, slots, keep in (("วีออสเหลือกี่ชิ้น", "
     both("parts.csv", q, f"ขอ=คงเหลือ {slots}", keep, left, PARTS)
 both("ขาย.csv", "ข้าวเหนียวขายได้กี่บาท", "ขอ=เงิน เฉพาะ=ข้าวเหนียว", lambda x: "ข้าวเหนียว" in x["สินค้า"], cash, PARTS)
 
-UNKNOWN += [("parts.csv ตัวไหนใกล้หมดบ้าง // ขอ=คงเหลือ", "NOT CALCULATED.*ใกล้หมด"), ("parts.csv ผ้าเบรกตัวไหนใกล้หมดบ้าง // ขอ=คงเหลือ เฉพาะ=ผ้าเบรก", "NOT APPLIED.*ใกล้หมด"), ("parts.csv คลัตช์เหลือกี่ชุด // ขอ=คงเหลือ", "NOT CALCULATED.*คลัตช์"),
+both("parts.csv", "อะไหล่รถซิตี้เหลือกี่ชิ้น", "ขอ=คงเหลือ", name("ซิตี้"), left)
+both("parts.csv", "ลูกค้าโทรมาถามผ้าเบรกซีวิค มีกี่ชุด", "ขอ=คงเหลือ", name("ผ้าเบรก", "ซีวิค"), left)
+both("parts.csv", "สายพานที่เหลือไม่ถึงสิบเส้นมีกี่รายการ", "ขอ=กี่รายการ", lambda x: name("สายพาน")(x) and left(x) < 10, one)
+both("parts.csv", "ยกเว้นแบตเตอรี่กับสายพานเหลือเท่าไร", "ขอ=คงเหลือ", lambda x: not name("แบตเตอรี่")(x) and not name("สายพาน")(x), left)
+both("จุดสั่ง.csv", "ของที่ใกล้จะหมดแล้วต้องสั่งเพิ่มมีกี่รายการ", "ขอ=กี่รายการ", lambda x: left(x) < x["จุดสั่งซื้อ"], one)
+UNKNOWN += [("parts.csv ของที่ราคาแพงมีกี่ตัว // ขอ=กี่รายการ", "NOT CALCULATED.*แพง"), ("parts.csv สินค้าขายดีเหลือกี่ชิ้น // ขอ=คงเหลือ", "NOT CALCULATED.*ขายดี"), ("parts.csv ของที่ใกล้จะหมดแล้วเหลือกี่ชิ้น // ขอ=คงเหลือ", "NOT CALCULATED.*ใกล้หมด"),("parts.csv ตัวไหนใกล้หมดบ้าง // ขอ=คงเหลือ", "NOT CALCULATED.*ใกล้หมด"), ("parts.csv ผ้าเบรกตัวไหนใกล้หมดบ้าง // ขอ=คงเหลือ เฉพาะ=ผ้าเบรก", "NOT APPLIED.*ใกล้หมด"), ("parts.csv คลัตช์เหลือกี่ชุด // ขอ=คงเหลือ", "NOT CALCULATED.*คลัตช์"),
             ("parts.csv ผ้าเบรกของฟอร์จูนเนอร์เหลือกี่ชุด // ขอ=คงเหลือ เฉพาะ=ผ้าเบรก", "NOT APPLIED.*ฟอร์จูนเนอร์|NOT CALCULATED.*ฟอร์จูนเนอร์"), ("ขาย.csv ลูกค้าที่ยังไม่จ่ายกี่บาท // ขอ=เงิน", "NOT CALCULATED|NOT APPLIED"),
             ("ขาย.csv หมูปิ้งที่อยุธยาขายได้กี่บาท // ขอ=เงิน เฉพาะ=หมูปิ้ง", "(?:NOT APPLIED|NOT CALCULATED).*อยุธยา"), ("parts.csv ไม่รวมของมือสอง เหลือกี่ชิ้น // ขอ=คงเหลือ", "NOT CALCULATED|NOT APPLIED"), ("parts.csv เหลือน้อยมีกี่ตัว // ขอ=กี่รายการ", "NOT CALCULATED.*เหลือน้อย"),
             ("parts.csv สินค้าไม่ถึง 5 มีกี่รายการ // ขอ=กี่รายการ", "NOT CALCULATED.*5|NOT APPLIED.*5"), ("สองช่อง.csv วีออสเหลือกี่ชิ้น // ขอ=คงเหลือ เฉพาะ=วีออส", "NOT CALCULATED: เฉพาะ='วีออส'.*ชื่อสินค้า.*ผู้ขาย"), ("สองช่อง.csv วีออสเหลือกี่ชิ้น // ขอ=คงเหลือ ไม่นับ=วีออส", "NOT CALCULATED: ไม่นับ='วีออส'.*ชื่อสินค้า.*ผู้ขาย")]
@@ -117,4 +122,16 @@ out = answer("parts.csv ไม่นับของเทียบ เหลื�
 t("told", "how many rows and names a part of a name took", re.search(r"ของเทียบ.*64 names.*64 rows", out), out)
 out = answer("parts.csv น้ำมันเหลือกี่ชิ้น // ขอ=คงเหลือ เฉพาะ=น้ำมัน")
 t("told", "a part that begins some names and stands inside others", re.search("CHECK.*น้ำมัน", out) and "น้ำมันเครื่อง" in out and "ไส้กรองน้ำมัน" in out, out)
+# what the figures stand on: rows with no number, units, a file that changes while its reading is remembered
+table("ขาด.csv", ["ชื่อสินค้า", "คงเหลือ", "ราคา"], [("ผ้าเบรกวีออส", 5, 100), ("ผ้าเบรกซีวิค", "", 120), ("กรองอากาศวีออส", 9, "")])
+out = answer("ขาด.csv ผ้าเบรกเหลือกี่ชุด // ขอ=คงเหลือ"); t("base", "a row of the question without a number is told", holds(out, 5) and re.search("LEFT OUT|no number|blank|COUNTED AS 0", out), out)
+table("ลัง.csv", ["ชื่อสินค้า", "จำนวนลัง", "ชิ้นต่อลัง"], [("สบู่มะนาว", 3, 12), ("สบู่นม", 2, 24), ("แชมพูมะนาว", 10, 6)])
+out = answer("ลัง.csv สบู่มีกี่ชิ้น // ขอ=กี่ชิ้น"); t("base", "boxes times pieces, only for the rows of the question", holds(out, 84) and "2 of 3 rows" in out, out)
+out = answer("ลัง.csv มะนาวมีกี่ชิ้น // ขอ=กี่ชิ้น เฉพาะ=สบู่"); t("base", "two parts of a name, one in the question and one in a slot", holds(out, 36) and "1 of 3 rows" in out, out)
+table("น้ำหนัก.csv", ["ชื่อสินค้า", "น้ำหนัก"], [("ปูนช้าง", "50 กก."), ("ปูนเสือ", "40 กก."), ("สีช้าง", "3 ลิตร")])
+out = answer("น้ำหนัก.csv ปูนหนักเท่าไร // ขอ=น้ำหนัก"); t("base", "units that differ are not added", "NOT CALCULATED" in out or not holds(out, 93), out)
+os.environ["THAI_SAVER_CACHE"] = os.path.join(os.getcwd(), "kept"); line = "จำ.csv ช้างเหลือกี่ชิ้น // ขอ=คงเหลือ"
+for k in (7, 7, 8):
+    table("จำ.csv", ["ชื่อสินค้า", "คงเหลือ"], [("ปูนช้าง", k), ("ปูนเสือ", 40)]); out = answer(line); t("base", f"the file is remembered, and read again when it changes: {k}", holds(out, k) and "1 of 2 rows" in out, out)
+os.environ["THAI_SAVER_CACHE"] = "0"
 print("slots and question", {k: f"{g} ok {b} bad" for k, (g, b) in seen.items()}); print("question", good, "ok", bad, "bad"); sys.exit(bad > 0)

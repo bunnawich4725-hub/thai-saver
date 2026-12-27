@@ -212,7 +212,7 @@ python thai-saver/scripts/wrap.py --show stock.csv "คงเหลือรว�
 python3 tests/all.py
 ```
 
-- เครื่องที่หยุดคำสั่งยาวๆ แบ่งรันทีละส่วนได้: `python3 tests/all.py --part 1/6` ไปจนถึง `6/6`
+- เครื่องที่หยุดคำสั่งยาวๆ แบ่งรันทีละส่วนได้: `python3 tests/all.py --part 1/8` ไปจนถึง `8/8`
 - รันเฉพาะเรื่อง: `python3 tests/all.py slots`
 - ชุดเดียวกันรันบน GitHub ทุกครั้งก่อนปล่อยรุ่น รุ่นที่เลขลงท้ายด้วย `-dev` จะไม่ถูกปล่อย
 

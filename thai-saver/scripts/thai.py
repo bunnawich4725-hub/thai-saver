@@ -59,8 +59,9 @@ class Term:
 
 
 class Scope:
-    """rows: those meant, or None for all; said: the words that say so; stop: why the rows can't be told; odd: words left over."""
-    def __init__(self, rows=None, said="", stop="", odd=(), left_out=False, each=()):
+    """rows: those meant, or None for all; said: the words that say so; stop: why the rows can't be told; odd: words left over; unknown: words that may be a name or a condition, and no row has."""
+    def __init__(self, rows=None, said="", stop="", odd=(), left_out=False, each=(), unknown=()):
+        self.unknown = list(dict.fromkeys(unknown))
         self.each = each  # the rows of every word
         self.rows, self.said, self.stop, self.odd, self.left_out = rows, said, stop, list(odd), left_out
 
@@ -285,11 +286,11 @@ def _scope(q, names, values, fields, about, pieces, noun="", late=False):
             t.out = True
     undone = next((m for m in UNDONE.finditer(k) if not inside(m.span(), [t.at for t in got]) and not NOT.match(k, m.start())), None)
     if undone and not any(t.at[0] <= undone.start() < t.at[1] for t in got):
-        return Scope(stop=f"the condition '{undone[0]}' has not been worked out", odd=odd)
+        return Scope(stop=f"the condition '{undone[0]}' has not been worked out", odd=odd, unknown=[undone[0]])
     if got:  # plants that like แดดจัด: the value beside it chooses the rows
         lost, odd = ([w for w in some if not LIKES.fullmatch(w)] for some in (lost, odd))
     if lost:
-        return Scope(stop=f"no name or value in the file matches '{', '.join(lost)}'", odd=odd)
+        return Scope(stop=f"no name or value in the file matches '{', '.join(lost)}'", odd=odd, unknown=lost + odd)
 
     def pick(some):
         """Rows of several terms. Words of one sort (two kinds, two makers) are added together; words of different sorts narrow each other."""
@@ -316,7 +317,7 @@ def _scope(q, names, values, fields, about, pieces, noun="", late=False):
     if some:
         said = (said + " " if said else "") + "without " + ", ".join(dict.fromkeys(t.text for t in some))
     if odd:  # it may be a name the file does not have, or a condition: a figure without it would pass for the answer
-        return Scope(stop=f"no name or value in the file matches '{', '.join(odd)}'", odd=odd)
+        return Scope(stop=f"no name or value in the file matches '{', '.join(odd)}'", odd=odd, unknown=odd)
     if got and not rows:
         return Scope(stop=f"no row fits all of: {said}", odd=odd)
     return Scope(rows if rows != every else None, said, odd=odd, left_out=bool(some), each=[t.rows for t in got if not t.out])

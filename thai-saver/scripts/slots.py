@@ -9,6 +9,7 @@ import difflib, re
 import dates, guard, query, worth
 from collections import Counter
 from figures import DIGITS, few, fmt, norm
+from heard import MADE, cells, headings, left_away, listen, sorts, tidy, values_said
 from reader import FILES
 from table import KINDS, Table, difference
 from words import MONTHS
@@ -31,9 +32,6 @@ QUANTITY = r"จำนวน|ปริมาณ|จำนวนชิ้น|จ�
 PERIOD = r"(?:ราย|ตาม|แต่ละ|ทุก|ต่อ)*\s*(วัน|สัปดาห์|เดือน|ไตรมาส|ปี)(?:ที่)?"
 IN_MONEY = r"กี่บาท|เท่าไห?ร่?บาท|เป็นเงิน|เงิน|มูลค่า|ยอดขาย|รายได้|\bbaht\b|revenue|sales"
 MONEY = re.compile(worth.MONEY.pattern + "|งบ|จ่าย|กำไร|ค่า|ยอดขาย|ยอดเงิน|รายได้|sales|revenue|total", re.I)
-
-
-MADE = "it was made from the dates"
 
 
 class Unclear(ValueError):
@@ -62,14 +60,6 @@ def cut(words):
     return question.split(), given
 
 
-def tidy(s):
-    return " ".join(re.sub(r"\(.*?\)", " ", s).split())
-
-
-def headings(t):
-    return list(dict.fromkeys(f for f in [t.first, *t.raw] if f))
-
-
 def heading(t, word):
     """The one heading that is called this, or None."""
     k = norm(word)
@@ -78,11 +68,6 @@ def heading(t, word):
         if hit:
             return hit[0] if len(hit) == 1 else None
     return None
-
-
-def cells(t, f):
-    """{row: what it says in this column}."""
-    return {n: t.base.get(n, n) for n in t.rows} if f == t.first else t.raw[f]
 
 
 def near(word, known):
@@ -108,6 +93,7 @@ class Part:
     """Some rows, and how they were chosen: key is the column, or the kind of condition; parts with one key are joined, others have to fit together."""
     def __init__(self, rows, say, key, values=(), spans=(), limits=()):
         self.rows, self.say, self.key, self.values, self.spans, self.limits = set(rows), say, key, list(dict.fromkeys(values)), list(spans), list(limits)
+        self.doubt = ""
 
 
 def month(text):
@@ -144,6 +130,33 @@ def one_value(t, slot, word, f=None):
     names = list(dict.fromkeys(v[n] for n in t.rows if n in rows))
     others = list(dict.fromkeys(x for x in v.values() if g in t.why and norm(x).startswith(k) and norm(x) != k and len(x) < 60)) if month(word) is None else []
     return Part(rows, f"{g} = {names[0]}" + (f" (not {few(others, 5)})" if others else ""), g, names)
+
+
+def inside(t, slot, word, f=None):
+    """The rows whose name or value holds this word: วีออส of ผ้าเบรกวีออสของแท้. None when no value does; refused when values of several columns do."""
+    k = norm(word)
+    if len(k) < 2 or not re.search(r"[^\W\d]", k):
+        return None
+    edge = [x if re.search(y, k) else "" for x, y in ((r"(?<![a-z])", r"^[a-z]"), (r"(?![a-z])", r"[a-z]$"))]  # not the ice of rice
+    spot = re.compile(edge[0] + r"[^\w\u0E00-\u0E7F]*".join(map(re.escape, k)) + edge[1] + r"(?![ะ-ฺ็-๎])")
+    of = {}
+    for g in [f] if f else headings(t):
+        if (g in t.why or g == t.first) and t.why.get(g) != MADE and not dates.column(cells(t, g), dates.today()):
+            hit = {v: m.start() for v in set(cells(t, g).values()) if v for m in [spot.search(v.lower())] if m}
+            if hit:
+                of[g] = hit
+    if len(of) > 1:
+        raise Unclear(f"{slot}='{word}' is a part of the values of more than one column: " + ", ".join(f"{g} ({few(v, 3)})" for g, v in of.items()) + f". Ask again with the heading, such as {slot}={next(iter(of))}={word}")
+    if not of:
+        return None
+    g, hit = next(iter(of.items()))
+    rows = {n for n, v in cells(t, g).items() if v in hit}
+    names = list(dict.fromkeys(cells(t, g)[n] for n in t.rows if n in rows))
+    first = [v for v in names if hit[v] == 0 or not re.match(r"[\w\u0E00-\u0E7F]", v[hit[v] - 1])]
+    p = Part(rows, f"{g} with '{word}' in it ({len(names):,} name{'s' * (len(names) > 1)}: {few(names, 4)})", g, [word, *names])
+    if first and len(first) < len(names):  # น้ำมันเครื่อง, and ไส้กรองน้ำมัน
+        p.doubt = f"CHECK: '{word}' begins some names ({few(first, 3)}) and stands inside others ({few([v for v in names if v not in first], 3)}). All of them were taken. Tell the user, or ask again with the full names"
+    return p
 
 
 def limit(t, slot, word):
@@ -202,7 +215,7 @@ def part(t, slot, word):
         if not hit and f in t.calc and re.fullmatch(r"-?[\d,.]+", v):
             x = float(v.replace(",", ""))
             hit = Part([n for n in t.rows if t.num[n].get(f) == x], f"{f} = {v}", f, [v], limits=[x])
-        hit = hit or period(t, slot, v)
+        hit = hit or period(t, slot, v) or inside(t, slot, v, f)
         if not hit:
             raise Unclear(f"{slot}='{word}': the column {f} has no '{v}'. It holds: {few(dict.fromkeys(cells(t, f).values()), 20)}")
         return hit
@@ -219,7 +232,8 @@ def part(t, slot, word):
             hit = one_value(t, slot, rest, f) or one_value(t, slot, rest)  # ห้องว่าง: the value stands in another column
             if hit:
                 return hit
-    return part(t, slot, bare) if bare and bare != word else None
+    hit = inside(t, slot, word)
+    return hit or (part(t, slot, bare) if bare and bare != word else None)
 
 
 def split(t, slot, text, of):
@@ -457,41 +471,7 @@ def grouping(t, slot, word):
     return f
 
 
-def values_said(t, q):
-    """Every value of a column of words that the question writes out: [(value, column, where)], the longest first, none inside another or inside a heading."""
-    k, out, taken = q.lower(), [], []
-    for f in headings(t):
-        for m in re.finditer(re.escape(tidy(f).lower()) + r"(?![ก-๙])" if len(tidy(f)) > 1 else "$^", k):
-            taken.append(m.span())
-    some = {" ".join(v.split()): f for f in headings(t) if (f in t.why or f == t.first) and t.why.get(f) != MADE for v in cells(t, f).values() if re.search(r"[^\W\d]", v) and (len(norm(v)) > 1 or re.match("[A-Z]", v))}
-    for v in sorted(some, key=len, reverse=True):
-        if re.fullmatch(IN_MONEY + r"|ขาย|ซื้อ|รับ|จ่าย|รวม|ยอด|ทั้งหมด|มี|ไม่มี|สินค้า", v):
-            continue
-        edge = [x if re.search(y, v) else "" for x, y in ((r"(?<![A-Za-z0-9])", r"^[A-Za-z0-9]"), (r"(?![A-Za-z0-9])", r"[A-Za-z0-9]$"))]
-        for m in re.finditer(edge[0] + re.escape(v) + edge[1], q, 0 if len(v) == 1 else re.I):
-            if not any(a < m.end() and m.start() < b for a, b in taken):
-                taken.append(m.span())
-                out.append((v.lower(), some[v], m.start()))
-    return out
-
-
-def left_away(low, leaves, names):
-    """Where the names stand that a word such as ตัด, ไม่เอา or นอกจาก leaves out: the ones right behind it and those joined to them, or the one right before it."""
-    marked = low
-    for v, _, at in names:
-        marked = marked[:at] + "\ue000" * len(v) + marked[at + len(v):]
-    lead, found = r"\s*(?:เอา|นับ|รวม|คิด|รายการ|บิล|แถว|ของ|สินค้า|จังหวัด|สาขา|ที่|ซึ่ง|เป็น|ถูก|โดน|สถานะ|กลุ่ม|หมวด|พวก|\\s)*", set()
-    for a, b in leaves:
-        m = re.match(rf"{lead}\ue000+(?:\s*(?:และ|กับ|หรือ|รวมถึง|,|/)\s*{lead}\ue000+)*", marked[b:])
-        if m:
-            found |= {at for _, _, at in names if b <= at < b + m.end()}
-        else:
-            m = re.match(r"\s*(?:$|\s|แล้ว|นะ|ออก|เลย)", marked[b:]) and re.search(rf"\ue000+\s*(?:ที่|ก็|นั้น|นี่)?\s*$", marked[:a])
-            found |= {at for v, _, at in names if m and at + len(v) == a - len(m[0]) + len(m[0].rstrip("ที่ก็นั้นนี่ "))}
-    return found
-
-
-def beside(t, q, given, only, out, both, want, groups, left):
+def beside(t, q, given, only, out, both, want, groups, left, ask):
     """What the question says and the slots do not, or say differently: a line for each. It changes no figure."""
     low, says = q.lower(), []
     if not q.strip():
@@ -516,6 +496,8 @@ def beside(t, q, given, only, out, both, want, groups, left):
                 handled = True
             else:
                 says.append(f"CHECK: '{v}' ({f}) is in the question, but the slots keep only other rows ({'; '.join(p.say for p in only) or 'see above'}). Ask again if '{v}' is meant")
+        elif ask.read:  # listen() chose the rows by it
+            handled |= at in away
         elif left - rows or at in away:
             says.append(f"NOT APPLIED: the question leaves out '{v}' ({f}), and no slot does. Ask again with ไม่นับ={v}, or tell the user" if at in away else
                         f"NOT APPLIED: '{v}' ({f}) is in the question and in no slot, so the figures are not only about it. Ask again with a slot for it, or tell the user")
@@ -525,7 +507,7 @@ def beside(t, q, given, only, out, both, want, groups, left):
         after = re.match(r"\s*(?:รวม|นับ|คิด|เอา)?\s*(?:ค่า)?([^\s,]+)", low[e:])
         near_ = [f for f in t.raw if after and len(norm(after[1])) > 2 and (norm(tidy(f)).startswith(norm(after[1])) or norm(after[1]).startswith(norm(tidy(f))) or norm(after[1]) in norm(f))]
         handled |= bool(near_) and not set(near_) & set(used)
-    if leaves and not out and not handled and not any("in no slot" in s for s in says) and not re.search("ไม่", said):
+    if leaves and not out and not handled and not ask.left_out and not any("in no slot" in s for s in says) and not re.search("ไม่", said):
         m = guard.OUT.search(low)
         says.append(f"NOT APPLIED: '{m[0]}' in the question. No slot says what to leave out (ไม่นับ=), so nothing was left out. Ask again with it, or tell the user")
     # a time and a limit on a number
@@ -537,16 +519,17 @@ def beside(t, q, given, only, out, both, want, groups, left):
     if found and not any(norm(text[a:b]) in {norm(v) for v in heard} for a, b, _, _ in found):
         words = ", ".join(text[a:b].strip() for a, b, _, _ in found)
         months = any(re.search(r"\d{4}|\b" + dates.MONTH, v, re.I) for v in heard)
-        if not spans and not months:
+        if not spans and not months and not any(set(re.findall(r"\d+", words)) <= set(re.findall(r"\d+", w)) for w, _ in ask.say) and ask.limits is None and not ask.open:
             says.append(f"NOT APPLIED: '{words}' in the question. No slot says it, so the figures cover all dates. Ask again with เฉพาะ={words}, or tell the user")
         elif spans:
             days, _, _ = query.date_field(t, q, now)
             mine = days and dates.periods(text, list(days.values()), now)
             if mine and mine[1] and not mine[4] and sorted(mine[1]) != sorted(set(spans)):
                 says.append(f"CHECK: the question says '{words}', and the slots another time. Say which time the figures are for")
-    numbers = {float(str(x).replace(",", "").rstrip(".") or 0) for p in [*only, *out] for x in p.limits}
+    numbers = set() if ask.limits is None else None
+    numbers = None if numbers is None else {float(str(x).replace(",", "").rstrip(".") or 0) for p in [*only, *out] for x in p.limits}
     try:
-        _, some, odd, _ = query.ranges(t, "".join(" " * len(m) if dates.atoms(m, now) else m for m in re.split(r"(\s+)", text)), [])
+        _, some, odd, _ = (None, [], [], None) if numbers is None or ask.open else query.ranges(t, "".join(" " * len(m) if dates.atoms(m, now) else m for m in re.split(r"(\s+)", text)), [])
     except ValueError:
         some, odd = [], []
     some = [f"{f} {s} {query.show(x)}" for f, s, x in some if x not in numbers and f not in groups] + [o for o in odd if not any(query.show(x) in o.replace(",", "") for x in numbers)]
@@ -614,6 +597,22 @@ def joined(t, groups, rows):
     return by
 
 
+def unread(ask, q, parts, groups, want):
+    """A line for the words of the question that may be a name or a limit and chose no rows; refused when nothing else narrows the question, for then the figure would be of the whole file."""
+    words = list(dict.fromkeys(ask.open + ([] if groups or want.how in ("most", "least", "list") else ask.vague)))
+    if not words:
+        return []
+    said = lambda p: any(norm(v) in norm(q) for v in p.values) or any(query.show(float(str(x).replace(",", "").rstrip(".") or 0)) in q.replace(",", "") for x in p.limits)
+    meant = [p.say for p in parts if not said(p)]
+    if meant:  # the AI put the asker's word into the file's: ของปลอม, เฉพาะ=ของเทียบ
+        ask.lines.append(f"READ AS: '{', '.join(words)}' in the question as {'; '.join(meant)}, as the slots say. Say so")
+        return []
+    if not parts and not ask.say:
+        raise Unclear(f"'{', '.join(words)}' in the question may be a name or a limit, no slot says it, and nothing in the file matches it; a figure for the whole file would not answer the question. Ask again with it in เฉพาะ= as the file writes it (a limit: คงเหลือ < 10), or without it if it is only a way of speaking")
+    ask.lines.append(f"NOT APPLIED: '{', '.join(words)}' in the question. No slot says it, and it chose no rows. Ask again with it in เฉพาะ=, or tell the user")
+    return []
+
+
 def of_table(t, q, given):
     """The lines for one table. Raises ValueError when a slot can't be matched, with what to say."""
     given = {s: [x for x in v if x.strip().lower() not in NOTHING or s in ("เฉพาะ", "ไม่นับ") and one_value(t, s, x)] for s, v in given.items()}
@@ -650,10 +649,12 @@ def of_table(t, q, given):
         asides.append(f"'{w}' is a column ({', '.join(some)}) and no part of the figure")
     # the rows
     every, keep = list(t.rows), set(t.rows)
+    ask = listen(t, q, [v for s in ("เฉพาะ", "ไม่นับ", "เทียบ") for v in given.get(s, [])], " ".join([*given.get("ขอ", []), *given.get("แยก", []), *used, *groups]))
     dropped = set().union(*(p.rows for p in out)) if out else set()
     by_key = {}
     for p in only:
         by_key.setdefault(p.key, []).append(p)
+    by_key = {i: [p for p, _ in some] for i, some in enumerate(x for some in by_key.values() for x in sorts([(p, p.rows) for p in some]))}
     for some in by_key.values():
         rows = set().union(*(p.rows for p in some))
         if rows and rows <= dropped:
@@ -661,6 +662,7 @@ def of_table(t, q, given):
         keep &= rows
     whole = [n for n in every if n not in dropped]
     left = [n for n in whole if n in keep]
+    asides += unread(ask, q, [*only, *out, *(p for _, p in both)], groups, want)
     kept = " and ".join(" or ".join(p.say for p in some) for some in by_key.values())
     say = [f"only {kept}"] if kept else []
     base = [n for n in every if n in keep]
@@ -668,7 +670,21 @@ def of_table(t, q, given):
     head = "by the slots: " + (", ".join(want.formulas) or "rows") + "; " + ("; ".join(say + asides) or "nothing left out") + f". {len(left):,} of {len(every):,} rows:"
     if not left:
         return [f"NO DATA: no row is left ({'; '.join(say)}). Nothing was added up. Tell the user"]
-    lines, small = [head], []
+    # and the question: only rows that both of them mean
+    mine = [(s, r) for s, r in ask.say if set(left) - r]
+    if mine:
+        fits = [n for n in left if all(n in r for _, r in mine)]
+        told = " and ".join(f"{'' if s.startswith('without') else 'only '}{s or 'what it names'} ({len(r):,} row{'s' * (len(r) != 1)})" for s, r in mine)
+        if not fits and (not all(r for _, r in mine) or not say):
+            return [f"NO DATA: no row fits the question: {told}. Nothing was added up. Tell the user"]
+        if not fits:
+            raise Unclear(f"the question and the slots mean different rows, and no row is both: the question, {told}; the slots, {'; '.join(say)} ({len(left):,} rows). Ask again with slots that fit the question, or ask the user which is meant")
+        whole = [n for n in whole if ask.limits is None or n in ask.limits]
+        left = fits
+        head = f"by the question: {told}. " + head[:head.rindex(". ")] + f". {len(left):,} of {len(every):,} rows:"
+    lines, small = [head], [p.doubt for p in [*only, *out, *(p for _, p in both)] if p.doubt] + ask.lines
+    if len(sorts([(p, p.rows) for p in out if p.key in {x.key for x in out if x is not p}])) > 1:
+        small.append(f"CHECK: {'; '.join(p.say for p in out)}: some names hold both, and every row with one of them was left out. If only the rows with both are meant, ask again with the full names")
     if want.how == "share" and not (groups or both or by_key):
         raise Unclear("ขอ=สัดส่วน needs what it is the share of: name it in เฉพาะ= or แยก=")
     if columns:
@@ -679,7 +695,7 @@ def of_table(t, q, given):
         pairs = [(w.strip(), [n for n in left if n in p.rows]) for w, p in both]
         if any(not r for _, r in pairs):
             w = next(w for w, r in pairs if not r)
-            raise Unclear(f"เทียบ='{w}' has no row left after the other slots")
+            raise Unclear(f"เทียบ='{w}' has no row left after the question and the other slots")
         twice = set(pairs[0][1]) & set(pairs[1][1])
         got = [(w, figure(t, want, r)) for w, r in pairs]
         lines += [f"{w}: {line(t, want, r)}" for w, r in pairs]
@@ -732,7 +748,7 @@ def of_table(t, q, given):
     lines = [x for l in lines for x in l.split("\n")]
     if len(want.formulas) > 1 and (both and not columns):
         small.append(f"CHECK: the difference is of {want.formulas[0]} only")
-    return lines + small + want.says + beside(t, q, given, only, out, [p for _, p in both], want, groups, set(left))
+    return lines + small + want.says + beside(t, q, given, only, out, [p for _, p in both], want, groups, set(left), ask)
 
 
 def answers(data, q, given):

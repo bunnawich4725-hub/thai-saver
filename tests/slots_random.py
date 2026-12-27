@@ -1,6 +1,7 @@
 """Random slots over six tables, every figure worked out here from the csv: slots_random.py SKILL_FOLDER [HOW_MANY] [SEED]
 
-A question whose slots agree with it must give the figure, with no doubt that is wrong; with one slot dropped, or another value in it, the answer must say so."""
+A question whose slots agree with it must give the figure, with no doubt that is wrong; with one slot dropped the question has to do it
+or the answer must say so, and with another value in it the answer must say so. The second half has names written in one, such as ผ้าเบรกวีออสของเทียบ."""
 import collections,csv,os,random,re,sys,tempfile
 for x in (sys.stdout,sys.stderr): x.reconfigure(encoding="utf-8")
 sys.dont_write_bytecode=True; os.environ["THAI_SAVER_CACHE"]="0"; sys.path.insert(0,os.path.join(os.path.abspath(sys.argv[1]),"scripts")); import ask
@@ -84,6 +85,7 @@ for _ in range(N):
         if len({ok(x) for x in rows})<2 and 0: continue
         if not re.search("(?m)^(CHECK|NOT APPLIED|NOT CALC|NO DATA)",o): 
             if not all(has(o,v) for v in want): bad("SILENT",l2,o,want)
+            else: S["dropped, still right"]+=1
     if kind in("plain","mean") and oo:
         l3=re.sub(r"ขอ=\S+( - \S+)?","",l); o=ask.answer([l3]); S["no want"]+=1
         if not re.search("(?m)^(CHECK|NOT APPLIED|NOT CALC|NO DATA|READ)",o) and not all(has(o,v) for v in want): bad("SILENT no want",l3,o,want)
@@ -92,5 +94,38 @@ for _ in range(N):
         if other:
             v=R.choice(other); l4=f"{file} {Q} // "+" ".join(z if not z.startswith("เฉพาะ") else "เฉพาะ="+v for z in sl); o=ask.answer([l4]); S["other value"]+=1
             if not re.search("(?m)^(CHECK|NOT APPLIED|NOT CALC|NO DATA)",o): bad("SILENT other",l4,o,want)
+# names written in one: a question names some of their parts, and any of the slots may be missing or hold only a part of a name
+SHOPS={"อะไหล่":(["ผ้าเบรก","กรองอากาศ","น้ำมันเครื่อง","หัวเทียน","ไส้กรองน้ำมัน","โช้คอัพ"],["วีออส","ซีวิค","แจ๊ส","ยาริส","ดีแมกซ์"],["ของแท้","ของเทียบ"]),
+"เสื้อผ้า":(["เสื้อยืด","เสื้อเชิ้ต","กางเกงยีนส์","กระโปรง"],["สีดำ","สีขาว","สีกรมท่า","ลายสก็อต"],["ผู้ชาย","ผู้หญิง","เด็ก"]),
+"ขนม":(["คุกกี้","บราวนี่","เค้กโรล","โดนัท"],["ช็อกโกแลต","ใบเตย","ส้มยูซุ","มัทฉะ"],["กล่องเล็ก","กล่องใหญ่"]),
+"วัสดุ":(["ท่อพีวีซี","ข้องอ","สีทาบ้าน","ปูนฉาบ"],["ตราช้าง","ตราเสือ","ตรานกยูง"],["เกรดเอ","เกรดบี"])}
+for i,(shop,(a,b,c)) in enumerate(SHOPS.items()):
+    R4=random.Random(40+i); w(f"{shop}.csv",[["ชื่อสินค้า","รายการ","สินค้า","ชื่อ"][i],["คงเหลือ","สต็อก","เหลือ","จำนวนคงเหลือ"][i],"ราคา"],[(x+y+z,R4.randint(0,120),R4.randint(20,900)) for x in a for y in b for z in c if R4.random()<.95])
+for _ in range(N):
+    shop=R.choice(list(SHOPS)); file=shop+".csv"; rows=list(csv.reader(open(file,encoding="utf-8")))[1:]; groups=SHOPS[shop]
+    head=next(csv.reader(open(file,encoding="utf-8")))[1]; picks=[R.random()<p for p in (.8,.6,.35)]
+    if not any(picks): continue
+    vals=[R.choice(g) if on else None for g,on in zip(groups,picks)]; two=None
+    if vals[1] and not vals[2] and R.random()<.25: two=R.choice([v for v in groups[1] if v!=vals[1]])
+    out=R.choice([v for v in groups[2]]) if not vals[2] and R.random()<.35 else None; over=R.choice([10,20,60,90]) if R.random()<.25 else None; less=R.random()<.5
+    ok=lambda x: all(not v or v in x[0] or two and v==vals[1] and two in x[0] for v in vals) and not(out and out in x[0]) and (over is None or (int(x[1])<over if less else int(x[1])>over))
+    left=[x for x in rows if ok(x)]
+    if not left: continue
+    name=(vals[0] or "")+(R.choice(["","ของ" if shop=="อะไหล่" else ""]) if vals[0] and vals[1] else "")+(vals[1] or "")+(R.choice(["กับ","และ"])+two if two else "")+(vals[2] or "")
+    count=R.random()<.4; want=[len(left)] if count else [sum(int(x[1]) for x in left)]
+    lim=(f"ที่{head}{'ไม่ถึง' if less else 'เกิน'} {over}" if over is not None else "")
+    Q=" ".join(x for x in [R.choice(["","ขอ","ช่วยดู","พี่ครับ "])+name+lim, R.choice([f"ไม่รวม{out}",f"ไม่นับ{out}",f"ยกเว้น{out}",f"ไม่เอา{out}"]) if out else "", R.choice(["มีกี่รายการ","มีกี่ตัว"]) if count else R.choice(["เหลือกี่ชิ้น","เหลือเท่าไร","คงเหลือรวมเท่าไร","มีทั้งหมดกี่ชิ้น"])] if x)
+    sl=[]
+    first=(vals[1]+","+two if two else vals[1]) if vals[1] else None
+    full=[x for x in ([ (vals[0] or "")+(vals[1] or "") ] if vals[0] and vals[1] and not two and R.random()<.4 else [vals[0],first]) if x]+[x for x in [vals[2]] if x]
+    sl=[("ขอ=กี่รายการ" if count else f"ขอ={R.choice([head,'จำนวน'])}")]+(["เฉพาะ="+",".join(full+([f"{head} {'<' if less else '>'} {over}"] if over is not None else []))] if full else [])+([f"ไม่นับ={out}"] if out else [])
+    for drop in range(3):
+        some=[x for x in sl if x.startswith("ขอ") or drop==0 or R.random()<.5]
+        if drop==2 and len(some)>1 and "เฉพาะ" in some[1]: some[1]="เฉพาะ="+R.choice(full)
+        l=f"{file} {Q} // {' '.join(some)}"; o=ask.answer([l]); b=o.split("\n",1)[-1]; S["n name"]+=1
+        good=all(has(b,v) for v in want); mark=re.search("(?m)^(CHECK|NOT APPLIED|NOT CALC|NO DATA)",o)
+        if not good and not mark: bad("SILENT name",l,o,want)
+        elif not good: bad("refused" if drop==0 else "marked name",l,o,want)
+        elif re.search("(?m)^NOT APPLIED|^CHECK: (?!.*begins some)",o): bad("false doubt",l,o)
 wrong=sum(v for k,v in S.items() if k in ("refused","WRONG","false doubt") or k.startswith("SILENT"))
 print(dict(S)); print("random slots",sum(v for k,v in S.items() if k.startswith("n ") or k in ("dropped","no want","other value"))-wrong,"ok",wrong,"bad"); sys.exit(wrong>0)

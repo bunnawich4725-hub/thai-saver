@@ -78,7 +78,10 @@ both("parts.csv", "ลูกค้าโทรมาถามผ้าเบร�
 both("parts.csv", "สายพานที่เหลือไม่ถึงสิบเส้นมีกี่รายการ", "ขอ=กี่รายการ", lambda x: name("สายพาน")(x) and left(x) < 10, one)
 both("parts.csv", "ยกเว้นแบตเตอรี่กับสายพานเหลือเท่าไร", "ขอ=คงเหลือ", lambda x: not name("แบตเตอรี่")(x) and not name("สายพาน")(x), left)
 both("จุดสั่ง.csv", "ของที่ใกล้จะหมดแล้วต้องสั่งเพิ่มมีกี่รายการ", "ขอ=กี่รายการ", lambda x: left(x) < x["จุดสั่งซื้อ"], one)
-UNKNOWN += [("parts.csv ของที่ราคาแพงมีกี่ตัว // ขอ=กี่รายการ", "NOT CALCULATED.*แพง"), ("parts.csv สินค้าขายดีเหลือกี่ชิ้น // ขอ=คงเหลือ", "NOT CALCULATED.*ขายดี"), ("parts.csv ของที่ใกล้จะหมดแล้วเหลือกี่ชิ้น // ขอ=คงเหลือ", "NOT CALCULATED.*ใกล้หมด"),("parts.csv ตัวไหนใกล้หมดบ้าง // ขอ=คงเหลือ", "NOT CALCULATED.*ใกล้หมด"), ("parts.csv ผ้าเบรกตัวไหนใกล้หมดบ้าง // ขอ=คงเหลือ เฉพาะ=ผ้าเบรก", "NOT APPLIED.*ใกล้หมด"), ("parts.csv คลัตช์เหลือกี่ชุด // ขอ=คงเหลือ", "NOT CALCULATED.*คลัตช์"),
+for lead in ("ทิ้งที่ยกเลิกไป", "ทิ้งบิลที่ยกเลิกไปก่อน", "ทิ้งยกเลิกไปเลย"):
+    for slots in ("ขอ=จำนวน เฉพาะ=หมูปิ้ง ไม่นับ=ยกเลิก", "ขอ=จำนวน เฉพาะ=หมูปิ้ง", "ขอ=จำนวน"):
+        both("ขาย.csv", f"{lead} หมูปิ้งขายได้กี่ไม้", slots, lambda x: x["สินค้า"] == "หมูปิ้ง" and x["สถานะ"] != "ยกเลิก", n)
+UNKNOWN += [("ขาย.csv ทิ้งที่ยกเลิกไป หมูปิ้งขายได้กี่ไม้", "NOT APPLIED"), ("parts.csv ของที่ราคาแพงมีกี่ตัว // ขอ=กี่รายการ", "NOT CALCULATED.*แพง"), ("parts.csv สินค้าขายดีเหลือกี่ชิ้น // ขอ=คงเหลือ", "NOT CALCULATED.*ขายดี"), ("parts.csv ของที่ใกล้จะหมดแล้วเหลือกี่ชิ้น // ขอ=คงเหลือ", "NOT CALCULATED.*ใกล้หมด"),("parts.csv ตัวไหนใกล้หมดบ้าง // ขอ=คงเหลือ", "NOT CALCULATED.*ใกล้หมด"), ("parts.csv ผ้าเบรกตัวไหนใกล้หมดบ้าง // ขอ=คงเหลือ เฉพาะ=ผ้าเบรก", "NOT APPLIED.*ใกล้หมด"), ("parts.csv คลัตช์เหลือกี่ชุด // ขอ=คงเหลือ", "NOT CALCULATED.*คลัตช์"),
             ("parts.csv ผ้าเบรกของฟอร์จูนเนอร์เหลือกี่ชุด // ขอ=คงเหลือ เฉพาะ=ผ้าเบรก", "NOT APPLIED.*ฟอร์จูนเนอร์|NOT CALCULATED.*ฟอร์จูนเนอร์"), ("ขาย.csv ลูกค้าที่ยังไม่จ่ายกี่บาท // ขอ=เงิน", "NOT CALCULATED|NOT APPLIED"),
             ("ขาย.csv หมูปิ้งที่อยุธยาขายได้กี่บาท // ขอ=เงิน เฉพาะ=หมูปิ้ง", "(?:NOT APPLIED|NOT CALCULATED).*อยุธยา"), ("parts.csv ไม่รวมของมือสอง เหลือกี่ชิ้น // ขอ=คงเหลือ", "NOT CALCULATED|NOT APPLIED"), ("parts.csv เหลือน้อยมีกี่ตัว // ขอ=กี่รายการ", "NOT CALCULATED.*เหลือน้อย"),
             ("parts.csv สินค้าไม่ถึง 5 มีกี่รายการ // ขอ=กี่รายการ", "NOT CALCULATED.*5|NOT APPLIED.*5"), ("สองช่อง.csv วีออสเหลือกี่ชิ้น // ขอ=คงเหลือ เฉพาะ=วีออส", "NOT CALCULATED: เฉพาะ='วีออส'.*ชื่อสินค้า.*ผู้ขาย"), ("สองช่อง.csv วีออสเหลือกี่ชิ้น // ขอ=คงเหลือ ไม่นับ=วีออส", "NOT CALCULATED: ไม่นับ='วีออส'.*ชื่อสินค้า.*ผู้ขาย")]
@@ -130,6 +133,9 @@ out = answer("ลัง.csv สบู่มีกี่ชิ้น // ขอ=�
 out = answer("ลัง.csv มะนาวมีกี่ชิ้น // ขอ=กี่ชิ้น เฉพาะ=สบู่"); t("base", "two parts of a name, one in the question and one in a slot", holds(out, 36) and "1 of 3 rows" in out, out)
 table("น้ำหนัก.csv", ["ชื่อสินค้า", "น้ำหนัก"], [("ปูนช้าง", "50 กก."), ("ปูนเสือ", "40 กก."), ("สีช้าง", "3 ลิตร")])
 out = answer("น้ำหนัก.csv ปูนหนักเท่าไร // ขอ=น้ำหนัก"); t("base", "units that differ are not added", "NOT CALCULATED" in out or not holds(out, 93), out)
+table("ทุนขาย.csv", ["ชื่อสินค้า", "คงเหลือ", "ราคาทุน", "ราคาขาย"], [("ก๊อกน้ำ", 4, 50, 80), ("ฝักบัว", 3, 90, 150)])
+for w, x in (("มูลค่าขาย", 770), ("มูลค่าตามราคาขาย", 770), ("มูลค่าทุน", 470)):
+    out = answer(f"ทุนขาย.csv ของมีค่าเท่าไร // ขอ={w}"); t("base", f"worth by its price: {w}", holds(out, x), out)
 os.environ["THAI_SAVER_CACHE"] = os.path.join(os.getcwd(), "kept"); line = "จำ.csv ช้างเหลือกี่ชิ้น // ขอ=คงเหลือ"
 for k in (7, 7, 8):
     table("จำ.csv", ["ชื่อสินค้า", "คงเหลือ"], [("ปูนช้าง", k), ("ปูนเสือ", 40)]); out = answer(line); t("base", f"the file is remembered, and read again when it changes: {k}", holds(out, k) and "1 of 2 rows" in out, out)

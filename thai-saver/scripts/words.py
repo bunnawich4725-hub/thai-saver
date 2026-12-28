@@ -18,6 +18,9 @@ GROUPS = "ยี่ห้อ|แบรนด์|รุ่น|สี|สาขา
 # how rows are chosen
 OVER_UNDER = "ต่ำกว่า|น้อยกว่า|มากกว่า|สูงกว่า"  # guard, lookup, thai
 REORDER = "ใกล้หมด|ต้องสั่ง|ต้องเติม|ควรสั่ง|ควรเติม"  # what has to be bought: lookup
+_order = r"(?<!ค่า)(?<!คน)(?<!ผู้)(?<!งาน)แปล(?:ให้|ทั้ง|ทุก|ไฟล์|เอกสาร|ทีละ|หน่อย|แต่ละ|เป็น|\s*$)|(?:ช่วย|รบกวน|อยากให้|ขอ|จง|เอา)\S{0,12}แปล|เป็น(?:ภาษา|ไทย|อังกฤษ|จีน|ญี่ปุ่น)|(?:หน่อย|ให้ที)|\btranslate\b(?! d)"
+_asks = r"อะไร|ไหน|ใคร|กี่|เมื่อไ|เท่าไ|ใด|ทำไม|ผู้แปล|นักแปล|คนแปล|\bwho\b|\bwhich\b|\bwhen\b"
+TRANSLATE = rf"^(?=.*(?:{_order}))(?:.|\n)*(?:แปล(?!ว่า|ก|ง)|translate)|^(?!(?:.|\n)*(?:{_asks}))(?:.|\n)*(?:แปล(?!ว่า|ก|ง)|translate)"  # an order to translate, not a question in which somebody translated something: ask, job, wrap
 EARNED = "เป็นเงิน|เงิน|มูลค่า|ยอดขาย|รายได้"  # a question for money: heard, slots
 JOINS = "และ|กับ|หรือ|รวมถึง|รวมทั้ง"  # between two names or two dates: dates, thai
 BUT = "ยกเว้น|เว้นแต่|นอกจาก|เฉพาะ"  # words that turn a rule around: proof

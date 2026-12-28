@@ -9,6 +9,7 @@ from claude import call as call_claude, chat_model, claude
 from figures import log, tokens
 from table import Table, text_of
 from thai import cut
+from words import TRANSLATE
 
 API = None  # set by wrap.py only: another model than Claude, see api.py
 
@@ -88,7 +89,7 @@ def numbers_kept(source, result):
 
 def job(path, data, task, cheap=False, ask_big=True):
     whole = "\n".join(text_of(d) for _, d in data)
-    size, change = tokens(whole), bool(re.search(r"แปล(?!ว่า|ก|ง)|translate", task.lower()))
+    size, change = tokens(whole), bool(re.search(TRANSLATE, task.lower()))
     if API:
         model, limit = API.model, API.piece(change)
     else:

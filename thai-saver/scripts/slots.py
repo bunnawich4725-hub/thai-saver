@@ -311,6 +311,10 @@ def measure(t, base, q=""):
         except (ValueError, SyntaxError) as e:
             return [], [], str(e)
     word = lambda pattern: re.fullmatch(rf"(?:{pattern})(?:รวม|ทั้งหมด|สุทธิ)?", base, re.I)
+    of_price = re.fullmatch(r"(?:มูลค่า|value)\s*(?:รวม)?\s*(?:ตาม)?\s*(?:ราคา)?\s*(ขาย|ทุน)(?:รวม|ทั้งหมด)?", base, re.I)
+    if of_price:
+        sums, says = valued(t, [f"มูลค่า{of_price[1]}รวม"])
+        return sums, [], " ".join(says)
     if word(VALUE):
         sums, says = valued(t, ["มูลค่ารวม"])
         return sums, [], " ".join(says)

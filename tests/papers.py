@@ -290,7 +290,7 @@ long = docx("long.docx", para(r("คู่มือ"), style("H1")) + "".join(pa
 out = ask.answer([long, "เอางานไปโยนให้เจ้าอื่นทำต่อได้หรือเปล่า"]); check("a long document never goes whole", "whole document" not in out and ask.tokens(out) < 2500, ask.tokens(out))
 paper.ROOM = 6000
 out = ask.answer([deal, "วางเงินประกันสัญญาเท่าไร"]); check("a document that fits goes whole", "The whole document is below" in out and "53,000" in out and "06.00" in out, out)
-out = ask.answer([long, "เอางานไปโยนให้เจ้าอื่นทำต่อได้หรือเปล่า"]); check("of a long one only so much", "whole document" not in out and 2000 < ask.tokens(out) < 4500, ask.tokens(out))
+out = ask.answer([long, "เอางานไปโยนให้เจ้าอื่นทำต่อได้หรือเปล่า"]); check("of a long one only so much", "whole document" not in out and 2000 < ask.tokens(out) < paper.LONG + 500, ask.tokens(out))
 cell = lambda x: f"<w:tc>{para(r(x))}</w:tc>"
 pay = "<w:tbl>" + "".join("<w:tr>" + "".join(map(cell, x)) + "</w:tr>" for x in (("ชื่อ", "ได้ค่าแรงสูงสุด (บาท)"), ("กรณ์", "400"), ("จิ๊บ", "300"))) + "</w:tbl>"
 paper.ROOM, filler = 6000, "เรื่องทั่วไปของหน่วยงานและการติดต่อประสานงานกับผู้เกี่ยวข้องทุกฝ่ายตามที่กำหนดไว้ " * 110
@@ -456,6 +456,27 @@ out = ask.answer([bank, "ผู้ฝากเงินประจำถอน�
 out = ask.answer([bank, "มีสระว่ายน้ำไหม // สระว่ายน้ำ บัตรผ่าน ชั่วโมงเปิด"]); check("the words the AI expects are not there: told, by name", "CHECK: " in out and "สระว่ายน้ำ" in out.split("CHECK: ")[1].split("\n")[0] and "never say that the document does not have it" in out, out[:500])
 out = ask.answer([bank, "ถอนเงินประจำก่อนกำหนด // ผู้ฝากเงินประจำ ถอนก่อนครบกำหนด"]); check("they are there: nothing told", "CHECK" not in out, out[:500])
 paper.ROOM = size
+
+# a question in two parts is looked up for each; a small table among the closest goes with every row
+two = paper.two_things("เช่าโต๊ะส่วนตัว งานเร่งเข้าไปตอนตีสองได้มั้ยคะ แล้วพาหมา 5 โลไปได้วันไหน"); check("two questions in one message are two", len(two) == 2 and two[1].startswith("พาหมา"), two)
+for x in ("ทำเสร็จแล้วต้องส่งที่ไหน", "ลืมบัตรไว้ที่บ้านแล้วเข้าได้ไหม", "ถ้าห้องสมุดปิดแล้วจะคืนตรงไหน", "ค่าน้ำและค่าไฟเท่าไร"): check(f"one question stays one: {x}", len(paper.two_things(x)) == 1, paper.two_things(x))
+paper.ROOM, room, paper.LONG, wide = 3000, paper.ROOM, 2500, paper.LONG
+far = rules("far.docx", FILL[:20] + ["ผู้ฝากกุญแจไว้กับยามรับคืนได้ถึงเวลา 21.00 น."] + FILL[20:70] + ["สัตว์เลี้ยงเข้าได้เฉพาะวันอาทิตย์และต้องใส่สายจูง"] + FILL[70:])
+out = ask.answer([far, "ฝากกุญแจไว้กับยาม รับคืนได้ถึงกี่โมงคะ แล้วสัตว์เลี้ยงเข้าได้วันไหน"]); check("both parts of the question are below", "21.00" in out and "สายจูง" in out, out[:600])
+out = ask.answer([rules("fees.docx", FILL, goods), "ของชิ้นที่ 9 ราคาเท่าไร"]); check("a small table goes with its rows", "ของชิ้นที่ 9" in out and "109" in out, out[:600])
+out = ask.answer([rules("fees2.docx", FILL, goods), "ของชิ้นไหนราคาสูงสุด"]); check("and with what code worked out from it", "most ของชิ้นที่ 11" in out and "CHECK: not all" not in out or "the most in" in out and "ของชิ้นที่ 11" in out and "CHECK: not all" not in out, out[:700])
+paper.ROOM, paper.LONG = room, wide
+
+# "translate" as an order and as what a question is about
+from words import TRANSLATE
+for x in ("แปลเป็นภาษาอังกฤษ", "แปลทั้งไฟล์ให้หน่อย", "ช่วยแปลสัญญานี้", "แปลเอกสารนี้เป็นอังกฤษได้ไหม", "translate this file to english", "แปลไฟล์นี้", "แปลทุกแถวเป็นไทย", "ขอคำแปลทั้งฉบับเป็นอังกฤษ", "แปลสัญญานี้"): check(f"an order: {x}", re.search(TRANSLATE, x))
+for x in ("มาร์ลี แมตลิน แปลอะไร", "ใครแปลเล่มนี้", "หนังสือเล่มนี้แปลจากภาษาไหน", "คำนี้แปลว่าอะไร", "แปลงที่ดินกี่ไร่", "ผู้แปลคือใคร", "ค่าแปลเอกสารหน้าละเท่าไร", "who translated it"): check(f"no order: {x}", not re.search(TRANSLATE, x))
+import job
+real, job.job = job.job, lambda *a, **k: (_ for _ in ()).throw(ValueError("the helper is not there"))
+out = ask.answer([rules("part.docx", FILL * 3), "สรุปทั้งไฟล์"]); check("the helper failed: what goes instead is called a part", "INCOMPLETE: the request needs the whole file" in out and "the helper is not there" in out, out[:400])
+job.job = real
+shut = rules("shut.docx", FILL[:60] + ["การส่งหนังสือคืนนอกเวลาทำการ ให้หย่อนลงในตู้รับคืนข้างประตูทิศใต้"] + FILL[60:] + FILL[:40])
+out = ask.answer([shut, "ถ้าหอสมุดปิดแล้วจะเอาหนังสือไปคืนตรงไหน"]); check("ปิดแล้ว is นอกเวลาทำการ in a rule", "ตู้รับคืน" in out, out[:400])
 
 
 # ---------------------------------------------------------------- files of real PDF programs

@@ -27,8 +27,8 @@ from table import Parts, Table, joined, load, size_of, text_of
 import kept
 import guard
 import slots
+from words import TRANSLATE
 
-TRANSLATE = r"แปล(?!ว่า|ก|ง)|translate"  # แปลว่าอะไร asks what something means
 ALL = r"สรุป|ไหนบ้าง|ทั้งไฟล์|ทั้งหมด|ทุก(?:ข้อ|ชุด|หัวข้อ|เรื่อง|บท|ส่วน|หน้า)|กี่(?:ข้อ|ครั้ง|คน|เรื่อง)|เรียบเรียง|summar"
 
 
@@ -180,6 +180,9 @@ def run(words, given=None):
             out = (["Say in the answer which page or heading it comes from."] if paper and not change and not re.search("สรุป|summar", q.lower()) else []) + [quiet(whole)]
         elif paper:
             out, hint = ask_paper(paper, q, kit(), hint=hint), ""
+            if every and why and not any("whole document is below" in l for l in out[:2]):
+                out.insert(0, f"INCOMPLETE: the request needs the whole file ({size:,} tokens), but the other model could not read it ({why[:200]}). Below are only some of its {len(paper.parts)} passages. "
+                              "Begin the answer by telling the user that it covers only part of the file, and why")
         else:
             out = ask_text(parts, q)
             if every:

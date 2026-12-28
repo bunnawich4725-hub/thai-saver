@@ -1,3 +1,4 @@
+# Required Notice: Copyright 2026 Bunnawich (https://github.com/bunnawich4725-hub/thai-saver). Noncommercial use only, see LICENSE.md
 """Hands a whole file to a cheaper model and saves the answer, so the chat never reads the file.
 
 Translating goes to Haiku, summarising to Sonnet (Haiku when the chat itself runs on Haiku).

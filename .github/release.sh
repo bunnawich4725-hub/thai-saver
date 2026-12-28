@@ -5,9 +5,11 @@ set -euo pipefail
 stop() { echo "::error::$*"; exit 1; }
 
 if grep -Eq '^  version: "[0-9.]+-dev"' thai-saver/SKILL.md; then echo "A version still being worked on: nothing is released"; exit 0; fi
-version=$(sed -n 's/^  version: "\([0-9][0-9.]*\)"[[:space:]]*$/\1/p' thai-saver/SKILL.md)
-[[ $version =~ ^[0-9]+(\.[0-9]+)+$ ]] || stop "No version like 1.3 in thai-saver/SKILL.md (read: '$version')"
+version=$(sed -n 's/^  version: "\([0-9][0-9.]*\(-beta\)\{0,1\}\)"[[:space:]]*$/\1/p' thai-saver/SKILL.md)
+[[ $version =~ ^[0-9]+(\.[0-9]+)+(-beta)?$ ]] || stop "No version like 1.3 or 1.3-beta in thai-saver/SKILL.md (read: '$version')"
 tag=demo-$version
+# a beta is a prerelease: releases/latest stays on the last full version
+if [[ $version == *-beta ]]; then kind=(--prerelease --latest=false) name="${version%-beta} รุ่นทดลอง (beta)"; else kind=(--latest) name=$version; fi
 zip=thai-saver-demo-$version.zip
 notes=.github/releases/$version.md
 
@@ -34,4 +36,4 @@ fi
 git archive --format=zip -o "$zip" "$GITHUB_SHA" thai-saver
 sha256sum "$zip"
 gh release create "$tag" "$zip" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-  --title "thai saver Demo $version" --notes-file "$notes" --latest
+  --title "thai saver Demo $name" --notes-file "$notes" "${kind[@]}"

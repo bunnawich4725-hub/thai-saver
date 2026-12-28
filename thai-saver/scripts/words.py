@@ -1,3 +1,4 @@
+# Required Notice: Copyright 2026 Bunnawich (https://github.com/bunnawich4725-hub/thai-saver). Noncommercial use only, see LICENSE.md
 """Thai words that mean the same thing in more than one file, each list once, to be put into a pattern with | around it.
 
 A list belongs here only when two files mean the same by it. A pattern that merely shares a few words with another stays where it is used.

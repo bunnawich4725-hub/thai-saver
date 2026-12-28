@@ -1,4 +1,5 @@
 #!/bin/sh
+# Required Notice: Copyright 2026 Bunnawich (https://github.com/bunnawich4725-hub/thai-saver). Noncommercial use only, see LICENSE.md
 # Finds a working Python 3.8+ and runs the skill. Always exits 0, so that the skill still loads. ts.ps1 is the same for PowerShell.
 here=${0%/*}
 export PYTHONUTF8=1 PYTHONIOENCODING=utf-8 PYTHONDONTWRITEBYTECODE=1

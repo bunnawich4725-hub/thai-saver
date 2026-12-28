@@ -1,3 +1,4 @@
+# Required Notice: Copyright 2026 Bunnawich (https://github.com/bunnawich4725-hub/thai-saver). Noncommercial use only, see LICENSE.md
 """Runs one simple instruction over every row with small models in parallel, then joins the answers by code.
 
 rows FILE "INSTRUCTION" [--labels a,b,c] [--field NAME] [--sheet NAME] [--out result.csv] [--model haiku] [--size 40]

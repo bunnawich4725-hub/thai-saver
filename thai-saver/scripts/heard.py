@@ -1,3 +1,4 @@
+# Required Notice: Copyright 2026 Bunnawich (https://github.com/bunnawich4725-hub/thai-saver). Noncommercial use only, see LICENSE.md
 """What a question that comes with slots says of the rows by itself: its names, its limits, its periods, what it leaves out, and the words nobody could read.
 
 It is read the way a question without slots is (thai.py, query.py, said.py), on a copy of the table, and gives rows, never figures. slots.py puts them together

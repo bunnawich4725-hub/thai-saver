@@ -1,3 +1,4 @@
+# Required Notice: Copyright 2026 Bunnawich (https://github.com/bunnawich4725-hub/thai-saver). Noncommercial use only, see LICENSE.md
 """What a question wants of a table: the rows it means, the figures asked for, and the lines that go to the AI."""
 import math, os, re, types
 from collections import Counter

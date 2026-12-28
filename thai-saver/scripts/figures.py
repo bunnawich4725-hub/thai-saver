@@ -1,3 +1,4 @@
+# Required Notice: Copyright 2026 Bunnawich (https://github.com/bunnawich4725-hub/thai-saver). Noncommercial use only, see LICENSE.md
 """Numbers and text as they go in and out: Thai digits, a cell as a number, how a figure is written, how many tokens a text costs, the log of that."""
 import datetime, functools, json, os, re, unicodedata
 from words import HUNDREDS

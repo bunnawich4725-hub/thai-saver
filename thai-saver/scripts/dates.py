@@ -1,3 +1,4 @@
+# Required Notice: Copyright 2026 Bunnawich (https://github.com/bunnawich4725-hub/thai-saver). Noncommercial use only, see LICENSE.md
 """Dates as Thai files and Thai questions write them. Plain rules, no model: 5/12/2569, 5 ธ.ค. 69, เดือนที่แล้ว, ไตรมาส 3."""
 import calendar, datetime, os, re
 from words import JOINS, MONTHS

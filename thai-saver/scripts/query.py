@@ -1,3 +1,4 @@
+# Required Notice: Copyright 2026 Bunnawich (https://github.com/bunnawich4725-hub/thai-saver). Noncommercial use only, see LICENSE.md
 """Conditions a question puts on the rows: a period, a range, a limit with its number in words. Turned into rows to keep, with plain rules."""
 import re
 

@@ -1,3 +1,4 @@
+# Required Notice: Copyright 2026 Bunnawich (https://github.com/bunnawich4725-hub/thai-saver). Noncommercial use only, see LICENSE.md
 """Which file the user means: by its name, by a part of it, or by what is in it."""
 import difflib, os, re
 from figures import norm

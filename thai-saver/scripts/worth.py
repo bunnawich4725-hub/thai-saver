@@ -1,3 +1,4 @@
+# Required Notice: Copyright 2026 Bunnawich (https://github.com/bunnawich4725-hub/thai-saver). Noncommercial use only, see LICENSE.md
 """What a question about value, cost, profit or sales multiplies: the right price by the right quantity, or what the file lacks for it.
 
 The sum of a column of unit prices looks like an answer and is none, so it is never given for one."""

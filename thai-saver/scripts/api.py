@@ -1,3 +1,4 @@
+# Required Notice: Copyright 2026 Bunnawich (https://github.com/bunnawich4725-hub/thai-saver). Noncommercial use only, see LICENSE.md
 """Speaks to any AI whose service takes OpenAI-style chat requests, Typhoon among them. Nothing here knows of Claude.
 
 The key comes from the environment only: it is never an argument, never in a file of this skill and never printed.

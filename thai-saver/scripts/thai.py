@@ -1,3 +1,4 @@
+# Required Notice: Copyright 2026 Bunnawich (https://github.com/bunnawich4725-hub/thai-saver). Noncommercial use only, see LICENSE.md
 """Which rows a Thai question means: the names it says, those it leaves out, and the words no row has."""
 import re, unicodedata
 from figures import norm

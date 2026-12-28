@@ -1,3 +1,4 @@
+# Required Notice: Copyright 2026 Bunnawich (https://github.com/bunnawich4725-hub/thai-saver). Noncommercial use only, see LICENSE.md
 """A name spelled another way than in the file: a slip of the keyboard, another tone mark, or the other script (วีออส and Vios). Plain rules, no model."""
 import difflib, re, unicodedata
 

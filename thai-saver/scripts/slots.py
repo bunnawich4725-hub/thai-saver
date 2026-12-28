@@ -1,3 +1,4 @@
+# Required Notice: Copyright 2026 Bunnawich (https://github.com/bunnawich4725-hub/thai-saver). Noncommercial use only, see LICENSE.md
 """What the calling AI understood of a question about a table, sent along with it in the asker's own words:
 
     ตัดที่ยกเลิกออก หมูปิ้งขายได้กี่ไม้ // ขอ=จำนวน เฉพาะ=หมูปิ้ง ไม่นับ=ยกเลิก แยก=เดือน เทียบ=ตรัง,ชลบุรี

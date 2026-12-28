@@ -1,3 +1,4 @@
+# Required Notice: Copyright 2026 Bunnawich (https://github.com/bunnawich4725-hub/thai-saver). Noncommercial use only, see LICENSE.md
 """The other model behind the claude command: everything that is tied to Claude Code is in this file."""
 import glob, json, os, re, shutil, signal, subprocess, tempfile
 

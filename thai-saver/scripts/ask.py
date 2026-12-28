@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Required Notice: Copyright 2026 Bunnawich (https://github.com/bunnawich4725-hub/thai-saver). Noncommercial use only, see LICENSE.md
 """thai saver Demo: picks the few lines of a data file that a question needs, so no model has to read the file.
 
 ask.py FILE "question"            the matching rows, figures or paragraphs
@@ -37,6 +38,7 @@ ALL = r"สรุป|ไหนบ้าง|ทั้งไฟล์|ทั้ง
 FORGET = ("forget", "ล้างความจำ", "ลืมไฟล์", "ลืมไฟล์ทั้งหมด")
 HELP = """HELP: show this to the user as it is.
 thai saver Demo: ถามเรื่องในไฟล์ โดยไม่ต้องให้ Claude อ่านทั้งไฟล์
+จัดทำโดย Bunnawich ใช้ฟรี ห้ามใช้ในธุรกิจ เงื่อนไขอยู่ใน NOTICE.md
 พิมพ์ /thai-saver ตามด้วยสิ่งที่อยากรู้ เช่น
 - /thai-saver ผ้าเบรกวีออสเหลือกี่ชุด
 - /thai-saver stock.xlsx ตัวไหนใกล้หมด

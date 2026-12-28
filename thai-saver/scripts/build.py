@@ -1,3 +1,4 @@
+# Required Notice: Copyright 2026 Bunnawich (https://github.com/bunnawich4725-hub/thai-saver). Noncommercial use only, see LICENSE.md
 """A Word or PDF file as a Paper: its passages and tables, each with its headings, clause and page."""
 import os, re, statistics
 from collections import Counter

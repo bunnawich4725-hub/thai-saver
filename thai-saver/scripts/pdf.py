@@ -1,3 +1,4 @@
+# Required Notice: Copyright 2026 Bunnawich (https://github.com/bunnawich4725-hub/thai-saver). Noncommercial use only, see LICENSE.md
 """Reads the text of a PDF with the standard library only: every letter with its place on the page, then lines, tables and paragraphs."""
 import base64, binascii, math, os, re, statistics, struct, zlib
 from collections import Counter

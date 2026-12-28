@@ -1,3 +1,4 @@
+# Required Notice: Copyright 2026 Bunnawich (https://github.com/bunnawich4725-hub/thai-saver). Noncommercial use only, see LICENSE.md
 """What the question says a mark in a cell means: "ขีดคือหมด", "(ช่องที่เขียน - คือไม่มีของ)"."""
 import re
 

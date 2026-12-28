@@ -1,3 +1,4 @@
+# Required Notice: Copyright 2026 Bunnawich (https://github.com/bunnawich4725-hub/thai-saver). Noncommercial use only, see LICENSE.md
 """Reads .csv .tsv .xlsx .xlsm .xlsb .txt .md .json .jsonl with the standard library only."""
 import csv, datetime, io, json, os, re, statistics, struct, zipfile
 import xml.etree.ElementTree as ET

@@ -1,3 +1,4 @@
+# Required Notice: Copyright 2026 Bunnawich (https://github.com/bunnawich4725-hub/thai-saver). Noncommercial use only, see LICENSE.md
 # The same as ts.sh, for Windows without Git Bash. Plain ASCII only: Windows PowerShell 5.1 misreads other letters here.
 $utf8 = New-Object System.Text.UTF8Encoding $false
 $OutputEncoding = $utf8

@@ -1,3 +1,4 @@
+# Required Notice: Copyright 2026 Bunnawich (https://github.com/bunnawich4725-hub/thai-saver). Noncommercial use only, see LICENSE.md
 """A table as the code holds it: its rows, what each column is, its figures, groups and formulas; and how a file becomes one."""
 import difflib, json, math, re
 from collections import Counter

@@ -1,3 +1,4 @@
+# Required Notice: Copyright 2026 Bunnawich (https://github.com/bunnawich4725-hub/thai-saver). Noncommercial use only, see LICENSE.md
 """Questions as people say them, turned into words the rest of the code already answers, and the lines that go with them.
 
 Every function here returns nothing when the file does not make the meaning certain; the question then goes on as it was asked."""

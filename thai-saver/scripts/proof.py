@@ -1,3 +1,4 @@
+# Required Notice: Copyright 2026 Bunnawich (https://github.com/bunnawich4725-hub/thai-saver). Noncommercial use only, see LICENSE.md
 """Checks what another AI answered about a document against the very lines it was sent.
 
 The AI copies the words its answer rests on. Code looks them up, so words the AI made up, a figure from another

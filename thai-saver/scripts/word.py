@@ -1,3 +1,4 @@
+# Required Notice: Copyright 2026 Bunnawich (https://github.com/bunnawich4725-hub/thai-saver). Noncommercial use only, see LICENSE.md
 """Reads a Word file (.docx) with the standard library only: headings, paragraphs with their automatic numbers, and tables."""
 import os, re, zipfile
 import xml.etree.ElementTree as ET

@@ -1,3 +1,4 @@
+# Required Notice: Copyright 2026 Bunnawich (https://github.com/bunnawich4725-hub/thai-saver). Noncommercial use only, see LICENSE.md
 """The few passages and tables of a Word or PDF document that a question needs, each with the page or heading it stands under."""
 from collections import Counter
 import copy, math, os, re

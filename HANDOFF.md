@@ -2,7 +2,7 @@
 
 **Where things are now:** `ARCHITECTURE.md`. Older notes below name `ask.py` and `paper.py` for code that has since moved: tables to `table.py` and `lookup.py`, finding the file to `files.py`, reading Word and PDF to `build.py`, shared Thai words to `words.py`.
 
-Releases are made by GitHub Actions from `main` (see Release). `V.1` and `demo` were made by hand. The licence is the owner's to decide.
+Releases are made by GitHub Actions from `main` (see Release). `V.1` and `demo` were made by hand. The owner, Bunnawich, chose PolyForm Noncommercial 1.0.0 on 28 Dec 2026, from 2.0-beta on: `LICENSE.md` is the standard text, unchanged, `NOTICE.md` holds the Required Notice line. Both are also in `thai-saver/`, so that they are in the zip; keep the copies alike.
 
 ## Tested
 
@@ -12,7 +12,7 @@ The .xlsb reader gave the same cells as the .xlsx twins of 19 public pandas samp
 
 ## Release
 
-To release: raise `version` in `thai-saver/SKILL.md`, write `.github/releases/VERSION.md` (the release text, in Thai), push to `main`. When every check has passed, the job `release` runs `.github/release.sh`: it zips `thai-saver/` and publishes it as `demo-VERSION`, latest. A version that already has a release is left alone. The job uses the workflow's own token with `contents: write`; no other job can write contents, and pull requests and forks run nothing.
+To release: raise `version` in `thai-saver/SKILL.md`, write `.github/releases/VERSION.md` (the release text, in Thai), push to `main`. When every check has passed, the job `release` runs `.github/release.sh`: it zips `thai-saver/` and publishes it as `demo-VERSION`, latest. A version that ends in `-beta` is published as a prerelease and never as latest; one that ends in `-dev` is not published. A version that already has a release is left alone. The job uses the workflow's own token with `contents: write`; no other job can write contents, and pull requests and forks run nothing.
 
 `.github/workflows/retry.yml` runs after a failed check on `main`. It starts the failed jobs again, with `actions: write`, only if all of them were cancelled because GitHub had no machine free. A failed test, or a run cancelled by hand, stays as it is. After 8 attempts it stops.
 

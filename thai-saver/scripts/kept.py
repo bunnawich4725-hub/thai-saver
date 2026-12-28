@@ -1,3 +1,4 @@
+# Required Notice: Copyright 2026 Bunnawich (https://github.com/bunnawich4725-hub/thai-saver). Noncommercial use only, see LICENSE.md
 """Remembers what was read from a Word or PDF file that took long, so that the next question does not read it again.
 
 One small file per document in the user's own cache folder, never next to the document and never sent anywhere. Its name is made

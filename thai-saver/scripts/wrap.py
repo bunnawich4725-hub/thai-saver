@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Required Notice: Copyright 2026 Bunnawich (https://github.com/bunnawich4725-hub/thai-saver). Noncommercial use only, see LICENSE.md
 """thai saver in front of another AI: code works the file out first, then the AI gets only the few lines it needs.
 
 wrap.py [FILE] "question"                      asks Typhoon; the key is read from TYPHOON_API_KEY

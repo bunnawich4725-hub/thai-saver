@@ -1,3 +1,4 @@
+# Required Notice: Copyright 2026 Bunnawich (https://github.com/bunnawich4725-hub/thai-saver). Noncommercial use only, see LICENSE.md
 """A number behind หน้า, ข้อ, ตาราง, บท, หมวด: a place in the document (ตามข้อ 4, หน้า 12-13), or a figure (ล่วงหน้า 60 วัน, หัวข้อละ 500 บาท).
 
 Thai puts no space between words, so หน้า also stands at the end of ล่วงหน้า and ข้างหน้า. As in cutting Thai into words, the longest word wins: letters in front that are no word that leads to a place make another word of it.

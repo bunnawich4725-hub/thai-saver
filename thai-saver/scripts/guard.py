@@ -1,3 +1,4 @@
+# Required Notice: Copyright 2026 Bunnawich (https://github.com/bunnawich4725-hub/thai-saver). Noncommercial use only, see LICENSE.md
 """The last look at the lines of a table before they go out. It goes by the columns and by what was done with the rows, not by how the question is worded:
 a sum of prices never passes for money, and a word that leaves something out never passes unheard."""
 import re

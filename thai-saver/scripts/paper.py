@@ -10,8 +10,8 @@ from worth import worth
 FIGURE = re.compile("สุด|กี่|รวม|ทั้งหมด|เฉลี่ย|total|average|how many|most|least")
 UNSURE = 0.45  # a passage that holds less of the question than this may be the wrong one
 ABSENT = "CHECK: '{}' is not in the document in these words. If the parts below do not answer the question, say that you did not find it and that the document may use another word for it; never say that the document does not have it"
-NEAR = "The parts closest to the question. Say in the answer which page or heading, in [ ], it comes from; if they do not tell, say so."
-ROOM = 6000  # tokens: a document up to here goes whole, whatever the question
+NEAR = "The parts closest to the question. Say in the answer which page or heading, in [ ], it comes from; if they do not tell, say so. The rest of the document is not below: if a part of the question is not answered here, say which part, or ask once more with other words as the hint."
+ROOM = 11000  # tokens as counted here (about 4,000 of o200k): a document up to here goes whole, whatever the question. Worth it while the closest passages (2,000) lack something in 8 of 100 questions and asking again costs a step of 24,000
 LEFT = 10 ** 6  # what the AI that is asked has room for; set by wrap.py
 LONG = 4000  # and of a longer one this much, the closest first
 ALL = "The whole document is below. Say in the answer which page or heading, in [ ], it comes from. What is not below is not in the document."
@@ -228,6 +228,23 @@ def unknown(paper, q, every):
         if len(g) >= 3 and sum(x in every for x in g) < len(g) * 0.5:
             out.append(w)
     return out
+
+
+WEAK, CLEAR = 12, 1.6  # tuned on 75 made-up questions, checked on public ones; see doubt()
+
+
+def doubt(paper, q, ranked, every, lost, hint):
+    """Words to name in a CHECK line when what was found is weak, else none. Without words from the asking AI there is little to go by, and every word of the user that is not in the document is told, for a silent miss is worse than one line too many. With them, that some words of the user are not in the document says nothing (it was so as often when all was found as when not), nor that a figure of the kind asked for is somewhere below (it always is). Two things do tell: the words the asking AI expects in the document are mostly missing there, or no passage has much of the question and none stands out."""
+    if not hint:
+        return lost
+    terms = [t for t in hint.split() if len(norm(t)) > 2]
+    has = lambda t: max((sum(g in part for g in grams(t)) / len(grams(t)) for part in every.split("|")), default=0) if grams(t) else 1
+    there = {t: has(t) for t in terms}
+    gone = [t for t, x in there.items() if x < 0.6]
+    few_words = terms and sum(there.values()) / len(terms) < 0.5
+    best, fourth = ranked[0][0], ranked[min(3, len(ranked) - 1)][0]
+    weak = best < WEAK * math.log(len(paper.parts) + 1) and best < CLEAR * fourth and re.search("[ก-๙]", q)
+    return gone or lost or [" ".join(ASKING.sub(" ", q).split())[:80]] if few_words or weak else []
 
 
 def table_of(paper, p, kit):
@@ -647,7 +664,7 @@ def lines_for(paper, q, kit, room=1100, hint=""):
     if not picked:
         return [f"NO DATA: nothing in this document has words of the question. Tell the user. Its headings:"] + outline(paper, 30)
     if not pool and ROOM:
-        out = generous(paper, rest, ranked, picked, kit, lost)
+        out = generous(paper, rest, ranked, picked, kit, doubt(paper, rest, ranked, every, lost, hint), bool(hint))
         if out:
             return out
     held = sure(rest, docs, picked[0], paper.outline[0][1] if paper.outline else "")
@@ -691,8 +708,8 @@ def sure(q, docs, part, title=""):
     return sum(v for x, v in w.items() if any(x in t for t in docs[id(part)])) / sum(w.values()) if g else 1
 
 
-def laid(paper, parts, kit, told=(), q=""):
-    """Passages in a row, small tables cell by cell. A place is written when it changes; under the same heading and page only the clause is. What code worked out from a table is left out when it was told already, and when the question (q) has no use for it."""
+def laid(paper, parts, kit, told=(), q="", cards=True):
+    """Passages in a row, small tables cell by cell. A place is written when it changes; under the same heading and page only the clause is. What code worked out from a table is left out when it was told already, when the question (q) has no use for it, and without cards."""
     out, last = [], (None, None)
     for p in parts:
         clause, p.clause = p.clause, ""
@@ -700,7 +717,7 @@ def laid(paper, parts, kit, told=(), q=""):
         p.clause = clause
         head = "" if (over, clause) == last else f"[{paper.place(p)}] " if over != last[0] or not clause else f"[{clause}] "
         out.append(head + kit.quiet("\n".join([p.title] * bool(p.title) + ["|".join(r) for r in p.rows]) if p.rows else p.text))
-        brief = card(paper, p, kit) if p.rows and (not q or may_need(p, q)) else []
+        brief = card(paper, p, kit) if cards and p.rows and (not q or may_need(p, q)) else []
         out += [] if set(brief) <= set(told) else brief
         last = over, clause
     return out
@@ -824,10 +841,11 @@ def repeated(paper, q, own=True):
     return texts, told
 
 
-def generous(paper, q, ranked, picked, kit, lost):
+def generous(paper, q, ranked, picked, kit, lost, hinted=False):
     """Right before short: all of a document that fits, with what code worked out from its tables in front; of a longer one the closest passages up to LONG, in the order of the document."""
     tables = [p for p in picked if p.rows]
     told = [(p, show_table(paper, p, q, kit)) for p in tables[:2]]
+    told = [(p, some if p is ranked[0][1] or not hinted else [l for l in some if not l.startswith(("CHECK: '", "CHECK: part of"))]) for p, some in told]  # a table that only came along need not hold words of the question
     first = [l for _, some in told for l in some]
     # with the whole table below, a listing of all its rows says nothing new; one of only some rows shows what the question chose
     new = []
@@ -837,7 +855,8 @@ def generous(paper, q, ranked, picked, kit, lost):
             lines = [l for l in lines if "|" not in l and not re.match(r"ทุกรายการ |\d+ rows in the file", l)]
         new += some[:1] + lines if any(l.strip() for l in lines) else []
     full = new + laid(paper, paper.parts, kit, new, q)
-    if kit.tokens("\n".join(full)) <= min(ROOM, LEFT):
+    bare = kit.tokens("\n".join(laid(paper, paper.parts, kit, cards=False)))
+    if bare <= ROOM and kit.tokens("\n".join(full)) <= LEFT:  # what code worked out from its tables is no reason to cut a short document
         return [ALL] + full
     if FIGURE.search(q):  # the other tables in brief, so that the AI can see which column is meant
         for p in [p for p in paper.parts if p.rows and p not in tables[:2]][:4]:

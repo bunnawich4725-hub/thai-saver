@@ -441,6 +441,23 @@ check("nothing of it is lost", "".join("".join(x.text for x in p.parts).split())
 
 paper.ROOM = 6000
 
+# ---------------------------------------------------------------- what is needed is below: short documents whole, a CHECK line only when little was found
+
+FILL = [f"เรื่องที่ {i} คณะทำงานชุดที่ {i} ประชุมเดือนละครั้งที่ศาลากลางหมู่บ้าน แล้วติดประกาศไว้หน้าสำนักงานให้คนในหมู่บ้านอ่าน" for i in range(1, 91)]
+SAVE = ["ข้อ 91 เงินฝากสะสมทรัพย์ได้รับดอกเบี้ยร้อยละ 1.5 ต่อปี คิดเป็นรายวัน", "ข้อ 92 ผู้ฝากเงินประจำที่ถอนก่อนครบกำหนด ให้ได้รับดอกเบี้ยเท่าเงินฝากสะสมทรัพย์ตามวันที่ฝากจริง", "ข้อ 93 ความในข้อ 92 มิให้นำมาใช้แก่ทายาทของผู้ฝาก"]
+def rules(name, some, rows=None): return docx(name, para(r("ระเบียบสมมติ"), style("H1")) + "".join(para(r(x)) for x in some) + (table(rows) if rows else ""))
+goods = [("ของ", "ราคา (บาท)", "ผู้ดูแล")] + [(f"ของชิ้นที่ {i}", str(100 + i), f"คนที่ {i % 9}") for i in range(12)]
+paper.ROOM, size = 6000, paper.ROOM
+short_one = rules("whole.docx", FILL[:36], goods)
+out = ask.answer([short_one, "ของชิ้นไหนราคาสูงสุด"]); check("a short document goes whole, and what code worked out from its table is not lost", "The whole document is below" in out and FILL[35] in out and "WORKED OUT" in out and "most ของชิ้นที่ 11 111" in out, out[-700:])
+out = ask.answer([rules("over.docx", FILL), "คณะทำงานชุดที่ 7 ประชุมที่ไหน"]); check("one that is longer does not", "The whole document is below" not in out and ask.tokens(out) < 6500, ask.tokens(out))
+bank = rules("bank.docx", FILL + SAVE)
+out = ask.answer([bank, "ผู้ฝากเงินประจำถอนก่อนครบกำหนด ได้ดอกเบี้ยอย่างไร"]); check("words of the user that are not in the document are no reason for a CHECK line", "CHECK" not in out and SAVE[1] in out, out[:500])
+out = ask.answer([bank, "มีสระว่ายน้ำไหม // สระว่ายน้ำ บัตรผ่าน ชั่วโมงเปิด"]); check("the words the AI expects are not there: told, by name", "CHECK: " in out and "สระว่ายน้ำ" in out.split("CHECK: ")[1].split("\n")[0] and "never say that the document does not have it" in out, out[:500])
+out = ask.answer([bank, "ถอนเงินประจำก่อนกำหนด // ผู้ฝากเงินประจำ ถอนก่อนครบกำหนด"]); check("they are there: nothing told", "CHECK" not in out, out[:500])
+paper.ROOM = size
+
+
 # ---------------------------------------------------------------- files of real PDF programs
 
 flat = lambda s: re.sub(r"\s", "", s)

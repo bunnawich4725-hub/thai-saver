@@ -125,6 +125,10 @@ python thai-saver/scripts/wrap.py --show stock.csv "คงเหลือรว�
 
 เป็นไฟล์ทดสอบของเราเอง และวัดกับรุ่น 1.4 ผลกับไฟล์ของคุณอาจต่างไป
 
+## เอกสารวิชาการ
+
+[White Paper 2.0 (ภาษาอังกฤษ)](docs/whitepaper/thai-saver-white-paper-2.0.md): แนวคิด ทฤษฎี ผลทดสอบ สิ่งที่ลองแล้วไม่ได้ผล และข้อจำกัด มี[ไฟล์ PDF](docs/whitepaper/thai-saver-white-paper-2.0.pdf) ด้วย
+
 ## Changelog
 
 ### 1.7 (26 ธ.ค. 2026) รวม 1.5 และ 1.6 ที่ไม่ได้ปล่อยแยก

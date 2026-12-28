@@ -1,4 +1,4 @@
-# ผู้จัดทำและเงื่อนไขการใช้งาน
+# ผู้จัดทำและเงื่อนไขการใช้งาน / Author and terms
 
 Required Notice: Copyright 2026 Bunnawich (https://github.com/bunnawich4725-hub/thai-saver)
 
@@ -26,3 +26,12 @@ thai saver จัดทำโดย **Bunnawich** ใช้ฟรีได้ถ
 ## ขอบเขต
 
 เงื่อนไขนี้ใช้กับโปรแกรม ข้อสอบ และคู่มือ ตั้งแต่รุ่น 2.0-beta เป็นต้นไป ไม่รวม White Paper ในโฟลเดอร์ docs/whitepaper บน GitHub ซึ่งยังไม่ได้ให้สิทธิ์นำไปใช้ต่อ
+
+## English
+
+thai saver is made by **Bunnawich** and is free for noncommercial use under PolyForm Noncommercial 1.0.0. This page only explains the terms; [LICENSE.md](LICENSE.md) decides.
+
+- **No need to ask:** personal use, study, experiments and hobbies without a commercial aim; schools, universities, charities, government and the other organizations LICENSE.md names.
+- **Ask first:** use in a shop or company, including questions about your own shop's stock, prices or sales; selling it, building it into something sold, or using it in paid work. Ask at https://github.com/bunnawich4725-hub/thai-saver/issues, which is public, so leave out private details.
+- **Changing and passing it on:** for noncommercial purposes, with LICENSE.md or its address and the `Required Notice:` line above.
+- **Covers:** the program, its tests and manuals from version 2.0-beta on. The White Paper in docs/whitepaper on GitHub is not included, and no permission to reuse it has been given.

@@ -2,14 +2,22 @@
 
 ตัวช่วยสำหรับ Claude Code: ถามเรื่องในไฟล์ราคา สต็อก รายชื่อ หรือคู่มือภาษาไทย โดยไม่ต้องให้ Claude อ่านทั้งไฟล์ เพื่อใช้โทเคนน้อยลง
 
-จัดทำโดย **Bunnawich** ใช้ฟรี ห้ามใช้ในธุรกิจ ([เงื่อนไข](#เงื่อนไขการใช้งาน))
+*A skill for Claude Code. Ask about Thai price lists, stock files, contacts or manuals without Claude reading the whole file, to use fewer tokens.*
 
-- **[ดาวน์โหลดรุ่นหลัก 1.7](https://github.com/bunnawich4725-hub/thai-saver/releases/latest)**
-- **[ดาวน์โหลดรุ่นทดลอง 2.0](https://github.com/bunnawich4725-hub/thai-saver/releases/tag/demo-2.0-beta)** มีของใหม่ แต่ยังไม่ได้สอบใหญ่กับ Claude จริงและเอกสารจริง
+จัดทำโดย / By **Bunnawich** · **[Read in English](#english)**
 
-กดไฟล์ .zip ใต้หัวข้อ Assets หน้านี้อธิบายรุ่นทดลอง 2.0 ส่วนคู่มือของ 1.7 อยู่ในไฟล์ที่โหลด
+## ดาวน์โหลด / Download
 
-## ติดตั้งและเริ่มใช้
+- **[รุ่นทดลอง 2.0 / Trial 2.0](https://github.com/bunnawich4725-hub/thai-saver/releases/tag/demo-2.0-beta):** ของใหม่ล่าสุด แต่ยังไม่ได้สอบใหญ่กับ Claude จริงและเอกสารจริง / *Newest. Not yet tested at scale with live Claude or real documents.*
+- **[รุ่นหลัก 1.7 / Main version 1.7](https://github.com/bunnawich4725-hub/thai-saver/releases/latest):** รุ่นที่แนะนำสำหรับใช้ทั่วไป / *Recommended for general use.*
+
+กดไฟล์ .zip ใต้หัวข้อ Assets / *Pick the .zip file under Assets.*
+
+รุ่น 2.0 ใช้ฟรี ห้ามใช้ในธุรกิจ / *Version 2.0 is free for noncommercial use only.* [เงื่อนไข / Terms](NOTICE.md)
+
+หน้านี้อธิบายรุ่นทดลอง 2.0 ส่วนคู่มือของ 1.7 อยู่ในไฟล์ที่โหลด / *This page describes trial 2.0. The manual of 1.7 is in its download.*
+
+## ติดตั้งและเริ่มใช้ / Install
 
 ต้องมี Claude Code และ Python 3.8 ขึ้นไป (Windows แนะนำให้มี Git for Windows ด้วย)
 
@@ -19,7 +27,7 @@
 
 วิธีติดตั้งแต่ละเครื่อง คำสั่งทั้งหมด และข้อมูลในไฟล์ถูกส่งไปที่ไหน อยู่ใน[คู่มือฉบับเต็ม](thai-saver/README.md)
 
-## ทำอะไรได้บ้าง
+## ทำอะไรได้บ้าง / What it does
 
 - **ถามจากไฟล์:** ราคา สต็อก รายชื่อ หรือกฎในคู่มือและสัญญา พิมพ์ถามเป็นภาษาไทยได้เลย
 - **คำนวณ:** ยอดรวม มูลค่าสต็อก กำไร ของหมด ของใกล้หมด และรวมยอดแยกตามผู้ขายหรือหมวด
@@ -42,11 +50,11 @@ AI เขียนต่อท้ายคำถามได้ว่าเข�
 - ใส่ชื่อแค่บางส่วนได้ เช่น วีออส หรือ ของเทียบ ระบบบอกว่าตรงกี่ชื่อกี่แถว ถ้าคำนั้นอยู่ในหลายคอลัมน์จะถามกลับ
 - คำถามกับช่องขัดกัน หรือมีคำที่อาจเป็นเงื่อนไขแต่ใช้ไม่ได้ เช่น "ใกล้หมด" ในไฟล์ที่ไม่มีจุดสั่งซื้อ ระบบจะเตือนหรือไม่ให้ยอด
 
-## ขอบเขตการทำงาน (รุ่นทดลอง 2.0)
+## ขอบเขตการทำงาน (รุ่นทดลอง 2.0) / Scope
 
 ### ดีเยี่ยม
 
-ทดสอบกับ Claude จริงแล้วตอบถูก และใช้โทเคนน้อยลงชัดเจน
+รุ่นก่อนหน้าทดสอบกับ Claude จริงแล้วตอบถูกเกือบทุกข้อ ส่วนโทเคนที่ลดได้กับตารางต่างกันมากในแต่ละรอบ (ดูหัวข้อ "ลดโทเคนได้เท่าไหร่")
 
 - ถามราคาหรือสต็อกจากไฟล์ใหญ่ รวมถึง Excel หลายชีต
 - ยอดรวม มูลค่าสต็อก กำไร และรวมยอดแยกตามผู้ขาย
@@ -131,7 +139,7 @@ python thai-saver/scripts/wrap.py --show stock.csv "คงเหลือรว�
 
 เป็นคำถาม 13 แบบบนไฟล์ที่เราสร้างเอง ผลกับไฟล์ของคุณอาจต่างไป และไฟล์เล็กไม่กี่แถวใช้โทเคนมากกว่าส่งทั้งไฟล์
 
-## ลดโทเคนได้เท่าไหร่
+## ลดโทเคนได้เท่าไหร่ / Token savings
 
 วัดกับ Claude จริง 8 งานเดียวกัน เทียบกับไม่ใช้ skill เฉลี่ยต่องาน
 
@@ -140,13 +148,68 @@ python thai-saver/scripts/wrap.py --show stock.csv "คงเหลือรว�
 | Sonnet | ราว 11,600 โทเคน | 25% |
 | Haiku | ราว 31,700 โทเคน | 47% |
 
-เป็นไฟล์ทดสอบของเราเอง และวัดกับรุ่น 1.4 ผลกับไฟล์ของคุณอาจต่างไป
+เป็นไฟล์ทดสอบของเราเอง และวัดกับโค้ดช่วงพัฒนาหลังรุ่น 1.4 ผลกับไฟล์ของคุณอาจต่างไป
 
-## เอกสารวิชาการ
+วัดอีกรอบกับรุ่น 1.8 และ Sonnet 10 คำถาม ถามอย่างละครั้ง: เอกสารยาวลดได้ 55% แต่ตารางและแชตใช้พอๆ กับไม่ใช้ skill รุ่นทดลอง 2.0 ยังไม่ได้วัดกับ Claude จริง
+
+## เอกสารวิชาการ / White Paper
 
 [White Paper 2.0 (ภาษาอังกฤษ)](docs/whitepaper/thai-saver-white-paper-2.0.md): แนวคิด ทฤษฎี ผลทดสอบ สิ่งที่ลองแล้วไม่ได้ผล และข้อจำกัด มี[ไฟล์ PDF](docs/whitepaper/thai-saver-white-paper-2.0.pdf) ด้วย
 
-## Changelog
+## English
+
+thai saver Demo by **Bunnawich** is a skill for Claude Code. Code on your computer picks the lines of a file that a question needs, or works out the figure, so Claude does not read the whole file. Questions and answers are in Thai.
+
+### Versions
+
+- **[Trial 2.0](https://github.com/bunnawich4725-hub/thai-saver/releases/tag/demo-2.0-beta):** the newest, for people who want to try it early.
+- **[Main version 1.7](https://github.com/bunnawich4725-hub/thai-saver/releases/latest):** recommended for general use.
+
+### Install
+
+You need Claude Code and Python 3.8 or newer. On Windows, Git for Windows is recommended.
+
+1. Unzip the download. You get a folder named `thai-saver`.
+2. Move it into `.claude/skills/` in your user folder. If an older `thai-saver` is there, delete it first.
+3. Restart Claude Code and type `/thai-saver` and your question, such as `/thai-saver stock.xlsx ตัวไหนใกล้หมด` (which items are running low).
+
+### What it does
+
+- **Answers from files:** prices, stock, contacts, or rules in a manual or contract.
+- **Works out figures:** totals, stock value, profit, by supplier, by month or within a range.
+- **Reads Word and PDF text:** and names the page or heading of the answer.
+- **Handles whole files:** a cheaper Claude model summarises, translates, or labels every row.
+- **File types:** .xlsx .xlsm .xlsb .csv .tsv .docx .pdf .txt .md .json .jsonl
+
+### Limits of trial 2.0
+
+- **Not tested at scale with live Claude or real documents.** Automatic tests pass, on files we made up. With live Claude, version 1.8 (not released) got 50 of 54 questions right, 1 incomplete and 3 wrong without a warning. The code was mended afterwards and those questions were not asked again.
+- **Short documents cost more tokens** than sending the file, about 21 to 34% more in our tests. The clear saving is on long documents. On tables it varied from a clear saving to none.
+- **Long documents can come back incomplete** when the question uses other words than the document. In one test set about a third did, mostly with a warning.
+- **Something the document does not say** may get no warning.
+- **"เอาแต่ ก กับ ข" (only A and B)** may count only A without a warning. Check the line that says which rows were counted, or ask about each apart.
+- **Scanned or locked PDFs** can't be read, and coding tasks are not helped.
+- **Check important figures** against the file itself.
+
+### Where your data goes
+
+- A single question puts the matching part of the file into your own Claude Code chat. Small files go in whole.
+- Summaries, translations and row labels send the file's content to Claude through your own account.
+- If you choose another AI yourself, parts of the file go to that company. Do not use private or customer data there.
+- Text of Word and PDF files that took over 1 second to read is kept on your computer. Set `THAI_SAVER_CACHE=0` before starting Claude Code to turn that off.
+- The author receives nothing.
+
+### Terms
+
+Copyright 2026 Bunnawich. From 2.0-beta on, free for noncommercial use under [PolyForm Noncommercial 1.0.0](LICENSE.md).
+
+- **No need to ask:** personal use, study, experiments, hobbies, schools, charities and government.
+- **Ask first:** use in a shop or company, your own shop's stock included, and selling it. Open an [issue](https://github.com/bunnawich4725-hub/thai-saver/issues), which everyone can see.
+- **Passing it on:** for noncommercial use, with the author's name and the terms kept.
+
+The examples on this page use shop files only to show what it does. The White Paper is not covered by these terms.
+
+## รุ่นที่ผ่านมา / Changelog
 
 ### 2.0-beta (28 ธ.ค. 2026) รุ่นทดลอง รวม 1.8 ที่ไม่ได้ปล่อยแยก
 
@@ -236,7 +299,7 @@ python3 tests/all.py
 - รุ่น 2.0-beta ผ่านข้อสอบอัตโนมัติ แต่ยังไม่ได้สอบใหญ่กับ Claude จริง
 - เป็นรุ่นทดลอง ตัวเลขสำคัญควรเทียบกับไฟล์จริงก่อนใช้
 
-## เงื่อนไขการใช้งาน
+## เงื่อนไขการใช้งาน / Terms
 
 Copyright 2026 Bunnawich ใช้ฟรีได้ถ้าไม่ใช่งานธุรกิจ ตามสัญญา [PolyForm Noncommercial 1.0.0](LICENSE.md) สรุปภาษาไทยอยู่ใน [NOTICE.md](NOTICE.md)
 

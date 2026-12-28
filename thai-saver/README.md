@@ -2,6 +2,8 @@
 
 จัดทำโดย **Bunnawich** ใช้ฟรี ห้ามใช้ในธุรกิจ การใช้ในร้านค้าหรือบริษัทต้องขออนุญาตก่อน อ่านเงื่อนไขใน [NOTICE.md](NOTICE.md) และ [LICENSE.md](LICENSE.md)
 
+*Trial 2.0 by Bunnawich, free for noncommercial use only. English guide: https://github.com/bunnawich4725-hub/thai-saver#english*
+
 ตัวช่วยสำหรับ Claude Code: ถามเรื่องในไฟล์ราคา สต็อก รายชื่อ หรือคู่มือ โดยไม่ต้องให้ Claude อ่านทั้งไฟล์ จึงใช้โทเคนน้อยลง
 
 ## ต้องมีอะไรก่อน

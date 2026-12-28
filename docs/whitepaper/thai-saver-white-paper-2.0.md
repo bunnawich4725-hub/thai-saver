@@ -78,7 +78,7 @@ The software is a set of Python files with no required package. Eight layers eac
 
 Let $E$ be the set of passages needed for an answer and $S$ the set sent. Evidence is complete when $E \subseteq S$. Let $m$ be the rate of incomplete evidence, $d$ the share of those misses that carry a warning, and $P_c$ the chance of an unwarned wrong answer with complete evidence. Then
 
-$$P_{\text{silent}} \le m(1-d) + P_c \tag{1}$$
+$$P_{\text{silent}} \le m(1-d) + P_c \qquad (1)$$
 
 The selector controls only the first term. The second must be measured with a live model. This is why a completeness score is not an accuracy score. Joren et al. [4] study the same distinction and find that larger models often answer wrongly instead of abstaining when context is insufficient. **[Proved]**
 
@@ -86,19 +86,19 @@ The selector controls only the first term. The second must be measured with a li
 
 Let $T$ be the size of the document, $B$ the size of the selection, and $a$ the rate at which a warning leads to sending the whole document as well. The average input is $B + a T$, so selection costs less than the whole file only if
 
-$$T > T_0 = \frac{B}{1-a} \tag{2}$$
+$$T > T_0 = \frac{B}{1-a} \qquad (2)$$
 
 **[Proved]** With the newest results on long documents, $B$ is 3,227 to 4,495 tokens and $a$ is 0 to 4%, which puts $T_0$ at roughly 3,200 to 4,700 tokens. Below that size, selection cannot pay for itself in tokens. Sending a short document whole is then a choice for completeness.
 
 If a wrong answer costs $H$ tokens and sending the whole document removes $\Delta m$ of the misses, the whole document is worth sending even above $T_0$ when
 
-$$H > \frac{T-B}{\Delta m} \tag{3}$$
+$$H > \frac{T-B}{\Delta m} \qquad (3)$$
 
 ### 4.3 What a test of a given size can show
 
 If $n$ independent trials show no failure, the 95% upper bound of the failure rate is
 
-$$p_{\text{up}} = 1 - 0.05^{1/n} \approx \frac{3}{n} \tag{4}$$
+$$p_{\text{up}} = 1 - 0.05^{1/n} \approx \frac{3}{n} \qquad (4)$$
 
 Zero failures in 24 trials still allow a true rate of 11.7%, in 60 trials 4.9%, and in 299 trials 1.0%. **[Proved]** To claim with 95% confidence that a new value exceeds the largest of $n$ calibration values at most 10% of the time, at least 29 values are needed; for 5%, 59 are needed. The method is standard in distribution-free statistics [5].
 
@@ -108,7 +108,7 @@ Some providers price an image by its area. Claude, for example, charges one toke
 
 Let $T$ be the text tokens of a part, $V$ its image tokens, $A$ the text attached beside the image, $D$ the length of the answer from text, $r$ the factor by which the answer grows when read from an image, and $w$ the price of an output token relative to an input token. The image is cheaper exactly when
 
-$$T - V - A > w(r-1)D \tag{5}$$
+$$T - V - A > w(r-1)D \qquad (5)$$
 
 **[Proved]** With $A=0$ this agrees with the cost condition of Ge [7], who measured $r$ between 1.5 and 3.5 in four general-purpose models on English. Four consequences follow.
 
@@ -121,7 +121,7 @@ $$T - V - A > w(r-1)D \tag{5}$$
 
 Codes shorten the output but add instructions and labels to the input. For input price $p_i$ and output price $p_o$ per token, they pay only when
 
-$$p_o \, \Delta_{\text{out}} > p_i \, \Delta_{\text{in}} \tag{6}$$
+$$p_o \, \Delta_{\text{out}} > p_i \, \Delta_{\text{in}} \qquad (6)$$
 
 An honest test therefore needs four arms on the same questions: the whole file, the selection, the selection with "answer briefly", and the selection with codes. Without the third arm, the effect of the codes cannot be told apart from the effect of a shorter answer.
 

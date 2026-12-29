@@ -1,0 +1,37 @@
+name: small round
+# Asks the real services 50 questions about one made-up document, the same to each. It runs only when someone pushes to the branch ai-small-round,
+# and a service without its secret (set by the owner of this repository) is asked nothing.
+on:
+  push:
+    branches: [ai-small-round]
+permissions:
+  contents: read
+env:
+  PYTHONUTF8: "1"
+  PYTHONDONTWRITEBYTECODE: "1"
+jobs:
+  ask:
+    if: github.repository == 'bunnawich4725-hub/thai-saver'
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [typhoon, sealion, gemini]
+    name: ${{ matrix.service }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13"}
+      - run: python tests/typhoon/small_round.py thai-saver out ${{ matrix.service }}
+        env:
+          CODE: 2a8e5a0
+          TYPHOON_API_KEY: ${{ matrix.service == 'typhoon' && secrets.TYPHOON_API_KEY || '' }}
+          SEALION_API_KEY: ${{ matrix.service == 'sealion' && secrets.SEALION_API_KEY || '' }}
+          GEMINI_API_KEY: ${{ matrix.service == 'gemini' && secrets.GEMINI_API_KEY || '' }}
+      - if: always()
+        run: for f in out/*.jsonl; do [ -f "$f" ] || continue; echo "RECORD $f"; gzip -9 -c "$f" | base64 -w 180; echo "END $f"; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "${{ matrix.service }}-small-round", path: out, if-no-files-found: ignore}

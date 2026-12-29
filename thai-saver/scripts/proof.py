@@ -10,7 +10,7 @@ import math, re
 from figures import DIGITS, norm
 from paper import ASKING, FORMAL, MORE, SHORT, grams, other_words
 from refs import unplaced
-from words import BUT, HUNDREDS, MONTHS, SMALL_NUMBERS, SPANS
+from words import BUT, HUNDREDS, MONTHS, SMALL_NUMBERS, SPANS, WEEKDAYS
 
 ASK = "\n- After the answer write one more line that starts with QUOTE: and holds the words of RESULT that show it, copied letter by letter, at most 25 words. Write a second QUOTE: line only when the answer rests on two places. When RESULT does not hold the answer, say that you did not find it and write no QUOTE line."
 LINE = re.compile(r"(?mi)^[ \t*>-]*QUOTES?[ \t*]*:[ \t*]*(.*)$")
@@ -237,7 +237,7 @@ TIME = r"วินาที|นาที|ชั่วโมง|ชม\.|" + SPAN
 MONTH = MONTHS + "|(?:ม|ก|มี|เม|พ|มิ|ส|ต|ธ)\\.\\s?[คพยม]\\."
 KINDS = [(re.compile(a), re.compile(b), c) for a, b, c in (
     (r"กี่โมง|กี่ทุ่ม", r"(?<![\d.,])(?:[01]?\d|2[0-4])[.:][0-5]\d(?!\d)|\d\s*(?:น\.|นาฬิกา)|(?<!ชั่ว)โมง|ทุ่ม|เที่ยง|ตี[สหน]", "เวลา"),
-    (r"วันไหน|วันที่เท่าไห?ร่?", rf"วัน(?:จันทร์|อังคาร|พุธ|พฤหัส|ศุกร์|เสาร์|อาทิตย์|ที่|หยุด)|ทุกวัน|{MONTH}", "วัน"),
+    (r"วันไหน|วันที่เท่าไห?ร่?", rf"วัน(?:{WEEKDAYS}|ที่|หยุด)|ทุกวัน|{MONTH}", "วัน"),
     (r"กี่\s*(?:วัน|ชั่วโมง|ชม|นาที|เดือน|ปี|สัปดาห์|อาทิตย์)", rf"(?:\d|ครึ่ง|{SMALL_NUMBERS})\s*(?:{TIME})|(?:{TIME})(?:.*\|)+.*\d|ตลอด", "จำนวนวันหรือเวลา"),
     (r"กี่\s*บาท|(?:ค่า|ราคา|จ่าย|เสียเงิน|ปรับ)(?!ไฟ(?!ฟ้า|เท่า)).*เท่าไห?ร่?|(?:วัน|คืน|เดือน|ชั่วโมง|ปี|ตัว)ละเท่าไห?ร่?", r"บาท|ร้อยละ|%|เปอร์เซ็นต์|ฟรี|ไม่เสีย|ไม่คิด|ไม่เก็บ|เท่าของ|\d\s*(?:เท่า|วัน)|ครึ่ง|ราคา|รวมอยู่|รวมใน", "จำนวนเงิน"),
     (r"เดือนไหน", rf"{MONTH}|ทุกเดือน", "เดือน"),

@@ -14,6 +14,7 @@ import functools, math, os, re, sys, unicodedata
 from collections import Counter
 
 import spell
+from words import WEEKDAYS
 
 I = re.I
 THAI = re.compile("[\u0E00-\u0E7F]")
@@ -382,7 +383,7 @@ CLOSED = {  # kind: [(name, the English pattern, whether capitals count, the Tha
     "unit": [("°C", r"celsius|centigrade|°\s*c\b|\bdeg(?:rees)? c\b", False, "เซลเซียส|°\\s*[Cc]|องศาซี"), ("°F", r"fahrenheit|°\s*f\b|\bdeg(?:rees)? f\b", False, "ฟาเรนไฮต์|ฟาเรนไฮท์|°\\s*[Ff]")],
     "measure": [("teaspoon", r"\bteaspoon\w*|\btsps?\b", False, "ช้อนชา"), ("tablespoon", r"\btablespoon\w*|\btbsps?\b", False, "ช้อนโต๊ะ"), ("cup", r"\bcups?\b", False, "ถ้วย"), ("glass", r"\bglass(?:es)?(?= of)", False, "แก้ว"), ("bottle", r"\bbottles?\b", False, "ขวด"), ("drop", r"\bdrops?(?= of)|(?<=\d )drops?\b", False, "หยด")],
     "colour": [(e, rf"\b{e}\b", False, paint(t)) for e, t in (("red", "แดง"), ("green", "เขียว"), ("blue", "ฟ้า|น้ำเงิน"), ("yellow", "เหลือง"), ("black", "ดำ(?!เนิน)"), ("white", "ขาว"), ("orange", "ส้ม|แสด"), ("pink", "ชมพู"), ("purple|violet", "ม่วง"), ("gr[ae]y", "เทา"), ("brown", "น้ำตาล"))],
-    "period": [("every other day", ALTERNATE[0], False, ALTERNATE[1])] + [(n, rf"\b(?:an?|per|each|every) (?:{e})\b|/\s?(?:{e})\b|\b(?:{LY[n]})\b", False, rf"(?:ต่อ|ราย|ทุก|/)\s*(?:{t})(?!จันทร์|อังคาร|พุธ|พฤหัส|ศุกร์|เสาร์|อาทิตย์|ที่|หยุด|เว้น|นี้|หน้า)|(?:{t})\s*ละ") for n, (e, t) in SHARE_OF.items()],
+    "period": [("every other day", ALTERNATE[0], False, ALTERNATE[1])] + [(n, rf"\b(?:an?|per|each|every) (?:{e})\b|/\s?(?:{e})\b|\b(?:{LY[n]})\b", False, rf"(?:ต่อ|ราย|ทุก|/)\s*(?:{t})(?!{WEEKDAYS}|ที่|หยุด|เว้น|นี้|หน้า)|(?:{t})\s*ละ") for n, (e, t) in SHARE_OF.items()],
     "place": [(e.replace("_", " "), rf"\b(?:{e.replace('_', ' ')})\b", True, t) for e, t in zip(PROVINCES[::2], PROVINCES[1::2])]}
 CLOSED = {kind: [(n, re.compile(e, 0 if caps else I), re.compile(t)) for n, e, caps, t in some] for kind, some in CLOSED.items()}
 

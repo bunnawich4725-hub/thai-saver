@@ -6,6 +6,7 @@ The order inside a list is part of it: a pattern takes the first word that fits.
 
 # time and money
 SPANS = "วัน|คืน|สัปดาห์|อาทิตย์|เดือน|ปี"  # how long something lasts: paper, proof, refs
+WEEKDAYS = "จันทร์|อังคาร|พุธ|พฤหัส|ศุกร์|เสาร์|อาทิตย์"  # proof, translated
 MONTHS = "มกรา|กุมภา|มีนา|เมษา|พฤษภา|มิถุนา|กรกฎา|สิงหา|กันยา|ตุลา|พฤศจิกา|ธันวา"  # months as people say them: dates, lookup, paper, proof
 # counting
 SMALL_NUMBERS = "หนึ่ง|สอง|สาม|สี่|ห้า|หก|เจ็ด|แปด|เก้า|สิบ"  # a number written in words: paper, proof

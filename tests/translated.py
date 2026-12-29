@@ -11,7 +11,7 @@ import os, random, sys, tempfile, time
 for x in (sys.stdout, sys.stderr): x.reconfigure(encoding="utf-8")
 H = os.path.dirname(os.path.abspath(__file__)); S = os.path.join(os.path.abspath(sys.argv[1]), "scripts"); sys.path[:0] = [S, os.path.join(H, "translation")]; sys.dont_write_bytecode = True
 os.environ["THAI_SAVER_CACHE"] = "0"; os.environ.pop("THAI_SAVER_CHECK_TRANSLATION", None)
-import ask, job, pairs, translated
+import ask, job, pairs, rephrased, translated
 ok = bad = 0
 
 
@@ -27,6 +27,9 @@ print(f"right translations flagged {len(flagged)} of {len(pairs.RIGHT)}, faults 
 t("right translations left alone", len(flagged) <= 0.05 * len(pairs.RIGHT), len(flagged))
 t("faults caught", len(missed) <= 0.05 * len(pairs.WRONG), len(missed))
 for kind in {k for k, *_ in pairs.WRONG}: t(f"some fault of the kind {kind} is caught", any(k == kind and (k, a, b) not in missed for k, a, b in pairs.WRONG))
+for f in rephrased.RIGHT:
+    said = [p for p in rephrased.RIGHT[f] if translated.check(*p)]; t(f"said another way, {f}: left alone", not said, said)
+    said = [p for p in rephrased.WRONG[f] if not translated.check(*p)]; t(f"said another way, {f}: faults still caught", not said, said)
 # the job
 os.chdir(tempfile.mkdtemp()); real = job.call, job.claude, job.PIECE; job.claude = lambda *a: "claude"; sent = []
 some = [p for p in pairs.RIGHT if p not in flagged and not translated.is_thai(p[0])]; faults = [(a, b) for _, a, b in pairs.WRONG if not translated.is_thai(a) and (_, a, b) not in missed and a not in {x for x, _ in some}]

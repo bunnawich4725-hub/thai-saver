@@ -31,7 +31,7 @@ SUM = re.compile("รวม(?:กัน|ทั้งหมด|ทั้งสิ
 SIDES = [("ผู้ว่าจ้าง", "ผู้รับจ้าง"), ("ผู้ให้เช่า", "ผู้เช่า"), ("นายจ้าง", "ลูกจ้าง"), ("ผู้ซื้อ", "ผู้ขาย"), ("ผู้ให้กู้", "ผู้กู้"), ("ผู้โอน", "ผู้รับโอน")]
 OPPOSITE = [(re.compile(a), re.compile(b)) for a, b in (
     ("เพิ่มขึ้น|สูงขึ้น|แพงขึ้น|มากขึ้น|โตขึ้น|ปรับขึ้น|ราคาขึ้น|^ขึ้น", "ลดลง|ต่ำลง|ถูกลง|น้อยลง|ปรับลด|หดตัว|ลดราคา"), ("ระงับ|พัก(?:สิทธิ|ใช้|งาน|การ|ใบ)|ชั่วคราว", "เพิกถอน|ยกเลิก|ถาวร|พ้น(?:จาก|สภาพ)|ไล่ออก|ให้ออก|ตลอดไป|หมดสภาพ"),
-    ("(?:ไม่|มิได้|ไม่ได้)รวม(?!กัน)|แยกต่างหาก|คิดแยก", "(?<!ไม่)(?<!ได้)รวม(?!กัน|ทั้ง|แล้วไม่|แล้วต้อง|เป็น)"), ("กำไร", "ขาดทุน"), ("ซ้าย", "ขวา"), ("(?<!ภาย)(?<!ข้าง)ในเวลา(?:ทำการ|งาน|ราชการ)", "นอกเวลา"), ("ด้านหน้า|ข้างหน้า", "ด้านหลัง|ข้างหลัง"), ("ชั้นบน|ด้านบน", "ชั้นล่าง|ด้านล่าง"),
+    ("(?:ไม่|มิได้|ไม่ได้)รวม(?!กัน)|แยกต่างหาก|คิดแยก", "(?<!ไม่)(?<!ได้)รวม(?!กัน|ทั้ง|แล้วไม่|แล้วต้อง|เป็น)"), ("กำไร", "ขาดทุน"), ("(?:ไม่(?:ต้อง)?(?:เสีย|จ่าย|คิด|เก็บ)|ปลอด)(?=ค่า|เงิน)|ไม่มีค่าใช้จ่าย|ฟรี", "(?<!ไม่)(?:ต้อง(?:เสีย|จ่าย|ชำระ)|(?<!ต้อง)เสียค่า|เก็บค่า|คิดค่า)|\\dบาท"), ("ซ้าย", "ขวา"), ("(?<!ภาย)(?<!ข้าง)ในเวลา(?:ทำการ|งาน|ราชการ)", "นอกเวลา"), ("ด้านหน้า|ข้างหน้า", "ด้านหลัง|ข้างหลัง"), ("ชั้นบน|ด้านบน", "ชั้นล่าง|ด้านล่าง"),
     ("(?<!ไม่)(?<!ไม่ได้)อนุมัติ", "ไม่(?:ได้)?อนุมัติ|ปฏิเสธ"), ("(?<!ไม่)สมัครใจ", "บังคับ"))]
 OPEN, SHUT = re.compile("เปิด"), re.compile("(?<!เ)ปิด")
 PIECE = 4  # letters that count as shared
@@ -47,7 +47,7 @@ def flat(s):
 
 
 def clauses(s):
-    return [c for c in re.split(rf"\s+|[;\n]|(?={BUT}|(?<!รวม)แต่(?!ละ|ง)|ส่วน(?!ลด|ตัว|กลาง|รวม)|หาก|และผู้|และนาย|และลูก)", s) if c and c.strip()]
+    return [c for c in re.split(rf"\s+|[;\n]|(?={BUT}|(?<!รวม)แต่(?!ละ|ง)|ส่วน(?!ลด|ตัว|กลาง|รวม)|หาก|(?:และ|โดย)(?:ผู้(?=ว่าจ้าง|รับจ้าง|ให้เช่า|เช่า|ซื้อ|ขาย|ให้กู้|กู้|โอน|รับโอน)|นายจ้าง|ลูกจ้าง)|และผู้|และนาย|และลูก)", s) if c and c.strip()]
 
 
 def pieces(s):
@@ -79,6 +79,8 @@ def figures(s):
         last = 0
         for m in re.finditer(r"\d+(?:\.\d+)*", c):
             out.append(Figure(m, c, c[last:m.start()], c[m.end():]))
+            if len(out) > 1 and out[-2].clause == c and out[-2].per and not out[-1].per and re.fullmatch(r"[ก-๙]{0,8}(?:เป็น|เหลือ|ถึง)|-|–", c[last:m.start()]):
+                out[-1].per = out[-2].per  # จากตารางเมตรละ 45 บาทเป็น 40 บาท
             last = m.end()
     return out
 
@@ -136,7 +138,8 @@ def per(said, told, answer, question):
             continue
         mine = a.per or (asks if len(said) == 1 else set())
         theirs = set().union(*(q.per for q in some))
-        if a.per and theirs and not a.per & theirs:
+        long = [{x for x in some if re.match(SPAN, x)} for some in (a.per, theirs)]  # เดือนละ 5 บาทต่อเล่ม for วันละ 5 บาทต่อเล่ม
+        if a.per and theirs and not a.per & theirs or all(long) and not long[0] & long[1]:
             return f"เอกสารคิด {a.n} ต่อ{'/'.join(sorted(theirs))} แต่คำตอบว่าต่อ{'/'.join(sorted(a.per))}"
         if mine and not theirs and any(mine & q.per and kind(q) == kind(some[0]) for q in told if q.n != a.n):
             return f"{a.n} ในเอกสารไม่ใช่อัตราต่อ{'/'.join(sorted(mine))}"
@@ -150,6 +153,15 @@ def per(said, told, answer, question):
     return ""
 
 
+def swapped(said, told):
+    """500 points for 100 baht, where the quote has 100 points for 500 baht: a figure with the unit of the other."""
+    for a in said:
+        mine = {q.unit[:3] for q in told if q.n == a.n}
+        if len(a.unit) > 2 and mine and all(len(u) > 2 for u in mine) and a.unit[:3] not in mine and any(q.unit[:3] == a.unit[:3] and q.n != a.n for q in told) and any(b.unit[:3] in mine and b.n != a.n and any(q.n == b.n for q in told) for b in said):
+            return f"{a.n} ในเอกสารเป็นจำนวนของหน่วยอื่น ไม่ใช่{re.match('[ก-๙]*', a.unit)[0][:8]}"
+    return ""
+
+
 def named(said, told, answer, question):
     """The figure of another thing in the same sentence: the child's price for the grown-up's."""
     given = {a.n for a in said}
@@ -158,13 +170,15 @@ def named(said, told, answer, question):
         if len(own) != 1:
             continue
         own, about = own[0], pieces(a.label)
+        if own.limit == "over" and a.limit == "most" and NAY.search(own.clause):
+            continue  # ห้ามเกิน 6 งวด is ไม่เกิน 6 งวด
         if own.limit and (a.limit == own.limit or own.limit == "most" and TOP.search(question)):
             continue
         rivals = [q for q in told if q.n != a.n and kind(q) == kind(own) and q.clause != own.clause or q.n not in given and q.clause == own.clause and kind(q) == kind(own) and pieces(q.label) - pieces(own.label)]
         asked, ends = pieces(question), RANGE.search(own.clause)
         for r in rivals:
-            if ends and {r.n, own.n} == set(ends.groups()):
-                continue
+            if ends and {r.n, own.n} == set(ends.groups()) or own.clause == r.clause and re.search(rf"{r.n}[ก-๙]{{0,8}}(?:เป็น|เหลือ){own.n}(?!\d)", own.clause):
+                continue  # จาก 45 บาทเป็น 40 บาท: one thing, then and now
             mine, theirs = pieces(own.label if own.clause == r.clause else own.clause), pieces(r.label if own.clause == r.clause else r.clause)
             for words, sure in ((about, 2), (asked, 3)):
                 if words is asked and (r.n in given or about & (mine - theirs)):
@@ -218,7 +232,8 @@ def duty(answer, quote, question):
         cond = re.search(rf"(?:{IF.pattern})(.*)", quote)
         rest = pieces(cond[1]) if cond else set()
         flat_no = (re.search("ห้าม|ไม่อนุญาต", answer) or len(bare(question) - bare(quote)) <= 4) and len(bare(answer) & bare(clause)) >= 4 and not rest & pieces(answer + " " + question)
-        if not cond and not re.search("โดย", quote) or rest and len(rest & pieces(question)) >= 0.6 * len(rest) or flat_no:
+        limit = re.search(r"ได้(?:ไม่เกิน|สูงสุด|มากสุด)\d", clause) and not re.search(r"\d", question + answer) and pieces(re.sub("|".join(p for _, p in SAYS), " ", answer)) <= pieces(clause)
+        if limit or not cond and not re.search("โดย", quote) or rest and len(rest & pieces(question)) >= 0.6 * len(rest) or flat_no:
             return "เอกสารว่าได้ แต่คำตอบว่าไม่ได้"
     m = re.search("อาจ(?!ารย์)([ก-๙]{4})", quote)
     if m and "ต้อง" + m[1] in answer:
@@ -234,6 +249,7 @@ def scope(answer, quote, question):
         return "เอกสารมีเงื่อนไขหรือข้อยกเว้น แต่คำตอบว่าทุกกรณี"
     if re.search(ONLY + "|บาง(?=ประเภท|ชนิด|ส่วน|ราย|คน|วัน|สาขา)", answer) and "ทุก" in quote and not held.search(quote):
         return "เอกสารว่าทุกอย่าง แต่คำตอบว่าเฉพาะบางอย่าง"
+    answer = re.sub(r"^\s*ไม่ได้[\s,]*(?=(?:จะ)?ต้อง)", "", answer) if re.search("ได้(?:ต่อ)?เมื่อ|ก็ต่อเมื่อ|ต้อง", quote) else answer  # ไม่ได้ ต้องแจ้งก่อน is ได้เมื่อแจ้งก่อน
     two = [re.search(EXCEPT, x) for x in (answer, quote)]
     if all(two) and len(NAY.findall(answer[:two[0].start()])) % 2 != len(NAY.findall(quote[:two[1].start()])) % 2 and len(pieces(answer[two[0].end():]) & pieces(quote[two[1].end():])) >= 3 and len(pieces(answer[:two[0].start()]) & pieces(quote[:two[1].start()])) >= 3:
         return "กฎกับข้อยกเว้นสลับกัน"
@@ -255,6 +271,28 @@ def sooner(answer, quote):
     ways = [("ก่อน", "(?:ถึง|เกิด|ครบ|มา)[ก-๙]{0,4}ก่อน|เร็วกว่า"), ("หลัง", "(?:ถึง|เกิด|ครบ|มา)[ก-๙]{0,4}(?:หลัง|ช้า)|ช้ากว่า|หลังสุด|ทั้งสองอย่าง"), ("ต่ำกว่า", "ต่ำกว่า|น้อยกว่า"), ("สูงกว่า", "สูงกว่า|มากกว่า")]
     q, a = ({n for n, p in ways if re.search(p, s)} for s in (quote[quote.index("แล้วแต่"):], answer))
     return f"เอกสารว่าแล้วแต่อย่างที่{q.pop()} แต่คำตอบว่าอย่างที่{a.pop()}" if len(q) == len(a) == 1 and q != a else ""
+
+
+def around(answer, quote):
+    """Before the meal for after the meal: the same words behind the other of the two."""
+    for one, other in (("ก่อน", "หลัง"), ("หลัง", "ก่อน")):
+        for m in re.finditer(other + r"(?:จาก)?(?!จาก|นั้น|ละ|คา|บ้าน)([ก-๙\d]{4,8})", answer):
+            there = re.search(one + "(?:จาก)?" + re.escape(m[1]), quote)
+            if there and bool(NAY.search(answer)) == bool(NAY.search(quote[:there.end()])) and not re.search(other + "(?:จาก)?" + re.escape(m[1]), quote) and one not in answer:
+                return "ก่อนกับหลังสลับกัน"
+    return ""
+
+
+def denied(answer, quote):
+    """What the quote says is not done, said to be done: คืนให้ for ไม่คืน."""
+    if NAY.search(answer) or IF.search(answer) and not IF.search(quote) or re.search(EXCEPT, quote):
+        return ""
+    if {w for w in ("ก่อน", "หลัง", "ภายใน") if w in answer} - {w for w in ("ก่อน", "หลัง", "ภายใน") if w in quote}:
+        return ""
+    for m in re.finditer("(?:ไม่|มิ)(?!ได้|ต้อง|เกิน|มี|ใช่|น้อย|มาก|ต่ำ|สูง|ว่า|ครบ|ถึง|ควร|ให้|อาจ|สามารถ|เสีย|คิด|รวม|หมด)([ก-๙]{3})", quote):
+        if re.match("(?:ยัง|จะ|บริษัท)?" + m[1], answer.strip()) and not re.search("(?<!ไม่)(?<!มิ)" + m[1], quote):
+            return "เอกสารปฏิเสธ แต่คำตอบไม่ได้ปฏิเสธ"
+    return ""
 
 
 def opposite(answer, quote):
@@ -312,5 +350,5 @@ def turned(answer, quotes, question):
     answer, question = flat(answer), flat(question)
     quote = " ".join(map(flat, quotes))
     said, told = figures(answer), figures(quote)
-    return (sooner(answer, quote) or limits(said, told, answer, quote) or when(said, told, answer, quote) or per(said, told, answer, question) or named(said, told, answer, question)
-            or opposite(answer, quote) or dates(answer, quote, question) or parties(answer, quote, question) or scope(answer, quote, question) or duty(answer, quote, question))
+    return (sooner(answer, quote) or limits(said, told, answer, quote) or when(said, told, answer, quote) or per(said, told, answer, question) or swapped(said, told) or named(said, told, answer, question)
+            or around(answer, quote) or denied(answer, quote) or opposite(answer, quote) or dates(answer, quote, question) or parties(answer, quote, question) or scope(answer, quote, question) or duty(answer, quote, question))

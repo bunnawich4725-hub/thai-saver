@@ -301,8 +301,8 @@ def weighed(question, parts):
     weight = {g: math.log((len(lines) + 1) / (n + 0.5)) for g, n in count.items()}
     alone = {x: 3 * math.log((len(lines) + 1) / (n + 0.5)) for x in SHORT if x.search(question) for n in [sum(bool(x.search(l[4])) for l in lines)] if n}  # หมา, รถ, นม: too short for letter groups
     score = lambda x: sum(w * (1 if g in x[0] else 0.8 if g in x[1] else 0) for g, w in weight.items()) + sum(w for one, w in alone.items() if one.search(x[4]))
-    kind = next((holds for ask, holds, _ in KINDS if ask.search(question)), None)
-    return lines, score, [x for x in lines if not kind or kind.search((x[4] + " " + x[1]).translate(DIGITS))], sum(weight.values()) + sum(alone.values()), words
+    kind = next((holds for ask, holds, _ in KINDS if ask.search(question)), None) or (re.compile(rf"\d|ครึ่ง|ฟรี|{SMALL_NUMBERS}") if re.search("เท่าไห?ร่?|เท่าใด|กี่", question) else None)
+    return lines, score, [x for x in lines if not kind or kind.search((x[4] + " " + re.sub(r"\d", "", x[1])).translate(DIGITS))], sum(weight.values()) + sum(alone.values()), words
 
 
 def far(question, quotes, parts):
@@ -481,7 +481,7 @@ def doubts(text, quotes, lines, question):
         return f"โค้ดคิดจากทั้งตารางได้ว่า ขาดทุนคือ {', '.join(lost)}", []
     if re.search("กี่โมง|กี่ทุ่ม|เวลาไหน|เวลาใด", question) and not re.search(r"\d{1,2}[.:]\d\d|\d\s*น\.|โมง|ทุ่ม|เที่ยง|ตี[สหน]", text.translate(DIGITS)):
         return "ถามเวลา แต่คำตอบไม่มีเวลา", []
-    if re.search("เท่าไห?ร่?|เท่าใด|กี่(?!โมง|ทุ่ม)", question) and not re.search(r"\d|ครึ่ง|" + SMALL_NUMBERS + r"|ร้อย|พัน|ฟรี|ไม่เสีย|ไม่คิด|ไม่มี|ไม่ได้|แล้วแต่", re.sub(r"\[.*?\]", "", text).translate(DIGITS)):
+    if re.search("เท่าไห?ร่?|เท่าใด|กี่(?!โมง|ทุ่ม)", question) and not re.search(r"\d|ครึ่ง|" + SMALL_NUMBERS + r"|ร้อย|พัน|ละ(?:ครั้ง|หน|รอบ|เที่ยว)|ครั้งเดียว|ฟรี|ไม่เสีย|ไม่คิด|ไม่มี|ไม่ได้|แล้วแต่", re.sub(r"\[.*?\]", "", text).translate(DIGITS)):
         return "ถามจำนวน แต่คำตอบไม่มีจำนวน", []
     if not quotes:
         return (None, []) if any(p[2] for p in parts) and numbers(text) <= numbers("\n".join(p[1] for p in parts if p[2]) + question + " ".join(p[0] for p in parts)) else ("AI ไม่ได้ยกข้อความในเอกสารมายืนยัน", [])
@@ -593,6 +593,9 @@ def trial(*ways):
     ASK, VERIFY = DECLINING if "decline" in ways else PLAIN[0], UNSEEN if BLIND else PLAIN[1]
 
 
+PASSAGE = 600  # letters of a passage shown to the second request around the quoted paragraph
+
+
 def to_verify(text, lines, question):
     """The short second request for an answer that code found nothing wrong with: only the question, the answer and the passages quoted. Nothing when there is no sentence to hold it against."""
     text, quotes = split(text)
@@ -602,8 +605,15 @@ def to_verify(text, lines, question):
     if why or all(worked(p) for p in rests):
         return ""
     near_by = []
-    for p, q in zip(rests, quotes):  # the paragraph around the quote, not the whole passage
-        near_by.append(next((f"[{p[0]}] {s}" for s in p[1].split("\n") if plain(q)[:40] in plain(s)), f"[{p[0]}] {q}"))
+    for p, q in zip(rests, quotes):  # the paragraph around the quote with those beside it, as far as they fit: the next one may hold the exception
+        some = p[1].split("\n")
+        i = next((i for i, s in enumerate(some) if plain(q)[:40] in plain(s)), None)
+        held, room = ([], 0) if i is None else ([i], PASSAGE - len(some[i]))
+        for j in ((i + 1, i - 1, i + 2) if held else ()):
+            if 0 <= j < len(some) and "|" not in some[j] and len(some[j]) <= room:
+                held, room = held + [j], room - len(some[j])
+        one = f"[{p[0]}] " + ("\n".join(some[j] for j in sorted(held)) or q)
+        near_by += [one] if one not in near_by else []
     return f"QUESTION: {question}\nPASSAGE: " + "\n".join(near_by) + ("" if BLIND else f"\nANSWER: {text}")
 
 

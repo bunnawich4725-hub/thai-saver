@@ -16,7 +16,7 @@ NUMBER = re.compile(r"(?<![\d.,/:A-Za-z\-])[-−]?\d[\d,]*(?:\.\d+)?(?![\d/:]|[.
 LIKE = [re.compile(x) for x in (  # words of an answer and of a column that mean one thing
     IN_STOCK + "|จำนวน", "ราคาขาย|ราคา(?!ทุน)|ขาย(?!ได้|ดี)", "ต้นทุน|ราคาทุน|ทุน", "กำไร", "ยอดขาย|ขายได้|รายได้", "วันลา", "อายุงาน|ทำงานมา", "ลูกค้า", "ค่าใช้จ่าย|รายจ่าย")]
 UNITS = [re.compile("^(?:" + x + ")") for x in (
-    "บาท|฿|thb", "ดอลลาร์|ดอลล่าร์|usd|เหรียญ|ยูโร|เยน", "ชิ้น|อัน|ตัว|ชุด|ขวด|กล่อง|ถุง|ใบ|เล่ม|แผ่น|คัน|เครื่อง|หน่วย|ห่อ|แพ็ค", "คน|ราย(?!การ)|ท่าน", "วัน(?!ที่)", "เดือน", "ปี", "ชั่วโมง|ชม", "นาที", "กิโลกรัม|กก|กิโล(?!เมตร)|kg", "กรัม", "ตัน", "กิโลเมตร|กม|km", "เมตร", "%|เปอร์เซ็นต์", "ล้านบาท", "พันบาท")]
+    "บาท|฿|thb", "ดอลลาร์|ดอลล่าร์|usd|เหรียญ|ยูโร|เยน", "ชิ้น|อัน|ตัว|ชุด|ขวด|กล่อง|ถุง|ใบ|เล่ม|แผ่น|คัน|เครื่อง|หน่วย|ห่อ|แพ็ค", "คน|ราย(?!การ)|ท่าน", "วัน(?!ที่)", "เดือน", "ปี", "ชั่วโมง|ชม", "นาที", "กิโลกรัม|กก|กิโล(?!เมตร)|kg", "กรัม", "ตัน", "กิโลเมตร|กม|km", "เมตร", "%|เปอร์เซ็นต์", "ตารางเมตร|ตร\\.?\\s?ม", "ไร่", "ลิตร", "มิลลิลิตร|มล", "เซนติเมตร|ซม", "มิลลิเมตร|มม", "มิลลิกรัม|มก", "ล้านบาท", "พันบาท")]
 TOTALS = re.compile(r"total|average|count|\(all\)|^รวม|ทั้งหมด|ทั้งสิ้น")
 
 
@@ -101,7 +101,7 @@ class Table:
         sure = {i for i, h in bare.items() if len(h) > 2 and h in said}
         if sure:
             return {i for i in sure if not any(j != i and bare[i] in bare[j] for j in sure)}
-        four = {i: {x[k:k + 4] for x in re.split("(?:สูง|ต่ำ|มาก|น้อย)(?:ที่)?สุด", h) for k in range(len(x) - 3)} for i, h in bare.items()}
+        four = {i: {x[k:k + 4] for x in re.split("(?:สูง|ต่ำ|มาก|น้อย)(?:ที่)?สุด|จาก", h) for k in range(len(x) - 3)} for i, h in bare.items()}
         own = {i for i in four if any(g in w for w in map(plain, words.split()) for g in four[i] - set().union(*(four[j] for j in four if j != i)))}  # แก้วใหญ่ of ราคาแก้วใหญ่, beside ราคาแก้วเล็ก
         if own:
             return own
@@ -146,12 +146,12 @@ def groups(found, text):
     return out
 
 
-def misplaced(text, lines, question, quotes=()):
+def misplaced(text, lines, question, quotes=None):
     """What is wrong with the place of a figure, in Thai for the user; "" when nothing is seen. quotes: the sentences of a document the answer rests on, whose figures need no row."""
     text = re.sub(r"\[.*?\]|(?m:^\s*\d+[.)]\s)", lambda m: " " * len(m[0]), text.translate(DIGITS).replace("ํา", "ำ"))
     some = [Table(*t) for t in tables(lines)]
     free = {value(x) for x in NUMBER.findall(question.translate(DIGITS))}
-    free |= {value(x) for q in quotes if "|" not in q and not tables([q]) for x in NUMBER.findall(q.translate(DIGITS))}
+    free |= {value(x) for q in quotes or () if "|" not in q and not tables([q]) for x in NUMBER.findall(q.translate(DIGITS))}
     for l in lines:
         if "|" not in l or TOTALS.search(l):
             free |= {value(x) for l_ in [l.translate(DIGITS)] if TOTALS.search(l_) for x in NUMBER.findall(l_)}
@@ -163,7 +163,7 @@ def misplaced(text, lines, question, quotes=()):
                     cells.setdefault(value(r[i]), set()).add((n, i))
         about = mentions(table, question)
         for line in re.split(r"\n\s*\n", text):
-            first, other = (check(table, cells, free, line, about, question, way) for way in (True, False))
+            first, other = (check(table, cells, free, line, about, question, way, quotes is None) for way in (True, False))
             why = other if other is not None and (other or early(table, cells, free, line)) else first if other is None else ""
             if why and (first or early(table, cells, free, line)):
                 return why
@@ -176,13 +176,48 @@ def misplaced(text, lines, question, quotes=()):
     return ""
 
 
+APART = re.compile("ส่วนต่าง|ผลต่าง|แตกต่าง|เปลี่ยนแปลง|เทียบ|กำไร")  # a column whose sign says over or under
+FALLEN = re.compile("ต่ำกว่า|น้อยกว่า|ไม่ถึง(?=เป้า|งบ)|ขาด(?=เป้า|ไป|อีก|ทุน)|ติดลบ")
+MOST = re.compile("(?:สูง|มาก|แพง|เยอะ|นาน|หนัก|ไกล|ใหญ่|ยาว)(?:ที่)?สุด")
+LEAST = re.compile("(?:ต่ำ|น้อย|ถูก|เบา|ใกล้|เล็ก|สั้น)(?:ที่)?สุด")
+
+
+def signed(s):
+    x = value(s)
+    return x if x is None else -x if re.match(r"\s*[฿$]?\s*[-−(]", s) else x
+
+
+def not_first(text, lines, question):
+    """Another row than the one with the most or the least of the column that is asked about, when every row was sent and one column fits."""
+    if bool(MOST.search(question)) == bool(LEAST.search(question)) or any(re.match(r"only |from here on|\.\.\.|INCOMPLETE|NOT ", l) for l in lines):
+        return ""
+    for t in tables(lines):
+        table = Table(*t)
+        below, over = FALLEN.search(question), re.search("เกิน(?!ไป)|สูงกว่า|มากกว่า", question)
+        columns = {i for i in table.figures if APART.search(table.heads[i])} if below or over else table.columns(question)
+        if len(columns) != 1:
+            continue
+        i, few = next(iter(columns)), bool(LEAST.search(question)) != bool(below)
+        rows = {n for n, r in enumerate(table.rows) if signed(r[i]) is not None}
+        for _, _, some in mentions(table, question):
+            rows = rows & some or rows
+        best = (min if few else max)(signed(table.rows[n][i]) for n in rows) if rows else None
+        said = mentions(table, re.sub(r"\[.*?\]", " ", text))
+        named = set().union(*(x[2] for x in said)) & rows
+        if said and named and not any(signed(table.rows[n][i]) == best for n in named):
+            first = next(n for n in sorted(rows) if signed(table.rows[n][i]) == best)
+            who = next((c for j, c in enumerate(table.rows[first]) if j not in table.figures), "").split(" #")[0]
+            return f"ในตาราง '{table.heads[i]}' ที่{'น้อย' if few else 'มาก'}ที่สุดเป็นของ {who} {table.rows[first][i]}"
+    return ""
+
+
 def early(table, cells, free, text):
     """Whether a figure of the table stands before every name, as in 70 บาทสำหรับกะปิ."""
     found = mentions(table, text)
     return any(value(m[0]) in cells and value(m[0]) not in free and m.end() <= found[0][0] for m in NUMBER.finditer(text)) if found else False
 
 
-def check(table, cells, free, text, about, question, ahead):
+def check(table, cells, free, text, about, question, ahead, rows_only=False):
     """The first figure that stands wrong when every name is read as said before its figures, or after them; None when the names can't be read that way."""
     named = mentions(table, text)
     found = groups(named, text)
@@ -242,7 +277,7 @@ def check(table, cells, free, text, about, question, ahead):
         in_row = [(r, i) for r, i in spot if not rows or r in rows]
         if in_row and not columns:
             other = {table.units.get(i) for _, i in in_row}
-            if rows and names and isinstance(own, int) and all(isinstance(u, int) for u in other) and own not in other:
+            if rows and (names or rows_only) and isinstance(own, int) and all(isinstance(u, int) for u in other) and own not in other:
                 return f"{text[a:b]} ในตารางเป็น '{table.heads[in_row[0][1]]}' แต่คำตอบใช้คนละหน่วย"
             continue
         if in_row:
@@ -276,10 +311,14 @@ def signs(text, lines, question):
     for m in re.finditer(r"(?<![\w.])\d[\d,]*(?:\.\d+)?", text):
         below, above = (held[way].get(value(m[0]), set()) for way in (True, False))
         below, above = near(below) or below, near(above) if near(below) else above
-        signed = bool(SIGNED.search(text[max(0, m.start() - 2):m.start() + 1]))
+        minus = bool(SIGNED.search(text[max(0, m.start() - 2):m.start() + 1]))
         said = re.split(r"\d|\n", text[:m.start()])[-1] + re.split(r"\d|\n| และ| ส่วน", text[m.end():])[0]
-        if below and not above and not signed and not MINUS.search(said) and (re.search("กำไร", said) or not MINUS.search(question)):
+        if below and not above and not minus and not MINUS.search(said) and (re.search("กำไร", said) or not MINUS.search(question)):
             return f"ในไฟล์เป็น -{m[0]} แต่คำตอบไม่มีเครื่องหมายลบ"
-        if above and not below and (signed or re.search("ขาดทุน|ติดลบ", said) and not re.search("ไม่(?:ได้)?(?:ขาดทุน|ติดลบ)|ค่าใช้จ่าย|รายจ่าย", said) and any("กำไร" in l for l in lines) and not any("ขาดทุน" in l for l in above)):
+        if above and not below and FALLEN.search(said) and not re.search("ไม่(?:ได้)?(?:ต่ำกว่า|น้อยกว่า|ขาด|ติดลบ)", said):
+            for heads, rows in tables(lines):
+                if any(APART.search(heads[i]) and value(c) == value(m[0]) for r in rows for i, c in enumerate(r) if not about or any(plain(x) in about for x in r)):
+                    return f"ในไฟล์เป็น {m[0]} ไม่ติดลบ แต่คำตอบว่า{FALLEN.search(said)[0]}"
+        if above and not below and (minus or re.search("ขาดทุน|ติดลบ", said) and not re.search("ไม่(?:ได้)?(?:ขาดทุน|ติดลบ)|ค่าใช้จ่าย|รายจ่าย", said) and any("กำไร" in l for l in lines) and not any("ขาดทุน" in l for l in above)):
             return f"ในไฟล์เป็น {m[0]} ไม่ติดลบ แต่คำตอบว่าติดลบ"
     return ""

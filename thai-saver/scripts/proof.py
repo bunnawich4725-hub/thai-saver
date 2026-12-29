@@ -11,7 +11,7 @@ from dates import month_of
 from figures import DIGITS, norm
 from paper import ASKING, FORMAL, MORE, SHORT, grams, other_words
 from refs import unplaced
-from placed import misplaced, signs
+from placed import misplaced, not_first, signs
 from turned import SIDES, flat, turned
 from words import BUT, HUNDREDS, MONTHS, SMALL_NUMBERS, SPANS, WEEKDAYS
 
@@ -638,7 +638,7 @@ LOOK = "Someone read RESULT and did not find the answer to QUESTION. Look once m
 
 def placed_right(text, lines, question):
     """An answer from the rows of a data file, first of all with what is wrong when a figure stands at another name, column or unit."""
-    why = signs(text, lines, question) or misplaced(text, lines, question)
+    why = signs(text, lines, question) or misplaced(text, lines, question) or not_first(text, lines, question)
     return f"ยังไม่แน่ใจคำตอบนี้: {why}\n\n{text}" if why else text
 
 

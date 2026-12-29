@@ -12,10 +12,14 @@ from worth import worth
 FIGURE = re.compile("สุด|กี่|รวม|ทั้งหมด|เฉลี่ย|total|average|how many|most|least")
 UNSURE = 0.45  # a passage that holds less of the question than this may be the wrong one
 ABSENT = "CHECK: '{}' is not in the document in these words. If the parts below do not answer the question, say that you did not find it and that the document may use another word for it; never say that the document does not have it"
+ONCE_MORE = " Before you say so, ask once more, and only once, with other formal words for it as the hint"
 NEAR = "The parts closest to the question. Say in the answer which page or heading, in [ ], it comes from; if they do not tell, say so. The rest of the document is not below: if a part of the question is not answered here, say which part, or ask once more with other words as the hint."
 ROOM = 11000  # tokens as counted here (about 4,000 of o200k): a document up to here goes whole, whatever the question. Worth it while the closest passages (2,000) lack something in 8 of 100 questions and asking again costs a step of 24,000
 LEFT = 10 ** 6  # what the AI that is asked has room for; set by wrap.py
-LONG = 9000  # and of a longer one this much, the closest first. On opened exams 4,000 lacked needed text in 13 of 240 questions, 6,000 in 8, 9,000 in 5, and 12,000 in 5
+LONG = 11000  # and of a longer one this much, the closest first. On opened exams 4,000 lacked needed text in 13 of 240 questions, 6,000 in 8, 9,000 in 5, and 12,000 in 5. The room is seldom filled since STOP leaves out what is far from the question
+JOINED = True  # a long document is searched in two ways, whose orders are joined, and for several things: look() and looks(). Off in wrap.py, whose AIs were tried without it
+STOP = 0.35  # once SURE tokens are taken, a passage goes only when one of the two ways gives it this much of what the closest one has. A fixed smaller room lost more answers for the same tokens
+SURE = 4000
 ALL = "The whole document is below. Say in the answer which page or heading, in [ ], it comes from. What is not below is not in the document."
 SMALL = 3500  # tokens: up to here a document goes whole when the code is unsure
 # words that only make a question; they say nothing about where the answer stands
@@ -247,7 +251,11 @@ def doubt(paper, q, ranked, every, lost, hint):
     few_words = terms and sum(there.values()) / len(terms) < 0.5
     best, fourth = ranked[0][0], ranked[min(3, len(ranked) - 1)][0]
     weak = best < WEAK * math.log(len(paper.parts) + 1) and best < CLEAR * fourth and re.search("[ก-๙]", q)
-    return gone or lost or [" ".join(ASKING.sub(" ", q).split())[:80]] if few_words or weak else []
+    if not (few_words or weak):
+        return []
+    pieces = two_things(q)
+    poor = [x for x in pieces if order(paper, x, None, None, hint)[2][0][0] < WEAK * math.log(len(paper.parts) + 1)] if len(pieces) > 1 else []
+    return gone or lost or [" ".join(ASKING.sub(" ", x).split())[:80] for x in poor or [q]]
 
 
 TABLE = 1500  # tokens
@@ -264,6 +272,54 @@ def two_things(q):
         else:
             out.append(piece)
     return [x.strip() for x in out if x.strip()]
+
+
+def bm25(paper, q):
+    """[(score, part)] from the best down by BM25 over runs of three letters, with the headings a part stands under. A second opinion beside choose(): it weighs how often a run stands in a passage and how long the passage is, and knows no lists of words. The idea of trying it here is from the owner's ThaiSaver V3.2."""
+    runs = lambda t: (lambda k: [k[i:i + 3] for i in range(len(k) - 2)])(re.sub(r"\s+", " ", t.lower()).strip())
+    have = [Counter(runs(" ".join(p.heads[-2:]) + "\n" + paper.words(p))) for p in paper.parts]
+    size = [sum(h.values()) for h in have]
+    mean, out = sum(size) / len(size) or 1, [0.0] * len(have)
+    for g in sorted(set(runs(q))):
+        with_it = [i for i, h in enumerate(have) if g in h]
+        rare = math.log(1 + (len(have) - len(with_it) + 0.5) / (len(with_it) + 0.5))
+        for i in with_it:
+            out[i] += rare * have[i][g] * 2.5 / (have[i][g] + 1.5 * (0.25 + 0.75 * size[i] / mean))
+    return sorted(((s, p) for s, p in zip(out, paper.parts) if s > 0), key=lambda x: -x[0])
+
+
+MEANS = re.compile(r"[“\"]([^”\"\n]{3,40})[”\"]\s*(?:หมายถึง|หมายความว่า|หมายความถึง|คือ|ได้แก่)|(?:ถือ(?:ว่า)?|นับ|จัด)(?:เป็น|อยู่ใน)\s*([ก-๙]{6,40})")
+
+
+def meanings(paper):
+    """[(a term, the part that says what it means or what counts as it)]"""
+    return [(next(w for w in m.groups() if w), p) for p in paper.parts if p.rows is None for m in MEANS.finditer(p.text)]
+
+
+def look(paper, ranked, q):
+    """[(how close, part)] in the order the passages are taken for one thing that is looked for: the order of choose() and that of bm25() joined by their places. How close is the most that either gives it, as a share of what it gives its closest one."""
+    second = bm25(paper, q)
+    near, place = Counter(), Counter()
+    for some in (ranked, second):
+        for i, (s, p) in enumerate(some):
+            if some[0][0] > 0:
+                near[id(p)] = max(near[id(p)], s / some[0][0])
+            place[id(p)] += 1 / (20 + i)
+    return [(near[id(p)], p) for _, p in sorted(ranked, key=lambda x: -place[id(x[1])])]
+
+
+def looks(paper, q, ranked, hint):
+    """What is looked for, each with an order of its own that takes turns with the others, so that none can push out another. The whole question with the hint; each of the things it asks. With a hint also the closest for every word of it, and for the question in the user's own words, since a hint may be wrong. Without one, for a question that asks one thing, also what is like the two closest passages: rules on one thing stand in several places and share their words, more than they share the user's."""
+    out, pieces = [look(paper, ranked, f"{q} {hint}")], two_things(q)
+    of = lambda x, also="": look(paper, order(paper, x, None, None, also)[2], f"{x} {also}")
+    if 1 < len(pieces) < 5:
+        out += [of(x, hint) for x in pieces]
+    elif not hint:
+        found = " ".join(paper.words(p)[:300] for _, p in out[0][:2] if p.rows is None)
+        out += [of(found)[:20]] if found else []
+    if hint:
+        out += [of(q)[:10]] + [of(x)[:2] for x in dict.fromkeys(hint.split()) if len(norm(x)) > 2]
+    return out
 
 
 def in_turn(paper, q, ranked, hint):
@@ -702,9 +758,9 @@ def lines_for(paper, q, kit, room=1100, hint=""):
         if kit.tokens("\n".join(full)) <= min(ROOM, LEFT):
             return full
     if not picked:
-        return [f"NO DATA: nothing in this document has words of the question. Tell the user. Its headings:"] + outline(paper, 30)
+        return ["NO DATA: nothing in this document has words of the question. Tell the user." + ONCE_MORE.replace("say so", "do") * JOINED + (". " if JOINED else " ") + "Its headings:"] + outline(paper, 30)
     if not pool and ROOM:
-        out = generous(paper, rest, ranked, picked, kit, doubt(paper, rest, ranked, every, lost, hint), bool(hint), in_turn(paper, q, ranked, hint))
+        out = generous(paper, rest, ranked, picked, kit, doubt(paper, rest, ranked, every, lost, hint), bool(hint), looks(paper, q, ranked, hint) if JOINED else [in_turn(paper, q, ranked, hint)])
         if out:
             return out
     held = sure(rest, docs, picked[0], paper.outline[0][1] if paper.outline else "")
@@ -881,7 +937,7 @@ def repeated(paper, q, own=True):
     return texts, told
 
 
-def generous(paper, q, ranked, picked, kit, lost, hinted=False, turns=None):
+def generous(paper, q, ranked, picked, kit, lost, hinted=False, turns=()):
     """Right before short: all of a document that fits, with what code worked out from its tables in front; of a longer one the closest passages up to LONG, in the order of the document."""
     tables = [p for p in picked if p.rows]
     told = [(p, show_table(paper, p, q, kit)) for p in tables[:2]]
@@ -921,17 +977,43 @@ def generous(paper, q, ranked, picked, kit, lost, hinted=False, turns=None):
     words = lambda p: left.get(id(p), paper.words(p))
     first += once
     chosen, used = [], kit.tokens("\n".join(first))
-    for _, p in turns or ranked:
-        cost = kit.tokens("\n".join(card(paper, p, kit))) if p.rows and id(p) not in whole else kit.tokens(words(p)) + 15
-        if not p.rows and not words(p):
-            continue
-        if p in tables or chosen and used + cost > min(LONG, LEFT):
-            continue
-        chosen.append(p)
-        used += cost
-    out = [NEAR] + [ABSENT.format(", ".join(lost))] * bool(lost) + first
+    near, lines, seen = Counter(), [iter(x) for x in turns or [ranked]], set()
+    for x in turns if JOINED else ():
+        for n, p in x:
+            near[id(p)] = max(near[id(p)], n)
+    while lines:
+        for line in lines[:]:
+            for close, p in line:
+                if id(p) in seen or JOINED and used > SURE and close < STOP:
+                    continue
+                seen.add(id(p))
+                cost = kit.tokens("\n".join(card(paper, p, kit))) if p.rows and id(p) not in whole else kit.tokens(words(p)) + 15
+                if not p.rows and not words(p) or p in tables or chosen and used + cost > min(LONG, LEFT):
+                    continue
+                chosen.append(p)
+                used += cost
+                break
+            else:
+                lines.remove(line)
+    if near:  # STOP may not leave out what a term in the closest passages means
+        close = "\n".join(p.text for p in chosen if p.rows is None and near.get(id(p), 0) >= 0.6)
+        for term, p in meanings(paper):
+            cost = kit.tokens(words(p)) + 15
+            if p not in chosen and term in close and words(p) and used + cost <= min(LONG, LEFT):
+                chosen.append(p)
+                used += cost
+    out = [NEAR] + [ABSENT.format(", ".join(lost)) + ("." + ONCE_MORE if JOINED else "")] * bool(lost) + first
+    last = (None, None)
     for p in sorted(chosen, key=paper.parts.index):
-        out += [f"[{paper.place(p)}] {p.title}".rstrip()] + card(paper, p, kit) if p.rows and id(p) not in whole else laid(paper, [p], kit, first, q) if p.rows else [f"[{paper.place(p)}] {kit.quiet(words(p) if id(p) in left else p.text)}"]
+        clause, p.clause = p.clause, ""
+        over = paper.place(p)
+        p.clause = clause
+        if p.rows:
+            out += [f"[{paper.place(p)}] {p.title}".rstrip()] + card(paper, p, kit) if id(p) not in whole else laid(paper, [p], kit, first, q)
+        else:  # as in laid(): a place is written when it changes
+            head = "" if near and (over, clause) == last else f"[{clause}] " if near and over == last[0] and clause else f"[{paper.place(p)}] "
+            out.append(head + kit.quiet(words(p) if id(p) in left else p.text))
+        last = over, clause
     return out
 
 

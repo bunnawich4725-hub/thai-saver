@@ -478,6 +478,20 @@ job.job = real
 shut = rules("shut.docx", FILL[:60] + ["การส่งหนังสือคืนนอกเวลาทำการ ให้หย่อนลงในตู้รับคืนข้างประตูทิศใต้"] + FILL[60:] + FILL[:40])
 out = ask.answer([shut, "ถ้าหอสมุดปิดแล้วจะเอาหนังสือไปคืนตรงไหน"]); check("ปิดแล้ว is นอกเวลาทำการ in a rule", "ตู้รับคืน" in out, out[:400])
 
+# a long document looked through for several things at once: each has its turn, and a wrong hint takes nothing away
+near = [f"ค่าจอดรถยนต์ชั้น {i} ของอาคารจอดรถ ผู้จอดรถยนต์ชั้น {i} จ่ายค่าจอดรถยนต์ให้พนักงานอาคารจอดรถชั้น {i} ก่อนนำรถยนต์ออก และค่าจอดรถยนต์ข้ามคืนคิดแยก" for i in range(2, 60)]
+both = rules("both.docx", FILL[:80] + near + FILL[80:] + ["กุญแจห้องประชุมเบิกได้ที่ป้อมยามฝั่งตะวันออก"] + FILL[:60])
+size, paper.LONG = paper.LONG, 5000
+out = ask.answer([both, "ค่าจอดรถยนต์ชั้น 7 ของอาคารจอดรถเท่าไหร่ แล้วกุญแจห้องประชุมเอาที่ไหน"]); check("two things asked: many passages on one leave room for the other", "ป้อมยามฝั่งตะวันออก" in out and "ชั้น 7 " in out, out[:400])
+out = ask.answer([both, "กุญแจห้องประชุมเอาที่ไหน // ค่าจอดรถยนต์ อาคารจอดรถ รถยนต์ข้ามคืน"]); check("a wrong hint does not push out what the user's own words find", "ป้อมยามฝั่งตะวันออก" in out, out[:400])
+out = ask.answer([both, "ของที่ไว้ไขเข้าไปนั่งคุยงานอยู่ไหน // ค่าจอดรถยนต์ อาคารจอดรถ รถยนต์ข้ามคืน ชั้นจอดรถ พนักงานอาคาร กุญแจห้อง"]); check("nor do many hint words push out what one of them finds", "ป้อมยามฝั่งตะวันออก" in out, out[:400])
+paper.LONG = size
+near = ["เรือคายัคของชมรมมีไว้ให้ยืม", "เรือคายัคที่ยืมไปต้องล้างก่อนคืน", "การยืมเรือคายัคให้ลงชื่อที่ศาลาท่าน้ำ"]
+out = ask.answer([rules("kayak.docx", FILL[:90] + near + FILL[90:] + FILL[:90] + ["ผู้ยืมเรือคายัคที่ศาลาท่าน้ำต้องล้างเรือและลงชื่อ มิฉะนั้นริบเงินประกันทั้งหมด"] + FILL[:60]), "อยากพายเรือคายัคเล่น"]); check("a rule that stands elsewhere is found by the words of the closest ones", "ริบเงินประกัน" in out, out[:400])
+out = ask.answer([both, "ฮอโลแกรมสามมิติซื้อได้ไหม"]); check("nothing found at all: the same", "NO DATA" in out and "only once" in out, out[:400])
+out = ask.answer([both, "มีสระว่ายน้ำไหม // สระว่ายน้ำ บัตรผ่าน ชั่วโมงเปิด"]); check("not found: one more look with other words is asked for, and only one", "CHECK" in out and "only once" in out, out[:900])
+paper.JOINED = False; out = ask.answer([both, "มีสระว่ายน้ำไหม // สระว่ายน้ำ บัตรผ่าน ชั่วโมงเปิด"]); check("but not of another AI, which can't ask again", "CHECK" in out and "only once" not in out, out[:900]); paper.JOINED = True
+
 
 # ---------------------------------------------------------------- files of real PDF programs
 

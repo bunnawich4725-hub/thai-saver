@@ -11,7 +11,7 @@ from dates import month_of
 from figures import DIGITS, norm
 from paper import ASKING, FORMAL, MORE, SHORT, grams, other_words
 from refs import unplaced
-from turned import SIDES, turned
+from turned import SIDES, flat, turned
 from words import BUT, HUNDREDS, MONTHS, SMALL_NUMBERS, SPANS, WEEKDAYS
 
 ASK = "\n- After the answer write one more line that starts with QUOTE: and holds the words of RESULT that show it, copied letter by letter, at most 25 words. Write a second QUOTE: line only when the answer rests on two places. When RESULT does not hold the answer, say that you did not find it and write no QUOTE line."
@@ -504,7 +504,7 @@ def doubts(text, quotes, lines, question):
     named = [p for p in parts if p[0] in text or p[0].split(" · ")[-1] in text]
     told = "\n".join([p[0] + "\n" + p[1] for p in rests + named] + [l for l in lines if l.startswith("CHECK")])
     said, short = " ".join(quotes), re.sub(r"\[.*?\]", "", text)
-    odd = numbers(unplaced(re.sub(r"(?m)^\s*\d+[.)]\s", " ", short))) - numbers(told + " " + question)
+    odd = numbers(unplaced(re.sub(r"(?m)^\s*\d+[.)]\s", " ", short))) - numbers(told + " " + question + " " + flat(told))
     if CLOCK.search(question):  # บ่ายสาม is 15.00
         odd = {n for n in odd if not n.isdigit() or int(n) > 24}
     odd -= {n for n in odd if amounts(short, n) and amounts(short, n) <= amounts(told)}  # 1,200,000 for 1.2 ล้าน

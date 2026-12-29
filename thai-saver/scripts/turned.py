@@ -30,7 +30,7 @@ PER = r"(ปี|เดือน|สัปดาห์|วัน|คืน|ชั
 SUM = re.compile("รวม(?:กัน|ทั้งหมด|ทั้งสิ้น|แล้ว)|ทั้งหมด|ทั้งสิ้น")
 SIDES = [("ผู้ว่าจ้าง", "ผู้รับจ้าง"), ("ผู้ให้เช่า", "ผู้เช่า"), ("นายจ้าง", "ลูกจ้าง"), ("ผู้ซื้อ", "ผู้ขาย"), ("ผู้ให้กู้", "ผู้กู้"), ("ผู้โอน", "ผู้รับโอน")]
 OPPOSITE = [(re.compile(a), re.compile(b)) for a, b in (
-    ("เพิ่มขึ้น|สูงขึ้น|แพงขึ้น|มากขึ้น|โตขึ้น|ปรับขึ้น|ราคาขึ้น|^ขึ้น", "ลดลง|ต่ำลง|ถูกลง|น้อยลง|ปรับลด|หดตัว|ลดราคา"), ("ระงับ|พัก(?:สิทธิ|ใช้|งาน|การ)|ชั่วคราว", "เพิกถอน|ยกเลิก|ถาวร|พ้น(?:จาก|สภาพ)|ไล่ออก|ให้ออก|ตลอดไป|หมดสภาพ"),
+    ("เพิ่มขึ้น|สูงขึ้น|แพงขึ้น|มากขึ้น|โตขึ้น|ปรับขึ้น|ราคาขึ้น|^ขึ้น", "ลดลง|ต่ำลง|ถูกลง|น้อยลง|ปรับลด|หดตัว|ลดราคา"), ("ระงับ|พัก(?:สิทธิ|ใช้|งาน|การ|ใบ)|ชั่วคราว", "เพิกถอน|ยกเลิก|ถาวร|พ้น(?:จาก|สภาพ)|ไล่ออก|ให้ออก|ตลอดไป|หมดสภาพ"),
     ("(?:ไม่|มิได้|ไม่ได้)รวม(?!กัน)|แยกต่างหาก|คิดแยก", "(?<!ไม่)(?<!ได้)รวม(?!กัน|ทั้ง|แล้วไม่|แล้วต้อง|เป็น)"), ("กำไร", "ขาดทุน"), ("ซ้าย", "ขวา"), ("(?<!ภาย)(?<!ข้าง)ในเวลา(?:ทำการ|งาน|ราชการ)", "นอกเวลา"), ("ด้านหน้า|ข้างหน้า", "ด้านหลัง|ข้างหลัง"), ("ชั้นบน|ด้านบน", "ชั้นล่าง|ด้านล่าง"),
     ("(?<!ไม่)(?<!ไม่ได้)อนุมัติ", "ไม่(?:ได้)?อนุมัติ|ปฏิเสธ"), ("(?<!ไม่)สมัครใจ", "บังคับ"))]
 OPEN, SHUT = re.compile("เปิด"), re.compile("(?<!เ)ปิด")
@@ -107,7 +107,7 @@ def when(said, told, answer, quote):
         i = s.find(f.clause) if f.clause in s else 0
         near = s[max(0, s.find(f.n, i) - 24):s.find(f.n, i)]
         within = bool(re.search("ภายใน|ไม่เกิน", near))
-        before = bool(re.search("ก่อน(?!จึง|หน้านี้|แล้ว)|ล่วงหน้า", s))
+        before = bool(re.search("ก่อน(?!จึง|ถึง|หน้านี้|แล้ว|\\s*$)|ล่วงหน้า", s))
         later = bool(re.search("หลัง(?!คา|บ้าน|ละ)|พ้น(?!จาก)|ผ่านไป|นับ(?:จาก|แต่|ตั้งแต่)", s))
         waits = bool(re.search("(?:หลัง(?:จาก)?|พ้น|ผ่านไป|รอ(?:ให้)?(?:ครบ|พ้น)?)$", near))
         return within, before, later, waits
@@ -217,7 +217,7 @@ def duty(answer, quote, question):
     if a == "banned" and q == "may":
         cond = re.search(rf"(?:{IF.pattern})(.*)", quote)
         rest = pieces(cond[1]) if cond else set()
-        flat_no = re.search("ห้าม|ไม่อนุญาต", answer) and len(bare(answer) & bare(clause)) >= 4 and not rest & pieces(answer + " " + question)
+        flat_no = (re.search("ห้าม|ไม่อนุญาต", answer) or len(bare(question) - bare(quote)) <= 4) and len(bare(answer) & bare(clause)) >= 4 and not rest & pieces(answer + " " + question)
         if not cond and not re.search("โดย", quote) or rest and len(rest & pieces(question)) >= 0.6 * len(rest) or flat_no:
             return "เอกสารว่าได้ แต่คำตอบว่าไม่ได้"
     m = re.search("อาจ(?!ารย์)([ก-๙]{4})", quote)
@@ -234,6 +234,9 @@ def scope(answer, quote, question):
         return "เอกสารมีเงื่อนไขหรือข้อยกเว้น แต่คำตอบว่าทุกกรณี"
     if re.search(ONLY + "|บาง(?=ประเภท|ชนิด|ส่วน|ราย|คน|วัน|สาขา)", answer) and "ทุก" in quote and not held.search(quote):
         return "เอกสารว่าทุกอย่าง แต่คำตอบว่าเฉพาะบางอย่าง"
+    two = [re.search(EXCEPT, x) for x in (answer, quote)]
+    if all(two) and len(NAY.findall(answer[:two[0].start()])) % 2 != len(NAY.findall(quote[:two[1].start()])) % 2 and len(pieces(answer[two[0].end():]) & pieces(quote[two[1].end():])) >= 3 and len(pieces(answer[:two[0].start()]) & pieces(quote[:two[1].start()])) >= 3:
+        return "กฎกับข้อยกเว้นสลับกัน"
     m = re.search(rf"(?:{EXCEPT})(?:กรณี|สำหรับ)?(.+)", quote)
     if m:
         out = pieces(m[1].split()[0] if m[1].split() else "")

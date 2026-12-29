@@ -35,10 +35,10 @@ jobs:
         if: always()
         run: python tests/layers.py thai-saver
       - name: slots the calling AI writes
-        run: python tests/slots.py thai-saver && python tests/slots_question.py thai-saver && python tests/slots_random.py thai-saver
+        run: python tests/all.py slots
       - name: figures cover the rows the question means
         if: always()
-        run: python tests/totals.py thai-saver
+        run: python tests/all.py totals
       - name: common shop, wage, rent and expense tables against ways to ask for a total
         if: always()
         run: python tests/grid.py thai-saver --all && python tests/grid.py thai-saver --more --all

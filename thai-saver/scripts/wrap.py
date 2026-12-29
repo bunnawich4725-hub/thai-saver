@@ -20,6 +20,7 @@ import os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ask, files, job, lookup, paper, proof, build
 from api import Api, KNOWN, Silent, estimate, known
+from origin import origin
 from proof import numbers
 
 RULES = """Answer the question from RESULT, which code has already worked out from the user's file.
@@ -255,6 +256,16 @@ def put_right(text, shown, lines, words, talk):
     return f"{after}\n\n(แก้คำตอบแล้วหนึ่งครั้ง เพราะคำตอบแรก: {why})"
 
 
+def came_from(words, text, lines):
+    """The sheet and rows of an answer from a table file, found by code in the file itself."""
+    try:
+        path, rest, _ = files.find(list(words))
+        only = ask.flag(rest, "--sheet") or ""
+        return origin(path, re.split(r"\n\n(?:คำเตือน: |\(แก้คำตอบ)", re.sub(r"^ยังไม่แน่ใจคำตอบนี้: .*\n\n", "", text))[0], lines, question(rest), only, bool(WRONG.search(text)))
+    except (OSError, ValueError, KeyError, IndexError):
+        return ""  # the answer stands without its place; what is wrong with the file was told when it was read
+
+
 def respond(words, api, backup=None, talk=None):
     """The answer for the user, and the lines it rests on."""
     talk = talk or Talk(api, backup)
@@ -278,6 +289,9 @@ def respond(words, api, backup=None, talk=None):
         except Silent:
             text += "\n\nส่วนที่ AI เลือกให้ดูเพิ่ม แต่ยังไม่ได้เรียบเรียง:\n" + bare(lines[2:])
     text = put_right(text, looked_over(text, lines, words, talk), lines, words, talk)
+    if not proof.document(lines):
+        place = came_from(words, text, lines)
+        text += f"\n\n{place}" if place else ""
     if backup and talk.api is backup:
         text += f"\n\n({first.model} ไม่ตอบ คำตอบนี้มาจาก {backup.model})"
     return text, lines

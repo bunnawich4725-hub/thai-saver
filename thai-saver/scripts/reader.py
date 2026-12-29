@@ -96,6 +96,13 @@ def targets(z, parts, rels):
     return out
 
 
+class Row(list):
+    """The cells of a row that knows its number in the sheet, as Excel shows it."""
+    def __init__(self, at, cells):
+        super().__init__(cells)
+        self.at = at
+
+
 def table(grid, merges):
     """{row: {column: text}} as rows of equal length."""
     last = max(grid, default=0)
@@ -105,7 +112,7 @@ def table(grid, merges):
                 if k in grid:
                     grid[k][left] = grid.get(top, {}).get(left, "")
     width = max((max(l, default=-1) + 1 for l in grid.values()), default=0)
-    return [[l.get(i, "") for i in range(width)] for _, l in sorted(grid.items())]
+    return [Row(k + 1, (l.get(i, "") for i in range(width))) for k, l in sorted(grid.items())]
 
 
 def plain(z, parts):

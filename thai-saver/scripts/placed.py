@@ -69,7 +69,7 @@ class Table:
         for n, r in enumerate(rows):
             for i, c in enumerate(r):
                 if i not in self.figures and len(plain(c)) > 1 and (not re.fullmatch(r"[\d\s/.:\-]+", c) or re.fullmatch(r"\d{2,6}", c) and not re.match("ลำดับ|ที่$", heads[i])):
-                    for x in {plain(c), plain(c.split()[0]) if len(plain(c.split()[0])) > 3 else plain(c)}:
+                    for x in {plain(c), plain(c.split()[0]) if len(plain(c.split()[0])) > 2 else plain(c)}:
                         self.names.setdefault(x, set()).add(n)
         self.units = {i: unit(m[1]) if unit(m[1]) is not None else plain(m[1]) for i in self.figures for m in [re.search(r"\((.+?)\)", heads[i])] if m}
 

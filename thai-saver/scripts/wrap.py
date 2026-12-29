@@ -234,6 +234,8 @@ def respond(words, api, backup=None, talk=None):
             except (Silent, ValueError):
                 pass
         text = proof.shown(text, lines, question(words), refused, near_by)
+    else:
+        text = proof.placed_right(text, lines, question(words))
     if lines[1:2] and lines[1].startswith("The parts closest to") and proof.MISSED.search(text.split("\n")[0]):  # only some parts were looked at, so "not there" is more than anyone knows
         text += "\n\n(ค้นจากส่วนที่ใกล้คำถามที่สุด ยังไม่ได้อ่านทั้งเอกสาร ลองถามด้วยคำที่เอกสารใช้ หรือบอกหัวข้อ)"
     odd = sorted(numbers(re.sub(r"(?m)^\s*\d+[.)]\s", "", text)) - numbers("\n".join(lines) + " " + question(words)) - proof.again_done(text))

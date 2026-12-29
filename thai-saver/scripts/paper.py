@@ -17,6 +17,7 @@ NEAR = "The parts closest to the question. Say in the answer which page or headi
 ROOM = 11000  # tokens as counted here (about 4,000 of o200k): a document up to here goes whole, whatever the question. Worth it while the closest passages (2,000) lack something in 8 of 100 questions and asking again costs a step of 24,000
 LEFT = 10 ** 6  # what the AI that is asked has room for; set by wrap.py
 LONG = 11000  # and of a longer one this much, the closest first. On opened exams 4,000 lacked needed text in 13 of 240 questions, 6,000 in 8, 9,000 in 5, and 12,000 in 5. The room is seldom filled since STOP leaves out what is far from the question
+BLIND = 14000  # LONG for a question without a hint: with only the user's words to go by, more is needed for the same
 JOINED = True  # a long document is searched in two ways, whose orders are joined, and for several things: look() and looks(). Off in wrap.py, whose AIs were tried without it
 STOP = 0.35  # once SURE tokens are taken, a passage goes only when one of the two ways gives it this much of what the closest one has. A fixed smaller room lost more answers for the same tokens
 SURE = 4000
@@ -316,7 +317,7 @@ def looks(paper, q, ranked, hint):
         out += [of(x, hint) for x in pieces]
     elif not hint:
         found = " ".join(paper.words(p)[:300] for _, p in out[0][:2] if p.rows is None)
-        out += [of(found)[:20]] if found else []
+        out = out * 3 + [of(found)[:20]] if found else out  # three of its own passages for each that is like them: at one for one, passages it needs were pushed out
     if hint:
         out += [of(q)[:10]] + [of(x)[:2] for x in dict.fromkeys(hint.split()) if len(norm(x)) > 2]
     return out
@@ -940,6 +941,7 @@ def repeated(paper, q, own=True):
 def generous(paper, q, ranked, picked, kit, lost, hinted=False, turns=()):
     """Right before short: all of a document that fits, with what code worked out from its tables in front; of a longer one the closest passages up to LONG, in the order of the document."""
     tables = [p for p in picked if p.rows]
+    most = LONG if hinted or not JOINED else BLIND
     told = [(p, show_table(paper, p, q, kit)) for p in tables[:2]]
     told = [(p, some if p is ranked[0][1] or not hinted else [l for l in some if not l.startswith(("CHECK: '", "CHECK: part of", "NOT CALCULATED: no name or value"))]) for p, some in told]  # a table that only came along need not hold words of the question
     first = [l for _, some in told for l in some]
@@ -970,14 +972,15 @@ def generous(paper, q, ranked, picked, kit, lost, hinted=False, turns=()):
     if MOST.search(q) and not tables and not told:
         first = [f"CHECK: not all of the {len(paper.parts)} passages are below, so they can't tell which is the most or the least of all. Say so, and name none as the most or the least unless a passage itself says it"]
     left, once = repeated(paper, q)
-    if kit.tokens("\n".join(once)) > 0.4 * min(LONG, LEFT):
+    if kit.tokens("\n".join(once)) > 0.4 * min(most, LEFT):
         left, once = repeated(paper, q, own=False)
-    if kit.tokens("\n".join(once)) > 0.4 * min(LONG, LEFT):  # little room: the closest passages in their own words come first
+    if kit.tokens("\n".join(once)) > 0.4 * min(most, LEFT):  # little room: the closest passages in their own words come first
         left, once = {}, []
     words = lambda p: left.get(id(p), paper.words(p))
     first += once
     chosen, used = [], kit.tokens("\n".join(first))
-    near, lines, seen = Counter(), [iter(x) for x in turns or [ranked]], set()
+    each = {id(x): iter(x) for x in turns or [ranked]}
+    near, lines, seen = Counter(), [each[id(x)] for x in turns or [ranked]], set()
     for x in turns if JOINED else ():
         for n, p in x:
             near[id(p)] = max(near[id(p)], n)
@@ -988,18 +991,18 @@ def generous(paper, q, ranked, picked, kit, lost, hinted=False, turns=()):
                     continue
                 seen.add(id(p))
                 cost = kit.tokens("\n".join(card(paper, p, kit))) if p.rows and id(p) not in whole else kit.tokens(words(p)) + 15
-                if not p.rows and not words(p) or p in tables or chosen and used + cost > min(LONG, LEFT):
+                if not p.rows and not words(p) or p in tables or chosen and used + cost > min(most, LEFT):
                     continue
                 chosen.append(p)
                 used += cost
                 break
             else:
-                lines.remove(line)
+                lines = [x for x in lines if x is not line]
     if near:  # STOP may not leave out what a term in the closest passages means
         close = "\n".join(p.text for p in chosen if p.rows is None and near.get(id(p), 0) >= 0.6)
         for term, p in meanings(paper):
             cost = kit.tokens(words(p)) + 15
-            if p not in chosen and term in close and words(p) and used + cost <= min(LONG, LEFT):
+            if p not in chosen and term in close and words(p) and used + cost <= min(most, LEFT):
                 chosen.append(p)
                 used += cost
     out = [NEAR] + [ABSENT.format(", ".join(lost)) + ("." + ONCE_MORE if JOINED else "")] * bool(lost) + first

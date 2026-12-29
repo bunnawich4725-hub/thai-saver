@@ -78,9 +78,15 @@ class Table:
         near = unit(after)
         return near if near is not None else next((u for u in self.units.values() if isinstance(u, str) and u and plain(after).startswith(u)), None)
 
+    def without_unit(self, words):
+        """The words between two figures without the unit of the first: บาทต่อคืน, เม็ด."""
+        first, _, rest = words.strip().partition(" ")
+        return " " + rest if rest.strip() or any(isinstance(u, str) and plain(first) == u for u in self.units.values()) or unit(first) is not None and len(first) < 8 else words
+
     def columns(self, words):
         """The columns the words before a figure speak of: the whole head, else a word that means the same."""
         bare = {i: plain(re.sub(r"\(.*?\)", "", self.heads[i])) for i in self.figures}
+        words = re.sub(r"(?:เกิน|กว่า|ขาด|จาก|เทียบ(?:กับ)?|ถึง|ตาม|ไม่ได้|พ้น)\s*(?:" + "|".join(re.escape(re.sub(r"\s*\(.*?\)", "", self.heads[i])) for i in self.figures) + ")", " ", words) if self.figures else words  # เกินเป้า 3,900: how far from it, not it
         said = plain(words)
         sure = {i for i, h in bare.items() if len(h) > 2 and h in said}
         if sure:
@@ -188,7 +194,7 @@ def check(table, cells, free, text, about, question, ahead):
         start = names[-1][1] if ahead and names else 0
         end = min([g[0][0] for g in found if g[0][0] >= b] or [len(text)]) if ahead else len(text)
         here = [s for s in spots if start <= s[0] < end] if ahead else [spots[k]]
-        new = table.columns(re.sub(r"^\s?\S+\s(?=.*\S)", " ", bare[last:a]) if last else bare[:a])  # without the unit of the figure before: บาทต่อคืน
+        new = table.columns(table.without_unit(bare[last:a]) if last else bare[:a])
         label, last = new or label, b
         if n not in cells or n in free or n == len({t[:2] for t in named if t[0] >= b}) and table.unit(text[b:b + 14]) not in table.units.values():  # 2 วิชา, and two follow
             continue

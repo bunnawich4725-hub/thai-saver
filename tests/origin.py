@@ -52,7 +52,7 @@ CASES = [
     ("list.csv", "ตราดออกกี่โมง", "11.30 น.", "แถว 6 ของ list.csv"), ("list.csv", "เที่ยวที่ถูกที่สุด", "ระยอง 175 บาท รองลงมาหัวหิน 210 บาท", "แถว 2-3 ของ list.csv"),
 ]
 FILES = {"shop.xlsx": SHOP, "office.xlsx": OFFICE, "list.csv": LIST}
-if len(sys.argv) > 2: more = runpy.run_path(sys.argv[2]); FILES, CASES = more["FILES"], more["CASES"]
+more = runpy.run_path(sys.argv[2] if len(sys.argv) > 2 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "origin_cases.py")); FILES, CASES = {**FILES, **more["FILES"]}, CASES + more["CASES"]
 
 
 class Service:
@@ -67,7 +67,7 @@ with tempfile.TemporaryDirectory() as box:
         if isinstance(x, dict): book(name, x)
         else:
             with open(name, "w", encoding="utf-8") as f: f.write(x)
-    right = 0
+    right, doubted = 0, []
     for name, ask, answer, want in CASES:
         api.says = answer
         text = wrap.respond([name, *ask.split()], api)[0]
@@ -75,7 +75,8 @@ with tempfile.TemporaryDirectory() as box:
         good = m and m[1] == want
         right += bool(good)
         if not good: print("  ", ask, "|", answer, "| want", want, "| got", text.replace("\n", " / ")[-260:])
-        if text.startswith("ยังไม่แน่ใจ"): print("   doubted:", ask, "|", text.split("\n")[0])
+        doubted += [(ask, text.split("\n")[0])] if text.startswith("ยังไม่แน่ใจ") else []
     t(f"sheet and row named {right} of {len(CASES)}", right == len(CASES))
+    t("none of these right answers is doubted", not doubted, doubted)
     os.chdir("/")
 print("origin", ok, "ok", bad, "bad"); sys.exit(bad > 0)

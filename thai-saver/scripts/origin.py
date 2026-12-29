@@ -6,7 +6,7 @@ from figures import norm
 from placed import NUMBER, Table, groups, mentions, plain, value
 from reader import EXCEL, clean, read_text, separator, workbook
 
-MOST = 8  # runs of rows named before the rest is only counted
+MOST = 8  # runs of rows that are named one by one; more are only counted
 
 
 def sheets(path, only=""):
@@ -35,8 +35,7 @@ def runs(numbers):
             out[-1][1] = n
         else:
             out.append([n, n])
-    said = ", ".join(str(a) if a == b else f"{a}-{b}" for a, b in out[:MOST])
-    return said + (f" และอีก {sum(b - a + 1 for a, b in out[MOST:])} แถว" if out[MOST:] else "")
+    return "แถว " + ", ".join(str(a) if a == b else f"{a}-{b}" for a, b in out) if len(out) <= MOST else f"{sum(b - a + 1 for a, b in out)} แถว ระหว่างแถว {out[0][0]} ถึง {out[-1][1]}"
 
 
 def held(table, text, question):
@@ -76,6 +75,6 @@ def origin(path, text, lines, question, only="", doubted=False):
     if not where:
         return ""
     count = sum(len(r) for _, r in where)
-    told = "; ".join((f"ชีต '{name}' " if name else "") + f"แถว {runs(some)}" for name, some in where[:4]) + (f"; และอีก {len(where) - 4} ชีต" if where[4:] else "")
+    told = "; ".join((f"ชีต '{name}' " if name else "") + runs(some) for name, some in where[:4]) + (f"; และอีก {len(where) - 4} ชีต" if where[4:] else "")
     summed = not any(sure for _, _, sure, _ in found) and count > 1
     return ("ให้ดูที่: " if doubted else "คิดจาก: " if summed else "ที่มา: ") + told + ("" if where[0][0] else f" ของ {os.path.basename(path)}")

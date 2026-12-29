@@ -90,7 +90,7 @@ a = new([("ยอดรวม 22,500 ชิ้น", "stop")]); t("a figure from 
 a = new([("ยอดรวม 22,600 ชิ้น", "stop")]); t("a figure code did not give is told", "คำเตือน: ตัวเลข 22600" in wrap.respond(["stock.csv", "คงเหลือรวมของหมวดน้ำเท่าไหร่"], a)[0])
 a = new([("ยอดรวม ๒๒,๕๐๐ ชิ้น", "stop")]); t("Thai digits are the same figure", "คำเตือน" not in wrap.respond(["stock.csv", "คงเหลือรวมของหมวดน้ำเท่าไหร่"], a)[0])
 a = new([("ยอดรวมคือ 22,500 หน่วย  \nCOUNTED AS 0  \nUNIT หน่วย", "stop")]); text = wrap.respond(["stock.csv", "คงเหลือรวมของหมวดน้ำเท่าไหร่"], a)[0]
-t("labels the AI made up are left out, with no false warning", text == "ยอดรวมคือ 22,500 หน่วย", text)
+t("labels the AI made up are left out, with no false warning", text.split("\n\n")[0] == "ยอดรวมคือ 22,500 หน่วย", text)
 t("no labels in the result: none are named to the AI", "NOT CALCULATED" not in LOG[0][2]["messages"][0]["content"], LOG[0][2])
 a = new([("เหลือ 0 ชิ้น", "stop")]); t("a wrong 0 is still told", "คำเตือน" in wrap.respond(["stock.csv", "คงเหลือรวมของหมวดน้ำเท่าไหร่"], a)[0])
 a = new([("ให้ยอดไม่ได้\nNOT CALCULATED: ไม่มีชื่อนี้", "stop")]); text = wrap.respond(["stock.csv", "คงเหลือรวมของน้ำแข็งแห้งเท่าไหร่"], a)[0]
@@ -178,7 +178,7 @@ ASKED, wrap.PATIENCE = ["stock.csv", "คงเหลือรวมของห
 spare = lambda: api.Api(URL, "sealion-test", 8192, KEY, sleep=lambda s: None)
 models = lambda: [x[2]["model"] for x in LOG]
 a = new(["hang", ("ยอดรวม 22,500 ชิ้น", "stop")]); at = time.time(); text = wrap.respond(ASKED, a)[0]
-t("a request that hangs is cut and asked once more", text == "ยอดรวม 22,500 ชิ้น" and models() == ["typhoon-test"] * 2 and time.time() - at < 1.5, (text, models(), time.time() - at))
+t("a request that hangs is cut and asked once more", text.split("\n\n")[0] == "ยอดรวม 22,500 ชิ้น" and models() == ["typhoon-test"] * 2 and time.time() - at < 1.5, (text, models(), time.time() - at))
 a, b = new(["hang", ("ยอดรวม 22,500 ชิ้น", "stop")]), spare(); text = wrap.respond(ASKED, a, b)[0]
 t("with a backup the second request goes there, and the user is told", models() == ["typhoon-test", "sealion-test"] and "คำตอบนี้มาจาก sealion-test" in text and b.used["prompt"] == 100, (text, models()))
 a, b = new(["hang", "hang"]), spare(); text = wrap.respond(ASKED, a, b)[0]

@@ -26,7 +26,7 @@ def typed(words):
     while i < len(words):
         for j in range(len(words), i, -1):
             p = os.path.expanduser(" ".join(words[i:j]).strip("\"'“”,").lstrip("@"))
-            if p.lower().endswith(FILES) and os.path.isfile(p) or os.path.isdir(p) and p.strip(".") and here(p):
+            if p.lower().endswith(FILES) and os.path.isfile(p) or os.path.isdir(p) and re.search(r"[^\W_]", p) and here(p):
                 found.append(p)
                 i = j
                 break
@@ -38,6 +38,21 @@ def typed(words):
 
 def here(folder="."):
     return [p for p in files_here(folder) if not re.search(MADE, os.path.basename(p))]
+
+
+JOINS = r"(?:กับ|และ|หรือ|เทียบ(?:กับ)?|ระหว่าง|รวมถึง|,)"
+
+
+def said_by_name(path, text, beside):
+    """Whether a question names a file: ของ.csv is not named by ราคาของน้ำปลา. beside: another file was given by its path, so that a second one has to be joined to it by a word."""
+    name = os.path.basename(path)
+    if norm(name) in norm(text):
+        return True
+    stem = r"[\s_\-]*".join(re.escape(w) for w in re.split(r"[\s_\-]+", os.path.splitext(name)[0]) if w)
+    if len(norm(os.path.splitext(name)[0])) < 4:
+        return False
+    before = rf"(?:{JOINS}|ไฟล์|ใน|จาก|ตาม)" if beside else rf"(?:^|\s|{JOINS}|ไฟล์|ใน|จาก|ตาม|ของ)"
+    return bool(re.search(rf"{before}\s*{stem}(?=$|\s|[,?]|{JOINS}|ว่า|ไหน|อัน|มี|บอก|ต่าง|ใช้)", text, re.I))
 
 
 def meant(words):
@@ -52,10 +67,10 @@ def meant(words):
     if len(paths) < 2:
         stem = lambda p: norm(os.path.splitext(os.path.basename(p))[0])
         near = here()
-        named = [p for p in near if len(stem(p)) > 2 and stem(p) in norm(text)]
+        named = [p for p in near if said_by_name(p, text, bool(paths))]
         named = [p for p in named if not any(stem(p) != stem(o) and stem(p) in stem(o) for o in named)]
         every = list(dict.fromkeys(map(os.path.normpath, paths + named)))
-        if len(every) > 1:
+        if len(every) > 1 and (paths or re.search(JOINS + "|ทั้ง|แต่ละ", text)):
             paths, how = every, "from their names"
         elif not paths and not named and SOME.search(text) and not WHOLE_ONE.search(re.sub(r"ทั้ง\s*(?:สอง|สาม|สี่|ห้า|[2-5๒-๕])", "", text)) and len(near) > 1:
             paths, how = near, "all in this folder"
@@ -92,6 +107,7 @@ class Standing:
     """What a file says of itself: its day, draft, cancelled, signed, which edition, whether it replaces another."""
     def __init__(self, name, texts):
         stem = os.path.splitext(name)[0]
+        texts = [l for t in texts[:12] + texts[12:][-4:] for l in t.split("\n") if l.strip()]
         top, ends = [t.translate(DIGITS) for t in texts[:12]], [t.translate(DIGITS) for t in texts[-4:]]
         first = " \n".join([stem] + top[:3])
         self.title = next((t for t in top if t.strip()), stem)[:90]
@@ -139,6 +155,7 @@ class Source:
             parts = [Part([] if re.fullmatch(r"(?:part |ส่วนที่ )?\d*", str(n)) else [str(n)], t) for _, d in data if not isinstance(d, Table) for n, t in d]
             self.paper = Paper(self.name, parts, [], [], 0)
         self.warn = [w for _, d in self.tables for w in d.warn] + (self.paper.warn if self.paper else [])
+        texts = [h for h in (self.paper.parts[0].heads if self.paper and self.paper.parts else ()) if h not in (texts[0].split("\n") if texts else ())] + texts
         self.standing = Standing(self.name, texts or [x for _, d in self.tables for x in d.titles] or [os.path.splitext(self.name)[0]])
 
     def line(self):
@@ -156,7 +173,7 @@ class Several(Paper):
                 one.heads = (short(os.path.splitext(s.name)[0], 40),) + tuple(p.heads)
                 self.of[id(one)] = s
                 parts.append(one)
-            outline += [(level, f"{s.mark} {t}", page) for level, t, page in (s.paper.outline if s.paper else ())]
+            outline += [(0, short(os.path.splitext(s.name)[0], 40), 1)] + list(s.paper.outline) if s.paper else []
         super().__init__("", parts, outline, [], max([s.paper.count for s in sources if s.paper] + [0]))
 
     def place(self, p):
@@ -261,9 +278,10 @@ def as_statements(head, rows, q):
     for r in named or (rows if len(rows) <= 30 else []):
         name = next((c for c in r if c and not re.fullmatch(r"[\d,.\s%-]+", c)), "")
         for h, c in zip(head, r):
-            if c != name and re.fullmatch(r"\s*[฿$]?-?[\d,๐-๙.]+\s*[ก-๙%]*\s*", str(c)):
+            if c != name and str(c).strip():
                 unit = re.search(r"\((.+?)\)", h)
-                out.append(f"{name} {re.sub(r'\(.*?\)', '', h).strip()} {c.strip()}" + (f" {unit[1]}" if unit and not re.search("[ก-๙%]", c) else ""))
+                column = re.sub(r"\(.*?\)", "", h).strip()
+                out.append(f"{name} {column} = {str(c).strip()}" + (f" {unit[1]}" if unit and re.fullmatch(r"[\d,๐-๙.\s]+", str(c)) else ""))
     return out
 
 

@@ -21,8 +21,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import lookup
 from build import Paper
 from figures import few, fmt, log, quiet, tokens
-from files import MADE, files_here, find, listing, unnamed
+from files import Unclear, MADE, files_here, find, listing, unnamed
 from lookup import ask_many, ask_one, ask_text, kit, titled
+import paper as paper_file
 from paper import WHOLE as WHOLE_PAPER, answer as ask_paper, order as order_paper, table_of
 from table import Parts, Table, joined, load, size_of, text_of
 import kept
@@ -128,29 +129,39 @@ def run_several(paths, words, how):
     sources, bad = several.read(paths)
     if not sources:
         raise ValueError("none of the files can be read: " + "; ".join(f"{n} ({w})" for n, w in bad))
-    out = [NAME_FILES] + [f"WARNING: '{n}' can't be read ({w}), so nothing of it is below. Tell the user first" for n, w in bad]
+    out = [f"WARNING: '{n}' can't be read ({w}), so nothing of it is below. Tell the user first" for n, w in bad]
     out += [f"CHECK: only {len(paths)} files are looked at in one question, those closest to it. Not looked at: {', '.join(map(os.path.basename, over[:20]))}. Tell the user"] if over else []
-    paper, ranked, text = several.Several(sources), [], []
+    tables = []
+    for s in sources:
+        if s.tables:
+            try:  # as if it had been asked alone, with the hint
+                lines = run([s.path] + words + (["//", hint] if hint else []), alone=True)[1:]
+            except ValueError as e:
+                lines = [f"NOT CALCULATED: {e}"]
+            if any(l.startswith("NOT CALCULATED: no name or value in the file matches") for l in lines) and len(sources) > 1:
+                lines = [f"nothing in this table matches the question; its columns: {', '.join(s.tables[0][1].fields[:12])}"]
+            tables += [f"[{s.mark}] table of {s.name}"] + lines
+    paper, ranked, text, left = several.Several(sources), [], [], paper_file.LEFT
     if paper.parts:
         size = tokens("\n".join(b for _, b in paper))
         if (WHOLE_PAPER.search(q.lower()) or re.search(TRANSLATE, q.lower())) and size > lookup.WHOLE:
             raise ValueError(f"these files together are too long to be read whole in one question ({size:,} tokens). Ask for them one at a time, or ask for one thing in them")
         ranked = order_paper(paper, q, hint=hint)[2]
-        text = ask_paper(paper, q, kit(), hint=hint)
-        if text[0].startswith("NO DATA"):
-            text = ["CHECK: none of the documents has words of the question. Tell the user, and name what they are about: " + "; ".join(f"{s.name}: {s.standing.title}" for s in sources if s.paper)]
+        paper_file.LEFT = left and max(left - tokens("\n".join(tables)) - 200, left // 3)  # the tables need room too
+        try:
+            text = ask_paper(paper, q, kit(), hint=hint)
+        finally:
+            paper_file.LEFT = left
+        if paper_file.OUTLINE.search(q):  # what stands in each: file by file
+            text = [l for s in sources if s.paper for l in [f"[{s.mark}] headings of {s.name}"] + ask_paper(s.paper, q, kit())]
+        elif text[0].startswith("NO DATA"):
+            text = ["CHECK: none of the documents tells it (" + re.split(r"\. | Its headings", text[0][9:])[0] + "). Tell the user, and name what they are about: " + "; ".join(f"{s.name}: {s.standing.title}" for s in sources if s.paper)]
         else:
             text += several.shown(paper, several.heard(paper, ranked, text, sources))
-    for name, some in ((s, s.tables) for s in sources if s.tables):
-        for sheet, t in some:
-            t.file = os.path.splitext(name.name)[0]
-        lines = ask_many(some, q) if len(some) > 1 else ask_one(some[0][1], q)
-        if any(l.startswith("NOT CALCULATED: no name or value in the file matches") for l in lines) and len(sources) > 1:
-            lines = [f"nothing in this table matches the question; its columns: {', '.join(some[0][1].fields[:12])}"]
-        text += [f"[{name.mark}] table of {name.name}"] + lines
     differ = [told_apart(a, b, {s.mark: s for s in sources}) for a, b in clash.pairs(several.statements(sources, paper, ranked, q), q)]
     warn = [f"{w}" for s in sources for w in s.warn]
-    out += [l for l in dict.fromkeys(differ) if l] + text + [w for w in warn if w not in text]
+    lead = text[:1] if text and re.match("The parts closest to|The whole document is|Say in the answer which", text[0]) else []  # what a document answer opens with, also here, for the checks of the answer
+    out = lead + [NAME_FILES] + out + [l for l in dict.fromkeys(differ) if l] + text[len(lead):] + tables + [w for w in warn if w not in text]
     log(cmd="several", q=q, sent_tokens=tokens("\n".join(out)), file_tokens=sum(size_of([("", d) for _, d in s.tables] + ([("", s.paper)] if s.paper else [])) for s in sources))
     first = f"FILES{f' ({how})' if how else ''}: " + "; ".join(s.line() for s in sources)
     return [first] + out
@@ -169,20 +180,25 @@ def told_apart(a, b, by):
     return f"DIFFERS: {said}. " + (f"{days}. " if days else "") + "Nothing in them tells which one holds. Give both with their files, say that they disagree, and choose neither for the user"
 
 
-def run(words, given=None):
+def run(words, given=None, alone=False):
     """given: what the calling AI wrote into slots, see slots.py."""
-    many = several.meant(words) if given is None else None
+    many = several.meant(words) if given is None and not alone else None
     if many:
         return run_several(*many)
     said = slots.cut(words) if given is None else None
     if said:  # only a table is worked out by them; for a document they stay the hint words they were
-        out = run(*said)
+        out = run(*said, alone=True)
         if out:
             return out
     big = bool(words) and words[0].lower() == "big"
     sheet, cheap = flag(words, "--sheet"), "--haiku" in words
     words, hint = hinted([w for w in words if w != "--haiku"])
-    path, words, how = find(words[1:] if big else words)
+    try:
+        path, words, how = find(words[1:] if big else words)
+    except Unclear as e:  # a few files and a question that names none: all of them are asked, and the answer says which file tells it
+        if big or alone or given is not None or sheet or len(e.pool) > several.MOST or not words or words[0].lower() in several.COMMANDS:
+            raise
+        return run_several(list(e.pool), words + (["//", hint] if hint else []), "no file was named, so all here")
     if not words and hint and not big:  # FILE // question: nothing stands before the //, so what follows is the question
         words, hint = hinted([hint])
     first = f"FILE {os.path.relpath(path) if os.path.splitdrive(os.path.abspath(path))[0] == os.path.splitdrive(os.getcwd())[0] else path}" + (f" ({how})" if how else "")

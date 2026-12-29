@@ -42,6 +42,11 @@ def by_content(files, q):
     return hits[0][1] if hits and (len(hits) == 1 or hits[0][0] > hits[1][0]) else None
 
 
+class Unclear(ValueError):
+    """Several files may be meant. `pool`: which."""
+    pool = ()
+
+
 def find(words):
     """The data file meant by the words. Returns the path, the other words, and how it was chosen if that is not plain."""
     for i in range(len(words)):
@@ -83,7 +88,9 @@ def find(words):
     p = by_content(part or pool, text)
     if p:
         return p, words, "the only file with that item"
-    raise ValueError("several data files here and the request does not say which. Ask the user to pick one: " + listing(part or pool))
+    unclear = Unclear("several data files here and the request does not say which. Ask the user to pick one: " + listing(part or pool))
+    unclear.pool = part or pool
+    raise unclear
 
 
 def unnamed(q, path):

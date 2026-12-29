@@ -18,7 +18,7 @@ If that brings no answer either, what the code found is shown as it is.
 import os, re, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import ask, files, job, lookup, paper, proof, build
+import ask, files, job, lookup, paper, proof, build, several
 from api import Api, KNOWN, Silent, estimate, known
 from origin import origin
 from proof import numbers
@@ -35,7 +35,7 @@ NEVER = " Never add up or work out a figure yourself."
 NOTES = "\n- A line of RESULT that starts with capitals is a note on the figures. Say in plain Thai what it means for the user, and do not copy the capitals. After NOT CALCULATED give no figure. After NOT APPLIED name no row as the most or the least."
 FORMAL = "A question will be looked up in a long formal Thai document, by its words. Reply with one line only: up to six formal Thai words or short phrases that such a document would use for what is asked, separated by spaces. Do not answer the question. Do not repeat names from it."
 READ = {}
-LABEL = re.compile(r"[ \t*-]*(NOT CALCULATED|NOT APPLIED|NO DATA|NO FIGURE|LEFT OUT|READ AS|INCOMPLETE|COUNTED AS 0|WARNING|CHECK|UNIT|TOTAL)\b")
+LABEL = re.compile(r"[ \t*-]*(NOT CALCULATED|NOT APPLIED|NO DATA|NO FIGURE|LEFT OUT|READ AS|INCOMPLETE|COUNTED AS 0|WARNING|CHECK|UNIT|TOTAL|DIFFERS|OUTDATED)\b")
 PATIENCE = 30  # seconds for one request, before it is given up
 paper.ROOM, paper.LONG, paper.JOINED = 6000, 4000, False  # the sizes that the other AIs were tried with; a small one is led astray by more
 AGAIN = 6000  # tokens: up to here a document goes whole before "not found" is believed
@@ -116,7 +116,11 @@ class Talk:
 
 # the lines of code in Thai, for the user who gets them with no AI in between
 THAI = [(re.compile(a), b) for a, b in (
-    (r"(?:Say so|Tell the user|Say in the answer|Go by it|Use where|or tell the user)[^.;]*[.;]?", ""), (r"^FILE .*|^The whole document is .*|^The parts closest to.*|^Headings, to ask once more.*|^Another figure per group.*|^\d+ rows in the file; only.*|^CHECK: only \d+ of \d+ passages.*", ""),
+    (r"^DIFFERS: \[E\d\] (.+?) says '(.+?)', \[E\d\] (.+?) says '(.+?)'\. .*", r"ไฟล์บอกไม่ตรงกัน: \1 ว่า “\2” แต่ \3 ว่า “\4” และไม่มีอะไรในไฟล์บอกว่าควรยึดไฟล์ไหน"),
+    (r"^OUTDATED: \[E\d\] (.+?) says '(.+?)', \[E\d\] (.+?) says '(.+?)'\. (.+?) (is .+?)\. Answer by (.+?) \('.*", r"ไฟล์บอกไม่ตรงกัน: \1 ว่า “\2” แต่ \3 ว่า “\4” ให้ยึดตาม \7 เพราะ \5 \6"),
+    (r"(?<= )is cancelled$", "ยกเลิกแล้ว"), (r"(?<= )is only a draft$", "เป็นแค่ฉบับร่าง"), (r"(?<= )is an earlier edition$", "เป็นฉบับก่อนหน้า"), (r"(?<= )is older \((.*); the other (.*)\)$", r"เก่ากว่า (\1 ส่วนอีกไฟล์ \2)"), (r"\bdated (?=\d)", "ลงวันที่ "), (r"\bof the year (?=\d)", "ปี "),
+    (r"^WARNING: '(.+?)' can't be read \(.*", r"เปิดไฟล์ '\1' ไม่ได้ คำตอบนี้จึงไม่มีข้อมูลจากไฟล์นั้น"), (r"^CHECK: only \d+ files are looked at in one question.*Not looked at: (.*)\. Tell the user", r"ถามได้ครั้งละไม่เกิน 5 ไฟล์ ไฟล์ที่ยังไม่ได้ดู: \1"), (r"^\[E\d\] table of (.+)$", r"จากตาราง \1"), (r"^\[E\d\] headings of (.+)$", r"หัวข้อใน \1"), (r"^CHECK: none of the documents tells it.*", "ไม่พบเรื่องนี้ในเอกสารที่ถาม"),
+    (r"(?:Say so|Tell the user|Say in the answer|Go by it|Use where|or tell the user)[^.;]*[.;]?", ""), (r"^FILE .*|^FILES\b.*|^The question is asked of several files.*|^nothing in this table matches.*|^The whole document is .*|^The parts closest to.*|^Headings, to ask once more.*|^Another figure per group.*|^\d+ rows in the file; only.*|^CHECK: only \d+ of \d+ passages.*", ""),
     (r"^CHECK: '(.+?)' is not in the file\. The nearest name there is (.+?), which.*", r"ไม่พบ '\1' ในไฟล์ ชื่อที่ใกล้ที่สุดคือ \2 หมายถึงชื่อนี้หรือเปล่า"),
     (r"^CHECK: '(.+?)' is not in the document.*", r"ไม่พบคำว่า '\1' ในเอกสาร ส่วนที่ใกล้ที่สุดคือ"), (r"^CHECK: '(.+?)' in the question was not used.*", r"ยังไม่ได้ใช้คำว่า '\1' เลือกแถว"),
     (r"^NOT APPLIED: ('.+?') in the question.*", r"ยังไม่ได้ใช้เงื่อนไข \1 ยอดนี้จึงอาจรวมแถวที่ไม่ตรง"), (r"^NOT CALCULATED:?", "คำนวณไม่ได้:"), (r"^NO DATA:?|^NO FIGURE:?", "ไม่มีข้อมูล:"), (r"^(?:WARNING|CHECK):?", "ควรตรวจ:"), (r"^LEFT OUT:?", "ไม่ได้นับ:"),
@@ -136,13 +140,45 @@ def bare(lines):
     return "\n".join(out)
 
 
+def files_named(text, lines):
+    """The answer with the names of the files in place of their marks, and what a reader of several files has to know, put there by code when the AI left it out."""
+    names = dict(re.findall(r"\[(E\d)\] (.+?)(?: \((?:dated|of the year|a DRAFT|CANCELLED|signed)[^()]*\))?(?=; \[E\d\]|$)", lines[0])) if lines[:1] and lines[0].startswith("FILES") else {}
+    if not names:
+        return text
+    text = re.sub(r"\b(E[1-5])\b(?=[\]\s·):,.]|$)", lambda m: names.get(m[1], m[1]), text)
+    told = proof.plain(text)
+    for l in lines:
+        about = [n for n in names.values() if n in l] if l.startswith(("DIFFERS", "OUTDATED")) else re.findall(r"^WARNING: '(.+?)' can't be read|Not looked at: ([^,]+)", l)[:1]
+        about = [x for n in about for x in ([n] if isinstance(n, str) else n) if x]
+        if about and not all(proof.plain(os.path.splitext(n)[0]) in told for n in about):
+            text += "\n\n" + bare([l])
+    return text
+
+
 def question(words):
     return " ".join(words)
+
+
+def together(words):
+    """(the writing of several files as one document, the question) when a question is asked of several, else None."""
+    try:
+        paths, rest, _ = several.meant(list(words)) or (files.find(list(words)) and None) or ((), (), "")
+    except files.Unclear as e:
+        paths, rest = (list(e.pool), list(words)) if len(e.pool) <= several.MOST else ((), ())
+    if not paths:
+        return None
+    key = tuple(paths)
+    if key not in READ:
+        READ[key] = several.Several(several.read(several.closest(paths, question(rest))[0])[0])
+    return (READ[key], question(rest)) if READ[key].parts else (None, "")
 
 
 def loaded(words):
     """(the document, the question) when the request is for a Word or PDF file, else (None, ""). Read once for all that one question needs."""
     try:
+        many = together(words)
+        if many:
+            return many
         path, rest, _ = files.find(list(words))
         if not path.lower().endswith(build.DOCS):
             return None, ""
@@ -283,13 +319,17 @@ def respond(words, api, backup=None, talk=None):
     except Silent:
         more = []
     if more:
+        if lines[0].startswith("FILES"):  # what was said of the files themselves stays, and so do their tables
+            i = next((i for i, l in enumerate(lines) if re.match(r"\[E\d\] table of ", l)), len(lines))
+            more = more[:1] + [l for l in lines[2:i] if l.startswith(("DIFFERS", "OUTDATED", "WARNING", ask.NAME_FILES))] + more[1:] + [l for l in lines[i:] if l not in more]
         lines = lines[:1] + more if proof.WHOLE.match(more[0]) else fit(lines[:2] + more + [l for l in lines[2:] if l not in more and not l.startswith(("CHECK", "Headings,"))], free(api))
         try:
             text = ask_for()
         except Silent:
             text += "\n\nส่วนที่ AI เลือกให้ดูเพิ่ม แต่ยังไม่ได้เรียบเรียง:\n" + bare(lines[2:])
     text = put_right(text, looked_over(text, lines, words, talk), lines, words, talk)
-    if not proof.document(lines):
+    text = files_named(text, lines)
+    if not proof.document(lines) and not lines[0].startswith("FILES"):
         place = came_from(words, text, lines)
         text += f"\n\n{place}" if place else ""
     if backup and talk.api is backup:

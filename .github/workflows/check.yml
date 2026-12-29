@@ -1,7 +1,7 @@
 name: check
 on:
   push:
-    branches: [main, windows-mac, claude/v2-phase1-correct-totals, claude/v2-step2-thai, claude/v2-step3-any-ai, claude/v2-step4-documents, claude/v2-step5-long, claude/v2-stock-value, claude/v2-tidy, claude/v2-slots, claude/v2-slots-fix, claude/v2-part1-selector, claude/v2-part1b-find, claude/v2-part2-translation, claude/v2-part3-answers]
+    branches: [main, windows-mac, claude/v2-phase1-correct-totals, claude/v2-step2-thai, claude/v2-step3-any-ai, claude/v2-step4-documents, claude/v2-step5-long, claude/v2-stock-value, claude/v2-tidy, claude/v2-slots, claude/v2-slots-fix, claude/v2-part1-selector, claude/v2-part1b-find, claude/v2-part2-translation, claude/v2-part3-answers, claude/v2-part4-files]
   workflow_dispatch:
 permissions:
   contents: read
@@ -38,6 +38,9 @@ jobs:
         run: python tests/translated.py thai-saver
       - name: answers that turn a quote around
         run: python tests/turned.py thai-saver
+      - name: One question over several files
+        if: always()
+        run: python tests/several.py thai-saver
       - name: figures at their own name, column and unit
         run: python tests/placed.py thai-saver
       - name: the sheet and row an answer comes from

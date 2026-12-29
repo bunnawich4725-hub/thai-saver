@@ -64,11 +64,11 @@ def tables(lines):
 class Table:
     def __init__(self, heads, rows):
         self.heads, self.rows = heads, rows
-        self.figures = [i for i in range(len(heads)) if sum(value(r[i]) is not None for r in rows) * 2 > len(rows) and not re.match(r"ลำดับ|ที่$|ข้อ(?:ที่)?$|no\.?$|#", heads[i].lower())]  # not a running number
+        self.figures = [i for i in range(len(heads)) if sum(value(r[i]) is not None for r in rows) * 2 > len(rows) and not re.match(r"ลำดับ|ที่$|ข้อ(?:ที่)?$|no\.?$|#|ชื่อ|รหัส|เลข|เบอร์|หมายเลข", heads[i].lower())]  # not a running number or the number of a room
         self.names = {}  # a name in letters only: the rows that hold it
         for n, r in enumerate(rows):
             for i, c in enumerate(r):
-                if i not in self.figures and len(plain(c)) > 1 and not re.fullmatch(r"[\d\s/.:\-]+", c):
+                if i not in self.figures and len(plain(c)) > 1 and (not re.fullmatch(r"[\d\s/.:\-]+", c) or re.fullmatch(r"\d{2,6}", c) and not re.match("ลำดับ|ที่$", heads[i])):
                     for x in {plain(c), plain(c.split()[0]) if len(plain(c.split()[0])) > 3 else plain(c)}:
                         self.names.setdefault(x, set()).add(n)
         self.units = {i: unit(m[1]) for i in self.figures for m in [re.search(r"\((.+?)\)", heads[i])] if m}
@@ -80,6 +80,10 @@ class Table:
         sure = {i for i, h in bare.items() if len(h) > 2 and h in said}
         if sure:
             return {i for i in sure if not any(j != i and bare[i] in bare[j] for j in sure)}
+        four = {i: {h[k:k + 4] for k in range(len(h) - 3)} for i, h in bare.items()}
+        own = {i for i in four if any(g in w for w in map(plain, words.split()) for g in four[i] - set().union(*(four[j] for j in four if j != i)))}  # แก้วใหญ่ of ราคาแก้วใหญ่, beside ราคาแก้วเล็ก
+        if own:
+            return own
         for one in LIKE:
             has = {i for i, h in bare.items() if one.search(h)}
             if has and one.search(said):
@@ -99,7 +103,7 @@ def mentions(table, text):
         i = letters.find(name)
         while i >= 0:
             spot = range(i, i + len(name))
-            if not taken & set(spot) and not (name[-1].isdigit() and letters[i + len(name):i + len(name) + 1].isdigit()) and (len(name) > 3 or not re.match("[ก-๙]", name) or re.search(r"[\s.(,\"]$|^$|สาขา$|เดือน$|รุ่น$|สี$|หมวด$|และ$|กับ$|หรือ$|คือ$|ของ$|ส่วน$|เป็น$", text[:where[i]]) or "." in text[where[i]:where[i] + 6]):
+            if not taken & set(spot) and (not name.isdigit() or re.search(r"(?:ห้อง|รหัส|เลขที่|หมายเลข|เบอร์|โต๊ะ|เที่ยว|สาย|รุ่น)\s*$", text[:where[i]])) and not (name[-1].isdigit() and letters[i + len(name):i + len(name) + 1].isdigit()) and (len(name) > 3 or not re.match("[ก-๙]", name) or re.search(r"[\s.(,\"]$|^$|สาขา$|เดือน$|รุ่น$|สี$|หมวด$|และ$|กับ$|หรือ$|คือ$|ของ$|ส่วน$|เป็น$", text[:where[i]]) or "." in text[where[i]:where[i] + 6]):
                 found.append((where[i], where[i + len(name) - 1] + 1, table.names[name]))
                 taken |= set(spot)
             i = letters.find(name, i + 1)
@@ -168,6 +172,7 @@ def check(table, cells, free, text, about, question, ahead):
         return None
     asked = [x for g in groups(about, question) for x in g]
     label, last = set(), 0
+    bare = "".join(" " if any(a <= i < b for a, b, _ in named) else c for i, c in enumerate(text))  # the words between the names
     for k, (a, b, n) in enumerate(spots):
         behind = [g for g in found if g[-1][1] <= a]
         before = [g for g in found if g[0][0] >= b]
@@ -178,13 +183,12 @@ def check(table, cells, free, text, about, question, ahead):
         start = names[-1][1] if ahead and names else 0
         end = min([g[0][0] for g in found if g[0][0] >= b] or [len(text)]) if ahead else len(text)
         here = [s for s in spots if start <= s[0] < end] if ahead else [spots[k]]
-        new = table.columns(text[last:a])
+        new = table.columns(re.sub(r"^\s?\S+\s(?=.*\S)", " ", bare[last:a]) if last else bare[:a])  # without the unit of the figure before: บาทต่อคืน
         label, last = new or label, b
         if n not in cells or n in free:
             continue
         own = unit(text[b:b + 14])
         has_unit = {i for i, u in table.units.items() if u == own} if own is not None else set()
-        many = table.columns(text[spots[k - 1][1] if k else 0:a])
         columns = label
         if has_unit and not columns & has_unit:
             columns = has_unit if not new else columns

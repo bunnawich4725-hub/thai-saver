@@ -7,9 +7,11 @@ A true line that the AI understood wrongly in another way still passes: this is 
 """
 import math, re
 
+from dates import month_of
 from figures import DIGITS, norm
 from paper import ASKING, FORMAL, MORE, SHORT, grams, other_words
 from refs import unplaced
+from turned import SIDES, turned
 from words import BUT, HUNDREDS, MONTHS, SMALL_NUMBERS, SPANS, WEEKDAYS
 
 ASK = "\n- After the answer write one more line that starts with QUOTE: and holds the words of RESULT that show it, copied letter by letter, at most 25 words. Write a second QUOTE: line only when the answer rests on two places. When RESULT does not hold the answer, say that you did not find it and write no QUOTE line."
@@ -17,7 +19,6 @@ LINE = re.compile(r"(?mi)^[ \t*>-]*QUOTES?[ \t*]*:[ \t*]*(.*)$")
 DOCUMENT = re.compile("The parts closest to|The whole document is|Say in the answer which")
 WHOLE = re.compile("The whole document is")
 MISSED = re.compile(r"ไม่พบ|ไม่เจอ|ไม่(?:ได้)?(?:มีการ)?(?:ระบุ|บอก|กล่าว)|ไม่มีข้อมูล|ไม่สามารถ(?:ระบุ|บอก|ตอบ)|ไม่ปรากฏ|หาไม่|ไม่มีคำตอบ|(?:เอกสาร|ข้อความ|ไฟล์)(?:นี้|ที่ให้มา)?ไม่มี(?:เรื่อง|เนื้อหา|ส่วนที่|ข้อความ)")
-SIDES = [("ผู้ว่าจ้าง", "ผู้รับจ้าง"), ("ผู้ให้เช่า", "ผู้เช่า"), ("นายจ้าง", "ลูกจ้าง"), ("ผู้ซื้อ", "ผู้ขาย"), ("ผู้ให้กู้", "ผู้กู้"), ("ผู้โอน", "ผู้รับโอน")]
 NO = re.compile("ห้าม|ไม่|งด|มิ(?:ได้|ให้)|" + BUT + "|เกิน|หลัง|ก่อน")
 BAN = re.compile("ห้าม|ไม่อนุญาต|ไม่ได้รับอนุญาต|ไม่รับ|เบิกไม่ได้|งด")
 CLOCK = re.compile("(?<!ชั่ว)โมง|บ่าย|ทุ่ม|เที่ยง|ตี[สหน]")
@@ -38,6 +39,18 @@ def plain(s):
 
 def numbers(s):
     return {x.replace(",", "").rstrip("0").rstrip(".") if "." in x else x.replace(",", "") for x in re.findall(r"\d[\d,]*(?:\.\d+)?", s.translate(DIGITS))}
+
+
+def amounts(s, only=None):
+    """Figures with the ล้าน or พัน behind them multiplied in: {1200000.0} of 1.2 ล้าน. only: of this figure alone."""
+    out = set()
+    for n, big in re.findall(rf"(\d[\d,]*(?:\.\d+)?)\s*((?:{HUNDREDS})*)", s.translate(DIGITS)):
+        x = float(n.replace(",", ""))
+        for w in re.findall(HUNDREDS, big):
+            x *= 10 ** (HUNDREDS.split("|").index(w) + 2 + (w == "ล้าน") * 0)
+        if only is None or numbers(n) == {only}:
+            out.add(round(x, 4))
+    return out
 
 
 def passages(lines):
@@ -237,7 +250,7 @@ TIME = r"วินาที|นาที|ชั่วโมง|ชม\.|" + SPAN
 MONTH = MONTHS + "|(?:ม|ก|มี|เม|พ|มิ|ส|ต|ธ)\\.\\s?[คพยม]\\."
 KINDS = [(re.compile(a), re.compile(b), c) for a, b, c in (
     (r"กี่โมง|กี่ทุ่ม", r"(?<![\d.,])(?:[01]?\d|2[0-4])[.:][0-5]\d(?!\d)|\d\s*(?:น\.|นาฬิกา)|(?<!ชั่ว)โมง|ทุ่ม|เที่ยง|ตี[สหน]", "เวลา"),
-    (r"วันไหน|วันที่เท่าไห?ร่?", rf"วัน(?:{WEEKDAYS}|ที่|หยุด)|ทุกวัน|{MONTH}", "วัน"),
+    (r"วันไหน|วันที่เท่าไห?ร่?", rf"วัน(?:{WEEKDAYS}|ที่|หยุด|ธรรมดา|ทำการ|ราชการ)|ทุกวัน|{MONTH}", "วัน"),
     (r"กี่\s*(?:วัน|ชั่วโมง|ชม|นาที|เดือน|ปี|สัปดาห์|อาทิตย์)", rf"(?:\d|ครึ่ง|{SMALL_NUMBERS})\s*(?:{TIME})|(?:{TIME})(?:.*\|)+.*\d|ตลอด", "จำนวนวันหรือเวลา"),
     (r"กี่\s*บาท|(?:ค่า|ราคา|จ่าย|เสียเงิน|ปรับ)(?!ไฟ(?!ฟ้า|เท่า)).*เท่าไห?ร่?|(?:วัน|คืน|เดือน|ชั่วโมง|ปี|ตัว)ละเท่าไห?ร่?", r"บาท|ร้อยละ|%|เปอร์เซ็นต์|ฟรี|ไม่เสีย|ไม่คิด|ไม่เก็บ|เท่าของ|\d\s*(?:เท่า|วัน)|ครึ่ง|ราคา|รวมอยู่|รวมใน", "จำนวนเงิน"),
     (r"เดือนไหน", rf"{MONTH}|ทุกเดือน", "เดือน"),
@@ -468,7 +481,7 @@ def doubts(text, quotes, lines, question):
         return f"โค้ดคิดจากทั้งตารางได้ว่า ขาดทุนคือ {', '.join(lost)}", []
     if re.search("กี่โมง|กี่ทุ่ม|เวลาไหน|เวลาใด", question) and not re.search(r"\d{1,2}[.:]\d\d|\d\s*น\.|โมง|ทุ่ม|เที่ยง|ตี[สหน]", text.translate(DIGITS)):
         return "ถามเวลา แต่คำตอบไม่มีเวลา", []
-    if re.search("เท่าไห?ร่?|เท่าใด|กี่(?!โมง|ทุ่ม)", question) and not re.search(r"\d|ครึ่ง|" + SMALL_NUMBERS + r"|ร้อย|พัน|ฟรี|ไม่เสีย|ไม่คิด|ไม่มี|ไม่ได้", re.sub(r"\[.*?\]", "", text).translate(DIGITS)):
+    if re.search("เท่าไห?ร่?|เท่าใด|กี่(?!โมง|ทุ่ม)", question) and not re.search(r"\d|ครึ่ง|" + SMALL_NUMBERS + r"|ร้อย|พัน|ฟรี|ไม่เสีย|ไม่คิด|ไม่มี|ไม่ได้|แล้วแต่", re.sub(r"\[.*?\]", "", text).translate(DIGITS)):
         return "ถามจำนวน แต่คำตอบไม่มีจำนวน", []
     if not quotes:
         return (None, []) if any(p[2] for p in parts) and numbers(text) <= numbers("\n".join(p[1] for p in parts if p[2]) + question + " ".join(p[0] for p in parts)) else ("AI ไม่ได้ยกข้อความในเอกสารมายืนยัน", [])
@@ -481,6 +494,11 @@ def doubts(text, quotes, lines, question):
         rests.append(home)
     if any(cut_off(p, q) for p, q in zip(rests, quotes)):
         return "ข้อความที่ AI ยกมาอยู่ตรงที่เอกสารถูกตัดเพราะยาวเกินไป อาจมีเงื่อนไขต่อท้ายที่ AI ไม่ได้อ่าน", rests
+    for p, q in zip(rests, quotes):  # คืนเงินทุกกรณี, quoted from ไม่คืนเงินทุกกรณี
+        body, bit = plain(p[1]), plain(q)
+        no = re.search("(?:ไม่|ห้าม|มิได้|มิให้|ไม่ได้|ไม่ต้อง|เว้นแต่|ยกเว้น)$", body[:max(0, body.find(bit))]) if len(bit) > 5 and body.count(bit) == 1 and "|" not in q else None
+        if no and no[0] not in plain(text):
+            return f"ข้อความที่ AI ยกมาขาดคำว่า '{no[0]}' ที่อยู่ข้างหน้า", rests
     if elsewhere(question, rests, parts):
         return "ข้อความที่ AI ยกมาอยู่คนละหัวข้อกับที่ถาม", rests
     named = [p for p in parts if p[0] in text or p[0].split(" · ")[-1] in text]
@@ -489,6 +507,8 @@ def doubts(text, quotes, lines, question):
     odd = numbers(unplaced(re.sub(r"(?m)^\s*\d+[.)]\s", " ", short))) - numbers(told + " " + question)
     if CLOCK.search(question):  # บ่ายสาม is 15.00
         odd = {n for n in odd if not n.isdigit() or int(n) > 24}
+    odd -= {n for n in odd if amounts(short, n) and amounts(short, n) <= amounts(told)}  # 1,200,000 for 1.2 ล้าน
+    odd -= {str(month_of(x)) for x in re.findall(MONTHS + r"|[มกพสตธ]\.\s?[คพย]\.|เม\.\s?ย\.|มี\.\s?ค\.|มิ\.\s?ย\.", told)} if re.search(r"\d\s*[/-]\s*\d{1,2}\s*[/-]\s*\d", short.translate(DIGITS)) else set()  # 18/11 for 18 พฤศจิกายน
     odd_was = odd  # when a sum explains them all, it also ties the answer to the quote
     how = {n: working(float(n), by_rate(quotes, question, parts), question) for n in odd}
     full = [w for w in how.values() if w and not w[2]]
@@ -509,11 +529,15 @@ def doubts(text, quotes, lines, question):
     four = lambda s: {plain(s)[i:i + 4] for i in range(len(plain(s)) - 3)}
     own = four(short) - four(question) - four("ในเอกสาร ตามข้อมูล เนื่องจาก ระบุ จะถูก ได้ ต้อง")  # what the answer adds to the question
     held = four(said)
-    if not odd_was and len(own) >= 10 and len(own & (held | four(" ".join(re.split(" > | · ", p[0])[-1] for p in rests if re.search(" > | · ", p[0]))))) < 0.15 * len(own) and len(held & four(short)) < 0.4 * len(held):
+    same_figure = {x for x in re.findall(r"(\d[\d,.]*\s*[ก-๙]{2,4})", short) if plain(x) in plain(said)}  # 4 ชิ้น in both: they speak of one thing
+    if not odd_was and not same_figure and len(own) >= 10 and len(own & (held | four(" ".join(re.split(" > | · ", p[0])[-1] for p in rests if re.search(" > | · ", p[0]))))) < 0.15 * len(own) and len(held & four(short)) < 0.4 * len(held):
         return "ข้อความที่ AI ยกมาไม่ได้พูดเรื่องเดียวกับคำตอบ", rests
     clause = near(short + " " + question, re.split(r"\s+", said))
     if re.search("ไหม|มั้ย|หรือเปล่า|หรือไม่|รึเปล่า", question) and BAN.search(clause) and not re.search("ยกเว้น|เว้นแต่|นอกจาก", said) and YES.search(short) and not NO.search(short):
         return "คำตอบว่าได้ แต่ข้อความในเอกสารมีคำห้ามหรือปฏิเสธ", rests
+    why = turned(short, [q for q in quotes if "|" not in q], question)
+    if why:
+        return f"คำตอบอาจกลับความหมายของข้อความที่ยกมา: {why}", rests
     for a, b in SIDES:
         has = lambda s: ({a} if a in s else set()) | ({b} if b in s.replace(a, "") else set())
         if len(has(said)) == 1 and has(short) and not has(said) & has(short):

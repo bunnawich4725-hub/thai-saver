@@ -110,6 +110,17 @@ TIMES = [(re.compile(r"(?<![\d.:])(?P<h>\d{1,2})(?:[:.](?P<m>\d{2}))?\s*(?P<ap>[
          (re.compile(r"(?<![\d.])(?P<h>\d)\s*ทุ่ม(?P<half>ครึ่ง)?"), "ทุ่ม"), (re.compile(r"ตี\s*(?P<h>[1-5])(?!\d)(?P<half>ครึ่ง)?"), "ตี"), (re.compile(r"เที่ยงคืน|\bmidnight\b", I), 0), (re.compile(r"(?<!มื้อ)(?<!อาหาร)(?<!ข้าว)(?<!พัก)เที่ยง(?:วัน)?(?!คืน)(?!ตรง\s*ถึง)|\bnoon\b", I), 720)]
 
 
+# สามพันสองร้อย, once its parts are digits: "~3 พัน ~200" is one figure
+CHAIN = re.compile(r"(?:~?(?P<n>\d+)\s*)?(?P<big>ล้าน|แสน|หมื่น|พัน(?!ธ|ล้าน))(?P<rest>(?:\s*~\d+\s*(?:แสน|หมื่น|พัน(?!ธ|ล้าน)))*(?:\s*~\d+(?!\d|\s*(?:แสน|หมื่น|พัน|ล้าน)))?)")
+TENS = {"ล้าน": 10 ** 6, "แสน": 10 ** 5, "หมื่น": 10 ** 4, "พัน": 1000, "": 1}
+
+
+def together(m):
+    parts = [(int(m["n"] or 1), TENS[m["big"]])] + [(int(n), TENS[w]) for n, w in re.findall(r"~(\d+)\s*(แสน|หมื่น|พัน|)", m["rest"])]
+    small = all(n * w < before for (_, before), (n, w) in zip(parts, parts[1:]))
+    return f" ~{sum(n * w for n, w in parts)} " if len(parts) > 1 and small else m[0]
+
+
 def spelled(text, thai):
     """Numbers written in words, as digits marked with ~, which need not be repeated."""
     if not thai:
@@ -123,7 +134,7 @@ def spelled(text, thai):
             return m[0]
         v = (thai_digit(m["h"]) * 100 if m["h"] else 0) + ((thai_digit(m["t"]) if m["t"] else 1) * 10 if "สิบ" in m[0] else 0) + (thai_digit(m["o"]) if m["o"] else 0)
         return f" ~{v} "
-    return TH_NUMBER.sub(one, text)
+    return CHAIN.sub(together, TH_NUMBER.sub(one, text))
 
 
 def clock(m):

@@ -21,7 +21,7 @@ THAI = re.compile("[\u0E00-\u0E7F]")
 ARABIC = str.maketrans("๐๑๒๓๔๕๖๗๘๙", "0123456789")
 CODE = re.compile(r"```[\s\S]*?```|`[^`\n]+`")
 LINK = re.compile(r"https?://[^\s<>\"')\]\u0E00-\u0E7F]+|www\.[^\s<>\"')\]\u0E00-\u0E7F]+")
-EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+", re.A)
+EMAIL = re.compile(r"(?<![\w.+-])[\w.+-]{1,64}@[\w-]+(?:\.[\w-]+)+", re.A)
 FILE = re.compile(r"(?<![\w.])(?![\d/]+(?!\w))(?:(?:[\w@~.-]+[\\/])+[\w@*.-]+|[\w-]{2,}\.(?:[A-Za-z][A-Za-z0-9]{0,4}))(?![\w])", re.A)
 IDENT = re.compile(r"\b(?:[a-z]+[A-Z]\w*|\w+_\w+)\b", re.A)
 MODEL = re.compile(r"(?<![\w-])(?=[\w-]*\d)(?=[\w-]*[A-Z])(?!\d+(?:st|nd|rd|th|k|m|g|kg|mm|cm|km|ml|l|x|am|pm|h|s|min|AM|PM)\b)(?![Qq][1-4]\b)[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*(?![\w-])", re.A)
@@ -362,7 +362,7 @@ PERHAPS = (r"\bmay\b|\bmight\b|\bpossibl[ey]\b|\bperhaps\b|\bprobabl[ey]\b|\b(?:
 MUST = (r"\bmust\b|\bhave to\b|\bhas to\b|\bneed(?:s|ed)?\b|\brequire\w*|\bmandatory\b|\bshall\b|\bcompulsory\b|\bshould\b", "ต้อง|บังคับ|จำเป็น|ควร")
 FREE_TO = (r"\boptional\b|(?:\bnot|n't) (?:have|need) to\b|\bno\b[\w ]{0,30} (?:required|needed|necessary)\b|\bnot (?:required|necessary|needed)\b|\bneed not\b|\bno need\b|\bvoluntary\b", "หรือไม่ก็ได้|ก็ได้|ไม่จำเป็น|ไม่บังคับ|ไม่ต้อง")
 OPPOSITE = [((r"\bincreas\w*|\bris(?:e|es|en|ing)\b|\brose\b|\bgr(?:ew|ow|owth|own)\w*|\bup (?:by|from)\b|\bhigher\b", "เพิ่ม(?!เติม)|สูงขึ้น|เติบโต|โตขึ้น|ปรับขึ้น"), (r"\bdecreas\w*|\bf[ae]ll(?:s|en|ing)?\b|\bdrop\w*|\bdown (?:by|from)\b|\bdeclin\w*|\breduc\w*|\blower\b|\bless\b|\bshr[aiu]nk\w*", "ลด|ตกลง|ร่วง|น้อยลง|ต่ำลง")),
-            ((r"\bturn(?:s|ed|ing)? on\b|\bswitch(?:es|ed)? on\b|\bopen\w*|\benabl\w*", "เปิด"), (r"\bturn(?:s|ed|ing)? off\b|\bswitch(?:es|ed)? off\b|\bclos\w*|\bshut\w*|\bdisabl\w*|\bunplug\w*", "(?<!เ)ปิด|ถอดปลั๊ก")),
+            ((r"\bturn(?:s|ed|ing)? on\b|\bswitch(?:es|ed)? on\b|\bopen\w*|\benabl\w*|(?<!un)\bplug\w* in\b", "เปิด|เสียบปลั๊ก"), (r"\bturn(?:s|ed|ing)? off\b|\bswitch(?:es|ed)? off\b|\bclos\w*|\bshut\w*|\bdisabl\w*|\bunplug\w*", "(?<!เ)ปิด|ถอดปลั๊ก")),
             ((r"\binclud\w*|\bincluding\b|\bplus\b", "(?<!ไม่)(?<!ยอด)(?<!ผล)รวม(?!กัน)"), (r"\bexclud\w*|\bnot includ\w*|\bn't includ\w*|\bwithout\b|\bbefore tax\b", "ไม่รวม|ยังไม่ได้รวม|ไม่นับ|ยกเว้น")),
             ((r"\bbuy(?:s|ers?|ing)?\b|\bbought\b|\bpurchas\w*", "(?<!สั่ง)ซื้อ"), (r"\bsell(?:s|ers?|ing)?\b|\bsold\b(?! out)", "ขาย(?!หมด)")),
             ((r"\baccept\w*|\bapprov\w*", "ยอมรับ|อนุมัติ|ผ่านการอนุมัติ"), (r"\breject\w*|\brefus\w*|\bden(?:y|ied)\b", "ปฏิเสธ")),
@@ -395,6 +395,7 @@ CLOSED = {  # kind: [(name, the English pattern, whether capitals count, the Tha
     "day": [(e, rf"\b{e}(?:s|'s)?\b|\b{e[:3]}\b", True, rf"(?:วัน|(?<=[ถงะ,\s])|^){t}") for e, t in zip("Monday Tuesday Wednesday Thursday Friday Saturday Sunday".split(), DAY)],
     "unit": [("°C", r"celsius|centigrade|°\s*c\b|\bdeg(?:rees)? c\b", False, "เซลเซียส|°\\s*[Cc]|องศาซี"), ("°F", r"fahrenheit|°\s*f\b|\bdeg(?:rees)? f\b", False, "ฟาเรนไฮต์|ฟาเรนไฮท์|°\\s*[Ff]")],
     "measure": [("teaspoon", r"\bteaspoon\w*|\btsps?\b", False, "ช้อนชา"), ("tablespoon", r"\btablespoon\w*|\btbsps?\b", False, "ช้อนโต๊ะ"), ("cup", r"\bcups?\b", False, "ถ้วย"), ("glass", r"\bglass(?:es)?(?= of)", False, "แก้ว"), ("bottle", r"\bbottles?\b", False, "ขวด"), ("drop", r"\bdrops?(?= of)|(?<=\d )drops?\b", False, "หยด")],
+    "share": [("half", r"\bhalf\b|\bhalves\b", False, "ครึ่ง"), ("a third", r"\b(?:an?|one|two)[ -]thirds?\b", False, "(?:หนึ่ง|สอง|[12๑๒])\\s*(?:ใน|ส่วน)\\s*(?:สาม|[3๓])"), ("a quarter", r"\b(?:an?|one|three)[ -]quarters?\b(?! (?:past|to)\b)", False, "(?:หนึ่ง|สาม|[13๑๓])\\s*(?:ใน|ส่วน)\\s*(?:สี่|[4๔])")],
     "colour": [(e, rf"\b{e}\b", False, paint(t)) for e, t in (("red", "แดง"), ("green", "เขียว"), ("blue", "ฟ้า|น้ำเงิน"), ("yellow", "เหลือง"), ("black", "ดำ(?!เนิน)"), ("white", "ขาว"), ("orange", "ส้ม|แสด"), ("pink", "ชมพู"), ("purple|violet", "ม่วง"), ("gr[ae]y", "เทา"), ("brown", "น้ำตาล"))],
     "period": [("every other day", ALTERNATE[0], False, ALTERNATE[1])] + [(n, rf"\b(?:an?|per|each|every) (?:{e})\b|/\s?(?:{e})\b|\b(?:{LY[n]})\b", False, rf"(?:ต่อ|ราย|ทุก|/)\s*(?:{t})(?!{WEEKDAYS}|ที่|หยุด|เว้น|นี้|หน้า)|(?:{t})\s*ละ") for n, (e, t) in SHARE_OF.items()],
     "place": [(e.replace("_", " "), rf"\b(?:{e.replace('_', ' ')})\b", True, t) for e, t in zip(PROVINCES[::2], PROVINCES[1::2])]}
@@ -459,8 +460,9 @@ def meaning(source, result, thai):
     whole = en, th
     en, th = EMPTY[0].sub(" ", en), EMPTY[1].sub(" ", th)
     for a, b in SAME:
-        for _ in range(min(len(a.findall(en)), len(b.findall(th)))):
-            en, th = a.sub(" ", en, count=1), b.sub(" ", th, count=1)
+        n = min(len(a.findall(en)), len(b.findall(th)))
+        if n:
+            en, th = a.sub(" ", en, count=n), b.sub(" ", th, count=n)
     first = (lambda e, t: (t, e)) if thai else (lambda e, t: (e, t))  # (in the source, in the result)
     out += swapped(*whole, thai) + turned(*whole)
     # limits
@@ -677,7 +679,7 @@ def check(source, result, names=()):
     return list(dict.fromkeys(out))
 
 
-KINDS = {"date": "วันที่", "day": "วันในสัปดาห์", "measure": "หน่วยตวง", "colour": "สี", "period": "ต่อวัน ต่อเดือน หรือต่อปี", "place": "จังหวัดหรือเมือง", "time": "เวลา", "number": "ตัวเลข", "unit": "หน่วย", "name": "ชื่อ", "code": "โค้ด", "link": "ลิงก์", "address": "อีเมล", "file": "ชื่อไฟล์", "phone": "เบอร์โทร", "word": "คำที่ไม่มีในต้นฉบับ", "third language": "ภาษาอื่นปน", "left as it was": "ยังไม่แปล",
+KINDS = {"date": "วันที่", "day": "วันในสัปดาห์", "measure": "หน่วยตวง", "colour": "สี", "share": "สัดส่วน", "period": "ต่อวัน ต่อเดือน หรือต่อปี", "place": "จังหวัดหรือเมือง", "time": "เวลา", "number": "ตัวเลข", "unit": "หน่วย", "name": "ชื่อ", "code": "โค้ด", "link": "ลิงก์", "address": "อีเมล", "file": "ชื่อไฟล์", "phone": "เบอร์โทร", "word": "คำที่ไม่มีในต้นฉบับ", "third language": "ภาษาอื่นปน", "left as it was": "ยังไม่แปล",
          "negation": "คำว่าไม่", "limit": "ขอบเขตหรือเงื่อนไข", "exception": "ข้อยกเว้น", "warning": "คำเตือน", "certainty": "ความแน่นอน", "must": "ข้อบังคับ", "opposite": "ความหมายตรงข้าม", "question": "คำถาม", "part missing": "เนื้อหาหาย", "added": "เนื้อหาเกิน"}
 
 

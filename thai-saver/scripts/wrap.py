@@ -198,6 +198,63 @@ def again(words, talk, lines):
     return [l for p in parts for l in (paper.show_table(doc, p, question(words[1:]), kit) if p.rows else paper.shown(doc, [p], kit))][:60]
 
 
+def looked_over(text, lines, words, talk):
+    """The answer as the user gets it: with the words of the document under it, or first of all with what code finds wrong."""
+    if proof.document(lines):
+        refused, short = False, proof.to_verify(text, lines, question(words[1:] if len(words) > 1 else words))
+        if short and CHECK:  # a true sentence that answers another question passes every check of code; a small second request asks just that
+            try:
+                refused = bool(re.match(r"\W*(?:NO\b|ไม่)", talk.second(proof.VERIFY, short), re.I))
+            except (Silent, ValueError):
+                pass  # the answer stands with its quote; nothing is claimed of a check that did not happen
+        near_by, look = [], proof.look_again(text, lines, question(words[1:] if len(words) > 1 else words))
+        if look and CHECK and talk.spare:  # "not found" of an AI that had the line in front of it: it is asked once which lines come closest, and code shows those that are true
+            try:
+                near_by = proof.split(talk.second(proof.LOOK, look, 200))[1]
+            except (Silent, ValueError):
+                pass
+        text = proof.shown(text, lines, question(words), refused, near_by)
+    else:
+        text = proof.placed_right(text, lines, question(words))
+    if lines[1:2] and lines[1].startswith("The parts closest to") and proof.MISSED.search(text.split("\n")[0]):  # only some parts were looked at, so "not there" is more than anyone knows
+        text += "\n\n(ค้นจากส่วนที่ใกล้คำถามที่สุด ยังไม่ได้อ่านทั้งเอกสาร ลองถามด้วยคำที่เอกสารใช้ หรือบอกหัวข้อ)"
+    odd = sorted(numbers(re.sub(r"(?m)^\s*\d+[.)]\s", "", text)) - numbers("\n".join(lines) + " " + question(words)) - proof.again_done(text))
+    if odd:  # the AI wrote a figure that code did not give it
+        text += f"\n\nคำเตือน: ตัวเลข {', '.join(odd[:8])} ไม่มีในผลที่คำนวณจากไฟล์ ตรวจกับไฟล์ก่อนใช้"
+    return text
+
+
+RETRY = True  # one more request when code finds an answer wrong; a round of tests switches it off to see what it is worth
+WRONG = re.compile(r"(?m)^ยังไม่แน่ใจคำตอบนี้: (?!AI บอกว่าไม่พบ)(.+)$|^คำเตือน: (.+?ไม่มีในผลที่คำนวณจากไฟล์)")
+FIX = "\n\nYOUR ANSWER, which code has checked:\n{}\n\nWHAT LOOKS WRONG: {}\nRead RESULT again and write the whole answer once more with that put right, in the same form. Change nothing that RESULT bears out, and do not speak of this check."
+
+
+def wrong(text):
+    m = WRONG.search(text)
+    return re.split(" ให้ดูที่ |: “", m[1] or m[2])[0] if m else ""
+
+
+def put_right(text, shown, lines, words, talk):
+    """The answer after one more try, told exactly what code found wrong (feedback from outside helps where an AI's own second thoughts do not, arXiv 2310.01798). The first one stays, with its warning, unless the new one passes every check."""
+    why = wrong(shown)
+    if not (why and RETRY and CHECK) or proof.MISSED.search(text.split("\n")[0]):
+        return shown
+    asked = f"QUESTION: {question(words)}\n\nRESULT:\n" + "\n".join(lines) + FIX.format(text[:2000], why)
+    if estimate(asked) > free(talk.api) + 100:
+        return shown
+    same = lambda s: proof.plain(proof.split(s)[0])
+    try:
+        better = tidy(talk.second(rules(lines), asked, ANSWER), lines)
+        if not same(better) or same(better) == same(text):  # the same answer again proves nothing new
+            return shown
+        after = looked_over(better, lines, words, talk)
+    except (Silent, ValueError):
+        return shown
+    if WRONG.search(after) or proof.MISSED.search(better.split("\n")[0]) or numbers(proof.split(text)[0]) and not numbers(proof.split(better)[0]):
+        return shown
+    return f"{after}\n\n(แก้คำตอบแล้วหนึ่งครั้ง เพราะคำตอบแรก: {why})"
+
+
 def respond(words, api, backup=None, talk=None):
     """The answer for the user, and the lines it rests on."""
     talk = talk or Talk(api, backup)
@@ -220,27 +277,7 @@ def respond(words, api, backup=None, talk=None):
             text = ask_for()
         except Silent:
             text += "\n\nส่วนที่ AI เลือกให้ดูเพิ่ม แต่ยังไม่ได้เรียบเรียง:\n" + bare(lines[2:])
-    if proof.document(lines):
-        refused, short = False, proof.to_verify(text, lines, question(words[1:] if len(words) > 1 else words))
-        if short and CHECK:  # a true sentence that answers another question passes every check of code; a small second request asks just that
-            try:
-                refused = bool(re.match(r"\W*(?:NO\b|ไม่)", talk.second(proof.VERIFY, short), re.I))
-            except (Silent, ValueError):
-                pass  # the answer stands with its quote; nothing is claimed of a check that did not happen
-        near_by, look = [], proof.look_again(text, lines, question(words[1:] if len(words) > 1 else words))
-        if look and CHECK and talk.spare:  # "not found" of an AI that had the line in front of it: it is asked once which lines come closest, and code shows those that are true
-            try:
-                near_by = proof.split(talk.second(proof.LOOK, look, 200))[1]
-            except (Silent, ValueError):
-                pass
-        text = proof.shown(text, lines, question(words), refused, near_by)
-    else:
-        text = proof.placed_right(text, lines, question(words))
-    if lines[1:2] and lines[1].startswith("The parts closest to") and proof.MISSED.search(text.split("\n")[0]):  # only some parts were looked at, so "not there" is more than anyone knows
-        text += "\n\n(ค้นจากส่วนที่ใกล้คำถามที่สุด ยังไม่ได้อ่านทั้งเอกสาร ลองถามด้วยคำที่เอกสารใช้ หรือบอกหัวข้อ)"
-    odd = sorted(numbers(re.sub(r"(?m)^\s*\d+[.)]\s", "", text)) - numbers("\n".join(lines) + " " + question(words)) - proof.again_done(text))
-    if odd:  # the AI wrote a figure that code did not give it
-        text += f"\n\nคำเตือน: ตัวเลข {', '.join(odd[:8])} ไม่มีในผลที่คำนวณจากไฟล์ ตรวจกับไฟล์ก่อนใช้"
+    text = put_right(text, looked_over(text, lines, words, talk), lines, words, talk)
     if backup and talk.api is backup:
         text += f"\n\n({first.model} ไม่ตอบ คำตอบนี้มาจาก {backup.model})"
     return text, lines

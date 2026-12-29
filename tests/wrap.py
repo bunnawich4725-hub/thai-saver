@@ -137,11 +137,11 @@ def go(out, *words, **env):
 DOC = os.path.join(os.path.dirname(ROUND), "files", "camp.pdf")
 import paper; paper.SMALL = paper.ROOM = wrap.AGAIN = 0  # as for a document too long to go whole
 a = new([("ไม่พบข้อมูลเรื่องนี้ในเอกสาร", "stop"), ("7, 99", "stop"), "echo"]); text = wrap.respond([DOC, "เผาเศษกระดาษได้ไหม"], a)[0]
-t("nothing found in a document: the AI picks a heading and gets what stands below it", len(LOG) == 3 and "7. ไฟ" in LOG[1][2]["messages"][1]["content"] and "ห้ามก่อไฟทุกชนิด" in text and "INCOMPLETE" not in text and "640 เมตร" in text, [x[2]["messages"][1]["content"][-300:] for x in LOG])
+t("nothing found in a document: the AI picks a heading and gets what stands below it", len(LOG) == 4 and "7. ไฟ" in LOG[1][2]["messages"][1]["content"] and "ห้ามก่อไฟทุกชนิด" in text and "INCOMPLETE" not in text and "640 เมตร" in text, [x[2]["messages"][1]["content"][-300:] for x in LOG])
 a = new([("ไม่พบข้อมูลเรื่องนี้ในเอกสาร", "stop"), ("0\nWORDS: ก่อไฟ ถังเหล็ก ฟืน", "stop"), ("ก่อไฟได้เฉพาะในถังเหล็ก\nQUOTE: ก่อไฟได้เฉพาะในถังเหล็กของค่าย", "stop")]); text = wrap.respond([DOC, "เผาเศษกระดาษได้ไหม"], a)[0]
 t("the AI's other words are searched for in the same request, and the quote is shown", len(LOG) == 4 and "ข้อความในเอกสาร [" in text and "ยังไม่แน่ใจ" not in text, text)
 a = new([("ก่อไฟได้ทุกที่\nQUOTE: อนุญาตให้ก่อไฟได้ทุกที่ในค่าย", "stop")] + [("0", "stop")]); text = wrap.respond([DOC, "ก่อไฟได้ไหม"], a)[0]
-t("words the AI made up: more of the document is looked for, and it is still not sure, first of all", len(LOG) == 2 and text.startswith("ยังไม่แน่ใจ") and "QUOTE:" in LOG[0][2]["messages"][0]["content"], text)
+t("words the AI made up: more of the document is looked for, and it is still not sure, first of all", len(LOG) == 3 and text.startswith("ยังไม่แน่ใจ") and "QUOTE:" in LOG[0][2]["messages"][0]["content"], text)
 a = new([("ไม่พบข้อมูลเรื่องนี้ในเอกสาร", "stop"), ("0", "stop")]); text = wrap.respond([DOC, "มีรถรับส่งจากสนามบินไหม"], a)[0]
 t("no heading fits, and a last look brings nothing: the first answer stands, and says that only parts were read", len(LOG) == 3 and text.startswith("ไม่พบข้อมูลเรื่องนี้ในเอกสาร") and "ยังไม่ได้อ่านทั้งเอกสาร" in text, text)
 a = new([("เล่นน้ำได้ถึง 17.00 น.\nเอกสารไม่ได้ระบุเรื่องอื่น\nQUOTE: ลงเล่นน้ำได้ระหว่าง 08.00 ถึง 17.00 น.", "stop"), ("YES", "stop")]); wrap.respond([DOC, "เล่นน้ำได้ถึงกี่โมง"], a); t("an answer with a remark after it needs no second look", len(LOG) == 2 and "HEADINGS" not in LOG[1][2]["messages"][1]["content"], len(LOG))
@@ -150,6 +150,19 @@ true = "ก่อไฟได้เฉพาะในถังเหล็ก\nQ
 a = new([(true, "stop"), ("YES", "stop")]); text = wrap.respond([DOC, "ก่อไฟได้ไหม"], a)[0]
 t("a small second request checks the quote, without the document", len(LOG) == 2 and text.startswith("ก่อไฟได้เฉพาะ") and "RESULT" not in LOG[1][2]["messages"][1]["content"] and len(LOG[1][2]["messages"][1]["content"]) < 900, text)
 a = new([(true, "stop"), ("NO", "stop")]); text = wrap.respond([DOC, "ก่อไฟได้ไหม"], a)[0]; t("refused by the second request: not sure", text.startswith("ยังไม่แน่ใจ") and "อาจไม่ได้ตอบ" in text, text)
+# one more try, told what looked wrong, and never two
+SUM_ = ["stock.csv", "คงเหลือรวมของหมวดน้ำเท่าไหร่"]
+a = new([("ยอดรวม 22,600 ชิ้น", "stop"), ("ยอดรวม 22,500 ชิ้น", "stop")]); text = wrap.respond(SUM_, a)[0]
+t("a wrong figure is put right in one more request that names it", len(LOG) == 2 and text.startswith("ยอดรวม 22,500 ชิ้น") and "คำเตือน" not in text and "แก้คำตอบแล้วหนึ่งครั้ง" in text and "22600 ไม่มีในผล" in LOG[1][2]["messages"][1]["content"] and "ยอดรวม 22,600 ชิ้น" in LOG[1][2]["messages"][1]["content"], (text, LOG[1][2]["messages"][1]["content"][-500:]))
+a = new([("ยอดรวม 22,600 ชิ้น", "stop"), ("ยอดรวม 22,700 ชิ้น", "stop"), ("ยอดรวม 22,500 ชิ้น", "stop")]); text = wrap.respond(SUM_, a)[0]; t("wrong again: the first stays with its warning, and there is no third", len(LOG) == 2 and "22600" in text and "22,700" not in text, text)
+a = new([("ยอดรวม 22,600 ชิ้น", "stop"), ("ไม่พบข้อมูลนี้", "stop")]); t("not found, after a wrong figure, is no correction", "คำเตือน: ตัวเลข 22600" in wrap.respond(SUM_, a)[0])
+a = new([("ยอดรวม 22,600 ชิ้น", "stop"), ("ขออภัย ตรวจแล้วค่ะ", "stop")]); t("nor is an answer that lost its figure", "คำเตือน: ตัวเลข 22600" in wrap.respond(SUM_, a)[0])
+a = new([("ยอดรวม 22,600 ชิ้น", "stop"), 500, 500, 500, 500]); t("silent the second time: the first stays with its warning", "คำเตือน: ตัวเลข 22600" in wrap.respond(SUM_, a)[0])
+a = new([("ยอดรวม 22,500 ชิ้น", "stop")]); wrap.respond(SUM_, a); t("a right answer costs no request more", len(LOG) == 1, len(LOG))
+a = new([(true, "stop"), ("NO", "stop"), (true, "stop"), ("YES", "stop")]); text = wrap.respond([DOC, "ก่อไฟได้ไหม"], a)[0]; t("the same answer again is not believed the second time", len(LOG) == 3 and text.startswith("ยังไม่แน่ใจ"), (len(LOG), text))
+wrap.RETRY = False; a = new([("ยอดรวม 22,600 ชิ้น", "stop")]); wrap.respond(SUM_, a); wrap.RETRY = True; t("a round can leave the retry out", len(LOG) == 1)
+a = new([(true, "stop"), ("NO", "stop"), (true.replace("ได้เฉพาะ", "ได้ แต่ต้องอยู่", 1), "stop"), ("YES", "stop")]); text = wrap.respond([DOC, "ก่อไฟได้ไหม"], a)[0]; t("in a document: refused, tried once more, and checked again", len(LOG) == 4 and not text.startswith("ยังไม่แน่ใจ") and "ข้อความในเอกสาร [" in text, (len(LOG), text))
+a = new([(true, "stop"), ("NO", "stop"), (true.replace("ได้เฉพาะ", "ได้ แต่ต้องอยู่", 1), "stop"), ("NO", "stop"), (true, "stop")]); text = wrap.respond([DOC, "ก่อไฟได้ไหม"], a)[0]; t("in a document: refused twice, and no third try", len(LOG) == 4 and text.startswith("ยังไม่แน่ใจ"), (len(LOG), text))
 wrap.CHECK = False; a = new([(true, "stop"), ("NO", "stop")]); text = wrap.respond([DOC, "ก่อไฟได้ไหม"], a)[0]; wrap.CHECK = True; t("a round can leave the second request out", len(LOG) == 1 and text.startswith("ก่อไฟได้เฉพาะ"), text)
 a = new([(true, "stop"), "hang", "hang"]); wrap.PATIENCE = 0.4; text = wrap.respond([DOC, "ก่อไฟได้ไหม"], a)[0]; wrap.PATIENCE = 30; t("no answer to the check: the answer stands", text.startswith("ก่อไฟได้เฉพาะ"), text)
 MISS = [("ไม่พบข้อมูลเรื่องนี้ในเอกสาร", "stop"), ("0", "stop")]

@@ -71,7 +71,12 @@ class Table:
                 if i not in self.figures and len(plain(c)) > 1 and (not re.fullmatch(r"[\d\s/.:\-]+", c) or re.fullmatch(r"\d{2,6}", c) and not re.match("ลำดับ|ที่$", heads[i])):
                     for x in {plain(c), plain(c.split()[0]) if len(plain(c.split()[0])) > 3 else plain(c)}:
                         self.names.setdefault(x, set()).add(n)
-        self.units = {i: unit(m[1]) for i in self.figures for m in [re.search(r"\((.+?)\)", heads[i])] if m}
+        self.units = {i: unit(m[1]) if unit(m[1]) is not None else plain(m[1]) for i in self.figures for m in [re.search(r"\((.+?)\)", heads[i])] if m}
+
+    def unit(self, after):
+        """The unit behind a figure: one that everybody writes, or one that a head of this table has."""
+        near = unit(after)
+        return near if near is not None else next((u for u in self.units.values() if isinstance(u, str) and u and plain(after).startswith(u)), None)
 
     def columns(self, words):
         """The columns the words before a figure speak of: the whole head, else a word that means the same."""
@@ -80,7 +85,7 @@ class Table:
         sure = {i for i, h in bare.items() if len(h) > 2 and h in said}
         if sure:
             return {i for i in sure if not any(j != i and bare[i] in bare[j] for j in sure)}
-        four = {i: {h[k:k + 4] for k in range(len(h) - 3)} for i, h in bare.items()}
+        four = {i: {x[k:k + 4] for x in re.split("(?:สูง|ต่ำ|มาก|น้อย)(?:ที่)?สุด", h) for k in range(len(x) - 3)} for i, h in bare.items()}
         own = {i for i in four if any(g in w for w in map(plain, words.split()) for g in four[i] - set().union(*(four[j] for j in four if j != i)))}  # แก้วใหญ่ of ราคาแก้วใหญ่, beside ราคาแก้วเล็ก
         if own:
             return own
@@ -150,7 +155,7 @@ def misplaced(text, lines, question, quotes=()):
         m = re.match(r"(?:- )?(.+?) ?\(([^()]+)\): (?:count \d[\d,]*, )?total ([\d,.]*\d)(?:, average ([\d,.]*\d))?", l)
         for x in NUMBER.finditer(text) if m and unit(m[2]) is not None else ():
             own = unit(text[x.end():x.end() + 14])
-            if value(x[0]) in {value(m[3]), value(m[4] or "")} - {value(x) for x in NUMBER.findall(question)} and own is not None and value(x[0]) not in {v for t in some for row in t.rows for v in map(value, row)} and not same_kind(own, {unit(m[2])}):
+            if value(x[0]) in {value(m[3]), value(m[4] or "")} - {value(x) for x in NUMBER.findall(question)} and own is not None and value(x[0]) not in {v for t in some for row in t.rows for v in map(value, row)} and own != unit(m[2]):
                 return f"{x[0]} เป็นยอดของ '{m[1]} ({m[2]})' แต่คำตอบใช้คนละหน่วย"
     return ""
 
@@ -185,11 +190,13 @@ def check(table, cells, free, text, about, question, ahead):
         here = [s for s in spots if start <= s[0] < end] if ahead else [spots[k]]
         new = table.columns(re.sub(r"^\s?\S+\s(?=.*\S)", " ", bare[last:a]) if last else bare[:a])  # without the unit of the figure before: บาทต่อคืน
         label, last = new or label, b
-        if n not in cells or n in free:
+        if n not in cells or n in free or n == len({t[:2] for t in named if t[0] >= b}) and table.unit(text[b:b + 14]) not in table.units.values():  # 2 วิชา, and two follow
             continue
-        own = unit(text[b:b + 14])
+        own = table.unit(text[b:b + 14])
+        behind_it = {i for i in table.figures for h in [plain(re.sub(r"\(.*?\)", "", table.heads[i]))] if len(h) > 3 and plain(text[b:b + 20]).startswith(h)}  # 4 หน่วยกิต
         has_unit = {i for i, u in table.units.items() if u == own} if own is not None else set()
-        columns = label
+        columns = label = behind_it or label
+        new = behind_it or new
         if has_unit and not columns & has_unit:
             columns = has_unit if not new else columns
         rows = set().union(*(x[2] for x in names)) if names else set()
@@ -209,14 +216,14 @@ def check(table, cells, free, text, about, question, ahead):
         spot = cells[n]
         if columns and any(i in columns and (not rows or r in rows) for r, i in spot):
             wrong = [i for r, i in spot if i in columns and (not rows or r in rows)]
-            if own is not None and all(i in table.units and table.units[i] is not None and table.units[i] != own for i in wrong) and not same_kind(own, {table.units[i] for i in wrong}):
+            if own is not None and all(i in table.units and table.units[i] != own for i in wrong):
                 return f"{text[a:b]} ในตารางเป็น '{table.heads[wrong[0]]}' แต่คำตอบใช้คนละหน่วย"
             continue
         in_row = [(r, i) for r, i in spot if not rows or r in rows]
         if in_row and not columns:
             continue
         if in_row:
-            if new or has_unit:
+            if new or has_unit and not any(i in has_unit for _, i in in_row):  # a head carried on from the figure before is no proof when the unit fits
                 return f"{text[a:b]} ในตารางเป็น '{table.heads[in_row[0][1]]}' ไม่ใช่ '{table.heads[min(columns)]}'"
             continue
         if rows and (names or not found):
@@ -226,10 +233,6 @@ def check(table, cells, free, text, about, question, ahead):
                 return f"{text[a:b]} ในตารางเป็น '{table.heads[i]}' ของ {whose}"
     return ""
 
-
-def same_kind(own, theirs):
-    """Things that are counted are counted by many words: ชิ้น, ชุด, ขวด stand in one entry already, คน and ราย too."""
-    return own in theirs or {own} | theirs <= {0, 15, 16}
 
 
 MINUS = re.compile("ขาดทุน|ติดลบ|ลบ(?!ล้าง)|ลด|หัก|ต้นทุน|ต่ำกว่า|น้อยกว่า|น้อยลง|เกินงบ|ใช้เกิน|หายไป|หาย|ขาด(?!ว่า)|ค่า(?!ส่วนต่าง|เฉลี่ย|ผล|ความ|ที่|เป็น)[ก-๙]|จ่าย|ถอน|เป็นหนี้|ค้าง|คืน|ใต้|โอนออก|เบิก|ชำระ|เสีย")

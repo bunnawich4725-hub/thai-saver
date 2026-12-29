@@ -19,7 +19,7 @@ class Service: room, think, model = 8192, 0, "stand-in"
 
 def sent(box, n, text, ask):
     """What an AI would be sent: a table goes through the code that reads it, a sentence stands in a document."""
-    if "," not in text.split("\n")[0] or "\n" not in text or text.startswith(("SKU", "ถังดับเพลิง")):
+    if "," not in text.split("\n")[0] or "\n" not in text or text.startswith(("SKU", "ถังดับเพลิง", "แพ็กเกจ")):
         return ["FILE x.docx", "The parts closest to the question."] + [f"[ข้อ {i}] {l}" for i, l in enumerate(text.split("\n"), 1)]
     path = os.path.join(box, f"{n}.csv")
     with open(path, "w", encoding="utf-8") as f: f.write(text)
@@ -42,6 +42,7 @@ with tempfile.TemporaryDirectory() as box:
             passed += [(k, ask, a) for k, a in some if not doubted(a, lines, ask)]
             right, wrong = right + len(good), wrong + len(some)
         print(f"{what}: right answers doubted {len(said)} of {right}, wrong ones caught {wrong - len(passed)} of {wrong}")
+        for one in said: print("  doubted", *one)
         t(f"{what}: right answers are left alone", len(said) <= 0.05 * right, said)
         t(f"{what}: every wrong one is caught", not passed, passed)
 print("placed", ok, "ok", bad, "bad"); sys.exit(bad > 0)

@@ -1,9 +1,9 @@
 """Figures told of another name, column or unit, and a lost minus sign, beside right answers that must be left alone: placed.py SKILL_FOLDER. The cases stand in placed_cases.py."""
-import os, sys, tempfile
+import os, sys, tempfile, time
 
 for x in (sys.stdout, sys.stderr): x.reconfigure(encoding="utf-8")
 H = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [os.path.join(os.path.abspath(sys.argv[1]), "scripts"), H]; sys.dont_write_bytecode = True
-import placed_cases, proof, wrap
+import placed, placed_cases, proof, wrap
 
 ok = bad = 0
 
@@ -33,6 +33,10 @@ def doubted(answer, lines, ask):
     return proof.placed_right(answer, lines, ask).startswith("ยังไม่แน่ใจ")
 
 
+start = time.time()
+for odd in ("ก" * 20000, "1" * 20000, "1,1" * 5000, "ราคา 5 บาท" * 2000, "ราคา 5 บาท " * 25, "กขค1กขค " * 40, "ก 1 " * 5000, "|" * 5000, "-1 " * 5000, "a b c " + "ราคา5บาท" * 35):
+    placed.misplaced(odd, ["FILE x", odd, "ก|ราคา", "กะปิ|5"], odd); placed.signs(odd[:6000], ["FILE x", odd[:6000]], odd[:6000])
+t("odd text takes no time", time.time() - start < 90, time.time() - start); print(f"odd text {time.time() - start:.1f} s")
 with tempfile.TemporaryDirectory() as box:
     for what, cases in (("place", placed_cases.CASES), ("sign", [(a, b, c, [("sign", x) for x in d]) for a, b, c, d in placed_cases.SIGNS])):
         said, passed, right, wrong = [], [], 0, 0

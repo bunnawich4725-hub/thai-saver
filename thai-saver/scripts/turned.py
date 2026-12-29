@@ -34,6 +34,7 @@ OPPOSITE = [(re.compile(a), re.compile(b)) for a, b in (
     ("(?:ไม่|มิได้|ไม่ได้)รวม(?!กัน)|แยกต่างหาก|คิดแยก", "(?<!ไม่)(?<!ได้)รวม(?!กัน|ทั้ง|แล้วไม่|แล้วต้อง|เป็น)"), ("กำไร", "ขาดทุน"), ("(?:ไม่(?:ต้อง)?(?:เสีย|จ่าย|คิด|เก็บ)|ปลอด)(?=ค่า|เงิน)|ไม่มีค่าใช้จ่าย|ฟรี", "(?<!ไม่)(?:ต้อง(?:เสีย|จ่าย|ชำระ)|(?<!ต้อง)เสียค่า|เก็บค่า|คิดค่า)|\\dบาท"), ("ซ้าย", "ขวา"), ("(?<!ภาย)(?<!ข้าง)ในเวลา(?:ทำการ|งาน|ราชการ)", "นอกเวลา"), ("ด้านหน้า|ข้างหน้า", "ด้านหลัง|ข้างหลัง"), ("ชั้นบน|ด้านบน", "ชั้นล่าง|ด้านล่าง"),
     ("(?<!ไม่)(?<!ไม่ได้)อนุมัติ", "ไม่(?:ได้)?อนุมัติ|ปฏิเสธ"), ("(?<!ไม่)สมัครใจ", "บังคับ"))]
 OPEN, SHUT = re.compile("เปิด"), re.compile("(?<!เ)ปิด")
+LONG = 2000  # letters read of an answer or its quotes: rules that hold every figure against every other are for sentences, not for pages
 PIECE = 4  # letters that count as shared
 
 
@@ -347,8 +348,8 @@ def parties(answer, quote, question):
 
 def turned(answer, quotes, question):
     """How an answer turns its quotes around, in Thai for the user; "" when nothing of the kind is seen."""
-    answer, question = flat(answer), flat(question)
-    quote = " ".join(map(flat, quotes))
+    answer, question = flat(answer[:LONG]), flat(question[:LONG])
+    quote = flat(" ".join(quotes)[:LONG])
     said, told = figures(answer), figures(quote)
     return (sooner(answer, quote) or limits(said, told, answer, quote) or when(said, told, answer, quote) or per(said, told, answer, question) or swapped(said, told) or named(said, told, answer, question)
             or around(answer, quote) or denied(answer, quote) or opposite(answer, quote) or dates(answer, quote, question) or parties(answer, quote, question) or scope(answer, quote, question) or duty(answer, quote, question))

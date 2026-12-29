@@ -34,7 +34,17 @@ def unit(s):
     return next((i for i, u in reversed(list(enumerate(UNITS))) if u.match(s)), None)
 
 
-SENTENCE = re.compile(r"^((?:[^\s]+ ){1,3}?)((?:[ก-๙]{2,16} ?\d[\d,]*(?:\.\d+)? ?[ก-๙%]{1,10}[ ,]*){2,})$")
+GROUP = re.compile(r"(?:^|(?<=[ ,]))([ก-๙]{2,16}) ?(\d[\d,]*(?:\.\d+)?) ?([ก-๙%]{1,10})(?=[ ,]|$)")
+
+
+def as_row(l):
+    """(name, [(what, figure, unit)]) of a sentence that is nothing but a name and two or more figures with what they are; else None. Read once from left to right: one long pattern for all of it went back and forth for minutes."""
+    some = list(GROUP.finditer(l)) if len(l) < 300 else []
+    if len(some) < 2 or not 0 < len(l[:some[0].start()].split()) <= 3 or l[some[-1].end():].strip(" ,"):
+        return None
+    if any(l[a.end():b.start()].strip(" ,") for a, b in zip(some, some[1:])):
+        return None
+    return l[:some[0].start()].strip(), [m.groups() for m in some]
 
 
 def tables(lines):
@@ -51,13 +61,12 @@ def tables(lines):
                 out.append((head, []))
             continue
         head = head if l.startswith(("# ", "...")) else None
-        m = SENTENCE.match(l + " ")
-        if m:
-            some = re.findall(r"([ก-๙]{2,16}) ?(\d[\d,]*(?:\.\d+)?) ?([ก-๙%]{1,10})", m[2])
-            heads = ["ชื่อ"] + [f"{a} ({c})" for a, _, c in some]
+        one = as_row(l)
+        if one:
+            heads = ["ชื่อ"] + [f"{what} ({u})" for what, _, u in one[1]]
             if not out or out[-1][0] != heads:
                 out.append((heads, []))
-            out[-1][1].append([m[1].strip()] + [b for _, b, _ in some])
+            out[-1][1].append([one[0]] + [n for _, n, _ in one[1]])
     return [t for t in out if t[1]]
 
 
@@ -198,6 +207,8 @@ def check(table, cells, free, text, about, question, ahead):
         label, last = new or label, b
         if n not in cells or n in free or n == len({t[:2] for t in named if t[0] >= b}) and table.unit(text[b:b + 14]) not in table.units.values():  # 2 วิชา, and two follow
             continue
+        if re.search(r"(?:อื่น|เทียบกับ|แทนที่จะ|แทน)[^\n]{0,40}$", text[start:a]):
+            continue  # 5 บาท เทียบกับ 40 บาท, รุ่นอื่นที่ประกัน 1 ถึง 2 ปี: a figure of a row that is not named
         own = table.unit(text[b:b + 14])
         behind_it = {i for i in table.figures for h in [plain(re.sub(r"\(.*?\)", "", table.heads[i]))] if len(h) > 3 and plain(text[b:b + 20]).startswith(h)}  # 4 หน่วยกิต
         has_unit = {i for i, u in table.units.items() if u == own} if own is not None else set()
@@ -219,6 +230,8 @@ def check(table, cells, free, text, about, question, ahead):
                 if g[-1][1] <= names[0][0]:
                     for x in g:
                         rows = rows & x[2] or rows
+        if names and ahead and re.search(r"กว่า\s*$", text[:names[0][0]]):  # A เร็วกว่า B 5 นาที แต่แพงกว่า คือ 65 บาท: A again
+            rows = rows.union(*(x[2] for g in found if g[-1][1] <= names[0][0] for x in g))
         spot = cells[n]
         if columns and any(i in columns and (not rows or r in rows) for r, i in spot):
             wrong = [i for r, i in spot if i in columns and (not rows or r in rows)]
@@ -227,6 +240,9 @@ def check(table, cells, free, text, about, question, ahead):
             continue
         in_row = [(r, i) for r, i in spot if not rows or r in rows]
         if in_row and not columns:
+            other = {table.units.get(i) for _, i in in_row}
+            if rows and names and isinstance(own, int) and all(isinstance(u, int) for u in other) and own not in other:
+                return f"{text[a:b]} ในตารางเป็น '{table.heads[in_row[0][1]]}' แต่คำตอบใช้คนละหน่วย"
             continue
         if in_row:
             if new or has_unit and not any(i in has_unit for _, i in in_row):  # a head carried on from the figure before is no proof when the unit fits

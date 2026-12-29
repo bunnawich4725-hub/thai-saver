@@ -23,10 +23,12 @@ from build import Paper
 from figures import few, fmt, log, quiet, tokens
 from files import MADE, files_here, find, listing, unnamed
 from lookup import ask_many, ask_one, ask_text, kit, titled
-from paper import WHOLE as WHOLE_PAPER, answer as ask_paper, table_of
+from paper import WHOLE as WHOLE_PAPER, answer as ask_paper, order as order_paper, table_of
 from table import Parts, Table, joined, load, size_of, text_of
 import kept
 import guard
+import clash
+import several
 import slots
 from words import TRANSLATE
 
@@ -109,8 +111,69 @@ def hinted(words):
     return words, ""
 
 
+NAME_FILES = "The question is asked of several files. In the answer, name the file each point comes from by its name, not by its mark. [E1 · ข้อ 3] is a place in the file marked E1. If a file says nothing of what is asked, do not guess for it"
+
+
+def run_several(paths, words, how):
+    """One question over two to five files: what each says, with the mark of the file in front, and where they disagree."""
+    words, hint = hinted(words)
+    q = " ".join(words)
+    for p in paths:
+        q = unnamed(q, p)
+    if not q.strip():
+        q, hint = hint, ""
+    if not q.strip():
+        raise ValueError("several files are named, but there is no question. Ask the user what they want to know")
+    paths, over = several.closest(paths, q)
+    sources, bad = several.read(paths)
+    if not sources:
+        raise ValueError("none of the files can be read: " + "; ".join(f"{n} ({w})" for n, w in bad))
+    out = [NAME_FILES] + [f"WARNING: '{n}' can't be read ({w}), so nothing of it is below. Tell the user first" for n, w in bad]
+    out += [f"CHECK: only {len(paths)} files are looked at in one question, those closest to it. Not looked at: {', '.join(map(os.path.basename, over[:20]))}. Tell the user"] if over else []
+    paper, ranked, text = several.Several(sources), [], []
+    if paper.parts:
+        size = tokens("\n".join(b for _, b in paper))
+        if (WHOLE_PAPER.search(q.lower()) or re.search(TRANSLATE, q.lower())) and size > lookup.WHOLE:
+            raise ValueError(f"these files together are too long to be read whole in one question ({size:,} tokens). Ask for them one at a time, or ask for one thing in them")
+        ranked = order_paper(paper, q, hint=hint)[2]
+        text = ask_paper(paper, q, kit(), hint=hint)
+        if text[0].startswith("NO DATA"):
+            text = ["CHECK: none of the documents has words of the question. Tell the user, and name what they are about: " + "; ".join(f"{s.name}: {s.standing.title}" for s in sources if s.paper)]
+        else:
+            text += several.shown(paper, several.heard(paper, ranked, text, sources))
+    for name, some in ((s, s.tables) for s in sources if s.tables):
+        for sheet, t in some:
+            t.file = os.path.splitext(name.name)[0]
+        lines = ask_many(some, q) if len(some) > 1 else ask_one(some[0][1], q)
+        if any(l.startswith("NOT CALCULATED: no name or value in the file matches") for l in lines) and len(sources) > 1:
+            lines = [f"nothing in this table matches the question; its columns: {', '.join(some[0][1].fields[:12])}"]
+        text += [f"[{name.mark}] table of {name.name}"] + lines
+    differ = [told_apart(a, b, {s.mark: s for s in sources}) for a, b in clash.pairs(several.statements(sources, paper, ranked, q), q)]
+    warn = [f"{w}" for s in sources for w in s.warn]
+    out += [l for l in dict.fromkeys(differ) if l] + text + [w for w in warn if w not in text]
+    log(cmd="several", q=q, sent_tokens=tokens("\n".join(out)), file_tokens=sum(size_of([("", d) for _, d in s.tables] + ([("", s.paper)] if s.paper else [])) for s in sources))
+    first = f"FILES{f' ({how})' if how else ''}: " + "; ".join(s.line() for s in sources)
+    return [first] + out
+
+
+def told_apart(a, b, by):
+    """The line that says how two files disagree, or which of them no longer holds."""
+    one, two = by[a.source], by[b.source]
+    said = f"[{one.mark}] {one.name} says '{a.told}', [{two.mark}] {two.name} says '{b.told}'"
+    old, why = several.outdated(one, two)
+    if old:
+        new, held = (two, b) if old is one else (one, a)
+        gone = a if old is one else b
+        return f"OUTDATED: {said}. {old.name} {why}. Answer by {new.name} ('{held.told}'), and add that {old.name} says '{gone.told}' and why it does not hold, with the dates that are known"
+    days = "; ".join(f"{s.name} is {s.standing.said()}" for s in (one, two) if s.standing.said())
+    return f"DIFFERS: {said}. " + (f"{days}. " if days else "") + "Nothing in them tells which one holds. Give both with their files, say that they disagree, and choose neither for the user"
+
+
 def run(words, given=None):
     """given: what the calling AI wrote into slots, see slots.py."""
+    many = several.meant(words) if given is None else None
+    if many:
+        return run_several(*many)
     said = slots.cut(words) if given is None else None
     if said:  # only a table is worked out by them; for a document they stay the hint words they were
         out = run(*said)

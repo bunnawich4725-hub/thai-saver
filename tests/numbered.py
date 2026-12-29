@@ -56,4 +56,15 @@ for f, n in ((LONG, 500), (SMALL, 99)):
     out = ask.answer([f, f"ห้องประชุมหมายเลข {n} จองได้กี่ชั่วโมง"]); t(f"no such number ({n}): said", f"CHECK: 'หมายเลข {n}' is not in the document" in out, out[:400])
     out = ask.answer([f, "ห้องประชุมหมายเลข 7 จองได้กี่ชั่วโมง"]); t("one that is there: nothing is said", "is not in the document" not in out, out[:300])
 for q in ("ห้องประชุมจองได้ 99 ชั่วโมงไหม", "จองห้องประชุมปี 2599 ได้ไหม", "มีห้องประชุม 500 ห้องใช่ไหม"): t("a count or a year that is not there is no missing name: " + q, "the numbers it has there" not in ask.answer([LONG, q]), ask.answer([LONG, q])[:300])
+# the number of an item that is no heading but stands in a sentence: never "there is no such item"
+RULES = [("ระเบียบ", f"ข้อ {i} เรื่องลำดับ {i} ให้ถือปฏิบัติตามประกาศของสำนักงานในปีนั้น" + FILL) for i in range(1, 60)]
+SAID = RULES[:30] + [("ผลการประชุม", "ที่ประชุมเห็นชอบมติย่อยข้อ ๒.๓ ให้เบิกค่าพาหนะได้คนละ 740 บาท" + FILL), ("บันทึก", "บันทึกท้ายข้อ 71 กำหนดให้ส่งรายงานทุกสองเดือน" + FILL)] + RULES[30:]
+for f in (doc(SAID), doc([(h, b.replace(FILL, "")) for h, b in SAID])):
+    for q, want in (("ข้อ2.3 ให้เบิกได้เท่าไหร่", "740 บาท"), ("ข้อ ๒.๓ ว่ายังไง", "740 บาท"), ("ข้อที่ 2.3 เรื่องอะไร", "740 บาท"), ("ข้อ 71 ว่าอย่างไร", "ทุกสองเดือน")):
+        out = ask.answer([f, q]); t("in a sentence: " + q, want in out and "NO DATA" not in out and "CHECK: no heading or item is numbered" in out, out[:300])
+    for q in ("ข้อ 2.4 ว่ายังไง", "ข้อ 74 ว่ายังไง", "ข้อ 7100 ว่ายังไง"): out = ask.answer([f, q]); t("nowhere: still said, " + q, out.split("\n")[1].startswith("NO DATA: there is no"), out[:300])
+    out = ask.answer([f, "ข้อ 7 ว่าอย่างไร"]); t("an item of its own is still that item", "เรื่องลำดับ 7 " in out and "CHECK: no heading" not in out, out[:300])
+f = doc([(f"หมวด {i} เรื่องที่ {i}", "ข้อความของหมวดนี้" + FILL) for i in range(1, 9)] + [("บทส่งท้าย", "เนื้อหาเดิมของหมวด 12 ยกไปไว้ในคู่มือฉบับสีฟ้า" + FILL)])
+out = ask.answer([f, "หมวด 12 ว่าด้วยอะไร"]); t("a chapter that only a sentence names", "คู่มือฉบับสีฟ้า" in out and "NO DATA" not in out, out[:300])
+out = ask.answer([f, "หมวด 13 ว่าด้วยอะไร"]); t("a chapter that nothing names", "NO DATA: there is no" in out, out[:300])
 print("numbers", ok, "ok", bad, "bad"); sys.exit(bool(bad))

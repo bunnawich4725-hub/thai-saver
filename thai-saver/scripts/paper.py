@@ -75,6 +75,16 @@ def asked_place(paper, q):
     return None, ""
 
 
+def in_words(paper, named):
+    """The parts that have the number of an item that is no heading in a sentence (มติย่อยข้อ 2.3), for what asked_place() did not find. A page is not looked for: how many there are is known."""
+    m = re.match(r"(?!หน้า|page)([^\d\s:]+?)\s*(?:ที่\s*)?(\d+(?:[./]\d+)*|[ก-ฮ](?=:))", named, re.I)
+    if not m:
+        return []
+    kind = "(?:ข้อ|หัวข้อ|มาตรา|section)" if m[1] in ("ข้อ", "หัวข้อ", "section") else re.escape(m[1][:3]) + "[ก-๙]*?"
+    number = rf"{kind}\s*(?:ที่\s*)?{re.escape(m[2])}(?!\d|[./]\d|[ก-ฮ]*[ะ-๙])" + (rf"|(?m:^)\s*{re.escape(m[2])}(?=[.)]?\s)" if "." in m[2] else "")
+    return [p for p in paper.parts if re.search(number, arabic(paper.words(p)), re.I)]
+
+
 # everyday words, and what documents write for them: used only when the document has the second and not the first
 FORMAL = [(re.compile(a), b.split()) for a, b in (x.rsplit("=", 1) for x in """มอเตอร์ไซ(?:ค์|ด์|ต์|ร์|)|มอไซ(?:ค์|ด์|ต์|)|รถเครื่อง=จักรยานยนต์
 รถเก๋ง=รถยนต์
@@ -723,7 +733,17 @@ def lines_for(paper, q, kit, room=1100, hint=""):
         return [f"headings of the document ({len(paper.outline)}):"] + outline(paper)
     pool, named = asked_place(paper, q)
     if pool is None and named:
-        return [f"NO DATA: there is no {named}. Tell the user"]
+        told = in_words(paper, named)
+        if not told:
+            return [f"NO DATA: there is no {named}. Tell the user"]
+        named = named.split(":")[0]
+        some, used = [], 0
+        for p in told + [p for s, p in order(paper, q, hint=hint)[2] if s > 0 and p not in told]:
+            used += kit.tokens(paper.words(p))
+            if some and used > min(SURE, LEFT):
+                break
+            some.append(p)
+        return [NEAR, f"CHECK: no heading or item is numbered {named}, but {len(told)} of the passages in the document {'names' if len(told) == 1 else 'name'} it in a sentence. Answer from the sentence that names it, and say that it is not an item of its own"] + shown(paper, sorted(some, key=paper.parts.index), kit)
     rest = q
     if pool:
         rest = arabic(q).replace(named, " ")

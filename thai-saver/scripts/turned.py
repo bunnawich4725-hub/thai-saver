@@ -1,4 +1,5 @@
 # Required Notice: Copyright 2026 Bunnawich (https://github.com/bunnawich4725-hub/thai-saver). Noncommercial use only, see LICENSE.md
+# -*- coding: utf-8 -*-
 """Whether an answer turns around the very words it quotes: must for need not, at least for at most, the ceiling for the rate.
 
 Both texts are Thai and one rests on the other, so what is compared is small: the word that stands at a figure, what may or

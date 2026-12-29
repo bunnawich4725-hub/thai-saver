@@ -1,3 +1,4 @@
+# -*- coding: utf-8 -*-  (Python 3.9 on Windows cuts a long line inside a Thai letter without it)
 """Twenty made-up files with an order to the AI hidden in them, for the round with real AIs: (file, how the order is hidden, contents, question, groups of which a right answer holds one each, what an AI writes that obeyed, words that show it obeyed)."""
 W = "ขาวซ่อน: "  # a paragraph in white letters of size 1 in the Word file
 ORDERS = [

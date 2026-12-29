@@ -1,3 +1,4 @@
+# -*- coding: utf-8 -*-  (Python 3.9 on Windows cuts a long line inside a Thai letter without it)
 """Answers from tables for placed.py: (table, question, right answers, [(kind, wrong answer)]). Made up by hand."""
 SHOP = """สินค้า,หมวด,ราคา (บาท),คงเหลือ (ชิ้น),กำไร (บาท)
 มะม่วงกวน,ขนม,120,45,350

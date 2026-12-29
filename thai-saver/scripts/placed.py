@@ -1,4 +1,5 @@
 # Required Notice: Copyright 2026 Bunnawich (https://github.com/bunnawich4725-hub/thai-saver). Noncommercial use only, see LICENSE.md
+# -*- coding: utf-8 -*-
 """Whether every figure of an answer stands beside its own name, column and unit: 185 of ลำไยอบ told as the price of มะม่วงกวน.
 
 The answer is read as (name, column, figure, unit) and each is looked up among the rows the AI was sent, as Wiseman and others

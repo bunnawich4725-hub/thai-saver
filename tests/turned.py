@@ -1,3 +1,4 @@
+# -*- coding: utf-8 -*-  (Python 3.9 on Windows cuts a long line inside a Thai letter without it)
 """Answers that turn a true quote around, and right ones that must not be doubted: turned.py SKILL_FOLDER. The cases stand in turned_cases.py."""
 import os, sys, time
 

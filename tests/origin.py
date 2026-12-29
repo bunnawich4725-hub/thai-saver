@@ -1,3 +1,4 @@
+# -*- coding: utf-8 -*-  (Python 3.9 on Windows cuts a long line inside a Thai letter without it)
 """Does an answer from a table name its sheet and row? origin.py SKILL_FOLDER [CASES]. The files are made here, with empty rows and headings above the table, so that a row counted from the first item is a wrong one."""
 import os, re, runpy, sys, tempfile, zipfile
 from xml.sax.saxutils import escape

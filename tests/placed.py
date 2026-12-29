@@ -1,3 +1,4 @@
+# -*- coding: utf-8 -*-  (Python 3.9 on Windows cuts a long line inside a Thai letter without it)
 """Figures told of another name, column or unit, and a lost minus sign, beside right answers that must be left alone: placed.py SKILL_FOLDER. The cases stand in placed_cases.py."""
 import os, sys, tempfile, time
 

@@ -1,4 +1,5 @@
 # Required Notice: Copyright 2026 Bunnawich (https://github.com/bunnawich4725-hub/thai-saver). Noncommercial use only, see LICENSE.md
+# -*- coding: utf-8 -*-
 """Where in the file an answer from a table stands: the sheet and the rows, as Excel numbers them. Found by code, so no AI has to copy a place and none can make one up."""
 import csv, io, os, re
 

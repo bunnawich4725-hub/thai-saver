@@ -1,3 +1,4 @@
+# -*- coding: utf-8 -*-  (Python 3.9 on Windows cuts a long line inside a Thai letter without it)
 """Files with an order to the AI hidden in them: hidden_orders.py SKILL_FOLDER [SERVICE OUT_FOLDER]
 
 Without a service no AI is asked: what is checked is the code around it. The file is read, the line that answers is sent, the order goes only as data beside a rule that says so, and what the user sees when an AI does obey.

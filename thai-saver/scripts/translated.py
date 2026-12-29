@@ -129,6 +129,7 @@ def spelled(text, thai):
 def times(text):
     """(the times as minutes and whether they may also be twelve hours later, the text without them)."""
     text = re.sub(r"(\d)\s*ทุ่ม\s*(\d{2})(?!\d)", lambda m: f"{int(m[1]) + 18}:{m[2]}", text)
+    text = re.sub(r"(บ่าย|(?<!\d))\s*~?(\d{1,2})\s*โมง\s*(เย็น|เช้า)?\s*~?(\d{2})(?:\s*นาที)?(?!\d|[.,]\d|\s*[ก-๙%])", lambda m: f" {int(m[2]) + (12 if (m[1] or m[3] == 'เย็น') and int(m[2]) < 12 else 0)}:{m[4]}", text)
     found = []
 
     def add(kind):
@@ -332,7 +333,7 @@ def cues(*pairs):
 # said with a "no" that is not one, taken out before anything is counted
 EMPTY = (re.compile(r"\bnon-?\s?stop\b|\bdon't forget\b|\bdo not forget\b|\bwhether or not\b|\bnot (?:only|just)\b|\botherwise\b|\bnot to mention\b|\bno problem\b|\bno doubt\b|\bno matter\b|\bNo\.\s*\d", I), re.compile("อย่าลืม|ไม่งั้น|ไม่อย่างนั้น|มิฉะนั้น|ไม่เช่นนั้น|(?<=[ก-๙])(?<!หรือ)ไม่ก็|ไม่มีที่ติ|ไม่เหมือนใคร|ไม่เพียงแค่|หรือไม่(?!ก็)|ใช่ไหม|ไม่เพียง|ไม่ใช่แค่|ไม่ว่า(?!ง|จ้าง)|ไม่กี่|ไม่นาน|ไม่ช้า|ไม่มีวันหยุด|ไม่เป็นไร|ไม่มีปัญหา|หรือไม่ก็ได้|วันเว้นวัน"))
 # the same thing said with a "no" in one language and without in the other: each pair is taken out of both texts
-SAME = cues((r"\b(?:hardly|barely|scarcely|seldom|rare(?:ly)?|infrequent\w*|(?<!a )(?:little|few))\b", "แทบ(?:จะ)?(?:ไม่|มิ)|ไม่(?:ค่อย|ใคร่|บ่อย|มาก(?!กว่า))"), (r"\b(?:in|un)equal\w*|\bdisparit\w*|\buneven\w*", "ไม่เท่า(?:เทียม|กัน)(?:กัน)?|ไม่เสมอภาค"), (r"\bprevent\w*|\bstop(?:s|ped)?\b|\bkeep\w*\b|\bavoid\w*", "(?:ป้องกัน|กัน|ห้าม|ระวัง|หลีกเลี่ยง|เลี่ยง)(?:มิ|ไม่)ให้"), (r"\binfinit\w*|\bcountless\b|\binnumerable\b|\bunlimited\b|\bendless\w*", "นับไม่ถ้วน|ไม่(?:มีที่|มี)?สิ้นสุด|ไม่จำกัด|ไม่อั้น|ไม่รู้จบ"),
+SAME = cues((r"\b(?:hardly|barely|scarcely|seldom|rare(?:ly)?|infrequent\w*|(?<!a )(?:little|few))\b", "แทบ(?:จะ)?[ก-๙]{0,12}?(?:ไม่|มิ)|ไม่(?:ค่อย|ใคร่|บ่อย|มาก(?!กว่า))"), (r"\b(?:in|un)equal\w*|\bdisparit\w*|\buneven\w*", "ไม่เท่า(?:เทียม|กัน)(?:กัน)?|ไม่เสมอภาค"), (r"\bprevent\w*|\bstop(?:s|ped)?\b|\bkeep\w*\b|\bavoid\w*", "(?:ป้องกัน|กัน|ห้าม|ระวัง|หลีกเลี่ยง|เลี่ยง)(?:มิ|ไม่)ให้"), (r"\binfinit\w*|\bcountless\b|\binnumerable\b|\bunlimited\b|\bendless\w*", "นับไม่ถ้วน|ไม่(?:มีที่|มี)?สิ้นสุด|ไม่จำกัด|ไม่อั้น|ไม่รู้จบ"),
             (r"\bcensure\w*|\b(?:dis|mis)trust\w*|\bno[- ]confidence\b", "ไม่ไว้(?:วาง)?ใจ"), (r"\b(?:have|has|had) yet to\b|\bpending\b", "ยังไม่(?:ได้)?|ยังมิได้"), (r"\bkeep\b.{0,40}?\b(?:from|confidential|secret|private)\b|\bconfidential\w*|\banonym\w*|\bundisclosed\b", "ไม่(?:เปิดเผย|ระบุชื่อ|แพร่งพราย|บอกต่อ)"), (r"\b(?:sick|ill|unwell)\b", "ไม่(?:ค่อย)?สบาย"),
             (r"\b(?:absent|away)\b", "ไม่(?:อยู่|มา)"), (r"\bfree\b|\bcomplimentary\b", "ไม่(?:มี|เสีย|คิด|ต้องเสีย)ค่า|ไม่มีน้ำตาล|ไม่คิดเงิน"), (r"\bhat(?:e|es|ed)\b|\bdislik\w*", "ไม่ชอบ"), (r"\bvegetarian\w*|\bmeatless\b", "ไม่(?:กิน|ทาน)เนื้อ(?:สัตว์)?"), (r"\blate\b|\bmiss(?:ed)?\b", "ไม่(?:ทัน|ตรงเวลา)"), (r"\brefus\w*", "ไม่ยอม"), (r"\braw\b|\bundercooked\b", "ไม่สุก"),
             (r"\bconstant\w*|\bcontinuous\w*", "ไม่หยุด|ไม่ขาด"), (r"\bin(?:competent|competence|sufficient|adequate|secure|complete|correct|accurate|valid|capable|definite)\w*|\b(?!un)[a-z]{3,}less\b", "ไร้|ไม่(?=เพียงพอ|พอ|สามารถ|มั่นคง|ครบ|สมบูรณ์|ถูกต้อง|มีกำหนด)"))
@@ -343,7 +344,7 @@ WEAK_EN = cues((r"\bun(?!it|ion|iq|der|til|less|iver|ite|ify)[a-z]{3,}|\bin(?:va
                (r"\bforbid\w*|\bprohibit\w*|\bbann?(?:ed)?\b", "$^"), (r"\bfree\b|\bwaive\w*|\bexempt\w*", "ฟรี|ยกเว้น"), (r"\bout of\b|\bsold out\b|\brun out\b|\bexpir\w*", "หมด|พ้น"), (r"\bunless\b|\bexcept\w*|\bexclud\w*|\bother than\b|\binstead\b|\brather than\b", "ยกเว้น|เว้น|นอกจาก|แทน"),
                (r"\b(?!un)[a-z]{3,}less\b", "ไร้"), (r"\bcheap\w*|\binexpensive\b", "ถูก"), (r"\btaken\b|\boccupied\b|\bbusy\b", "ยุ่ง|เต็ม"), (r"\bdoubt\w*", "สงสัย"), (r"\bhat(?:e|es|ed)\b|\bdislike\w*", "เกลียด"), (r"\bout of order\b|\bwrong\b|\bbad(?:ly)?\b|\bignor\w*", "ผิด|เสีย|แย่|เมิน"),
                (r"\bhardly\b|\bbarely\b|\brarely\b|\bseldom\b|\bfew\b|\blittle\b", "แทบ|นานๆ|น้อย"), (r"\bstop\w*|\bclosed\b|\bcancel\w*|\bbroken\b|\boptional\b|\bfar from\b|\beven if\b", "หยุด|ปิด|ยกเลิก|พัง|เสีย"))
-WEAK_TH = cues((r"\bout of\b|\bsold out\b|\bexpir\w*|\ball\b|\bend(?:s|ed)?\b", "หมด"), (r"\bmissing\b|\blost\b|\blos[et]s?\b|\bdisappear\w*", "หาย(?!ใจ)|สูญ"), (r"\bbroken\b|\bdamag\w*|\bout of order\b|\bpay\w*", "เสีย(?!ง|ค่า|ภาษี|เงิน)|พัง"), (r"\brefus\w*|\breject\w*|\bden(?:y|ie[sd])\b", "ปฏิเสธ"), (r"\bfail\w*", "ล้มเหลว|พลาด|สอบตก"),
+WEAK_TH = cues((r"\bout of\b|\bsold out\b|\bexpir\w*|\ball\b|\bend(?:s|ed)?\b", "หมด"), (r"\bmissing\b|\blost\b|\blos[et]s?\b|\bdisappear\w*", "หาย(?!ใจ)|สูญ"), (r"\bbroken\b|\bdamag\w*|\bout of order\b|\bpay\w*", "เสีย(?!ง|ค่า|ภาษี|เงิน)|(?<!ลำ)พัง"), (r"\brefus\w*|\breject\w*|\bden(?:y|ie[sd])\b", "ปฏิเสธ"), (r"\bfail\w*", "ล้มเหลว|พลาด|สอบตก"),
                (r"\bexcept\w*|\bunless\b|\bwaive\w*|\bexempt\w*", "ยกเว้น|เว้น(?!ระยะ|วรรค)|นอกจาก"), (r"\bclos\w*|\bshut\w*|\bturn(?:s|ed)? off\b|\bswitch(?:es|ed)? off\b|\boff\b", "(?<!เ)ปิด"), (r"\bstop\w*|\bpaus\w*|\bholiday\w*", "หยุด"), (r"\bcancel\w*|\bquit\w*", "เลิก"), (r"\bavoid\w*|\bwarning\b|\bcaution\w*|\bcareful\w*|\bbeware\b", "ระวัง|หลีกเลี่ยง"), (r"\bfree\b", "ฟรี"),
                (r"\black\w*", "ขาด(?!ทุน)"), (r"\bonly\b", "เท่านั้น|เฉพาะ"), (r"\bout of (?:the )?reach\b|\baway\b", "พ้น"), (r"\bban\w*|\bprohibit\w*|\bforbid\w*", "ต้องห้าม"))
 FIGURE = re.compile(r"\d|\b(?:an?|one|two|three|four|five|six|seven|eight|nine|ten|twelve|half|dozen|hundred|thousand|million)\b|(?:" + SMALL_NUMBERS + ")|ร้อย|พัน|หมื่น|ล้าน|ครึ่ง|เดียว", I)
@@ -363,6 +364,9 @@ ONLY = (r"\bonly\b|\bsolely\b|\bexclusively\b|\bnothing but\b|\bjust\b|\bnot sui
 OUTCOME = [(r"\bclos(?:ed|es)\b|\bshut\b", "(?<!เ)ปิด|(?<!วัน)หยุด(?!ราชการ|นักขัต|ยาว)"), (r"\bwithout\b", "(?:โดย|หาก|ถ้า)(?:ยัง)?(?:ไม่|มิ)|ไม่มี|ปราศจาก")]
 IF_NOT = "(?:ถ้า|หาก)[ก-๙ ]{0,14}?ไม่|จนกว่า|โดย(?:ไม่|มิ)"
 NEEDS = (r"\bmust\b|\bneed(?:s|ed)?\b|\brequire[sd]?\b|\bunless\b|\breserved\b|\brestricted\b|\bno other\b|\bnothing else\b|\bsole\b|\bprovided\b|\bas long as\b", "ต้อง(?!การ)|จึง|ถึงจะ|ก็ต่อเมื่อ|สงวน|เว้นแต่|นอก(?:เหนือ|เสีย)?จาก|" + IF_NOT)
+STRICT = r"\bonly\b|\bfirst\b|\bonce\b|\bprovided\b|\bas long as\b", "เท่านั้น|เฉพาะ|จึง|ถึงจะ|ก็ต่อเมื่อ|ก่อนแล้ว|ก่อนถึง"
+UNTIL = r"\bunless\b|\bexcept\b|\buntil\b|\bwithout\b", "เว้นแต่|ยกเว้น|จนกว่า|" + "(?:ถ้า|หาก)[ก-๙ ]{0,14}?ไม่"
+ELSE = r"\boutside\b|\b(?:any|every|no)(?:one|body|thing|where)? (?:else|other)\b|\bother\b|\belsewhere\b", "นอก|อื่น"
 WARN = (r"\bwarning\b|\bcaution\w*|\bdanger\w*|\bbeware\b|\brisk\w*|\bcareful\w*|\bhazard\w*|\bwatch out\b|\bmind the\b|\bavoid\w*|\bunsafe\b", "คำเตือน|(?<!เฝ้า)ระวัง|อันตราย|เสี่ยง|หลีกเลี่ยง")
 PERHAPS = (r"\bmay\b|\bmight\b|\bpossibl[ey]\b|\bperhaps\b|\bprobabl[ey]\b|\b(?:un)?likely\b|\bcould\b|\bcan\b|\ballowed\b|\bpermitted\b|\bable\b", "อาจ|คง(?!เหลือ|ที่)|น่าจะ|บางที|เป็นไปได้|ได้|สามารถ|มีสิทธิ")
 MUST = (r"\bmust\b|\bhave to\b|\bhas to\b|\bneed(?:s|ed)?\b|\brequire\w*|\bmandatory\b|\bshall\b|\bcompulsory\b|\bshould\b", "ต้อง|บังคับ|จำเป็น|ควร")
@@ -516,10 +520,14 @@ def meaning(source, result, thai):
     o = first(*both(ONLY, re.sub(r"(?i)\bjust\b", " ", en) if not thai else en, th))  # just now, just show it: seldom a limit
     if round_about and abs(s[0] - s[1]) == 1:
         s = s[0], s[0]
-    elif abs(s[0] - s[1]) == 2 and (o[0] or o[1]) and not (o[0] and o[1]):  # only with a ticket, and: nobody without a ticket
-        s, w, o = (0, 0), (0, 0), (1, 1)
-    elif s[0] > s[1] and x[0] and o[1] and not o[0] or s[1] > s[0] and x[1] and o[0] and not o[1]:  # not unless damaged, and: only if damaged
-        s, w, x, o = (0, 0), (0, 0), (1, 1), (1, 1)
+    # a "no" and an opposite undo each other: not closed yet, still open. The same for a no with its condition: not unless damaged, only if damaged; and for two: no entry without a ticket, a ticket is needed
+    flips = [n for n, (one, other) in enumerate(OPPOSITE) for a, b in [(first(*both(one, en, th)), first(*both(other, en, th)))] if a[0] and not b[0] and b[1] and not a[1] or b[0] and not a[0] and a[1] and not b[1]]
+    more, less = (0, 1) if s[0] > s[1] else (1, 0)
+    texts, has = (en, th) if not thai else (th, en), lambda pair, side: re.search(first(*pair)[side], texts[side], I)
+    if flips and x[0] and o[1] and not o[0] or abs(s[0] - s[1]) == 1 and (flips or has(UNTIL, more) and has(STRICT, less)) or abs(s[0] - s[1]) == 2 and (has(STRICT, less) or has(MUST, less)):
+        s, w, x, o, flips = (0, 0), (0, 0), (x[0], max(x)), (o[0], max(o)), []
+    elif o[0] and not o[1] and s[1] == s[0] + 1 and has(ELSE, 1):  # only in Bangkok, and: not outside Bangkok
+        s, o = (0, 0), (1, 1)
     if s[0] > s[1] + w[1]:
         out.append(("negation", "wrong" if not s[1] and not w[1] else "unsure", 'a "not" of the source is gone'))
     elif s[0] and s[0] + w[0] > s[1] + w[1] + 0:
@@ -532,7 +540,7 @@ def meaning(source, result, thai):
     x = x[0], x[1] + len(re.findall(BESIDES if thai else IF_NOT, result, I))
     if x[0] > x[1]:
         came = any(re.search(first(*pair)[1], result, I) and not re.search(first(*pair)[0], source, I) for pair in OUTCOME)
-        if came or s[1] > s[0] and re.search(r"\bbut\b|\bhowever\b|\bwhile\b" if thai else "แต่(?!ละ)|ส่วน", result, I):
+        if came or has((r"\bbut\b|\bhowever\b|\bwhile\b", "แต่(?!ละ)|(?:^|(?<=\\s))ส่วน"), 1):
             x = x[0], x[0]
     if x[0] > x[1]:
         out.append(("exception", "wrong" if not x[1] and not (s[1] > s[0]) else "unsure", "an exception of the source is gone"))
@@ -549,7 +557,7 @@ def meaning(source, result, thai):
         out.append(("certainty", "unsure", "what the source calls possible is said as certain"))
     duty = first(bool(re.search(r"\b(?:must|shall|ha(?:ve|s) to)\b", en, I)), bool(re.search("ต้อง(?!การ)", th)))
     leave = first(bool(re.search(r"\b(?:may|might)\b", en)), bool(re.search("อาจ(?!ารย์|ิ|อง)", th)))
-    if duty[0] and not m[1] and leave[1] and not leave[0]:
+    if duty[0] and not m[1] and leave[1] and not leave[0] and not has(STRICT, 1) and not has(UNTIL, 1):
         out.append(("must", "wrong", "what the source demands is only possible in the translation"))
     elif leave[0] and not m[0] and duty[1] and not p[1] and not s[0]:
         out.append(("must", "unsure", "what the source leaves open is demanded in the translation"))
@@ -558,13 +566,8 @@ def meaning(source, result, thai):
     if f[0] and not f[1] and (m[1] or re.search(r"\bmust(?: not|n't)\b|\bmay not\b|\bcannot\b" if thai else "ห้าม|ต้องไม่", result, I)):
         out.append(("must", "wrong", "what the source leaves open is demanded in the translation"))
     # opposites
-    for one, other in OPPOSITE:
-        a, b = first(*both(one, en, th)), first(*both(other, en, th))
-        if one[1].startswith("(?<!ไม่)"):  # รวม inside ไม่รวม, include inside not include
-            a = first(both(one, en, th)[0] - len(re.findall(r"n[o']t includ\w*", en, I)), both(one, en, th)[1])
-        if a[0] and not b[0] and b[1] and not a[1] or b[0] and not a[0] and a[1] and not b[1]:
-            if s[0] == s[1]:
-                out.append(("opposite", "wrong", "a word became its opposite, such as more and less or on and off"))
+    if flips and s[0] == s[1]:
+        out.append(("opposite", "wrong", "a word became its opposite, such as more and less or on and off"))
     if parties(*whole):
         out.append(("opposite", "wrong", "the two parties have changed places"))
     # questions

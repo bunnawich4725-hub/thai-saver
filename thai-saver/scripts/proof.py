@@ -301,7 +301,7 @@ def weighed(question, parts):
     weight = {g: math.log((len(lines) + 1) / (n + 0.5)) for g, n in count.items()}
     alone = {x: 3 * math.log((len(lines) + 1) / (n + 0.5)) for x in SHORT if x.search(question) for n in [sum(bool(x.search(l[4])) for l in lines)] if n}  # หมา, รถ, นม: too short for letter groups
     score = lambda x: sum(w * (1 if g in x[0] else 0.8 if g in x[1] else 0) for g, w in weight.items()) + sum(w for one, w in alone.items() if one.search(x[4]))
-    kind = next((holds for ask, holds, _ in KINDS if ask.search(question)), None) or (re.compile(rf"\d|ครึ่ง|ฟรี|{SMALL_NUMBERS}") if re.search("เท่าไห?ร่?|เท่าใด|กี่", question) else None)
+    kind = next((holds for ask, holds, _ in KINDS if ask.search(question)), None) or (re.compile(rf"\d|\||ครึ่ง|ฟรี|{SMALL_NUMBERS}") if re.search("เท่าไห?ร่?|เท่าใด|กี่", question) else None)
     return lines, score, [x for x in lines if not kind or kind.search((x[4] + " " + re.sub(r"\d", "", x[1])).translate(DIGITS))], sum(weight.values()) + sum(alone.values()), words
 
 

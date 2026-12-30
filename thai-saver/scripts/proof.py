@@ -208,6 +208,62 @@ def split(text):
     return re.sub(r"\n{3,}", "\n\n", LINE.sub("", text)).strip(), [s for s in said if len(plain(s)) > 3]
 
 
+SENTENCE = 20  # letters: a shorter piece of a line may be put together into something the document never said
+
+
+def edges(body):
+    """A passage as plain() has it, with where its words are apart and where its lines begin and end."""
+    flat_, gaps, lines = "", {0}, {0}
+    for line in body.split("\n"):
+        for w in re.split(r"[\s|]+", line):
+            flat_ += plain(w)
+            gaps.add(len(flat_))
+        lines.add(len(flat_))
+    return flat_, gaps, lines
+
+
+def parted(quotes, parts):
+    """The quotes, and one that holds several real sentences or rows below one heading, one after another, as those sentences: what stands between them in the document may be left out, as with "…".
+    Every word has to be in one of them. A piece is a whole line, or a stretch between spaces that is long enough to be a sentence and leaves no figure cut off before or after it; so a new figure, word or ending is never let through."""
+    out, known, sections = [], {}, {}
+    for p in parts:
+        sections[p[0]] = sections.get(p[0], "") + p[1] + "\n"
+    for q in quotes:
+        words = q.split()
+        if not 1 < len(words) <= 90 or re.search(r"\.{2,}|…", q) or any(plain(q) in plain(p[0] + p[1]) for p in parts):
+            out.append(q)
+            continue
+        ends_ = [0]
+        for w in words:
+            ends_.append(ends_[-1] + len(plain(w)))
+        whole, best = plain(q), None
+        bits = [plain(w) for w in words]
+        for place, text in sections.items():
+            if place not in known:
+                known[place] = edges(text)
+            body, gaps, lines = known[place]
+            if not any(len(b) > 7 and b in body for b in bits):
+                continue
+
+            def real(i, j):
+                """Do the words i to j of the quote stand there as a piece?"""
+                bit = whole[ends_[i]:ends_[j]]
+                for m in re.finditer(f"(?={re.escape(bit)})", body) if len(bit) > 3 else ():
+                    a, b = m.start(), m.start() + len(bit)
+                    if a in lines and b in lines or len(bit) >= SENTENCE and a in gaps and b in gaps and not (bit[0].isdigit() and a not in lines) and not (body[b:b + 1].isdigit() and b not in lines):
+                        return True
+                return False
+            way = {0: []}
+            for j in range(1, len(words) + 1):
+                some = [way[i] + [(i, j)] for i in range(j) if i in way and real(i, j)]
+                if some:
+                    way[j] = min(some, key=len)
+            if len(words) in way and (best is None or len(way[len(words)]) < len(best)):
+                best = way[len(words)]
+        out += [" ".join(words[i:j]) for i, j in best] if best and len(best) <= 6 else [q]
+    return out
+
+
 def close(text, parts):
     """The sentence that shares most with a text, to show where to look."""
     key = lambda s: {plain(s)[i:i + 4] for i in range(len(plain(s)) - 3)}
@@ -607,6 +663,7 @@ PASSAGE = 600  # letters of a passage shown to the second request around the quo
 def to_verify(text, lines, question):
     """The short second request for an answer that code found nothing wrong with: only the question, the answer and the passages quoted. Nothing when there is no sentence to hold it against."""
     text, quotes = split(text)
+    quotes = parted(quotes, passages(lines))
     if MISSED.search(text.split("\n")[0]) or not quotes or all("|" in q for q in quotes):
         return ""
     why, rests = doubts(text, quotes, lines, question)
@@ -628,6 +685,7 @@ def to_verify(text, lines, question):
 def unproved(text, lines, question):
     """Whether the answer rests on nothing in the lines, so that another part of the document may be needed: an AI that guesses never says that it did not find it."""
     text, quotes = split(text)
+    quotes = parted(quotes, passages(lines))
     why = doubts(text, quotes, lines, question)[0]
     return bool(why) and why.startswith(("ข้อความที่ AI ยกมา", "AI ไม่ได้ยก", "ถาม", "ไม่พบ '", "ในเอกสารมี"))
 
@@ -649,6 +707,7 @@ def placed_right(text, lines, question):
 def shown(text, lines, question, refused=False, near_by=()):
     """The answer with the document's own words under it, or first of all that it is not sure, why, and where to look."""
     text, quotes = split(text)
+    quotes = parted(quotes, passages(lines))
     if MISSED.search(text.split("\n")[0]):
         parts = passages(lines)
         body = re.sub(r"\[.*?\]|(?<!\d)(?:20|25)\d\d(?!\d)", " ", unplaced(text.split("\n")[0].translate(DIGITS)))

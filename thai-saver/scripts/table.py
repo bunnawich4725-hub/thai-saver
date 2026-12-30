@@ -8,7 +8,7 @@ from dates import cell_date, column, today
 from figures import DIGITS, NUM, ONE, SCALE, cell, few, fmt, norm, num, quiet, tokens
 from marks import DASH
 from reader import EXCEL, Sheet, broken_json, json_of, read_text, readable, split_totals, tables
-from thai import cut, scope
+from thai import Alone, cut, scope
 from words import OVER_UNDER
 from worth import STOCK, counts, known, money, worth
 
@@ -36,7 +36,7 @@ class Table:
     def __init__(self, fields, rows, common, changes):
         self.common, self.changes, self.warn = common, changes, []
         self.name, self.titles, self.totals, self.base, self.sheetcol, self.first = "", [], [], {}, None, ""
-        self.parts, self.file, self.asked, self.valued = [], "", (None, None), (None, None)
+        self.parts, self.file, self.asked, self.valued, self.single = [], "", (None, None), (None, None), (None, None)
         self.late = False  # does the question leave something out at its end, see thai.scope
         self.two = False  # are two groups compared, see said.compared
         self.given = None  # a formula that the words of the question stand for, see worth.pieces
@@ -371,19 +371,29 @@ class Table:
     def match(self, q):
         """Names the question mentions, best first; letters shared by many names count little."""
         k, names = norm(q), list(self.rows)
+        alone = self.alone(q)
         if self.by_date():
-            exact = [n for n in names if norm(self.base.get(n, n)) in k]
+            exact = [n for n in names if norm(self.base.get(n, n)) in k and alone.at(norm(self.base.get(n, n)))]
             return exact, [], 1.0 if exact else 0
         grams = {n: {norm(n)[i:i + 3] for i in range(max(1, len(norm(n)) - 2))} for n in names}
         df = Counter(g for s in grams.values() for g in s)
         w = {g: math.log((len(names) + 1) / c) + 0.1 for g, c in df.items()}
         best = sorted(((sum(w[g] for g in s if g in k) / sum(w[g] for g in s), n) for n, s in grams.items()), reverse=True)
-        exact = [n for n in names if norm(n) in k]
+        exact = [n for n in names if norm(n) in k and alone.at(norm(n))]
+        best = [(s, n) for s, n in best if len(norm(n)) > 3 or n in exact or norm(n) not in k]  # ก of กก. is no near name either
         exact = [n for n in exact if not any(n != m and norm(n) in norm(m) for m in exact)]
         if self.base:  # the same name on several rows: every one of them counts
             exact += [n for n in names if self.base.get(n) in exact and n not in exact]
         near = [n for s, n in best if s >= max(0.45, best[0][0] * 0.6) and n not in exact] if best else []
         return exact, near[:8], best[0][0] if best else 0
+
+    def alone(self, q):
+        """Which of its names stand in a question as words of their own, see thai.py."""
+        fields = [self.first or "", *self.raw]
+        key = q, len(self.rows), len(fields)
+        if self.single[0] != key:
+            self.single = key, Alone(q, fields + [re.sub(r"\(.*?\)", "", f) for f in fields], {self.base.get(n, n) for n in self.rows})
+        return self.single[1]
 
     def scope(self, q):
         """The rows the question means, see thai.py."""

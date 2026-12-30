@@ -32,7 +32,7 @@ def by_content(files, q):
         try:
             if os.path.getsize(p) > 4_000_000:
                 continue
-            names = [norm(n) for _, d in load(p) if isinstance(d, Table) for n in d.rows]
+            names = [norm(n) for _, d in load(p) if isinstance(d, Table) for n in d.rows if norm(n) in k and d.alone(q).at(norm(n))]
         except (ValueError, OSError, KeyError, IndexError):
             continue
         best = max((len(n) for n in names if len(n) > 3 and n in k), default=0)

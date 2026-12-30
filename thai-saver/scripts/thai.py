@@ -85,6 +85,57 @@ def places(word, k):
     return [m.span() for m in re.finditer(a + re.escape(word) + b, k)]
 
 
+SHORT = 3  # letters: a name up to here is in the middle of many other words
+COMMON = {norm(w) for w in [*ASKING, *TALK] if not w.isascii()}
+PIECE = f"{either(w for w in [*ASKING, *TALK] if len(w) > 1)}|{NOT.pattern}|{ALSO.pattern}"
+AFTER_PIECE, BEFORE_PIECE = re.compile(PIECE), re.compile(rf"(?:{PIECE})$")
+NAMING = re.compile("(?:ของ|เฉพาะ|คุณ|พี่|น้อง|นาย|นางสาว|นาง|ป้า|ลุง|น้า|อา|ช่าง|ครู|หมอ|ชื่อ|" + JOINS + ")$")  # what follows is a name
+DOING = re.compile("(?:ขาย|ทำ|ซื้อ|ปลูก|ผลิต|ส่ง|รับ|เก็บ|ได้|มี|" + JOINS + ")")
+
+
+class Alone:
+    """Where the name of a row stands as a word of its own. Thai has no spaces, so a name of a few letters is found inside other words (ก in กก., ง in ทั้งหมด, เดือน in ทุกเดือน).
+    As dictionaries of Thai cut a text, the longest known word wins (Theeramunkong and others, on character clusters: a letter is never cut from the vowel or tone that belongs to it);
+    a name up to SHORT letters has to touch a space or a known word on both sides, and one that is itself a common word has to be brought in as a name."""
+    def __init__(self, q, headings=(), names=()):
+        self.k, self.cuts = squeeze(q)
+        self.first = norm(headings[0]) if headings and headings[0] else ""  # what every row is
+        self.heads = [w for w in {norm(h) for h in headings} if len(w) > 1]
+        self.names = {norm(n) for n in names} - {""}
+        self.seen, self.common = {}, []
+
+    def held(self, word, a, b):
+        """Inside a longer word that is known?"""
+        k, near = self.k, range(max(0, a - 14), a + 1)
+        return any(m and m.end() >= b and m.end() - x > b - a and not any(x < c < m.end() for c in self.cuts) for x in near for m in [AFTER_PIECE.match(k, x)]) or any(k.startswith(h, x) and x + len(h) >= b and len(h) > b - a for h in self.heads for x in near)
+
+    def at(self, word):
+        """The places of a name in the question that can be the name."""
+        if word not in self.seen:
+            self.seen[word] = [s for s in places(word, self.k) if not re.match("[ก-๎]", word) or self.stands(word, *s)]
+        return self.seen[word]
+
+    def stands(self, word, a, b):
+        k, common = self.k, len(word) <= 5 and (word in COMMON or word in self.heads)
+        if len(word) > SHORT and not common:
+            return True
+        if re.match("[ะ-ฺ็-๎]", k[b:]) or re.search("[เแโใไ]$", k[:a]):
+            return False
+        left, right = a in self.cuts, b in self.cuts
+        if common:
+            brought = NAMING.search(k[:a])  # ของเดือน; and beside a space or the first heading, when no longer word holds it: พนักงานใหม่
+            if not brought and (self.held(word, a, b) or not (self.first and k[:a].endswith(self.first) or left and (right or DOING.match(k, b)))):
+                self.common += [word] if left and word not in self.heads and (not self.held(word, a, b) or re.match("(?:ขาย|ทำ|ซื้อ)ได้", k[b:])) else []
+                return False
+            return True
+        if self.held(word, a, b):
+            return False
+        others = [n for n in self.names if n != word]
+        left = left or bool(BEFORE_PIECE.search(k[:a]) or re.search(r"[^ก-๎]$", k[:a])) or any(k[:a].endswith(w) for w in [*self.heads, *others])
+        right = right or bool(AFTER_PIECE.match(k, b) or re.match("[^ก-๎]", k[b:])) or any(k.startswith(w, b) for w in [*self.heads, *others])
+        return left and right
+
+
 DOTTED = re.compile(r"(?<![ก-๙.])(?:เ?[ก-ฮ][ิี]?\.){2}")
 
 
@@ -99,6 +150,7 @@ def scope(q, names, values, fields=(), about=(), noun="", late=False):
 def _scope(q, names, values, fields, about, pieces, noun="", late=False):
     """names: {row: its name}; values: {field: {row: text}}; fields: headings; about: words of the file, sheet and title. Neither says which rows are meant."""
     k, cuts = squeeze(q)
+    alone_ = Alone(q, fields, names.values())
     every, found = set(names), {}
     bare = lambda f: re.sub(r"\s*\(.*?\)", "", f).strip()
     spots = lambda some: [s for w in {norm(x) for x in some if len(norm(x)) > 1} for s in places(w, k)]
@@ -114,7 +166,7 @@ def _scope(q, names, values, fields, about, pieces, noun="", late=False):
     # ม.ค. stands in รวมค่า and มี.ค. in มีค่า: a word shortened with dots is meant only where it stands alone or has its dots
     dotted = {norm(m): m for n in {*names.values(), *(v for c in values.values() for v in c.values())} for m in DOTTED.findall(n)}
     alone = lambda w: w not in dotted or re.search(rf"(?<![ก-๙])(?:{re.escape(dotted[w])}|{re.escape(w)}(?![ก-๙]))|{re.escape(dotted[w])}", q)
-    says = lambda w: hit.setdefault(w, bool(places(w, k) and alone(w)))
+    says = lambda w: hit.setdefault(w, bool(alone_.at(w) and alone(w)))
     begins, split = {}, {}
     chat = [m.span() for m in LONG.finditer(k)]
     for n, name in names.items():
@@ -149,14 +201,14 @@ def _scope(q, names, values, fields, about, pieces, noun="", late=False):
     def terms():
         out = []
         for (w, f), (rows, place) in found.items():
-            for s in places(w, k) or [m.span() for m in re.finditer(re.escape(w), k)]:
+            for s in alone_.at(w) or [m.span() for m in re.finditer(re.escape(w), k)]:
                 out.append(Term(w, rows, s, f, place))
         for t in [t for t in out if t.field == "" and t.place == {0}]:  # หม้อหุงข้าว Philips กับ Sharp: rice cookers of both, not every Sharp
             tail = [o for o in out if o.field == "" and o.at[1] == t.at[1] and o.at[0] > t.at[0] and not o.place & {0}]
             for p in tail[:1]:
                 if any(o.field == "" and o.place & p.place and not o.rows & p.rows and re.fullmatch(rf"(?:{ALSO.pattern})(?:ของ|ยี่ห้อ|แบรนด์|รุ่น|สี)?", k[t.at[1]:o.at[0]]) for o in out if o.at[0] > t.at[1]):
                     out.remove(t)
-        keep = lambda t: not (noun and t.text == noun and t.field == "") and not inside(t.at, fixed) and (not inside(t.at, asking) or t.field and (SORT.search(k[:t.at[0]]) or k[:t.at[0]].endswith(norm(bare(t.field))))) and not any(
+        keep = lambda t: not (noun and t.text == noun and t.field == "") and not inside(t.at, fixed) and (not inside(t.at, asking) or t.at[0] in cuts and t.at[1] in cuts and re.fullmatch("[ก-ฮ]{1,2}", t.text) or t.field and (SORT.search(k[:t.at[0]]) or k[:t.at[0]].endswith(norm(bare(t.field))))) and not any(
             o.at != t.at and o.at[0] <= t.at[0] and t.at[1] <= o.at[1] for o in out)
         same, one = {}, []
         for t in filter(keep, out):  # a word that stands in a name and in a field as well

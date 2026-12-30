@@ -252,3 +252,14 @@ One old check changed on purpose: "จำนวนรวมเท่าไหร
 - Two tables that fit a question alike were chosen by their address in memory, so that the same question could send another part. Now the closer one, then the first.
 
 `scripts/guard.py` looks at every table answer last, by the columns and not by the words. A price beside a quantity never goes out as a bare total, average, group or order without a CHECK line that gives the money or its formula. A word that leaves something out (ไม่, ยกเว้น, นอกจาก, ตัด...ออก, หัก) gives NOT APPLIED when no row was left out. On 23 wordings nobody had tuned for, silent wrong answers went from 4 to 0; 42 usual jobs cost 2% more tokens for it. New wordings are not to be answered by more rules in `said.py`.
+
+## One round of fixes, 30 Dec 2026 (branch claude/v2-fix-four, from 2a8e5a0)
+
+Four faults of the code review, measured on the 150 recorded answers of the small round of 29 Dec (no AI was asked):
+
+- **Short names** (`thai.Alone`): a row named ก, ยอด or เดือน is taken only where the name stands as a word of its own. 912 made-up questions: 40 totals did not come from all rows before; now 18, of which 16 are a row named "รวม" (a total row by its name) and 2 a question for a column the file does not name so.
+- **Shown sums** (`sums.py`): the working in an answer is done again; a figure passes when the working holds and starts from figures of the document or the question. Right answers doubted 36 -> 24.
+- **Joined quotes** (`proof.parted`): a quote of several real sentences below one heading counts as those sentences. 24 -> 15 of 101. 218 invented endings, words and figures put into such quotes: all still doubted.
+- **Tokens** (`api.MEASURED`, `wrap.beside`): counted as Typhoon, SEA-LION and Gemini counted 577 requests, never below them. The second look never puts out lines found first (10 questions lost some before).
+
+What it cost: three of the 26 right doubts are gone (one wrong answer, two half right), because the reason given for them had been one of these faults. 14 answers now go on to the YES or NO request that they never had in the recording, so 15 is a figure without that request. The last request holds about a quarter more tokens for Typhoon and SEA-LION. What this does to the answers is not known without asking them.

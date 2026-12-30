@@ -4,8 +4,8 @@ A question goes down the layers and its answer comes back up. A file may use the
 
 | | Layer | Files in `thai-saver/scripts/` |
 |---|---|---|
-| 1 | Words and numbers | `words.py` lists of Thai words that two or more files share. `figures.py` Thai digits, a cell as a number, how a figure is written, counting tokens |
-| 2 | Reading files | `reader.py` csv, Excel, json, text. `pdf.py`, `word.py` the letters and tables of a page. `build.py` makes them passages with headings and pages. `marks.py` what "-" or an empty cell means. `kept.py` remembers a file already read. `thai.py` cutting text, names in a question |
+| 1 | Words and numbers | `words.py` lists of Thai words that two or more files share. `figures.py` Thai digits, a cell as a number, how a figure is written, counting tokens. `sums.py` the sums an answer shows, done again |
+| 2 | Reading files | `reader.py` csv, Excel, json, text. `pdf.py`, `word.py` the letters and tables of a page. `build.py` makes them passages with headings and pages. `marks.py` what "-" or an empty cell means. `kept.py` remembers a file already read. `thai.py` cutting text, names in a question, and whether a short name stands there as a word of its own |
 | 3 | The words of a question | `dates.py` periods. `query.py` ranges, limits, counting words. `refs.py` "page 3", "clause 5.2". `spell.py` misspelled names |
 | 4 | Calculating | `table.py` a table, its groups and formulas. `worth.py` price times quantity, rates, units |
 | 5 | What a question wants | `files.py` which file. `said.py` everyday ways to ask, turned into ones the code answers. `slots.py` what the calling AI wrote behind ขอ= เฉพาะ= ไม่นับ= แยก= เทียบ=, matched with the file. `heard.py` the rows that the question itself means when it comes with slots, and its words that nobody could read. `lookup.py` rows and figures for a table. `paper.py` passages for a document. `guard.py` the last look at a table's figures: nothing uncertain leaves unmarked |

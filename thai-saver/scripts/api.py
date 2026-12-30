@@ -3,21 +3,23 @@
 
 The key comes from the environment only: it is never an argument, never in a file of this skill and never printed.
 """
-import email.utils, json, os, re, threading, time, urllib.error, urllib.parse, urllib.request
+import email.utils, json, math, os, re, threading, time, urllib.error, urllib.parse, urllib.request
 
 # Every service in one list, and all that differs between them: a new one is one new entry. Nothing else in this skill knows them by name.
 # room: tokens one request may hold, question and answer together. key: the environment variable. more: extra settings of a request.
 # think: tokens the service writes to itself before the answer, kept free beside it. gap: seconds between requests, on average, that the service allows.
+# each: what the tokens of a letter, digit and sign were measured to be there (see MEASURED); without it they are counted high.
 # backup: who is asked when it stays silent, only when that one's key is set too. note: what the user has to know before sending.
+MEASURED = 0.66, 1.1, 0.35, 1.0  # tokens of a Thai letter, a digit, a Latin letter or space, any other sign. Fitted to 577 requests that Typhoon, SEA-LION and Gemini counted themselves (29 Dec 2026): never below what any of them counted, for Typhoon a fifth above
 KNOWN = {
-    "typhoon": dict(url="https://api.opentyphoon.ai/v1", model="typhoon-v2.5-30b-a3b-instruct", room=8192, key="TYPHOON_API_KEY", more={"repetition_penalty": 1.05}, gap=0.4, backup="sealion",
+    "typhoon": dict(url="https://api.opentyphoon.ai/v1", model="typhoon-v2.5-30b-a3b-instruct", room=8192, key="TYPHOON_API_KEY", each=MEASURED, more={"repetition_penalty": 1.05}, gap=0.4, backup="sealion",
                     note="บริการฟรีนี้อาจนำสิ่งที่ส่งไปพัฒนาระบบ อย่าส่งข้อมูลส่วนตัวหรือความลับ"),
     # its documents give no room, so the smaller one is kept; 10 requests a minute; thinking before the answer is switched off
-    "sealion": dict(url="https://api.sea-lion.ai/v1", model="aisingapore/Qwen-SEA-LION-v5-27B", room=8192, key="SEALION_API_KEY", more={"chat_template_kwargs": {"enable_thinking": False}}, gap=6.5,
+    "sealion": dict(url="https://api.sea-lion.ai/v1", model="aisingapore/Qwen-SEA-LION-v5-27B", room=8192, key="SEALION_API_KEY", each=MEASURED, more={"chat_template_kwargs": {"enable_thinking": False}}, gap=6.5,
                     note="บริการฟรีนี้อาจนำสิ่งที่ส่งไปพัฒนาระบบ อย่าส่งข้อมูลส่วนตัวหรือความลับ"),
     # Google's pages, 26 Dec 2026: the address and "Reasoning cannot be turned off for Gemini 3" from docs/openai, so the least of it is asked for; free of charge from docs/pricing.
     # The limits are not on them (each account sees its own in AI Studio); a user reported 15 a minute and 500 a day for the Flash-Lite before this one
-    "gemini": dict(url="https://generativelanguage.googleapis.com/v1beta/openai", model="gemini-3.5-flash-lite", room=32000, key="GEMINI_API_KEY", more={"reasoning_effort": "minimal"}, think=1000, gap=6.5,
+    "gemini": dict(url="https://generativelanguage.googleapis.com/v1beta/openai", model="gemini-3.5-flash-lite", room=32000, key="GEMINI_API_KEY", each=MEASURED, more={"reasoning_effort": "minimal"}, think=1000, gap=6.5,
                    note="แบบฟรีของ Google นำสิ่งที่ส่งไปพัฒนาผลิตภัณฑ์ และอาจมีคนอ่าน ใช้กับไฟล์สมมติเท่านั้น"),
 }
 WAITS = (2, 5, 10)  # seconds before each new try when the service is busy
@@ -62,8 +64,11 @@ class Pace:
                     self.most = max(4, min(self.most - 1, went) if self.most else went)
 
 
-def estimate(s):
-    """Tokens of a text for models other than Claude, a little high on purpose: most count every digit as one."""
+def estimate(s, each=None):
+    """Tokens of a text for models other than Claude, high on purpose: most count every digit as one. each: what was measured for a service of the list."""
+    if each:
+        thai, digits, plain = (len(re.findall(x, s)) for x in ("[\u0E00-\u0E4F\u0E5A-\u0E7F]", "[0-9]", r"[A-Za-z\s]"))
+        return math.ceil(thai * each[0] + digits * each[1] + plain * each[2] + (len(s) - thai - digits - plain) * each[3])
     thai, digits = len(re.findall("[\u0E00-\u0E7F]", s)), len(re.findall(r"[0-9]", s))
     return round(thai * 0.9 + digits + (len(s) - thai - digits) * 0.5)
 
@@ -87,7 +92,7 @@ class Silent(ValueError):
 def known(name, model=None, room=None):
     """An AI of the list, with its key from the environment."""
     one = KNOWN[name]
-    return Api(one["url"], model or one["model"], int(room or one["room"]), os.environ.get(one["key"], "").strip(), one.get("more"), think=one.get("think", 0), gap=one.get("gap", 0))
+    return Api(one["url"], model or one["model"], int(room or one["room"]), os.environ.get(one["key"], "").strip(), one.get("more"), think=one.get("think", 0), gap=one.get("gap", 0), each=None if model and model != one["model"] else one.get("each"))
 
 
 class Stay(urllib.request.HTTPRedirectHandler):
@@ -96,18 +101,22 @@ class Stay(urllib.request.HTTPRedirectHandler):
 
 
 class Api:
-    def __init__(self, url, model, room, key, more=None, sleep=time.sleep, think=0, gap=0, clock=time.monotonic):
+    def __init__(self, url, model, room, key, more=None, sleep=time.sleep, think=0, gap=0, clock=time.monotonic, each=None):
         at = urllib.parse.urlsplit(url)
         if at.scheme != "https" and not (at.scheme == "http" and at.hostname in ("localhost", "127.0.0.1", "::1")):
             raise ValueError("the address of the AI has to start with https://")
         if at.username or at.query:
             raise ValueError("the address of the AI must hold no key or password")
         self.url, self.model, self.room, self.more, self.sleep, self.think = url.rstrip("/"), model, room, more or {}, sleep, think
+        self.each = each
         self.pace, self.clock = Pace.of(self.url, gap), clock
         self._key, self.asked, self.used = key, 0, {"prompt": 0, "completion": 0}
 
     def __repr__(self):
         return f"Api({self.url}, {self.model})"
+
+    def size(self, s):
+        return estimate(s, self.each)
 
     def piece(self, change):
         """Tokens of a file (as ask.py counts them) in one request of a whole-file job; a translation is as long as what it translates."""
@@ -118,7 +127,7 @@ class Api:
 
     def call(self, system, prompt, timeout=120, most=None):
         """One request, no tools: (answer, tokens, cost, tokens written). The cost is 0: only the service knows its price."""
-        left = self.room - estimate(system + prompt) - 64
+        left = self.room - self.size(system + prompt) - 64
         if left < 200:
             raise ValueError(f"too long for {self.model}: it takes {self.room:,} tokens in all")
         body = {"model": self.model, "temperature": 0, "stream": False, "max_tokens": min(left, most + self.think if most else left), "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}], **self.more}

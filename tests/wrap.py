@@ -232,5 +232,17 @@ sys.argv[1:] = [os.path.dirname(S), "x"]; sys.path.insert(0, os.path.dirname(ROU
 import importlib.util
 spec = importlib.util.spec_from_file_location("round_", ROUND); rd = importlib.util.module_from_spec(spec); spec.loader.exec_module(rd)
 t("answers are judged: right, warned, silent", [rd.judge(*x, "ถาม") for x in (("รวม 1,398 ชิ้น", [1398]), ("ไม่พบสินค้านี้ในไฟล์", None), ("รวม 50 ชิ้น", None), ("รวม 1,399 ชิ้น", [1398]), ("คำนวณไม่ได้", [1398]), ("เฉลี่ย 438.23 บาท", [438.23]))] == ["right", "right", "silent", "silent", "warned", "right"])
+# what Typhoon counted itself for whole requests of 29 Dec 2026 (made-up questions), and the lines found first
+HINT = "A question will be looked up in a long formal Thai document, by its words. Reply with one line only: up to six formal Thai words or short phrases that such a document would use for what is asked, separated by spaces. Do not answer the question. Do not repeat names from it."
+ty, own = api.known("typhoon"), api.Api("https://x.example/v1", "m", 8192, "k")
+for real, prompt in ((93, "QUESTION: ได้ 74.5 จะติดสัมมั้ย"), (89, "QUESTION: จ่ายช้าไป18วันโดนกี่บาท")):
+    t("the tokens of a measured service are never counted too low, nor twice", real <= ty.size(HINT + prompt) < 1.6 * real, (real, ty.size(HINT + prompt)))
+t("a service nobody measured, or another model of one in the list, is still counted high", own.size("ภาษาไทย") == api.estimate("ภาษาไทย") == api.known("typhoon", "another").size("ภาษาไทย") > ty.size("ภาษาไทย"))
+FOUND = ["FILE a.docx", "The parts closest to the question."] + [f"[ข้อ {i}] " + "ข้อความที่หาเจอแต่แรก " * 6 for i in range(8)]
+MORE = [f"[บท {i}] " + "ข้อความจากการหาอีกรอบ " * 6 for i in range(8)]
+size = lambda some: sum(ty.size(l) + 1 for l in some)
+both = wrap.beside(FOUND + ["CHECK: x"], MORE, size(FOUND) + size(MORE[:3]) + 70, ty.size)
+t("a second look adds what fits and puts out no line found first", both == FOUND[:2] + MORE[:3] + FOUND[2:], both)
+t("a second look for which there is no room is not sent", wrap.beside(FOUND, MORE, size(FOUND) + 61, ty.size) == [] and wrap.beside(FOUND, FOUND[3:5], 10 ** 6, ty.size) == [])
 service.shutdown()
 print("wrap", good, "ok", bad, "bad"); sys.exit(bad > 0)

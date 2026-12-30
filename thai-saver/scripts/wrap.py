@@ -39,6 +39,7 @@ READ = {}
 LABEL = re.compile(r"[ \t*-]*(NOT CALCULATED|NOT APPLIED|NO DATA|NO FIGURE|LEFT OUT|READ AS|INCOMPLETE|COUNTED AS 0|WARNING|CHECK|UNIT|TOTAL)\b")
 PATIENCE = 30  # seconds for one request, before it is given up
 paper.ROOM, paper.LONG, paper.JOINED = 6000, 4000, False  # the sizes that the other AIs were tried with; a small one is led astray by more
+WIDER = 2, 1.85, 1.7, 1.55, 1.4, 1.2, 1  # shares of the room tried for a document, the widest that fits is taken
 AGAIN = 6000  # tokens: up to here a document goes whole before "not found" is believed
 WHOLE = lookup.WHOLE
 CHECK = True  # the short YES or NO request about an answer from a document; a round of tests switches it off to see what it is worth
@@ -56,30 +57,53 @@ def tidy(text, lines):
     return re.sub(r"\n{3,}", "\n\n", "\n".join(l for l in text.split("\n") for m in [LABEL.match(l)] if not m or m[1] in had)).strip() or text
 
 
-def fit(lines, room):
+def fit(lines, room, size=estimate):
     """The lines that fit one request, and a line that says so when some do not."""
     out, used = [], 0
     for i, l in enumerate(lines):
-        used += estimate(l) + 1
+        used += size(l) + 1
         if used > room - 60:
-            left = room - 60 - used + estimate(l)
-            if left > 300 and estimate(l) > 600:  # one long passage: what fits of it is better than nothing of it
-                return out + [l[:len(l) * left // estimate(l)], f"INCOMPLETE: the passage above is cut at its end and {len(lines) - i - 1} lines after it are missing. Tell the user first that part of the result is missing"]
+            left = room - 60 - used + size(l)
+            if left > 300 and size(l) > 600:  # one long passage: what fits of it is better than nothing of it
+                return out + [l[:len(l) * left // size(l)], f"INCOMPLETE: the passage above is cut at its end and {len(lines) - i - 1} lines after it are missing. Tell the user first that part of the result is missing"]
             return out + [f"INCOMPLETE: only the first {i} of {len(lines)} lines fit. Tell the user first that part of the result is missing"]
         out.append(l)
     return out
 
 
+def beside(lines, more, room, size=estimate):
+    """The lines that were found and, before them, as much of what a second look found as there is room left for: never in place of a line that was found first. [] when nothing new fits."""
+    held = [l for l in lines if not l.startswith(("CHECK", "Headings,", "INCOMPLETE"))]
+    left, new = room - 60 - sum(size(l) + 1 for l in held), []
+    for l in more:
+        if l in held:
+            continue
+        left -= size(l) + 1
+        if left < 0:
+            break
+        new.append(l)
+    return held[:2] + new + held[2:] if new else []
+
+
+def sizes(api):
+    """How this service counts the tokens of a text."""
+    return getattr(api, "size", estimate)
+
+
 def free(api):
     """Tokens left for RESULT in one request."""
-    return api.room - estimate(RULES + NOTES + SUM + proof.ASK) - ANSWER - api.think - 100
+    return api.room - sizes(api)(RULES + NOTES + SUM + proof.ASK) - ANSWER - api.think - 100
 
 
 def prepare(words, api):
     """What the code found: (lines for the AI, None), or (None, what to tell the user without asking any AI)."""
     lookup.WHOLE = min(WHOLE, round(api.room * 0.3))
-    paper.LEFT = free(api) - 200  # a document is cut to the room by what is closest, not from its end
-    lines = ask.answer(words).split("\n")
+    room, size = free(api), sizes(api)
+    for wide in WIDER if getattr(api, "each", None) else (1,):  # paper.py counts Thai as Claude does, near twice what these services take: it is given more, and less again when that proves too much
+        paper.LEFT = round((room - 200) * wide)  # a document is cut to the room by what is closest, not from its end
+        lines = ask.answer(words).split("\n")
+        if not proof.document(lines) or sum(size(l) + 1 for l in lines) <= room - 60:
+            break
     first = next((l for l in lines if l.startswith(("NO DATA", "BIG FILE", "JOB DONE", "ROW JOB", "HELP", "NO TIME"))), "")
     if first.startswith("NO TIME"):
         most, n, need = re.findall(r"\d+", first.split("about ", 1)[1])[:3]
@@ -92,7 +116,7 @@ def prepare(words, api):
         return None, "\n".join(lines[1:])
     if first and len(lines) <= 2 or first.startswith("HELP"):
         return None, "ยังตอบไม่ได้ " + first if first.startswith("NO DATA") else "\n".join(lines[1:])
-    return fit([l for l in lines if not l.startswith("Another figure per group:")], free(api)), None
+    return fit([l for l in lines if not l.startswith("Another figure per group:")], free(api), sizes(api)), None
 
 
 class Talk:
@@ -242,7 +266,7 @@ def put_right(text, shown, lines, words, talk):
     if not (why and RETRY and CHECK) or proof.MISSED.search(text.split("\n")[0]):
         return shown
     asked = f"QUESTION: {question(words)}\n\nRESULT:\n" + "\n".join(lines) + FIX.format(text[:2000], why)
-    if estimate(asked) > free(talk.api) + 100:
+    if sizes(talk.api)(asked) > free(talk.api) + 100:
         return shown
     same = lambda s: proof.plain(proof.split(s)[0])
     try:
@@ -284,9 +308,10 @@ def respond(words, api, backup=None, talk=None):
     except Silent:
         more = []
     if more:
-        lines = lines[:1] + more if proof.WHOLE.match(more[0]) else fit(lines[:2] + more + [l for l in lines[2:] if l not in more and not l.startswith(("CHECK", "Headings,"))], free(api))
+        both = lines[:1] + more if proof.WHOLE.match(more[0]) else beside(lines, more, free(api), sizes(api))
+        lines = both or lines
         try:
-            text = ask_for()
+            text = ask_for() if both else text
         except Silent:
             text += "\n\nส่วนที่ AI เลือกให้ดูเพิ่ม แต่ยังไม่ได้เรียบเรียง:\n" + bare(lines[2:])
     text = put_right(text, looked_over(text, lines, words, talk), lines, words, talk)
@@ -336,7 +361,7 @@ def main(words):
             whole = []
 
             def nobody(system, prompt, timeout):
-                whole.append(estimate(system + prompt))
+                whole.append(sizes(api)(system + prompt))
                 raise ValueError("--show sends nothing")
             api.call, job.API = nobody, api
             lines, told = prepare(words, api)
@@ -350,7 +375,7 @@ def main(words):
             note = next((one["note"] for one in KNOWN.values() if one["url"] == api.url), "")
             if note:
                 print(f"ข้อควรรู้: {note}")
-            print(told if lines is None else f"จะส่งให้ {api.model} ที่ {api.url} ราว {estimate(rules(lines) + question(words) + chr(10).join(lines)):,} โทเคน:\n\n{rules(lines)}\n\nQUESTION: {question(words)}\n\nRESULT:\n" + "\n".join(lines))
+            print(told if lines is None else f"จะส่งให้ {api.model} ที่ {api.url} ราว {sizes(api)(rules(lines) + question(words) + chr(10).join(lines)):,} โทเคน:\n\n{rules(lines)}\n\nQUESTION: {question(words)}\n\nRESULT:\n" + "\n".join(lines))
             return 0
         if not api._key and api.url.startswith("https://"):
             others = "" if name == "THAI_SAVER_KEY" else " Or choose another AI with --api: " + ", ".join(f"{a} ({one['key']})" for a, one in KNOWN.items() if one["key"] != name)

@@ -22,6 +22,7 @@ import ask, files, job, lookup, paper, proof, build
 from api import Api, KNOWN, Silent, estimate, known
 from origin import origin
 from proof import numbers
+from sums import proven
 
 RULES = """Answer the question from RESULT, which code has already worked out from the user's file.
 - Copy every figure exactly from RESULT, with its unit. Never add up or work out a figure yourself.
@@ -219,7 +220,7 @@ def looked_over(text, lines, words, talk):
         text = proof.placed_right(text, lines, question(words))
     if lines[1:2] and lines[1].startswith("The parts closest to") and proof.MISSED.search(text.split("\n")[0]):  # only some parts were looked at, so "not there" is more than anyone knows
         text += "\n\n(ค้นจากส่วนที่ใกล้คำถามที่สุด ยังไม่ได้อ่านทั้งเอกสาร ลองถามด้วยคำที่เอกสารใช้ หรือบอกหัวข้อ)"
-    odd = sorted(numbers(re.sub(r"(?m)^\s*\d+[.)]\s", "", text)) - numbers("\n".join(lines) + " " + question(words)) - proof.again_done(text))
+    odd = sorted(numbers(re.sub(r"(?m)^\s*\d+[.)]\s", "", text)) - numbers("\n".join(lines) + " " + question(words)) - proof.again_done(text) - proven(proof.split(text)[0], numbers("\n".join(lines) + " " + question(words)))[0])
     if odd:  # the AI wrote a figure that code did not give it
         text += f"\n\nคำเตือน: ตัวเลข {', '.join(odd[:8])} ไม่มีในผลที่คำนวณจากไฟล์ ตรวจกับไฟล์ก่อนใช้"
     return text

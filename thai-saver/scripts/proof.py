@@ -11,6 +11,7 @@ from dates import month_of
 from figures import DIGITS, norm
 from paper import ASKING, FORMAL, MORE, SHORT, grams, other_words
 from refs import unplaced
+from sums import clean, proven
 from placed import misplaced, signs
 from turned import SIDES, flat, turned
 from words import BUT, HUNDREDS, MONTHS, SMALL_NUMBERS, SPANS, WEEKDAYS
@@ -39,7 +40,7 @@ def plain(s):
 
 
 def numbers(s):
-    return {x.replace(",", "").rstrip("0").rstrip(".") if "." in x else x.replace(",", "") for x in re.findall(r"\d[\d,]*(?:\.\d+)?", s.translate(DIGITS))}
+    return {x.replace(",", "").rstrip("0").rstrip(".") if "." in x else x.replace(",", "") for x in re.findall(r"\d[\d,]*(?:\.\d+)?", clean(s))}
 
 
 def amounts(s, only=None):
@@ -510,7 +511,10 @@ def doubts(text, quotes, lines, question):
         odd = {n for n in odd if not n.isdigit() or int(n) > 24}
     odd -= {n for n in odd if amounts(short, n) and amounts(short, n) <= amounts(told)}  # 1,200,000 for 1.2 ล้าน
     odd -= {str(month_of(x)) for x in re.findall(MONTHS + r"|[มกพสตธ]\.\s?[คพย]\.|เม\.\s?ย\.|มี\.\s?ค\.|มิ\.\s?ย\.", told)} if re.search(r"\d\s*[/-]\s*\d{1,2}\s*[/-]\s*\d", short.translate(DIGITS)) else set()  # 18/11 for 18 พฤศจิกายน
-    odd_was = odd  # when a sum explains them all, it also ties the answer to the quote
+    odd_was = odd
+    good, outcome = proven(short, numbers(told + " " + question + " " + flat(told)))
+    odd = odd - good  # the working stands in the answer, and code gets the same
+    # when a sum explains them all, it also ties the answer to the quote
     how = {n: working(float(n), by_rate(quotes, question, parts), question) for n in odd}
     full = [w for w in how.values() if w and not w[2]]
     if full and all(how[n] and not how[n][2] or any(float(n) in w[1] for w in full) for n in odd):
@@ -539,7 +543,7 @@ def doubts(text, quotes, lines, question):
     clause = near(short + " " + question, re.split(r"\s+", said))
     if re.search("ไหม|มั้ย|หรือเปล่า|หรือไม่|รึเปล่า", question) and BAN.search(clause) and not re.search("ยกเว้น|เว้นแต่|นอกจาก", said) and YES.search(short) and not NO.search(short):
         return "คำตอบว่าได้ แต่ข้อความในเอกสารมีคำห้ามหรือปฏิเสธ", rests
-    why = turned(short, [q for q in quotes if "|" not in q], question)
+    why = turned(outcome if good else short, [q for q in quotes if "|" not in q], question)
     if why:
         return f"คำตอบอาจกลับความหมายของข้อความที่ยกมา: {why}", rests
     for a, b in SIDES:

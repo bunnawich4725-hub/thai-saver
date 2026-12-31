@@ -22,6 +22,7 @@ import lookup
 from build import Paper
 from figures import few, fmt, log, quiet, tokens
 from files import MADE, files_here, find, listing, unnamed
+from items import asked as asked_for, how_many
 from lookup import ask_many, ask_one, ask_text, kit, titled
 from paper import WHOLE as WHOLE_PAPER, answer as ask_paper, table_of
 from table import Parts, Raw, Table, joined, load, size_of, text_of
@@ -171,6 +172,8 @@ def run(words, given=None):
         whole = "\n".join(text_of(d) for _, d in data)
         size, change = tokens(whole), bool(re.search(TRANSLATE, q.lower()))
         every, why = change or bool(WHOLE_PAPER.search(q.lower()) if paper else re.search(ALL, q.lower())), ""
+        count = how_many(q, whole) if not paper else []
+        every = every and not count
         if every and size > (800 if change else lookup.WHOLE):  # needs every part: a cheaper model reads it, not this chat
             try:
                 from job import job
@@ -186,7 +189,9 @@ def run(words, given=None):
                 out.insert(0, f"INCOMPLETE: the request needs the whole file ({size:,} tokens), but the other model could not read it ({why[:200]}). Below are only some of its {len(paper.parts)} passages. "
                               "Begin the answer by telling the user that it covers only part of the file, and why")
         else:
-            out = ask_text(parts, q)
+            found, note = asked_for(q, whole)
+            out = ["The items of the file that the question names:"] + [note] * bool(note) + [quiet(whole[a:z].strip()) for _, a, z in found] if found else ask_text(parts, q)
+            out[1:1] = count
             if every:
                 out.insert(0, f"INCOMPLETE: the request needs the whole file ({size:,} tokens), but the other model could not read it ({why[:200]}). Below are only {len(out) - 1} of {len(parts)} parts. "
                               "Begin the answer by telling the user that it covers only part of the file, and why. To read it all here, at that cost, run this command with: FILE table")

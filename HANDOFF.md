@@ -263,3 +263,16 @@ Four faults of the code review, measured on the 150 recorded answers of the smal
 - **Tokens** (`api.MEASURED`, `wrap.beside`): counted as Typhoon, SEA-LION and Gemini counted 577 requests, never below them. The second look never puts out lines found first (10 questions lost some before).
 
 What it cost: three of the 26 right doubts are gone (one wrong answer, two half right), because the reason given for them had been one of these faults. 14 answers now go on to the YES or NO request that they never had in the recording, so 15 is a figure without that request. The last request holds about a quarter more tokens for Typhoon and SEA-LION. What this does to the answers is not known without asking them.
+
+## One round on the structure of files, 31 Dec 2026 (branch claude/v2-structure, from 4ee2b9c)
+
+One principle: a structure read for certain is calculated by code; one that is not goes to the AI as it stands, and the answer says so. No rule here looks for a sentence. Similar work read about (titles only): Pytheas (VLDB 2020) and header trees (Chen and Cafarella, VLDB 2013).
+
+- **Headings** (`heads.py`): the rows of a heading are told from the rows of data by what stands in them, and several are joined ("ไตรมาส 2 · จริง"). Days side by side, tables divided by empty rows, monthly sheets chosen by the month asked. A heading that cannot be read sends the table raw: no column name is ever made up. 1,500 made-up tables: none with a wrong name.
+- **Who works it out** (`wrap.left_to_ai`): the ban on the AI's own arithmetic stays wherever code calculated. A short text or a raw table sent whole may be worked out, with the working shown, and code does the working again.
+- **Row and column** (`placed.other_cell`): a figure from another row or column of the table is doubted, though it is in the file.
+- **Item numbers** (`items.py`): "ข้อ 1" is found by the run of the numbers over the whole file: the items are the run that leaves only runs from 1 (options) between its numbers. Several sets give every place, and the reader is told. 300 made-up exams with 0 to 5 options and lost lines: a single place was always the right one.
+
+Measured without any AI: 15 of 101 right answers of the saved round still doubted (as before), none newly; two of 4,634 table outputs and one command (with its twin for another AI) gained one line (a small text file now says that it is whole).
+
+Limits: tables side by side go raw. "ทั้งสาขา" in "OT รวมทั้งสาขา" is still read as a name nobody has (old). A PDF whose items are pictures, or whose running number was dropped as a page header, has no run of numbers and is searched by words as before. Options written on one line are read only when they go on from the first (1. 2.). More than 12 places for one number: searched by words as before. The formats were made up here; real files decide.

@@ -8,7 +8,7 @@ for x in (sys.stdout, sys.stderr): x.reconfigure(encoding="utf-8")
 S = os.path.join(sys.argv[1], "scripts")
 LAYERS = [("words and numbers", "words figures sums"),
           ("reading files", "heads thai reader pdf word marks build kept"),
-          ("the words of a question", "dates spell query refs"),
+          ("the words of a question", "dates spell query refs items"),
           ("calculating", "worth table"),
           ("what a question wants", "files said slots heard guard lookup paper"),
           ("checking an answer", "origin proof placed translated turned"),

@@ -5,6 +5,7 @@ import copy, math, os, re
 
 from build import EDGES, PAGE, arabic, read, short
 from figures import norm
+from items import asked, how_many
 from refs import first_place
 from words import COUNTED_THINGS, MILLIONS, MONTHS, PACKED, SMALL_NUMBERS, SPANS
 from worth import worth
@@ -73,6 +74,45 @@ def asked_place(paper, q):
         if kind not in ("ข้อ", "ส่วน", "บท") and any(re.match(kind[:3], h) for _, h, _ in paper.outline):
             return None, f"{m[0]}: the headings there are {', '.join(short(h, 40) for _, h, _ in paper.outline if re.match(kind[:3], h))[:300]}"
     return None, ""
+
+
+def laid_out(paper, parts):
+    """The parts as one text with the headings where they stand, for the numbers that run through it, and [(where it begins, part, is it a heading)]."""
+    out, at, size, k, last = [], [], 0, 0, ()
+    names = [t for _, t, _ in paper.outline]
+    for p in parts:
+        some = []
+        if p.heads and p.heads != last:
+            k = next((i for i in range(k, len(names)) if names[i] == p.heads[-1]), k - 1) + 1
+            some = names[(names.index(last[-1], 0, k) + 1 if last and last[-1] in names[:k] else k - 1):k] if len(parts) == len(paper.parts) else [p.heads[-1]]
+            last = p.heads
+        for text, head in [(h, True) for h in some] + [(paper.words(p), False)]:
+            at.append((size, p, head))
+            out.append(text)
+            size += len(text) + 1
+    return "\n".join(out), at
+
+
+def asked_items(paper, q, pool, named):
+    """Lines for the items the question names (ข้อ 12), found by the run of the numbers through the file, or through the part it names (หมวด 2 ข้อ 3). None when no run tells."""
+    k = arabic(q)
+    if re.match(rf"{PAGE}|page", named, re.I) or pool and re.match("ข้อ|มาตรา", named) and all(re.match(r"ข้อ|มาตรา|\d+\.\d", arabic(p.clause)) for p in pool):
+        return None
+    text, at = laid_out(paper, paper.parts if not pool or re.match("ข้อ|หัวข้อ", named) else pool)
+    found, note = asked(k, text)
+    if not found:
+        return None
+    out, last = [note] if note else [], None
+    if pool and any(head and a == start for _, start, _ in found for a, _, head in at) and len(found) == 1:
+        return None  # a numbered heading: all that stands under it
+    for _, start, end in found:
+        for (a, p, _), z in zip(at, [a for a, _, _ in at[1:]] + [len(text) + 1]):
+            some = text[max(a, start):min(z - 1, end)].strip()
+            if some and a < end and z > start:
+                place = paper.place(p)
+                out.append((f"[{place}] " if place != last else "") + some)
+                last = place
+    return out
 
 
 def in_words(paper, named):
@@ -717,6 +757,8 @@ def order(paper, q, rest=None, pool=None, hint=""):
 
 def answer(paper, q, kit, room=1100, hint=""):
     out = lines_for(paper, q, kit, room, hint)
+    if not out[0].startswith("NO DATA"):
+        out[1:1] = how_many(q, laid_out(paper, paper.parts)[0])
     gone = missing_number(paper, q) if len(out) > 1 and not out[0].startswith("NO DATA") else []
     return out[:1] + gone + out[1:]
 
@@ -733,6 +775,9 @@ def lines_for(paper, q, kit, room=1100, hint=""):
             return [f"{len(some)} headings that begin with {kind[0]}:"] + some
         return [f"headings of the document ({len(paper.outline)}):"] + outline(paper)
     pool, named = asked_place(paper, q)
+    some = asked_items(paper, q, pool, named)
+    if some and kit.tokens("\n".join(some)) <= min(LONG, LEFT):
+        return note + [kit.quiet(l) for l in some]
     if pool is None and named:
         told = in_words(paper, named)
         if not told:

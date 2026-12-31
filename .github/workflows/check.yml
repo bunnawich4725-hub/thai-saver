@@ -70,6 +70,9 @@ jobs:
       - name: headings of several rows, days side by side
         if: always()
         run: python tests/headings.py thai-saver && python tests/cells.py thai-saver
+      - name: item numbers apart from option numbers
+        if: always()
+        run: python tests/items.py thai-saver
       - name: a place in a document or a figure
         if: always()
         run: python tests/refs.py thai-saver && python tests/refs.py thai-saver --aside

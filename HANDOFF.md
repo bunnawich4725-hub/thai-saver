@@ -255,7 +255,7 @@ One old check changed on purpose: "จำนวนรวมเท่าไหร
 
 ## 2.0-beta replaced, 31 Dec 2026
 
-The owner asked for the file of `demo-2.0-beta` to be replaced under the same version. `release.sh` leaves a released version alone, so the tag, the zip and the text were changed by hand through the API, after every check on `main` had passed. The first file is commit 67d8746, kept on the branch `backup/demo-2.0-beta-67d8746`. Two faults known at the time: on a wide roster sent raw, a name in เฉพาะ= is said not to be in the file; monthly sheets named without a year (`dates.periods("Nov")` gives nothing) are not chosen by the month asked.
+The owner asked for the file of `demo-2.0-beta` to be replaced under the same version. `release.sh` leaves a released version alone, so the tag, the zip and the text were changed by hand through the API, after every check on `main` had passed. The first file is commit 67d8746, kept on the branch `backup/demo-2.0-beta-67d8746`. Four faults known at the time: on a wide roster sent raw, a name in เฉพาะ= is said not to be in the file; monthly sheets named without a year (`dates.periods("Nov")` gives nothing) are not chosen by the month asked; an answer key written "12. 1" or "12) 1" is not found by its number, and nothing says so (`items.py`); of two title lines above an empty row and a table the first is dropped (`heads.blocks`).
 
 ## One round of fixes, 30 Dec 2026 (branch claude/v2-fix-four, from 2a8e5a0)
 

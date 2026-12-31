@@ -8,7 +8,7 @@
 
 ## ดาวน์โหลด / Download
 
-- **[รุ่นทดลอง 2.0 / Trial 2.0](https://github.com/bunnawich4725-hub/thai-saver/releases/tag/demo-2.0-beta):** ของใหม่ล่าสุด อัปเดตไฟล์ 1 ม.ค. 2027 แต่ยังไม่ได้สอบใหญ่กับ Claude จริงและเอกสารจริง / *Newest, file updated 1 Jan 2027. Not yet tested at scale with live Claude or real documents.*
+- **[รุ่นทดลอง 2.0 / Trial 2.0](https://github.com/bunnawich4725-hub/thai-saver/releases/tag/demo-2.0-beta):** ของใหม่ล่าสุด ไฟล์โหลดตอนนี้ยังเป็นของ 28 ธ.ค. 2026 แต่ยังไม่ได้สอบใหญ่กับ Claude จริงและเอกสารจริง / *Newest. The download is still the file of 28 Dec 2026. Not yet tested at scale with live Claude or real documents.*
 - **[รุ่นหลัก 1.7 / Main version 1.7](https://github.com/bunnawich4725-hub/thai-saver/releases/latest):** รุ่นที่แนะนำสำหรับใช้ทั่วไป / *Recommended for general use.*
 
 กดไฟล์ .zip ใต้หัวข้อ Assets / *Pick the .zip file under Assets.*
@@ -221,7 +221,7 @@ The examples on this page use shop files only to show what it does. The White Pa
 
 ### 2.0-beta (28 ธ.ค. 2026) รุ่นทดลอง รวม 1.8 ที่ไม่ได้ปล่อยแยก
 
-**อัปเดตไฟล์ 1 ม.ค. 2027 (ชื่อรุ่นเดิม)**
+**โค้ดในหน้านี้ แก้ถึง 1 ม.ค. 2027 (ชื่อรุ่นเดิม ยังไม่อยู่ในไฟล์โหลด)**
 
 - ชื่อสั้นในตารางไม่ปนกับคำอื่นที่มีตัวอักษรเดียวกัน ยอดรวมจึงถูกขึ้น
 - อ่านตารางที่หัวหลายแถวหรือมีวันเรียงเป็นคอลัมน์ได้มากขึ้น ถ้าอ่านหัวไม่ออกจะส่งตารางตามจริงและบอก

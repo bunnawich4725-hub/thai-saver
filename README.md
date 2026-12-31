@@ -8,7 +8,7 @@
 
 ## ดาวน์โหลด / Download
 
-- **[รุ่นทดลอง 2.0 / Trial 2.0](https://github.com/bunnawich4725-hub/thai-saver/releases/tag/demo-2.0-beta):** ของใหม่ล่าสุด แต่ยังไม่ได้สอบใหญ่กับ Claude จริงและเอกสารจริง / *Newest. Not yet tested at scale with live Claude or real documents.*
+- **[รุ่นทดลอง 2.0 / Trial 2.0](https://github.com/bunnawich4725-hub/thai-saver/releases/tag/demo-2.0-beta):** ของใหม่ล่าสุด อัปเดตไฟล์ 31 ธ.ค. 2026 แต่ยังไม่ได้สอบใหญ่กับ Claude จริงและเอกสารจริง / *Newest, file updated 31 Dec 2026. Not yet tested at scale with live Claude or real documents.*
 - **[รุ่นหลัก 1.7 / Main version 1.7](https://github.com/bunnawich4725-hub/thai-saver/releases/latest):** รุ่นที่แนะนำสำหรับใช้ทั่วไป / *Recommended for general use.*
 
 กดไฟล์ .zip ใต้หัวข้อ Assets / *Pick the .zip file under Assets.*
@@ -78,6 +78,8 @@ AI เขียนต่อท้ายคำถามได้ว่าเข�
 
 ยังทำไม่ได้ หรือไม่คุ้มที่จะใช้
 
+- **ตารางเวรหรือตารางงานแบบกว้าง** ที่วันเรียงเป็นคอลัมน์ ถ้าใส่ชื่อคนในช่อง `เฉพาะ=` ระบบอาจบอกว่าไม่มีชื่อนั้น ทั้งที่มีในไฟล์
+- **ชีตรายเดือนที่ชื่อไม่มีปี** เช่น Jan หรือ Nov ระบบอาจส่งชีตของเดือนอื่นมา ให้ระบุชีตเอง เช่น `--sheet Nov`
 - ไฟล์เล็กไม่กี่แถว หรือเอกสารสั้นไม่กี่หน้า: ประหยัดได้น้อย หรืออาจใช้โทเคนมากกว่าส่งทั้งไฟล์
 - ชื่อเล่นที่เสียงไม่ใกล้กับชื่อในไฟล์: ระบบจะบอกว่าไม่พบ และไม่ให้ยอด
 - PDF ที่สแกนมา, PDF ที่ล็อกหรือเข้ารหัส, .doc และ .xls รุ่นเก่า รูปภาพ และไฟล์ที่ใส่รหัสผ่าน: ระบบบอกว่าอ่านไม่ได้ และไม่เดา
@@ -187,6 +189,8 @@ You need Claude Code and Python 3.8 or newer. On Windows, Git for Windows is rec
 - **Short documents cost more tokens** than sending the file, about 21 to 34% more in our tests. The clear saving is on long documents. On tables it varied from a clear saving to none.
 - **Long documents can come back incomplete** when the question uses other words than the document. In one test set about a third did, mostly with a warning.
 - **Something the document does not say** may get no warning.
+- **Wide rosters, with the days as columns:** a person's name in the `เฉพาะ=` hint can wrongly be reported as not in the file.
+- **Monthly sheets named without a year,** such as Jan or Nov: the sheet of another month can be sent. Name the sheet yourself, such as `--sheet Nov`.
 - **"เอาแต่ ก กับ ข" (only A and B)** may count only A without a warning. Check the line that says which rows were counted, or ask about each apart.
 - **Scanned or locked PDFs** can't be read, and coding tasks are not helped.
 - **Check important figures** against the file itself.
@@ -212,6 +216,17 @@ The examples on this page use shop files only to show what it does. The White Pa
 ## รุ่นที่ผ่านมา / Changelog
 
 ### 2.0-beta (28 ธ.ค. 2026) รุ่นทดลอง รวม 1.8 ที่ไม่ได้ปล่อยแยก
+
+**อัปเดตไฟล์ 31 ธ.ค. 2026 (ชื่อรุ่นเดิม)**
+
+- ชื่อสั้นในตารางไม่ปนกับคำอื่นที่มีตัวอักษรเดียวกัน ยอดรวมจึงถูกขึ้น
+- อ่านตารางที่หัวหลายแถวหรือมีวันเรียงเป็นคอลัมน์ได้มากขึ้น ถ้าอ่านหัวไม่ออกจะส่งตารางตามจริงและบอก
+- ถามเลขข้อในข้อสอบได้ตรงขึ้น ไม่ปนกับเลขตัวเลือก
+- ถามเอกสารยาวด้วยภาษาพูดได้ข้อมูลครบขึ้น แต่ถ้าไม่มีคำใบ้จะใช้โทเคนมากขึ้น
+- เมื่อใช้กับ AI ตัวอื่น จับคำตอบที่กลับความหมายหรือหยิบตัวเลขผิดช่องได้มากขึ้น แต่ไม่ทุกครั้ง
+- จุดที่ยังผิด: ตารางเวรแบบกว้างกับชื่อคนใน `เฉพาะ=` และชีตรายเดือนที่ชื่อไม่มีปี (ดูหัวข้อขอบเขตการทำงาน)
+
+**รุ่นแรก 28 ธ.ค. 2026**
 
 - ใส่ชื่อผู้จัดทำและเงื่อนไขการใช้งาน: ใช้ฟรี ห้ามใช้ในธุรกิจ
 - เอกสารสั้นส่งทั้งฉบับ เอกสารยาวส่งข้อความรอบคำตอบมากขึ้น จึงครบขึ้นแต่ใช้โทเคนมากขึ้น

@@ -1,3 +1,4 @@
+# Required Notice: Copyright 2026 Bunnawich (https://github.com/bunnawich4725-hub/thai-saver). Noncommercial use only, see LICENSE.md
 # -*- coding: utf-8 -*-
 """The sums an AI writes out in its answer, done again by code: 236,500 - 200,000 = 36,500, 40,000 × 2% × 3.
 

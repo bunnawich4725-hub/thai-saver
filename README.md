@@ -78,10 +78,10 @@ AI เขียนต่อท้ายคำถามได้ว่าเข�
 
 ยังทำไม่ได้ หรือไม่คุ้มที่จะใช้
 
-- **ข้อสอบที่มีเฉลยท้ายไฟล์** ถาม "เฉลยข้อ 12" อาจได้แค่โจทย์กับตัวเลือก โดยไม่บอกว่ามีเฉลยอยู่ ให้เปิดดูส่วนเฉลยเอง
-- **ชีตที่มีชื่อเรื่องสองบรรทัดเหนือตาราง** บรรทัดแรก เช่น ชื่อรายงานหรือสาขา อาจหายไป ส่วนตัวเลขในตารางยังถูก
-- **ตารางเวรหรือตารางงานแบบกว้าง** ที่วันเรียงเป็นคอลัมน์ ถ้าใส่ชื่อคนในช่อง `เฉพาะ=` ระบบอาจบอกว่าไม่มีชื่อนั้น ทั้งที่มีในไฟล์
-- **ชีตรายเดือนที่ชื่อไม่มีปี** เช่น Jan หรือ Nov ระบบอาจส่งชีตของเดือนอื่นมา ให้ระบุชีตเอง เช่น `--sheet Nov`
+- **รวมยอดของแถวเดียวข้ามหลายวัน** ในตารางที่วันที่ 1 ถึง 30 เป็นคอลัมน์ โค้ดคำนวณให้แค่สี่วันแรก ที่เหลือ AI ต้องบวกเอง จึงควรตรวจยอด
+- **ถามว่า "มีกี่ข้อ"** ในข้อสอบที่มีเฉลย โค้ดไม่นับให้ ต้องให้ AI อ่านทั้งไฟล์ จึงใช้โทเคนมากขึ้น
+- **เฉลยที่จัดเป็นตารางแยก** จะไม่ถูกส่งมาพร้อมข้อที่ถาม ให้เปิดดูตารางเฉลยเอง
+- **หัวตารางในไฟล์ .txt ที่เขียนรวมบรรทัดเดียว** เช่น `[ไตรมาส 1: เป้า | จริง]` ชื่อคอลัมน์อาจเพี้ยน
 - ไฟล์เล็กไม่กี่แถว หรือเอกสารสั้นไม่กี่หน้า: ประหยัดได้น้อย หรืออาจใช้โทเคนมากกว่าส่งทั้งไฟล์
 - ชื่อเล่นที่เสียงไม่ใกล้กับชื่อในไฟล์: ระบบจะบอกว่าไม่พบ และไม่ให้ยอด
 - PDF ที่สแกนมา, PDF ที่ล็อกหรือเข้ารหัส, .doc และ .xls รุ่นเก่า รูปภาพ และไฟล์ที่ใส่รหัสผ่าน: ระบบบอกว่าอ่านไม่ได้ และไม่เดา
@@ -191,10 +191,10 @@ You need Claude Code and Python 3.8 or newer. On Windows, Git for Windows is rec
 - **Short documents cost more tokens** than sending the file, about 21 to 34% more in our tests. The clear saving is on long documents. On tables it varied from a clear saving to none.
 - **Long documents can come back incomplete** when the question uses other words than the document. In one test set about a third did, mostly with a warning.
 - **Something the document does not say** may get no warning.
-- **Wide rosters, with the days as columns:** a person's name in the `เฉพาะ=` hint can wrongly be reported as not in the file.
-- **Monthly sheets named without a year,** such as Jan or Nov: the sheet of another month can be sent. Name the sheet yourself, such as `--sheet Nov`.
-- **Exams with the answer key at the end:** asking for the answer to question 12 can bring only the question and its options, without saying that a key was left out. Read the key yourself.
-- **Sheets with two title lines above the table:** the first line, such as the report or branch name, can be dropped. The figures in the table stay right.
+- **Adding up one row over many days,** in a table with the days 1 to 30 as columns: code works out only the first four days and the AI has to add the rest, so check the total.
+- **"How many questions are there"** in an exam with an answer key is not counted by code. The AI has to read the whole file, which takes more tokens.
+- **An answer key laid out as a table of its own** does not come with the question asked about. Read the key yourself.
+- **A heading written on one line of a .txt file,** such as `[ไตรมาส 1: เป้า | จริง]`, can get broken column names.
 - **"เอาแต่ ก กับ ข" (only A and B)** may count only A without a warning. Check the line that says which rows were counted, or ask about each apart.
 - **Scanned or locked PDFs** can't be read, and coding tasks are not helped.
 - **Check important figures** against the file itself.
@@ -225,10 +225,11 @@ The examples on this page use shop files only to show what it does. The White Pa
 
 - ชื่อสั้นในตารางไม่ปนกับคำอื่นที่มีตัวอักษรเดียวกัน ยอดรวมจึงถูกขึ้น
 - อ่านตารางที่หัวหลายแถวหรือมีวันเรียงเป็นคอลัมน์ได้มากขึ้น ถ้าอ่านหัวไม่ออกจะส่งตารางตามจริงและบอก
-- ถามเลขข้อในข้อสอบได้ตรงขึ้น ไม่ปนกับเลขตัวเลือก
+- ถามเลขข้อในข้อสอบได้ตรงขึ้น ไม่ปนกับเลขตัวเลือก และส่งเฉลยท้ายไฟล์มาพร้อมข้อ
+- เลือกชีตรายเดือนตามเดือนที่ถามได้ แม้ชื่อชีตไม่มีปี เช่น Jan หรือ Nov
 - ถามเอกสารยาวด้วยภาษาพูดได้ข้อมูลครบขึ้น แต่ถ้าไม่มีคำใบ้จะใช้โทเคนมากขึ้น
 - เมื่อใช้กับ AI ตัวอื่น จับคำตอบที่กลับความหมายหรือหยิบตัวเลขผิดช่องได้มากขึ้น แต่ไม่ทุกครั้ง
-- จุดที่ยังผิด: ตารางเวรแบบกว้างกับชื่อคนใน `เฉพาะ=` ชีตรายเดือนที่ชื่อไม่มีปี เฉลยท้ายข้อสอบ และชื่อเรื่องสองบรรทัดเหนือตาราง (ดูหัวข้อขอบเขตการทำงาน)
+- ข้อจำกัดที่เหลืออยู่ในหัวข้อขอบเขตการทำงาน
 
 **รุ่นแรก 28 ธ.ค. 2026**
 

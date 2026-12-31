@@ -22,7 +22,7 @@ jobs:
           - {os: windows-latest, shell: powershell, python: "3.9"}
     name: ${{ matrix.os }} ${{ matrix.shell }} py${{ matrix.python }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

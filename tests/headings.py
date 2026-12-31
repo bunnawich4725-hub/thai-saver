@@ -76,6 +76,12 @@ with tempfile.TemporaryDirectory() as box:
         for name in ("สองตาราง.xlsx", "สองตาราง.csv"):
             s = look(name, two); t(f"two tables one below the other, {name}", [x.head[:2] for x in s] == [["สินค้า", "จำนวน"], ["พนักงาน", "ชั่วโมง"]] and [len(x.rows) for x in s] == [2, 3], [(x.head, x.rows) for x in s])
             out = ask.answer([name, "จำนวนรวมทั้งหมดกี่ชิ้น"]); t(f"the total of the first is not mixed with the second, {name}", "ชั่วโมง 18" not in out and ("total 12" in out or "ปากกา|5" in out), out)
+        T = [["วันที่", "สินค้า", "จำนวน", "ยอดเงิน"]] + [[f"{i} ม.ค.", f"ของ{i}ก", i, i * 10] for i in range(1, 61)]
+        for name in ("หัว.xlsx", "หัว.csv"):
+            for top, n in (([["ร้านสมหมาย สาขาระยอง"], ["รายงานขายเดือนมกราคม"], []], 2), ([["ร้านสมหมาย สาขาระยอง"], [], ["รายงานขายเดือนมกราคม"], ["ผู้จัดทำ แดง"], []], 3), ([["ร้านสมหมาย สาขาระยอง"], ["รายงานขาย"], ["เดือนมกราคม"], ["ผู้จัดทำ แดง"], [], []], 4), ([["ร้านสมหมาย สาขาระยอง"], ["รายงานขายเดือนมกราคม"]], 2), ([["ร้านสมหมาย สาขาระยอง"], []], 1)):
+                write(name, top + T); out = ask.answer([name, "ยอดเงินรวมเท่าไร"]); t(f"{n} title lines and the table, {name}", all(r[0] in out for r in top if r) and "total 18,300" in out, out)
+            for top in ([["สาขา", "ระยอง"], ["ผู้จัดทำ", "แดง"], []], [["สาขา", "ระยอง"], ["จำนวนคน", 5], []], [["สินค้า", "จำนวน"], ["ก", 5], ["ข", 6], []]):  # two filled columns: not a title, and never added to the table below
+                s = look(name, top + T); t(f"a small table above the table stays apart, {name}", len(s) == 2 and len(s[1].rows) == 60, [(x.head, len(x.rows)) for x in s])
         gap = [["สินค้า", "จำนวน"], ["ปากกา", 5], [], ["ดินสอ", 7], ["สมุด", 9]]
         for name in ("ว่าง.xlsx", "ว่าง.csv"):
             s = look(name, gap); t(f"an empty row inside one table cuts nothing, {name}", len(s) == 1 and len(s[0].rows) == 3, [(x.head, x.rows) for x in s])

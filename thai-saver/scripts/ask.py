@@ -24,7 +24,7 @@ from figures import few, fmt, log, quiet, tokens
 from files import MADE, files_here, find, listing, unnamed
 from lookup import ask_many, ask_one, ask_text, kit, titled
 from paper import WHOLE as WHOLE_PAPER, answer as ask_paper, table_of
-from table import Parts, Table, joined, load, size_of, text_of
+from table import Parts, Raw, Table, joined, load, size_of, text_of
 import kept
 import guard
 import slots
@@ -141,7 +141,7 @@ def run(words, given=None):
                 raise ValueError(f"{paper.name} has no table to calculate with")
     rest = words[1:] if cmd != "ask" else words
     q, warn = " ".join(rest), [w for _, d in data if isinstance(d, Table) for w in d.warn] + (paper.warn if paper else []) + [w for _, d in data if isinstance(d, Parts) for w in d.warn]
-    text, many = all(isinstance(d, list) for _, d in data), len(data) > 1
+    text, many = all(isinstance(d, list) and not isinstance(d, Raw) for _, d in data), len(data) > 1
     if cmd == "ask":
         q = unnamed(q, path)
     if cmd == "ask" and not q.strip() and not given:

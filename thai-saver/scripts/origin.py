@@ -5,7 +5,7 @@ import csv, io, os, re
 
 from figures import norm
 from placed import NUMBER, Table, groups, mentions, plain, value
-from reader import EXCEL, clean, read_text, separator, workbook
+from reader import EXCEL, Row, read_text, separator, sheets_in, workbook
 
 MOST = 8  # runs of rows that are named one by one; more are only counted
 
@@ -21,10 +21,10 @@ def sheets(path, only=""):
         return []
     out = []
     for name, rows in raw:
-        s = clean([r for _, r in rows], name)
-        if s and s.rows:
-            full = [(n, r) for n, r in rows if any(c is not None and str(c).strip() for c in r)][-len(s.rows):]  # clean() drops empty rows and what stands above the head
-            out.append((name, s.head, [(n, cells) for (n, _), cells in zip(full, s.rows)]))
+        some = [r if hasattr(r, "at") else Row(n, r) for n, r in rows]
+        for s in sheets_in(some, name):
+            if s.rows and not s.unread:
+                out.append((s.name, s.head, list(zip(s.at, s.rows))))
     return out
 
 

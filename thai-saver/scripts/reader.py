@@ -4,6 +4,7 @@ import csv, datetime, io, json, os, re, statistics, struct, zipfile
 import xml.etree.ElementTree as ET
 from collections import Counter
 
+import heads
 from figures import norm
 
 EXCEL = (".xlsx", ".xlsm", ".xlsb")
@@ -100,7 +101,7 @@ class Row(list):
     """The cells of a row that knows its number in the sheet, as Excel shows it."""
     def __init__(self, at, cells):
         super().__init__(cells)
-        self.at = at
+        self.at, self.over = at, {}  # over: {column: the column its cell is merged with}
 
 
 def table(grid, merges):
@@ -112,7 +113,12 @@ def table(grid, merges):
                 if k in grid:
                     grid[k][left] = grid.get(top, {}).get(left, "")
     width = max((max(l, default=-1) + 1 for l in grid.values()), default=0)
-    return [Row(k + 1, (l.get(i, "") for i in range(width))) for k, l in sorted(grid.items())]
+    out = [Row(k + 1, (l.get(i, "") for i in range(width))) for k, l in sorted(grid.items())]
+    for top, end, left, right in merges:
+        for row in out if left < right else ():
+            if top + 1 <= row.at <= end + 1:
+                row.over.update({i: left for i in range(left + 1, min(right + 1, width))})
+    return out
 
 
 def plain(z, parts):
@@ -283,12 +289,18 @@ class Sheet:
     def __init__(self, name, titles, head, rows, totals=(), warn=()):
         self.name, self.titles, self.head, self.rows, self.totals, self.warn = name, titles, head, rows, list(totals), list(warn)
         self.parts = [name] if name else []
+        self.at = []  # the number of each row in the file
+        self.unread = ""  # why its columns could not be named: then head is empty and rows are as they stand
+        self.across = False  # do days stand side by side as columns?
 
 
-def clean(rows, name="", warn=()):
-    """Raw rows as a Sheet: finds the heading row, drops empty rows and columns."""
+def clean(rows, name="", warn=(), one=False):
+    """Raw rows as a Sheet: finds the rows of headings, drops empty rows and columns. one: the first row is the heading for certain, as the keys of JSON are."""
+    at = [getattr(r, "at", i) for i, r in enumerate(rows, 1)]
+    over = [getattr(r, "over", {}) for r in rows]
     rows = [[str(c).strip() if c is not None else "" for c in r] for r in rows]
-    rows = [r for r in rows if any(r)]
+    full = [i for i, r in enumerate(rows) if any(r)]
+    rows, at, over = [rows[i] for i in full], [at[i] for i in full], [over[i] for i in full]
     if not rows:
         return None
     filled = [sum(map(bool, r)) for r in rows]
@@ -297,17 +309,45 @@ def clean(rows, name="", warn=()):
         k += 1
     if filled[k] < need:
         k = 0
-    titles, rows = [" ".join(c for c in r if c) for r in rows[:k]], rows[k:]
     width = max(map(len, rows))
     rows = [r + [""] * (width - len(r)) for r in rows]
-    used = [i for i in range(width) if any(r[i] for r in rows)]
-    rows = [[r[i] for i in used] for r in rows]
+    first, last = (k, k) if one else heads.found(rows, over, k)
+    titles, end = [" ".join(c for c in r if c) for r in rows[:first]], last + 1
+    used = [i for i in range(width) if any(r[i] for r in rows[first:])]
+    place = {i: j for j, i in enumerate(used)}
+    over = [{place[i]: place[j] for i, j in o.items() if i in place and j in place} for o in over[first:end]]
+    rows = [[r[i] for i in used] for r in rows[first:]]
+    top, rows = rows[:end - first], rows[end - first:]
+    named = heads.names(top, over) if len(top) > 1 else [re.sub(r"\s+", " ", h) for h in top[0]]
+    why = "" if one else heads.unsure(named, rows, len(top) > 1)
+    if why:
+        s = Sheet(name, titles, [], top + rows, warn=warn)
+        s.at, s.unread, s.top = at[first:], why, len(top) + 1
+        return s
     head, seen = [], Counter()
-    for i, h in enumerate(rows[0]):
-        h = re.sub(r"\s+", " ", h) or f"col{i + 1}"
+    for i, h in enumerate(named):
+        h = h or f"col{i + 1}"
         seen[h] += 1
         head.append(h if seen[h] == 1 else f"{h} ({seen[h]})")
-    return Sheet(name, titles, head, rows[1:], warn=warn)
+    s = Sheet(name, titles, head, rows, warn=warn)
+    s.at, s.across = at[end:], any(heads.days(r) for r in top)
+    return s
+
+
+def sheets_in(rows, name=""):
+    """The tables of one sheet: most often one, or several one below the other."""
+    at = [getattr(r, "at", i) for i, r in enumerate(rows, 1)]
+    full = [i for i, r in enumerate(rows) if any(c is not None and str(c).strip() for c in r)]
+    width = max((len(rows[i]) for i in full), default=0)
+    text = [[str(c).strip() if c is not None else "" for c in rows[i]] + [""] * (width - len(rows[i])) for i in full]
+    cuts = heads.blocks(text, [at[i] for i in full]) if full else []
+    out = []
+    for n, (a, b) in enumerate(cuts, 1):
+        some = [rows[i] if hasattr(rows[i], "at") else Row(at[i], rows[i]) for i in full[a:b]]
+        s = clean(some, name if n == 1 else f"{name} ตาราง {n}".strip())
+        if s:
+            out.append(s)
+    return out
 
 
 def separator(text, path):
@@ -324,9 +364,15 @@ def separator(text, path):
     if len(lines) > 2:
         for sep in "\t", "|", ",", ";":
             n = lines[0].count(sep)
-            if n and sum(l.count(sep) >= n for l in lines[:50]) >= min(len(lines), 50) * 0.9:
+            if n and sum(l.count(sep) >= n for l in lines[:50]) >= min(len(lines), 50) * 0.9 and not inside(lines[:50], sep):
                 return sep
     return None
+
+
+def inside(lines, sep):
+    """Do the marks stand inside brackets, as in 'แถว 1: [ไตรมาส 1 | ไตรมาส 2]'? Then they part a list in a sentence, not the columns of a table."""
+    held = [l for l in lines if sep in l]
+    return sum(any(c.count("[") != c.count("]") or c.count("(") != c.count(")") for c in l.split(sep)) for l in held) > len(held) / 2
 
 
 class Json:
@@ -432,9 +478,8 @@ def tables(path, sheet=None):
             pick = [x for x in found if not x[1]] or found
         out = []
         for name, _, rows, empty in pick:
-            s = clean(rows, name)
-            if s:
-                if empty:
+            for n, s in enumerate(sheets_in(rows, name)):
+                if empty and not n:
                     s.warn.append(f"WARNING: sheet '{name}' has {empty} formula cells with no saved result; those figures are missing here. Tell the user to open the file in Excel, save it, and ask again before trusting figures from them.")
                 out.append(s)
         hidden = [x[0] for x in found if x not in pick and x[1] and any(map(any, x[2]))]
@@ -450,7 +495,7 @@ def tables(path, sheet=None):
             keys = list(dict.fromkeys(k for x in rows for k in x))
             if len(keys) < 2 or any(isinstance(v, (dict, list)) for x in rows for v in x.values()):
                 return None
-            out.append(clean([keys] + [[x.get(k) for k in keys] for x in rows], name))
+            out.append(clean([keys] + [[x.get(k) for k in keys] for x in rows], name, one=True))
         if not all(out):
             return None
         out[0].titles += said
@@ -462,18 +507,21 @@ def tables(path, sheet=None):
     if not sep:
         return None
     if sep == "|":
-        body = [l.strip().strip("|").split("|") for l in text.splitlines() if l.strip() and not re.fullmatch(r"[\s|:-]+", l)]
+        lines = [l.strip() for l in text.splitlines()]
+        lines = [l for l in lines if not l or not re.fullmatch(r"[\s|:-]+", l)]
+        framed = all(l.startswith("|") for l in lines if l)  # | a | b |: the first mark opens the row; else it follows an empty cell
+        body = [(l[1:] if framed else l).rstrip("|").split("|") if l else [] for l in lines]
     else:
         body = list(csv.reader(io.StringIO(text), delimiter=sep))
-    s = clean(body)
-    return [s] if s and len(s.head) > 1 and s.rows else None
+    out = [s for s in sheets_in(body) if s.unread or len(s.head) > 1 and s.rows]
+    return join(out) if out else None
 
 
 def join(sheets):
     """Sheets with the same headings (one a month, one a branch) become one table with a column for the sheet."""
     groups = {}
     for s in sheets:
-        groups.setdefault(tuple(map(norm, s.head)) if len(s.head) > 1 and s.rows else s.name, []).append(s)
+        groups.setdefault(tuple(map(norm, s.head)) if len(s.head) > 1 and s.rows else (s.name, s.unread), []).append(s)
     out = []
     for g in groups.values():
         if len(g) == 1:
@@ -481,7 +529,7 @@ def join(sheets):
             continue
         name = SHEET if SHEET not in g[0].head else "sheet"
         one = Sheet(" + ".join(s.name for s in g), [f"[{s.name}] {t}" for s in g for t in s.titles], g[0].head + [name], [r + [s.name] for s in g for r in s.rows], warn=[w for s in g for w in s.warn])
-        one.parts, one.sheetcol = [s.name for s in g], name
+        one.parts, one.sheetcol, one.across = [s.name for s in g], name, g[0].across
         out.append(one)
     return out
 

@@ -26,6 +26,8 @@ def read(path, field, sheet):
     if found:
         if len(found) > 1:
             raise ValueError("the file has several different sheets; pick one with --sheet: " + ", ".join(f"{s.name} ({len(s.rows)} rows)" for s in found))
+        if found[0].unread:
+            raise ValueError(f"the columns of this table could not be named for certain ({found[0].unread}). Ask the user which row holds the headings")
         head, rows = found[0].head, found[0].rows
     else:
         text = read_text(path)

@@ -2,14 +2,14 @@
 """What a question wants of a table: the rows it means, the figures asked for, and the lines that go to the AI."""
 import math, os, re, types
 from collections import Counter
-import guard
+import dates, guard
 from figures import DIGITS, NUM, few, fmt, norm, num, quiet, tokens
 from marks import explained
 from query import averages, counted, narrow
 from reader import clean
 from said import reworded, rows_told, share, stands_for
 from spell import closest, perhaps, split
-from table import KINDS, Table, grid, joined, size_of
+from table import KINDS, Raw, Table, grid, joined, size_of
 from thai import NOT
 from words import HUNDREDS, MONTHS, OVER_UNDER, REORDER
 from worth import STOCK, pieces
@@ -428,6 +428,43 @@ def answer_table(t, q):
     return [l for l in out if l] + (check if known or rank else []) + t.warn
 
 
+AS_IS = "CHECK: the headings of this table could not be read for certain"
+
+
+def ask_raw(d, q):
+    """A table as it stands in the file, its first rows always with it: whole when it fits, else the rows that share most with the question."""
+    note = f"{AS_IS} ({d.why}), so code worked nothing out of it. Its rows are below as they stand in the file; read the headings from the first of them, and say so when they do not tell"
+    text = quiet(d.text())
+    if tokens(text) <= WHOLE:
+        return [note + ". This is the whole table"] + text.split("\n")
+    lines, k = [l for _, l in d], norm(q)
+    grams = {k[i:i + 3] for i in range(len(k) - 2)}
+    score = lambda l: sum(g in norm(l) for g in grams)
+    used, take = 0, set(range(min(d.top, len(lines))))
+    for i in sorted(range(len(lines)), key=lambda i: (-score(lines[i]), i)):
+        used += tokens(lines[i])
+        if used > WHOLE / 2 or not score(lines[i]):
+            break
+        take.add(i)
+    return [note, f"INCOMPLETE: only {len(take)} of {len(lines)} rows are below, those closest to the question. Tell the user; no total or count over all rows can be told from them"] + d.titles + [quiet(lines[i]) for i in sorted(take)]
+
+
+def ask_across(t, q):
+    """A question with a day in it, for a table whose days stand side by side: the columns of those days for every row, or the whole table. None when the question names no day."""
+    now = dates.today()
+    if not t.across or not dates.atoms(q, now):
+        return None
+    note = "the days of this table stand side by side as columns, one row for each " + (t.first or "name")
+    if tokens("\n".join(t.pack())) <= WHOLE:
+        return [note + "; the whole table is below"] + t.pack()
+    day = {f: next((x for part in f.split(" · ") for x in [dates.cell_date(part, now)] if x), None) for f in t.raw}
+    spans = dates.periods(q, [x for x in day.values() if x], now)[1] if any(day.values()) else []
+    keep = [f for f in t.raw if not day[f] or any(a <= day[f] <= b for a, b in spans)]
+    if spans and any(day[f] for f in keep):
+        return [note + "; below are all its rows, with the days asked for and every column that is no day", "|".join([t.first or "ชื่อ"] + keep)] + ["|".join([n] + [t.raw[f].get(n, "") for f in keep]) for n in t.rows]
+    return [note, f"INCOMPLETE: the day could not be told among the headings, and the table is too long to show whole. Tell the user, and name its columns: {', '.join(list(t.raw)[:12])}"]
+
+
 def titled(name, lines, many):
     return ([f"## sheet {name}"] if many else []) + lines
 
@@ -449,10 +486,12 @@ def named_part(t, q):
 
 
 def ask_one(d, q):
+    if isinstance(d, Raw):
+        return ask_raw(d, q)
     if isinstance(d, list):
         return [quiet(joined(d))] if tokens(joined(d)) <= 1500 else ask_text(d, q)
     d, note = named_part(d, q)
-    return note + ask_table(d, q)
+    return note + (ask_across(d, q) or ask_table(d, q))
 
 
 def ask_many(data, q):
@@ -460,7 +499,7 @@ def ask_many(data, q):
     if re.search(BULK, q.lower()):
         return ["ROW JOB on a file with several different sheets. Pick one with --sheet NAME (ask the user if unclear), then use the rows command:"] + [f"{n}: {len(d.rows) if isinstance(d, Table) else len(d)} rows, fields: " + (", ".join(d.fields) if isinstance(d, Table) else "one column") for n, d in data]
     if size_of(data) <= WHOLE:
-        return [l for n, d in data for l in titled(n, d.pack() if isinstance(d, Table) else [quiet(joined(d))], True)]
+        return [l for n, d in data for l in titled(n, ask_raw(d, q) if isinstance(d, Raw) else d.pack() if isinstance(d, Table) else [quiet(joined(d))], True)]
     k, score = norm(q), {}
     for n, d in data:
         score[n] = 3 * (len(norm(n)) > 1 and norm(n) in k)

@@ -176,6 +176,48 @@ def misplaced(text, lines, question, quotes=()):
     return ""
 
 
+def named_cells(table, question):
+    """The rows and the columns a question names: {(row, column)}, or nothing when it does not name both. A heading of several rows (ไตรมาส 2 · จริง) is named by the parts of it that tell it from the others."""
+    rows = set().union(*(r for _, _, r in mentions(table, question))) if table.figures else set()
+    if not 0 < len(rows) <= 3:
+        return set()
+    said = plain(question)
+    deep = {i: [plain(re.sub(r"\(.*?\)", "", x)) for x in table.heads[i].split(" · ")] for i in table.figures}
+    if any(len(x) > 1 for x in deep.values()):
+        cols = set(deep)
+        for level in range(max(map(len, deep.values()))):
+            here = {i: x[level] for i, x in deep.items() if len(x) > level}
+            asked = {x for x in here.values() if len(x) > 1 and re.search(re.escape(x) + (r"(?!\d)" if x[-1].isdigit() else ""), said)}
+            asked = {x for x in asked if not any(x != y and x in y for y in asked)}
+            cols &= {i for i, x in here.items() if x in asked} if asked else cols
+        cols = cols if len(cols) < len(deep) else set()
+    else:
+        cols = table.columns(question)
+    return {(r, c) for r in rows for c in cols} if len(cols) <= 3 else set()
+
+
+def other_cell(text, lines, question):
+    """A figure that stands in the table, but in no row and column the question names, while none that does is told: 40 where 60 was asked for."""
+    text = re.sub(r"\[.*?\]", " ", text.translate(DIGITS))
+    for t in tables(lines):
+        table = Table(*t)
+        asked = named_cells(table, question)
+        right = {value(table.rows[r][c]) for r, c in asked} - {None}
+        if not right:
+            continue
+        for name in sorted({p for h in table.heads for p in [h, *h.split(" · ")] if re.search(r"\d", p)}, key=len, reverse=True):
+            text = text.replace(name, " ")
+        told = {value(x) for x in NUMBER.findall(text)} - {value(x) for x in NUMBER.findall(question.translate(DIGITS))}
+        if told & right:
+            continue
+        where = [(r, c) for r in range(len(table.rows)) for c in table.figures if value(table.rows[r][c]) in told]
+        if where and len(told) <= 3:
+            r, c = where[0]
+            row, col = next(iter(asked))
+            return f"{table.rows[r][c]} ในตารางเป็น '{table.heads[c]}' ของ {table.rows[r][0]} แต่คำถามถามถึง '{table.heads[col]}' ของ {table.rows[row][0]} ซึ่งเป็น {table.rows[row][col]}"
+    return ""
+
+
 def early(table, cells, free, text):
     """Whether a figure of the table stands before every name, as in 70 บาทสำหรับกะปิ."""
     found = mentions(table, text)

@@ -24,7 +24,7 @@ def sheets(path, only=""):
         some = [r if hasattr(r, "at") else Row(n, r) for n, r in rows]
         for s in sheets_in(some, name):
             if s.rows and not s.unread:
-                out.append((s.name, s.head, list(zip(s.at, s.rows))))
+                out.append((name, s.head, list(zip(s.at, s.rows))))  # the sheet as the user sees it, whichever of its tables it is
     return out
 
 

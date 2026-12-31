@@ -179,7 +179,7 @@ def run(words, given=None):
                 why = str(e)
         parts = [p for _, d in data for p in d]
         if size <= (lookup.WHOLE if every else 0 if paper else 1500):
-            out = (["Say in the answer which page or heading it comes from."] if paper and not change and not re.search("สรุป|summar", q.lower()) else []) + [quiet(whole)]
+            out = (["Say in the answer which page or heading it comes from."] if paper and not change and not re.search("สรุป|summar", q.lower()) else [lookup.AS_WRITTEN] if not paper and not change else []) + [quiet(whole)]
         elif paper:
             out, hint = ask_paper(paper, q, kit(), hint=hint), ""
             if every and why and not any("whole document is below" in l for l in out[:2]):

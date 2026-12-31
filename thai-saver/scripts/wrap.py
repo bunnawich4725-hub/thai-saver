@@ -31,6 +31,7 @@ RULES = """Answer the question from RESULT, which code has already worked out fr
 Answer in Thai, the answer first, in one to three short sentences, with no greeting."""
 # for a document, where no code has added up what a sentence says: the working is asked for, and code does it again
 SUM = "\n- When the answer is a sum or a product of figures in RESULT, RESULT does hold it: write the working too, such as 2 x 30 + 40 = 100, and quote the words that hold every one of these figures."
+SHOW = "\n- When the answer is a sum, a difference or a product of figures in RESULT, write the working too, such as 2 x 30 + 40 = 100. Take every figure from the row and the column that the question names."
 NEVER = " Never add up or work out a figure yourself."
 # sent only when the result holds such a line: Typhoon fills in every label it is told of, also those that do not apply (26 Dec 2026)
 NOTES = "\n- A line of RESULT that starts with capitals is a note on the figures. Say in plain Thai what it means for the user, and do not copy the capitals. After NOT CALCULATED give no figure. After NOT APPLIED name no row as the most or the least."
@@ -46,9 +47,15 @@ CHECK = True  # the short YES or NO request about an answer from a document; a r
 ANSWER = 1000  # tokens kept free for the answer
 
 
+def left_to_ai(lines):
+    """Does all that was asked about stand in the lines as it is written in the file, with no figure worked out by code? Then a sum is the AI's to do, and code does it again."""
+    return any(l.startswith(lookup.AS_WRITTEN) or lookup.WHOLE_TABLE in l for l in lines[1:4]) and not any("worked out from" in l for l in lines)
+
+
 def rules(lines):
     paper = proof.document(lines)
-    return (RULES.replace(NEVER, "") if paper else RULES) + (NOTES if any(LABEL.match(l) for l in lines) else "") + (SUM + proof.ASK if paper else "")
+    own = not paper and left_to_ai(lines)
+    return (RULES.replace(NEVER, "") + SHOW * own if paper or own else RULES) + (NOTES if any(LABEL.match(l) for l in lines) else "") + (SUM + proof.ASK if paper else "")
 
 
 def tidy(text, lines):

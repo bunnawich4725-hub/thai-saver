@@ -428,6 +428,8 @@ def answer_table(t, q):
     return [l for l in out if l] + (check if known or rank else []) + t.warn
 
 
+AS_WRITTEN = "The whole file is below as it stands"  # plain writing: no figure in it was worked out by code
+WHOLE_TABLE = "the whole table is below"
 AS_IS = "CHECK: the headings of this table could not be read for certain"
 
 
@@ -436,7 +438,7 @@ def ask_raw(d, q):
     note = f"{AS_IS} ({d.why}), so code worked nothing out of it. Its rows are below as they stand in the file; read the headings from the first of them, and say so when they do not tell"
     text = quiet(d.text())
     if tokens(text) <= WHOLE:
-        return [note + ". This is the whole table"] + text.split("\n")
+        return [f"{note}; {WHOLE_TABLE}"] + text.split("\n")
     lines, k = [l for _, l in d], norm(q)
     grams = {k[i:i + 3] for i in range(len(k) - 2)}
     score = lambda l: sum(g in norm(l) for g in grams)
@@ -456,7 +458,7 @@ def ask_across(t, q):
         return None
     note = "the days of this table stand side by side as columns, one row for each " + (t.first or "name")
     if tokens("\n".join(t.pack())) <= WHOLE:
-        return [note + "; the whole table is below"] + t.pack()
+        return [f"{note}; {WHOLE_TABLE}"] + t.pack()
     day = {f: next((x for part in f.split(" · ") for x in [dates.cell_date(part, now)] if x), None) for f in t.raw}
     spans = dates.periods(q, [x for x in day.values() if x], now)[1] if any(day.values()) else []
     keep = [f for f in t.raw if not day[f] or any(a <= day[f] <= b for a, b in spans)]
@@ -525,6 +527,10 @@ def ask_many(data, q):
     if re.search(BULK, q.lower()):
         return ["ROW JOB on a file with several different sheets. Pick one with --sheet NAME (ask the user if unclear), then use the rows command:"] + [f"{n}: {len(d.rows) if isinstance(d, Table) else len(d)} rows, fields: " + (", ".join(d.fields) if isinstance(d, Table) else "one column") for n, d in data]
     if size_of(data) <= WHOLE:
+        hit, rest = in_time(data, q)
+        one = [d for _, d in hit if isinstance(d, Table)]
+        if len(hit) < len(data) and len(one) == 1:
+            return [l for n, d in data for l in titled(n, ask_one(d, rest if d is one[0] else q) if d is one[0] or isinstance(d, Raw) else d.pack() if isinstance(d, Table) else [quiet(joined(d))], True)]
         main = max((d for _, d in data if isinstance(d, Table) and d.among), key=lambda d: (touched(d, q), len(d.rows)), default=None)  # the one the question is about: its figures are worked out
         return [l for n, d in data for l in titled(n, ask_one(d, q) if isinstance(d, Raw) or d is main else d.pack() if isinstance(d, Table) else [quiet(joined(d))], True)]
     every = data

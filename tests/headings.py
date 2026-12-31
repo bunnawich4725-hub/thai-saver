@@ -14,7 +14,7 @@ good = bad = 0
 def t(name, right, seen=""):
     global good, bad
     good, bad = good + bool(right), bad + (not right)
-    if not right: print("BAD", name, "|", str(seen)[:700].replace("\n", " / "))
+    if not right: print("BAD", name, "|", str(seen)[-700:].replace("\n", " / "))
 
 
 def write(name, rows, sep=",", merges=()):
@@ -82,7 +82,7 @@ with tempfile.TemporaryDirectory() as box:
         for rows in ([["สินค้า", "ราคา", "หมายเหตุ"], ["ทอง", "ไม่ระบุ", "รอราคา"], ["เงิน", 200, ""], ["นาก", 300, ""]], [["ชื่อ", "เบอร์", "ที่อยู่"], ["นก", "ไม่มี", "ตรัง"], ["ปู", "ไม่ให้", "ระยอง"]], [["สาขา", 2567, 2568], ["ตรัง", 5, 6], ["ระยอง", 7, 8]],
                      [["งาน", "เริ่ม", "ส่ง", "ตรวจ"], ["ก", "1/10/2569", "3/10/2569", "5/10/2569"], ["ข", "2/10/2569", "4/10/2569", "6/10/2569"]]):
             s = look("เดี่ยว.csv", rows); t("one row of headings stays one", len(s) == 1 and not s[0].unread and s[0].head == list(map(str, rows[0])) and len(s[0].rows) == len(rows) - 1, (s[0].head, s[0].unread, s[0].rows))
-        month = lambda k: [["ชื่อ"] + [str(d) for d in range(1, 21)] + ["OT"]] + [[n] + [["9-18", "OFF", "12-21"][(i + d + k) % 3] for d in range(20)] + [k + i] for i, n in enumerate("ก้อย บอย มะลิ ต้น แนน โอ๋ นิด หน่อย".split())]
+        month = lambda k: [["ชื่อ"] + [str(d) for d in range(1, 32)] + ["OT"]] + [[n] + [["9-18", "OFF", "12-21"][(i + d + k) % 3] for d in range(31)] + [k + i] for i, n in enumerate("ก้อย บอย มะลิ ต้น แนน โอ๋ นิด หน่อย".split())]
         both = [(f"{m}26", month(k)) for k, m in enumerate("Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split())]
         book = {}
         for n, rows in both:
@@ -92,7 +92,7 @@ with tempfile.TemporaryDirectory() as box:
             z.writestr("xl/workbook.xml", f"<workbook {ns}><sheets>" + "".join(f'<sheet name="{n}" sheetId="{i}" r:id="rId{i}"/>' for i, n in enumerate(book, 1)) + "</sheets></workbook>")
             z.writestr("xl/_rels/workbook.xml.rels", '<Relationships xmlns="x">' + "".join(f'<Relationship Id="rId{i}" Target="worksheets/sheet{i}.xml"/>' for i in range(1, 13)) + "</Relationships>")
             for i, n in enumerate(book, 1): z.writestr(f"xl/worksheets/sheet{i}.xml", book[n])
-        out = ask.answer(["ปี.xlsx", "OT รวมทั้งสาขาเดือนตุลาคม"]); t("a month chooses its sheet and code adds it up", "sheet Oct26" in out and "total 100" in out and "## sheet Sep26" not in out, out)
+        out = ask.answer(["ปี.xlsx", "OT รวมเดือนตุลาคม"]); t("a month chooses its sheet and code adds it up", "sheet Oct26" in out and "total 100" in out and "## sheet Sep26" not in out, out)
         out = ask.answer(["ปี.xlsx", "วันที่ 5 ตุลาคม บอยเข้างานกี่โมง"]); t("a day in a month chooses its sheet", "sheet Oct26" in out and "บอย|" in out and "no row is dated" not in out and "## sheet Sep26" not in out, out)
         # tables at random: one or two rows of headings, other separators, rows in any order, a title, a total row
         rnd = random.Random(7); wrong = 0; many = int(sys.argv[2]) if len(sys.argv) > 2 else 400

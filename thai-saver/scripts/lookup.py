@@ -494,22 +494,51 @@ def ask_one(d, q):
     return note + (ask_across(d, q) or ask_table(d, q))
 
 
+def touched(d, q):
+    """How much a question has to do with a table: by its names, groups and headings."""
+    exact, _, near = d.match(q)
+    return 4 * bool(exact) + (2 * near if near >= 0.6 else 0) + 2 * bool(d.group(q)[1]) + any(len(norm(f)) > 2 and norm(f) in norm(q) for f in d.fields)
+
+
+def in_time(data, q):
+    """Sheets called by a month (Oct26, ต.ค. 69): those of the time the question names, if it names one, and the question without the months that chose them."""
+    now, spans = dates.today(), {}
+    if not dates.atoms(q, now):
+        return data, q
+    for n, _ in data:
+        name = re.sub(r" ตาราง \d+$", "", n)
+        some = dates.atoms(name, now) and dates.periods(name, [now], now)[1]
+        if some:
+            spans[n] = some[0]
+    if len(spans) < 2:
+        return data, q
+    rest, asked, out, _, _ = dates.periods(q, [a + (b - a) * i / 60 for a, b in spans.values() for i in range(61)], now)
+    if out:
+        return data, q
+    hit = [(n, d) for n, d in data if n in spans and any(a <= spans[n][1] and spans[n][0] <= b for a, b in asked)]
+    whole = all(any(a <= x and y <= b for a, b in asked) for x, y in (spans[n] for n, _ in hit))
+    return (hit, rest if whole else q) if hit else (data, q)
+
+
 def ask_many(data, q):
     """Several different tables in one file: all of them when small, else those the question touches; the rest are named."""
     if re.search(BULK, q.lower()):
         return ["ROW JOB on a file with several different sheets. Pick one with --sheet NAME (ask the user if unclear), then use the rows command:"] + [f"{n}: {len(d.rows) if isinstance(d, Table) else len(d)} rows, fields: " + (", ".join(d.fields) if isinstance(d, Table) else "one column") for n, d in data]
     if size_of(data) <= WHOLE:
-        return [l for n, d in data for l in titled(n, ask_raw(d, q) if isinstance(d, Raw) else d.pack() if isinstance(d, Table) else [quiet(joined(d))], True)]
+        main = max((d for _, d in data if isinstance(d, Table) and d.among), key=lambda d: (touched(d, q), len(d.rows)), default=None)  # the one the question is about: its figures are worked out
+        return [l for n, d in data for l in titled(n, ask_one(d, q) if isinstance(d, Raw) or d is main else d.pack() if isinstance(d, Table) else [quiet(joined(d))], True)]
+    every = data
+    data, q = in_time(data, q)
     k, score = norm(q), {}
     for n, d in data:
-        score[n] = 3 * (len(norm(n)) > 1 and norm(n) in k)
-        if isinstance(d, Table):
-            exact, _, near = d.match(q)
-            score[n] += 4 * bool(exact) + (2 * near if near >= 0.6 else 0) + 2 * bool(d.group(q)[1]) + any(len(norm(f)) > 2 and norm(f) in k for f in d.fields)
+        score[n] = 3 * (len(norm(n)) > 1 and norm(n) in k) + (touched(d, q) if isinstance(d, Table) else 0)
     best = max(score.values())
     show = [n for n in score if best and score[n] >= best * 0.4] or list(score)[:3]
+    wide = [n for n, d in data if n in show and isinstance(d, Table) and d.across]
+    if len(wide) > 2 and dates.atoms(q, dates.today()):  # a rota for every month, and the question tells no month a sheet is called by
+        return [f"INCOMPLETE: {len(wide)} sheets have days as columns and none is named in the question: {', '.join(wide)}. Ask again with --sheet NAME, or ask the user which one is meant"]
     out = [l for n, d in data if n in show for l in titled(n, ask_one(d, q), True)]
-    rest = [f"{n} ({len(d.rows)} rows: {', '.join(d.fields[:8])})" if isinstance(d, Table) else f"{n} (text)" for n, d in data if n not in show]
+    rest = [f"{n} ({len(d.rows)} rows: {', '.join(d.fields[:8])})" if isinstance(d, Table) else f"{n} (text)" for n, d in every if n not in show]
     return out + (["SHEETS NOT SHOWN, ask again with --sheet NAME if the answer may be there: " + "; ".join(rest)] if rest else [])
 
 

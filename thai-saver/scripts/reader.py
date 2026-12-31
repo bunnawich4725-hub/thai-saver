@@ -292,6 +292,7 @@ class Sheet:
         self.at = []  # the number of each row in the file
         self.unread = ""  # why its columns could not be named: then head is empty and rows are as they stand
         self.across = False  # do days stand side by side as columns?
+        self.among = False  # is it one of several tables in one sheet?
 
 
 def clean(rows, name="", warn=(), one=False):
@@ -346,6 +347,7 @@ def sheets_in(rows, name=""):
         some = [rows[i] if hasattr(rows[i], "at") else Row(at[i], rows[i]) for i in full[a:b]]
         s = clean(some, name if n == 1 else f"{name} ตาราง {n}".strip())
         if s:
+            s.among = len(cuts) > 1
             out.append(s)
     return out
 
@@ -521,7 +523,7 @@ def join(sheets):
     """Sheets with the same headings (one a month, one a branch) become one table with a column for the sheet."""
     groups = {}
     for s in sheets:
-        groups.setdefault(tuple(map(norm, s.head)) if len(s.head) > 1 and s.rows else (s.name, s.unread), []).append(s)
+        groups.setdefault(tuple(map(norm, s.head)) if len(s.head) > 1 and s.rows and not s.across else (s.name, s.unread), []).append(s)
     out = []
     for g in groups.values():
         if len(g) == 1:

@@ -503,23 +503,38 @@ def touched(d, q):
 
 
 def in_time(data, q):
-    """Sheets called by a month (Oct26, ต.ค. 69): those of the time the question names, if it names one, and the question without the months that chose them."""
-    now, spans = dates.today(), {}
-    if not dates.atoms(q, now):
+    """Sheets called by a month (Oct26, ต.ค. 69, Nov): those of the time the question names, if it names one, and the question without the months that chose them.
+
+    A name that is a month and nothing else tells no year: it stands for that month in every year in question. A month that sheets of two years have chooses both."""
+    now = dates.today()
+    asks = dates.atoms(q, now)
+    if not asks:
         return data, q
+    spans, bare = {}, {}
     for n, _ in data:
-        name = re.sub(r" ตาราง \d+$", "", n)
-        some = dates.atoms(name, now) and dates.periods(name, [now], now)[1]
-        if some:
+        name = re.sub(r" ตาราง \d+$", "", n).strip()
+        found = dates.atoms(name, now)
+        some = found and dates.periods(name, [now], now)[1]
+        if some and found[0][2]:
             spans[n] = some[0]
-    if len(spans) < 2:
+        elif len(found) == 1 and not found[0][2] and found[0][:2] == (0, len(name)):
+            bare[n] = found[0][3]
+        elif some:
+            spans[n] = some[0]
+    if len(spans) + len(bare) < 2:
         return data, q
-    rest, asked, out, _, _ = dates.periods(q, [a + (b - a) * i / 60 for a, b in spans.values() for i in range(61)], now)
-    if out:
-        return data, q
-    hit = [(n, d) for n, d in data if n in spans and any(a <= spans[n][1] and spans[n][0] <= b for a, b in asked)]
-    whole = all(any(a <= x and y <= b for a, b in asked) for x, y in (spans[n] for n, _ in hit))
-    return (hit, rest if whole else q) if hit else (data, q)
+    years = sorted({a.year for a, _ in spans.values()} | {x[2] for x in asks if x[2] and bare}) or [now.year]
+    chosen, rests = set(), set()
+    for y in years:
+        held = {**{n: s for n, s in spans.items() if s[0].year == y}, **{n: of(y) for n, of in bare.items()}}
+        rest, asked, out, _, _ = dates.periods(q, [a + (b - a) * i / 60 for a, b in held.values() for i in range(61)], now) if held else (q, [], False, "", "")
+        if out:
+            return data, q
+        hit = {n for n in held if any(a <= held[n][1] and held[n][0] <= b for a, b in asked)}
+        if hit:
+            chosen |= hit
+            rests.add(rest if all(any(a <= x and y_ <= b for a, b in asked) for x, y_ in (held[n] for n in hit)) else q)
+    return ([(n, d) for n, d in data if n in chosen], rests.pop() if len(rests) == 1 else q) if chosen else (data, q)
 
 
 def ask_many(data, q):

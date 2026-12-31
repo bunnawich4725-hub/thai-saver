@@ -20,7 +20,7 @@ import os, re, shlex, subprocess, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import lookup
 from build import Paper
-from figures import few, fmt, log, quiet, tokens
+from figures import few, fmt, log, norm, quiet, tokens
 from files import MADE, files_here, find, listing, unnamed
 from items import asked as asked_for, how_many
 from lookup import ask_many, ask_one, ask_text, kit, titled
@@ -110,6 +110,20 @@ def hinted(words):
     return words, ""
 
 
+def in_raw(data, q, given):
+    """The tables that go as they stand and hold a name from the slots that no readable table has: their rows, in place of a line that the name is not in the file. None when there is none."""
+    words = [w.split("=")[-1].strip() for k, some in given.items() if k not in ("ขอ", "แยก") for v in some for w in re.split(r"[,;/]", v)]
+    holds = lambda cells, w: any(norm(c) == norm(w) or len(norm(w)) > 2 and norm(w) in norm(c) for c in cells)
+    read = [c for _, d in data if isinstance(d, Table) for c in (*d.fields, *d.rows, *(v for f in d.raw for v in d.raw[f].values()))]
+    words = [w for w in words if norm(w) and not holds(read, w)]
+    raw = [(n, d) for n, d in data if isinstance(d, Raw) and any(holds([c for _, l in d for c in l.split("|")], w) for w in words)]
+    if not raw:
+        return None
+    q = " ".join([q] + [w for w in words if w not in q])
+    out = ask_many(raw, q) if len(raw) > 1 else titled(raw[0][0], ask_one(raw[0][1], q), len(data) > 1)
+    return [f"CHECK: the words after // were not used to work anything out: {', '.join(words)} stands in a table whose headings could not be read. Answer from its rows below"] + out
+
+
 def run(words, given=None):
     """given: what the calling AI wrote into slots, see slots.py."""
     said = slots.cut(words) if given is None else None
@@ -152,6 +166,8 @@ def run(words, given=None):
         return [first] + job(path, data, q, cheap, ask_big=False)
     if given:
         out = slots.answers(data, q, given)
+        if out[0].startswith("NOT CALCULATED"):
+            out = in_raw(data, q, given) or out
     elif cmd == "table":
         out = [l for n, d in data for l in titled(n, d.pack() if isinstance(d, Table) else [quiet(joined(d))], many)]
     elif cmd != "ask":

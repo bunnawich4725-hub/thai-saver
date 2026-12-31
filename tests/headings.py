@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-  (Python 3.9 on Windows cuts a long line inside a Thai letter without it)
 """Tables with several rows of headings, days side by side, several tables in one sheet, and headings nobody can read. headings.py SKILL_FOLDER [HOW MANY RANDOM TABLES]"""
-import csv, io, os, random, sys, tempfile, zipfile
+import csv, io, os, random, re, sys, tempfile, zipfile
 from xml.sax.saxutils import escape
 
 for x in (sys.stdout, sys.stderr): x.reconfigure(encoding="utf-8")
@@ -76,6 +76,12 @@ with tempfile.TemporaryDirectory() as box:
         for name in ("สองตาราง.xlsx", "สองตาราง.csv"):
             s = look(name, two); t(f"two tables one below the other, {name}", [x.head[:2] for x in s] == [["สินค้า", "จำนวน"], ["พนักงาน", "ชั่วโมง"]] and [len(x.rows) for x in s] == [2, 3], [(x.head, x.rows) for x in s])
             out = ask.answer([name, "จำนวนรวมทั้งหมดกี่ชิ้น"]); t(f"the total of the first is not mixed with the second, {name}", "ชั่วโมง 18" not in out and ("total 12" in out or "ปากกา|5" in out), out)
+        T = [["วันที่", "สินค้า", "จำนวน", "ยอดเงิน"]] + [[f"{i} ม.ค.", f"ของ{i}ก", i, i * 10] for i in range(1, 61)]
+        for name in ("หัว.xlsx", "หัว.csv"):
+            for top, n in (([["ร้านสมหมาย สาขาระยอง"], ["รายงานขายเดือนมกราคม"], []], 2), ([["ร้านสมหมาย สาขาระยอง"], [], ["รายงานขายเดือนมกราคม"], ["ผู้จัดทำ แดง"], []], 3), ([["ร้านสมหมาย สาขาระยอง"], ["รายงานขาย"], ["เดือนมกราคม"], ["ผู้จัดทำ แดง"], [], []], 4), ([["ร้านสมหมาย สาขาระยอง"], ["รายงานขายเดือนมกราคม"]], 2), ([["ร้านสมหมาย สาขาระยอง"], []], 1)):
+                write(name, top + T); out = ask.answer([name, "ยอดเงินรวมเท่าไร"]); t(f"{n} title lines and the table, {name}", all(r[0] in out for r in top if r) and "total 18,300" in out, out)
+            for top in ([["สาขา", "ระยอง"], ["ผู้จัดทำ", "แดง"], []], [["สาขา", "ระยอง"], ["จำนวนคน", 5], []], [["สินค้า", "จำนวน"], ["ก", 5], ["ข", 6], []]):  # two filled columns: not a title, and never added to the table below
+                s = look(name, top + T); t(f"a small table above the table stays apart, {name}", len(s) == 2 and len(s[1].rows) == 60, [(x.head, len(x.rows)) for x in s])
         gap = [["สินค้า", "จำนวน"], ["ปากกา", 5], [], ["ดินสอ", 7], ["สมุด", 9]]
         for name in ("ว่าง.xlsx", "ว่าง.csv"):
             s = look(name, gap); t(f"an empty row inside one table cuts nothing, {name}", len(s) == 1 and len(s[0].rows) == 3, [(x.head, x.rows) for x in s])
@@ -94,6 +100,41 @@ with tempfile.TemporaryDirectory() as box:
             for i, n in enumerate(book, 1): z.writestr(f"xl/worksheets/sheet{i}.xml", book[n])
         out = ask.answer(["ปี.xlsx", "OT รวมเดือนตุลาคม"]); t("a month chooses its sheet and code adds it up", "sheet Oct26" in out and "total 100" in out and "## sheet Sep26" not in out, out)
         out = ask.answer(["ปี.xlsx", "วันที่ 5 ตุลาคม บอยเข้างานกี่โมง"]); t("a day in a month chooses its sheet", "sheet Oct26" in out and "บอย|" in out and "no row is dated" not in out and "## sheet Sep26" not in out, out)
+        def year(names, f="ชื่อเดือน.xlsx"):  # the same rotas under other names
+            with zipfile.ZipFile(f, "w") as z:
+                z.writestr("xl/workbook.xml", f"<workbook {ns}><sheets>" + "".join(f'<sheet name="{n}" sheetId="{i}" r:id="rId{i}"/>' for i, n in enumerate(names, 1)) + "</sheets></workbook>")
+                z.writestr("xl/_rels/workbook.xml.rels", '<Relationships xmlns="x">' + "".join(f'<Relationship Id="rId{i}" Target="worksheets/sheet{i}.xml"/>' for i in range(1, len(names) + 1)) + "</Relationships>")
+                for i, x in enumerate(list(book.values())[:len(names)], 1): z.writestr(f"xl/worksheets/sheet{i}.xml", x)
+            return f
+        given = lambda out: re.findall(r"(?m)^## (?:sheet )?(.+)$", out)
+        for names in ("Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(), "ม.ค. ก.พ. มี.ค. เม.ย. พ.ค. มิ.ย. ก.ค. ส.ค. ก.ย. ต.ค. พ.ย. ธ.ค.".split(), [f"เดือน {i}" for i in range(1, 13)]):  # no year in the name
+            f = year(names)
+            for q, k in {"เดือนพฤศจิกายน บอยเข้างานวันที่ 7 กี่โมง": 10, "OT รวมเดือนมีนาคม": 2, "กรกฎาคม 2568 บอย OT เท่าไร": 6}.items():
+                out = ask.answer([f, q]); t(f"sheets {names[0]}..., {q}", given(out) == [names[k]], (given(out), out[:300]))
+            out = ask.answer([f, "OT รวมเดือนมีนาคม"]); t(f"sheets {names[0]}..., the total of the month", "total 44" in out, out)
+            out = ask.answer([f, "OT ของบอย"]); t(f"sheets {names[0]}..., no month told: none is chosen for it", given(out) != [names[0]], given(out))
+        two = ["Nov25", "Dec25", "Jan26", "Feb26", "Mar26", "Apr26", "May26", "Jun26", "Nov26", "Dec26"]; out = ask.answer([year(two), "OT รวมเดือนพฤศจิกายน"])
+        t("the same month of two years: both are sent", given(out) == ["Nov25", "Nov26"], given(out)); out = ask.answer(["ชื่อเดือน.xlsx", "OT รวมเดือนพฤศจิกายน 2568"]); t("and one when the year is told", given(out) == ["Nov25"], given(out))
+        import lookup
+        for names in (["Marketing", "Decor", "Sales", "Mayor"], ["มีนา ฝ่ายขาย", "ตุลา ฝ่ายผลิต", "เมษา บัญชี"], ["สรุป", "ข้อมูล", "Nov"]):  # names that only begin like a month
+            d = [(n, None) for n in names]; t(f"no months: {names}", lookup.in_time(d, "ยอดเดือนพฤศจิกายน") == (d, "ยอดเดือนพฤศจิกายน"), lookup.in_time(d, "ยอดเดือนพฤศจิกายน"))
+        d = [(n, None) for n in ("Jan", "Feb", "Mar")]; t("a month left out chooses nothing", lookup.in_time(d, "ยอดยกเว้นเดือนกุมภาพันธ์")[0] == d); t("a month no sheet has chooses nothing", lookup.in_time(d, "ยอดเดือนธันวาคม")[0] == d); t("two months, two sheets", [n for n, _ in lookup.in_time(d, "ยอดเดือนมกราคมถึงกุมภาพันธ์")[0]] == ["Jan", "Feb"])
+        # a name the calling AI wrote behind // stands in a table that goes raw, beside one that can be read
+        T = lambda n: [["ชื่อ", "ยอด", "", "ชื่อ", "ยอด"]] + [[f"บอย{i or ''}", i + 3, "", f"แนน{i or ''}", i + 7] for i in range(n)] + [[], ["รหัส", "ชั่วโมง"], ["OFF", 1], ["VL", 8], ["DD", 9]]
+        for n in (4, 700):
+            write("สองแบบ.xlsx", T(n)); find = lambda q: ask.answer(["สองแบบ.xlsx", q])
+            for q in ("บอยยอดเท่าไร // เฉพาะ=บอย", "แนนยอดเท่าไร // ขอ=ยอด เฉพาะ=แนน", "ยอดของแนน // เฉพาะ=ชื่อ=แนน"):
+                out = find(q); t(f"{n} rows, {q}: its row is sent, and nothing says that the name is not there", "บอย|3|แนน|7" in out and "is not in the file" not in out and "could not be read" in out, (len(out), out[:500]))
+            out = find("สมศรียอดเท่าไร // เฉพาะ=สมศรี"); t(f"{n} rows: a name that stands nowhere is still told", "'สมศรี' is not in the file" in out and "บอย|3" not in out, out[:400])
+            out = find("OFF กี่ชั่วโมง // ขอ=ชั่วโมง เฉพาะ=OFF"); t(f"{n} rows: the readable table still answers by itself", "could not be read" not in out and "NOT CALCULATED" not in out and "บอย|3" not in out, out[:400])
+            out = find("ชั่วโมงรวมไม่นับ VL // ขอ=ชั่วโมง ไม่นับ=VL"); t(f"{n} rows: a value left out too", "10" in out and "NOT CALCULATED" not in out and "บอย|3" not in out, out[:400])
+            out = find("บอย VL กี่ชั่วโมง // ขอ=ชั่วโมง เฉพาะ=บอย"); t(f"{n} rows: a heading of the one and a name of the other", "บอย|3|แนน|7" in out, out[:400])
+        keep = dict(book)
+        for k, n in enumerate(book):  # every month raw, each with a small readable table below it
+            write("หนึ่ง.xlsx", [["ชื่อ", "ยอด", "", "ชื่อ", "ยอด"]] + [[f"บอย{i or ''}", k * 100 + i, "", f"แนน{i or ''}", k * 100 + i + 7] for i in range(60)] + [[], ["รหัส", "ชั่วโมง"], ["OFF", 1], ["VL", 8], ["DD", 9]]); book[n] = zipfile.ZipFile("หนึ่ง.xlsx").read("xl/worksheets/sheet1.xml")
+        f = year("Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()); book = keep
+        out = ask.answer([f, "เดือนพฤศจิกายน ยอดของบอยเท่าไร // เฉพาะ=บอย"]); t("twelve raw sheets, a name and a month: the row of that month", "บอย|1000|แนน|1007" in out and "บอย|0|" not in out and "is not in the file" not in out, (given(out), out[:500]))
+        out = ask.answer([f, "ยอดของบอยเท่าไร // เฉพาะ=บอย"]); t("without a month: some are sent and the rest are named", "is not in the file" not in out and ("SHEETS NOT SHOWN" in out or "INCOMPLETE" in out) and "บอย|" in out, (given(out), out[:500]))
         # tables at random: one or two rows of headings, other separators, rows in any order, a title, a total row
         rnd = random.Random(7); wrong = 0; many = int(sys.argv[2]) if len(sys.argv) > 2 else 400
         for n in range(many):

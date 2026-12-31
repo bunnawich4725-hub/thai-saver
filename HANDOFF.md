@@ -280,3 +280,14 @@ One principle: a structure read for certain is calculated by code; one that is n
 Measured without any AI: 15 of 101 right answers of the saved round still doubted (as before), none newly; two of 4,634 table outputs and one command (with its twin for another AI) gained one line (a small text file now says that it is whole).
 
 Limits: tables side by side go raw. "ทั้งสาขา" in "OT รวมทั้งสาขา" is still read as a name nobody has (old). A PDF whose items are pictures, or whose running number was dropped as a page header, has no run of numbers and is searched by words as before. Options written on one line are read only when they go on from the first (1. 2.). More than 12 places for one number: searched by words as before. The formats were made up here; real files decide.
+
+## Four faults of that round mended, 31 Dec 2026 (branch claude/v2-structure-2, from 93cdd41)
+
+Before the first change every output of 93cdd41 was kept: 4,039 from the questions of 14 test files and 4,634 of tests/same.py. After each of the four fixes, each a commit of its own, all were compared: none changed.
+
+- **Answers at the end of an exam** (`items.answers`): 12. 1, 12) 1, (12) 1, one below the other, several on a line or in columns come with the item, also when the options use the same mark.
+- **Title lines** (`heads.blocks`): lines of one cell above the first table belong to it, however many. A small table of two columns above it stays a table.
+- **Sheets called Jan or ม.ค. without a year** (`lookup.in_time`): they stand for that month in every year in question. A month that two sheets have in two years sends both.
+- **A name behind // that stands in a raw table** (`ask.in_raw`): its rows are sent in place of "is not in the file". A name that stands nowhere is still told.
+
+Limits: an answer key that is a table of its own (ข้อ | เฉลย) is not joined to the item. A sheet name counts as a month without a year only when it is nothing but the month. Old and not touched: the sum of a row whose headings are the days 1 to 30 gives the first four columns only; "OT รวมทั้งสาขา".

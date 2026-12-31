@@ -76,6 +76,18 @@ with tempfile.TemporaryDirectory() as box:
             save(exam(30, inline=True), f); o = sent(f, "ข้อ 4 ถามว่าอะไร"); t(f"{end} two options on a line", has(o, 4) and tokens(o) < 700, o)
             save(["ตอนที่ 1"] + exam(20) + ["ตอนที่ 2"] + [l.replace("ได้ถูก", "ชุดหลังได้ถูก") for l in exam(20)], f); o = sent(f, "ข้อ 7 ถามว่าอะไร"); t(f"{end} two sets: both places and it says so", o.count(name(7)) >= 2 and "more than one place" in o, o)
             save(exam(40) + ["เฉลย"] + [f"{i}. ข้อ {'กขคง'[i % 4]}" for i in range(1, 41)], f); o = sent(f, "ข้อ 9 ตอบอะไร"); t(f"{end} the answers at the end come too", has(o, 9) and "9. ข้อ ข" in o, o)
+            # an answer that is a number itself: 12. 1, 12) 1, (12) 1, several on a line, in columns
+            pick = lambda i: i * 7 % 5 + 1
+            KEYS = {k: [f.format(i, pick(i)) for i in range(1, 41)] for k, f in (("dot", "{}. {}"), ("bracket", "{}) {}"), ("brackets", "({}) {}"))}
+            some = {**KEYS, "five on a line": ["  ".join(KEYS["bracket"][i:i + 5]) for i in range(0, 40, 5)], "five on a line, dots": ["  ".join(KEYS["dot"][i:i + 5]) for i in range(0, 40, 5)], "in columns": ["  ".join(KEYS["bracket"][i::10]) for i in range(10)]}
+            for options in ("{}.", "{})"):
+                for way, key in some.items():
+                    save(exam(40, "{}.", options) + ["เฉลย"] + key, f)
+                    for i in (12, 37):
+                        o = sent(f, f"เฉลยข้อ {i}"); t(f"{end} options {options} answers {way}: ข้อ {i} comes with its answer", has(o, i) and re.search(rf"(?<!\d){i}[.)] {pick(i)}(?!\d)", o) and tokens(o) < 900, o)
+            save(exam(40), f); o = sent(f, "เฉลยข้อ 3"); t(f"{end} no answers in the file: only the item", has(o, 3) and "more than one" not in o and not has(o, 40), o)
+            save(exam(40, option="{})", inline=True), f); o = sent(f, "ข้อ 1 ถามว่าอะไร"); t(f"{end} the options of the last item are no answers", "more than one" not in o and not has(o, 40), o)
+        for line, n in {"1.5 เมตร": 0, "2.3 หัวข้อย่อย": 0, "12.50 บาท": 0, "3. 5 คนเดินทาง": 1, "4. ข้อความ": 1, "7.ติดกัน": 1}.items(): t(f"numbers that begin {line}", len(items.marks(line, items.SHAPES["N."])) == n, items.marks(line, items.SHAPES["N."]))
         text(["วิธีทำ"] + [f"{i}. {x}" for i, x in enumerate(("เตรียมของ", "ล้างมือ", "ผสม"), 1)] + ["เรื่องอื่นที่ไม่มีเลข " * 40] * 9, "b.txt")
         o = sent("b.txt", "ต้องตอบถูกกี่ข้อจึงผ่าน"); t("a list of 3 steps is counted as 3 and the text decides", "answer it from the text" in o, o)
         FILL = " ผู้ใช้ต้องแจ้งเจ้าหน้าที่ก่อนเข้าใช้และดูแลความสะอาดตามที่หน่วยงานประกาศไว้" * 6

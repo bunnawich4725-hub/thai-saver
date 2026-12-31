@@ -6,7 +6,7 @@ import re
 
 from figures import DIGITS
 
-SHAPES = {"N.": r"(\d{1,3})\.(?=\s*[^\s\d.])", "N)": r"(\d{1,3})\)", "(N)": r"[(\[](\d{1,3})[)\]]", "ข้อ N": r"(?:ข้อ|คำถาม)\s*(?:ที่\s*)?(\d{1,3})(?![\d/]|\.\d)[.):]?"}
+SHAPES = {"N.": r"(\d{1,3})\.(?=\s*[^\s\d.]|\s+\d)", "N)": r"(\d{1,3})\)", "(N)": r"[(\[](\d{1,3})[)\]]", "ข้อ N": r"(?:ข้อ|คำถาม)\s*(?:ที่\s*)?(\d{1,3})(?![\d/]|\.\d)[.):]?"}
 FEW = 3  # a run of fewer items tells nothing
 PAIRS = 400000  # of numbers to compare: a file with more is left as unsure
 MANY = 12  # places of one number that are still worth sending
@@ -64,7 +64,10 @@ class Run:
                 run = []
             if i is not None:
                 run.append(i)
-        self.n = n
+        self.n, self.inner = n, inner
+        self.line = {}  # the places on the best way through alone
+        for i in path:
+            self.line.setdefault(v[i], []).append(i)
         for i in sorted(set(path) | set(apart)):
             self.at.setdefault(v[i], []).append(i)
 
@@ -74,7 +77,7 @@ class Run:
     def end(self, i, length):
         """Where the item at i ends: at the next item, and for the last one after as much as the longest of the others."""
         here = self.found[i][1]
-        stops = sorted(self.found[j][1] for x in self.at.values() for j in x)
+        stops = sorted({self.found[j][1] for x in self.at.values() for j in x})
         after = [p for p in stops if p > here]
         if after:
             return after[0]
@@ -82,11 +85,28 @@ class Run:
 
 
 def items(text):
-    """The Run that tells most about the file: a sure one before an unsure one, then the longest. None when no numbers run through it."""
+    """The Runs through the file, first the one that tells most: a sure one before an unsure one, then the longest. Empty when no numbers run through it."""
     text = text.translate(DIGITS)
     runs = [Run(marks(text, s)) for s in SHAPES.values()]
-    runs = [r for r in runs if r.n]
-    return max(runs, key=lambda r: (bool(r.sure()), r.n), default=None)
+    return sorted((r for r in runs if r.n), key=lambda r: (bool(r.sure()), r.n), reverse=True)
+
+
+def answers(text, runs, k):
+    """[(start, end)] where item k stands once more below the items, written another way: the answers at the end (12) 1), one below the other, along a line or in columns."""
+    main, out = runs[0], []
+    for r in runs[1:]:  # as long a run of another shape, which the options never are
+        if r.n * 2 >= main.n and r.n > main.inner and len(r.line.get(k, ())) == 1:
+            out.append((r.found[r.line[k][0]][1], r.end(r.line[k][0], len(text))))
+    under = max([main.inner] + [r.n for r in runs[1:] if r.n * 2 < main.n])  # the options, in whichever shape
+    plain, below = text.translate(DIGITS), main.found[main.line[main.n][0]][1]
+    for line in re.finditer(r"[^\n]+", plain[below:]):
+        at = list(re.finditer(r"(?<!\S)[(\[]?(\d{1,3})[.)\]](?=\s)", line[0]))
+        if len(at) > 1 and max(int(m[1]) for m in at) > under:
+            for m, z in zip(at, [m.start() for m in at[1:]] + [len(line[0])]):
+                here = below + line.start() + m.start()
+                if int(m[1]) == k and here > below:
+                    out.append((here, below + line.start() + z))
+    return out
 
 
 def wanted(q):
@@ -103,19 +123,23 @@ def wanted(q):
 def asked(q, text):
     """What the question names by its number: ([(number, start, end)], a line on what is unsure or ""), or ([], "")."""
     nums = wanted(q)
-    run = items(text) if nums else None
-    if not run or any(k not in run.at for k in nums):
+    runs = items(text) if nums else []
+    if not runs or any(k not in runs[0].at for k in nums):
         return [], ""
-    found = [(k, run.found[i][1], run.end(i, len(text))) for k in nums for i in run.at[k]]
+    found = [(k, runs[0].found[i][1], runs[0].end(i, len(text))) for k in nums for i in runs[0].at[k]]
+    for k in nums:
+        for a, z in answers(text, runs, k):
+            if not any(a < y and x < z for _, x, y in found):
+                found.append((k, a, z))
     if len(found) > MANY * len(nums):
         return [], ""
-    many = [k for k in nums if len(run.at[k]) > 1]
+    many = [k for k in nums if sum(x[0] == k for x in found) > 1]
     return found, f"CHECK: more than one place in the file is numbered {', '.join(map(str, many))}, and all of them are below. Tell the user which one you answer from, or ask which one is meant" if many else ""
 
 
 def how_many(q, text):
     """A line that says how many items the file has, when the question asks for it (กี่ข้อ) and one run of numbers goes through the file; else none."""
-    run = items(text) if re.search("กี่\\s*ข้อ", q) else None
+    run = next(iter(items(text)), None) if re.search("กี่\\s*ข้อ", q) else None
     if not run or not run.sure() or len(run.at) != run.n:
         return []
     return [f"COUNTED: the numbers of the items run from 1 to {run.n} through the file: {run.n} ข้อ. If the question is about another number of ข้อ (how many to pass, to choose), answer it from the text"]

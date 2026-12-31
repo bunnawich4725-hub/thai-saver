@@ -132,7 +132,8 @@ def blocks(rows, at):
         top = filled(body[k]) if len(body) > k + 1 else []
         cols = [i for i in figures(body, k + 1) if i in top] if top else []
         head = len(top) > 1 and "number" not in map(kind, body[k]) and cols and all(kind(body[k][i]) == "word" for i in cols)
-        if out and out[-1][1] - out[-1][0] > 1:
+        title = len(out) == 1 and max(len(filled(r)) for r in rows[out[0][0]:out[0][1]]) < 2  # one cell a row above the first table is what stands over it, however many lines
+        if out and out[-1][1] - out[-1][0] > 1 and not title:
             before = statistics_width(rows[out[-1][0]:out[-1][1]])
             wide = max(len(filled(r)) for r in body)
             thin = before >= 6 and 1 < wide <= before / 2 and len(body) > 1

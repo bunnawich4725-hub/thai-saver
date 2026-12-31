@@ -253,7 +253,7 @@ One old check changed on purpose: "จำนวนรวมเท่าไหร
 
 `scripts/guard.py` looks at every table answer last, by the columns and not by the words. A price beside a quantity never goes out as a bare total, average, group or order without a CHECK line that gives the money or its formula. A word that leaves something out (ไม่, ยกเว้น, นอกจาก, ตัด...ออก, หัก) gives NOT APPLIED when no row was left out. On 23 wordings nobody had tuned for, silent wrong answers went from 4 to 0; 42 usual jobs cost 2% more tokens for it. New wordings are not to be answered by more rules in `said.py`.
 
-## 2.0-beta replaced, 31 Dec 2026
+## 2.0-beta replaced, 1 Jan 2027
 
 The owner asked for the file of `demo-2.0-beta` to be replaced under the same version. `release.sh` leaves a released version alone, so the tag, the zip and the text were changed by hand through the API, after every check on `main` had passed. The first file is commit 67d8746, kept on the branch `backup/demo-2.0-beta-67d8746`. The new file holds the four mends described below. Their limits are in the release text and the README.
 

@@ -255,7 +255,7 @@ One old check changed on purpose: "จำนวนรวมเท่าไหร
 
 ## 2.0-beta replaced, 1 Jan 2027
 
-The owner asked for the file of `demo-2.0-beta` to be replaced under the same version. `release.sh` leaves a released version alone, so the tag, the zip and the text were changed by hand through the API, after every check on `main` had passed. The first file is commit 67d8746, kept on the branch `backup/demo-2.0-beta-67d8746`. The new file holds the four mends described below. Their limits are in the release text and the README.
+The owner asked for the file of `demo-2.0-beta` to be replaced under the same version. `release.sh` leaves a released version alone, except a `-beta` whose tag has been moved to the commit just pushed to `main`: then the release job, after every check has passed, puts the new zip and text in place of the old. So to replace a beta: push to `main`, then move its tag to that commit before the checks end. The first file is commit 67d8746, kept on the branch `backup/demo-2.0-beta-67d8746`. The new file holds the four mends described below. Their limits are in the release text and the README.
 
 ## One round of fixes, 30 Dec 2026 (branch claude/v2-fix-four, from 2a8e5a0)
 

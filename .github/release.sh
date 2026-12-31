@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Publish the version in thai-saver/SKILL.md, unless it already has a release.
+# Publish the version in thai-saver/SKILL.md, unless it already has a release. A beta is replaced when its tag has been moved to this commit.
 # Runs in the job `release` of check.yml; needs GH_TOKEN, GITHUB_REPOSITORY and GITHUB_SHA.
 set -euo pipefail
 stop() { echo "::error::$*"; exit 1; }
@@ -17,7 +17,17 @@ notes=.github/releases/$version.md
 status() { gh api -i "repos/$GITHUB_REPOSITORY/$1" 2>/dev/null | sed -n '1s/^[^ ]* \([0-9]*\).*/\1/p' || true; }
 
 case $(status "releases/tags/$tag") in
-  200) echo "$tag is already released: nothing to do"; exit 0 ;;
+  200)
+    # A released version is left alone, but for a beta whose tag the owner has moved to this very commit: that asks for its file and text to be replaced.
+    at=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" --jq .object.sha)
+    pre=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" --jq .prerelease)
+    if [[ $version != *-beta || $pre != true || $at != "$GITHUB_SHA" ]]; then echo "$tag is already released: nothing to do"; exit 0; fi
+    [[ -s $notes ]] || stop "Write the release text in $notes first"
+    git archive --format=zip -o "$zip" "$GITHUB_SHA" thai-saver
+    sha256sum "$zip"
+    gh release upload "$tag" "$zip" --repo "$GITHUB_REPOSITORY" --clobber
+    gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --notes-file "$notes" --prerelease --latest=false
+    echo "The file and the text of $tag are replaced"; exit 0 ;;
   404) ;;
   *) stop "Could not ask GitHub whether $tag is released" ;;
 esac

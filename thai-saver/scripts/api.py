@@ -22,7 +22,7 @@ KNOWN = {
     # The limits are not on them (each account sees its own in AI Studio); a user reported 15 a minute and 500 a day for the Flash-Lite before this one
     # whole: chosen 2 Jan 2027, after both had translated the same text; docs/deprecations: not shut down before 7 May 2027. Its pages advise against a temperature of one's own
     "gemini": dict(url="https://generativelanguage.googleapis.com/v1beta/openai", model="gemini-3.5-flash-lite", room=32000, key="GEMINI_API_KEY", each=MEASURED, more={"reasoning_effort": "minimal"}, think=1000, gap=6.5,
-                   whole=("gemini-3.1-flash-lite", {"reasoning_effort": "minimal", "temperature": None}, {"reasoning_effort": "medium"}),
+                   whole=("gemini-3.1-flash-lite", {"reasoning_effort": "minimal", "temperature": None}, {"reasoning_effort": "low"}),
                    note="แบบฟรีของ Google นำสิ่งที่ส่งไปพัฒนาผลิตภัณฑ์ และอาจมีคนอ่าน ใช้กับไฟล์สมมติเท่านั้น"),
     # From here on: written from each service's own pages, read 1 Jan 2027, and tried only against a stand-in, never against the service itself. None is anybody's backup.
     # A setting of None is taken out of the request. cap: the service's own name for the most tokens of an answer

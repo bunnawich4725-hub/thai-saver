@@ -113,4 +113,11 @@ t("the time ran out while reading: the same order reads only the rest, translate
 t("a name after Dr. or Mr. is one, and the title alone is none", slips.capitals(["Dr. Bull smiled.", "Mr Bull rose.", "Dr. Worm sat.", "Mr. Worm ate.", "Then Bull ran."]).keys() == {"Bull", "Worm"}, slips.capitals(["Dr. Bull smiled.", "Mr Bull rose.", "Dr. Worm sat.", "Mr. Worm ate.", "Then Bull ran."]))
 Q = [("The Jackal ran home.", "แจ็กคัลวิ่งกลับบ้าน")] + [("x", "y")] * 9
 t("a mend does not give a word of the whole text another form in one line", not slips.mended(Q, "1|แจ็กคัลวิ่ง|หมาไนวิ่ง", {}, [], slips.borrowed(["แจ็กคัลวิ่ง"] * 3)) and slips.mended(Q, "1|แจ็กคัลวิ่ง|หมาไนวิ่ง", {}, []))
+Z = [("He was innocent or guilty.", 'เขา "ไร้เดียงสาหรือผิด" ก็ได้'), ("Dr. Bull sat.", "ดร. บูลล์นั่ง")]
+for said, want in (("1|innocent or guilty|ไร้เดียงสาหรือผิด|บริสุทธิ์หรือผิด", 'เขา "บริสุทธิ์หรือผิด" ก็ได้'), ("1|ไร้เดียงสา\n1|บริสุทธิ์", 'เขา "บริสุทธิ์หรือผิด" ก็ได้'), ("1|innocent|ไร้เดียงสา\n\n1|innocent|บริสุทธิ์", 'เขา "บริสุทธิ์หรือผิด" ก็ได้'),
+                   ('1|"ไร้เดียงสา"=|"บริสุทธิ์"', 'เขา "บริสุทธิ์หรือผิด" ก็ได้'), ('1|"ไร้เดียงสาหรือผิด"|บริสุทธิ์หรือผิด', 'เขา "บริสุทธิ์หรือผิด" ก็ได้'), ("1|ไร้เดียงสา", None)):
+    t(f"the forms in which faults are named: {said}", slips.mended(Z, said, {}, []).get(Z[0][0]) == want, slips.mended(Z, said, {}, []))
+t("the reader is told the one spelling of a name that is written otherwise", slips.reading(Z, {"Bull": "บูล"}).startswith("NAMES\nBull=บูล\n\nBLOCKS\n1|") and "NAMES" not in slips.reading(Z, {"Bull": "บูลล์"}))
+t("a mend does not respell a fixed name that stands in the line twice", not slips.mended([("Bull saw Bull.", "บูลเห็นบูลนั้น")], "1|เห็นบูล|เห็นบูลล์", {"Bull": "บูล"}, ["บูล"]))
+t("two wordings for the user to choose from are no mend", not slips.mended([("dishonest", "ซื่อสัตย์ต่ำ")], "1|ซื่อสัตย์ต่ำ|ไม่ซื่อสัตย์/คดโกง", {}, []))
 print(f"slips {ok} ok {bad} bad"); sys.exit(bool(bad))

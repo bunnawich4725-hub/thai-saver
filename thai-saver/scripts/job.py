@@ -124,7 +124,7 @@ def translate(path, text, task, ask_big):
     again = to == "th" and book.reread(task)  # only into Thai: there it was measured
     if (size > ONCE[True] or API and len(parts) > 8) and ask_big:
         return [f"BIG FILE: about {tokens(text):,} tokens. " + (f"{had} of {len(t.todo)} lines are translated already and are not sent again. " if had else "Nothing has been read yet. ")
-                + f"Tell the user it would go to {model} in {len(parts)} pieces, about {round(size * (4.4 if again else 1.6)):,} tokens of their quota{", more than half of it for reading the translation again to mend wrong words (the order may say ไม่ต้องตรวจทาน)" if again else ""}, and ask whether to go on. "
+                + f"Tell the user it would go to {model} in {len(parts)} pieces, about {round(size * (4.4 if again else 1.6)):,} tokens of their quota{f", and then in about {max(1, sum(map(len, todo)) * 2 // slips.ROOM)} short requests (a free service may allow only some hundreds a day)" if again and API else ""}{", more than half of it for reading the translation again to mend wrong words (the order may say ไม่ต้องตรวจทาน)" if again else ""}, and ask whether to go on. "
                 "On yes, run the skill's command once with: big FILE \"request\" (Bash timeout 600000). A question about one topic needs no such run."]
     end, lock, state = time.time() + (NOW if ask_big and not API else LONGEST), threading.Lock(), {"used": 0, "cost": 0, "slow": 0, "saved": time.time(), "why": "", "kept": True, "reading": 0}
     system, other, asked, silent = book.RULES.format(task=task), {}, set(), []  # asked: lines that were sent before; silent: pieces that came without a list of names
@@ -189,7 +189,7 @@ def translate(path, text, task, ask_big):
         except ValueError as e:
             state["why"] = state["why"] or str(e)
         got.update({l: before[l] for l in p if book.doubts([l], got, names) and not book.doubts([l], before, names)})  # the first answer was the better one
-    reads, better, done = slips.readings([(l, got[l]) for l in t.todo if book.mark(l) not in memory.read]) if again and not [l for l in t.todo if l not in got] else [], {}, set(memory.read)
+    reads, better, done = slips.readings([(l, got[l]) for l in t.todo if book.mark(l) not in memory.read], slips.ROOM if API else slips.WIDE) if again and not [l for l in t.todo if l not in got] else [], {}, set(memory.read)
 
     def read(pairs):
         """The AI reads its own translation beside the source and names only the words that are wrong. True when it was read."""
@@ -197,7 +197,7 @@ def translate(path, text, task, ask_big):
         if left < min(25, LONGEST / 4):
             return False
         try:
-            said, used, cost, _ = call(model, slips.READING.format(task=task), slips.reading(pairs), left, **({"reading": True} if getattr(API, "reads", None) else {}))
+            said, used, cost, _ = call(model, slips.READING.format(task=task), slips.reading(pairs, fixed), left, **({"reading": True} if getattr(API, "reads", None) else {}))
         except ValueError:
             return False
         with lock:

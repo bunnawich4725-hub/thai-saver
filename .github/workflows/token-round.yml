@@ -1,0 +1,29 @@
+name: token round
+# Asks the real Gemini CLI ten questions about made-up files, once. It runs only when someone pushes to the branch token-round, and never a second time by a re-run.
+on:
+  push:
+    branches: [token-round]
+permissions:
+  contents: read
+jobs:
+  ask:
+    if: github.repository == 'bunnawich4725-hub/thai-saver' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13"}
+      - uses: actions/setup-node@v4
+        with: {node-version: "22"}
+      - run: npm i -g --silent --no-audit --no-fund @google/gemini-cli@0.74.1
+      - name: the same against a stand-in first
+        run: |
+          set -o pipefail
+          python tests/token_round/round.py fake --fake > fake.txt; cat fake.txt; [ "$(grep -c 'words found True' fake.txt)" = 10 ]
+      - run: python tests/token_round/round.py out
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      - if: always()
+        run: for f in out/*.jsonl; do [ -f "$f" ] || continue; echo "$f"; base64 -w 180 "$f"; done

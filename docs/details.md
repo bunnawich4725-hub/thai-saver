@@ -92,6 +92,7 @@ AI เขียนต่อท้ายคำถามได้ว่าเข�
 - **นับซ้ำในไฟล์สรุป:** ถ้าไฟล์เดียวแจกแจงของชุดเดียวกันไว้หลายแบบ ยอดจะนับซ้ำโดยไม่เตือน ไฟล์จดทะเบียนรถไฟล์หนึ่งได้ 574,650 คัน ที่จริงคือ 143,717 ให้ระบุแบบที่ต้องการในคำถาม
 - **ตัวเลขที่เขียนไม่เหมือนปกติ:** ราคา `12,50` ถูกอ่านเป็น 1,250 โดยไม่เตือน
 - **ถามหลายไฟล์:** ใช้ได้เฉพาะตาราง ยังใช้ผ่าน `wrap.py` ไม่ได้ และยังจับฉบับร่างกับฉบับแก้ไม่ได้ถ้ายอดต่างกันและไม่มีเลขที่บิล
+- **เงื่อนไขว่าตัวเลข "เป็น" เท่าไร:** เช่น "จำนวนเป็น 12 รวมราคาเท่าไหร่" ถ้าไม่มีคำใบ้ โค้ดอาจไม่กรองและไม่เตือน
 - **ช่วงปีในคำถาม:** อาจถูกใช้กับคอลัมน์ผิดแล้วได้ 0 แถว
 - **ค่าที่ต่างกันแค่เครื่องหมาย:** เช่น @MIN กับ MIN ถูกนับรวมกัน
 - **คำว่า "แปล" ในคำถาม:** เช่น "ใครเป็นผู้แปล" ถูกอ่านเป็นคำสั่งแปลทั้งไฟล์ ระบบจะถามก่อนทำ
@@ -293,6 +294,7 @@ With an AI other than Claude, where code also checks the answer. Two live models
 - **Summary files can be counted twice:** when one file breaks the same things down in several ways, the total counts them again with no warning. One file of car registrations gave 574,650 instead of 143,717. Name the breakdown you want in the question.
 - **Figures written in an unusual way:** `12,50` is read as 1,250, with no warning.
 - **One question over several files** works on tables only, not through `wrap.py`, and misses a draft beside its final version when the totals differ and there is no bill number.
+- **A figure that "is" some number,** such as the total price where จำนวน is 12: without a hint, code may not apply the condition and does not say so.
 - **A range of years in the question** may be applied to the wrong column and give 0 rows.
 - **Values that differ only by a sign,** such as @MIN and MIN, are counted together.
 - **Large files are slow:** 3 tables with 61,867 rows took about 31 seconds.
@@ -349,6 +351,7 @@ The examples on this page use shop files only to show what it does. The White Pa
 - ใช้กับ Gemini CLI, Codex, Copilot CLI, Cursor และ Antigravity ได้ (ทดลอง)
 - ถามยอดเดียวจากหลายไฟล์ได้ (ทดลอง)
 - ตารางราว 30,000 แถวที่ AI ใส่คำใบ้มา เคยค้างเกินหนึ่งนาที ตอนนี้ราว 2 วินาที
+- ตารางที่คอลัมน์แรกเป็นตัวเลข เช่น อันดับ เลขบิล หรือห้อง ถาม "จำนวนมากกว่า 10" เคยนับแค่แถวที่ชื่อ 10 โดยไม่เตือน แก้แล้ว
 
 **ชุดแรก (1 ม.ค. 2027)**
 

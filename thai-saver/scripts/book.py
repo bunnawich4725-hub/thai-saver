@@ -17,6 +17,8 @@ RULES = ("Translate. {task}\nLines look like 7|text. Answer with every line, in 
 LEAD = re.compile(r"\s*(?:(?:#{1,6}|>|[-*+•]|\[[ xX]\])\s+)*")
 START = re.compile(r"\s*(?:#{1,6}\s|>|[-*+•–]\s|\||```|~~~|\(?[\d๐-๙]{1,3}(?:\.[\d๐-๙]+)*[.)]\s|(?:-{3,}|={3,}|\*{3,})\s*$)")
 FENCE = re.compile(r"\s*(?:```|~~~)")
+FIELD = re.compile(r"\s*(?:-\s+)?([\w-]+):(?:\s+|$)")  # in the block between two --- at the top of a page
+TOLD = {"title", "linktitle", "subtitle", "description", "summary", "excerpt"}  # the fields of it that a reader sees; a name of a field, a kind or a tag is for the program
 BARE = re.compile(r"https?://\S+|`[^`]*`|\{\{.*?\}\}|\{#[^}]*\}")  # an address, code, a mark of a page builder: nothing to translate
 STRANGE = re.compile(r"[\u0370-\u05FF\u0600-\u06FF\u0900-\u0DFF\u0E80-\u0EFF\u3040-\u30FF\u3400-\u9FFF\uAC00-\uD7AF]")  # letters of other languages than Thai and English
 LETTER, FOREIGN, THAI = re.compile(r"[^\W\d_]"), re.compile(r"[^\W\d_\u0E00-\u0E7F]"), re.compile(r"[\u0E01-\u0E2E]")
@@ -66,11 +68,17 @@ class Text:
 
     def __init__(self, text, to, limit):
         self.lines, self.left, code = [], 0, False  # [(front, [parts to translate] or the line as it is)]; left: lines with letters that are not sent
-        for l in unwrapped(text.split("\n")):
-            fence = bool(FENCE.match(l))
+        lines = unwrapped(text.split("\n"))
+        top, told = lines.index("---", 1) if lines[0] == "---" and "---" in lines[1:] else 0, False
+        for i, l in enumerate(lines):
+            fence = bool(FENCE.match(l)) and i >= top
             front = LEAD.match(l)[0]
+            if i < top:
+                field = FIELD.match(l)
+                told = field[1].lower() in TOLD if field else told and l[:1] == " "
+                front = field[0] if field else front
             body = l[len(front):]
-            say = not code and not fence and bool((FOREIGN if to == "th" else THAI if to == "en" else LETTER).search(BARE.sub("", body)))
+            say = (i >= top or told) and not code and not fence and bool((FOREIGN if to == "th" else THAI if to == "en" else LETTER).search(BARE.sub("", body)))
             self.left += bool(not say and LETTER.search(body))
             code ^= fence
             self.lines.append((front, cut(body, limit) if say and tokens(body) > limit else [body]) if say else (l, None))
@@ -184,6 +192,10 @@ def doubts(todo, got, names):
 
 # ---------------------------------------------------------------- what is remembered between two runs
 
+def mark(line):
+    return hashlib.sha256(line.encode("utf-8", "replace")).hexdigest()[:12]
+
+
 class Memory:
     """The lines already translated, in the user's own cache folder (see kept.py), so that a run that was cut short goes on and pays for nothing twice,
     and a file that was changed has only its new lines sent. A finished file that did not change is translated anew."""
@@ -191,16 +203,17 @@ class Memory:
     def __init__(self, path, task, text):
         where, self.now = kept.folder(), hashlib.sha256(text.encode("utf-8", "replace")).hexdigest()
         self.path = where and os.path.join(where, hashlib.sha256(json.dumps([os.path.abspath(path), " ".join(task.split()), RULES]).encode()).hexdigest()[:40] + kept.END)
-        self.lines, self.names = {}, {}
+        self.lines, self.names, self.read = {}, {}, set()  # read: the lines whose translation the AI has read again, each by its mark()
         try:
             with gzip.open(self.path, "rt", encoding="utf-8") as f:
                 d = json.load(f)
             if d["done"] != self.now:
                 self.lines, self.names = {str(a): str(b) for a, b in d["lines"].items()}, {str(a): str(b) for a, b in d["names"].items()}
+                self.read = set(map(str, d.get("read", ()))) & {mark(l) for l in self.lines}  # a line that is translated anew is also read anew
         except Exception:  # none yet, damaged or not allowed: begin at the beginning
             pass
 
-    def save(self, got, names, done=False):
+    def save(self, got, names, done=False, read=()):
         """True when it is kept."""
         if not self.path:
             return False
@@ -210,7 +223,7 @@ class Memory:
             number, temporary = tempfile.mkstemp(dir=where, prefix="thai-saver-", suffix=".tmp")
             try:
                 with os.fdopen(number, "wb") as f, gzip.open(f, "wt", encoding="utf-8", compresslevel=3) as g:
-                    json.dump({"done": self.now if done else "", "lines": got, "names": names}, g, ensure_ascii=False, separators=(",", ":"))
+                    json.dump({"done": self.now if done else "", "lines": got, "names": names, "read": sorted(read)}, g, ensure_ascii=False, separators=(",", ":"))
                 os.replace(temporary, self.path)
             except BaseException:
                 os.unlink(temporary)

@@ -43,8 +43,9 @@ t("no garbled word is excused because a long line has a word that sounds like it
 # ---- the AI reads its own work: only words that stand there are replaced
 P = [("There was a puzzled frown on his face.", "มีรอยยิ้มงุนงงบนใบหน้าของเขา"), ("Alice paid 250 baht.", "อลิซจ่าย 250 บาท"), ("He did not go.", "เขาไม่ไป"), ("She sat down.", "เธอนั่งลง"), ("It rained.", "ฝนตก")]
 for said, want in (("1|รอยยิ้มงุนงง|รอยขมวดคิ้วงุนงง", {P[0][0]: "มีรอยขมวดคิ้วงุนงงบนใบหน้าของเขา"}), ("2|อลิซ|อลิส", {}), ("2|250 บาท|สองร้อยบาท", {}), ("3|ไม่ไป|ไม่ไป (ควรใช้คำว่า ไม่ได้ไป)", {}), ("3|ไม่เคยไป|ไม่ได้ไป", {}), ("9|ไม่ไป|ไม่ได้ไป", {}), ("3|ไม่ไป|ไม่ได้ผู้คณาไป", {}),
-                   ("0", {}), ("No faults found.", {}), ("1|มี|พบ\n2|จ่าย|ให้\n3|ไม่ไป|ไม่ได้ไป\n4|นั่งลง|นั่ง", {})):
+                   ("0", {}), ("No faults found.", {})):
     t(f"reading again: {said[:40]}", slips.mended(P, said, {"Alice": "อลิซ"}, ["อลิซ"]) == want, slips.mended(P, said, {"Alice": "อลิซ"}, ["อลิซ"]))
+t("more than half of the lines changed: a second translator, no reader", not slips.mended([(f"He had {i} boats.", f"เขามี {i} ลำ") for i in range(30, 40)], "\n".join(f"{i}|เขามี|เขาได้" for i in range(1, 7)), {}, []))
 t("the order may say that it is not wanted", not any(book.reread(x) for x in ("แปลทั้งไฟล์เป็นไทย ไม่ต้องตรวจทาน", "แปลทั้งไฟล์ ไม่ต้องอ่านทวน", "แปลทั้งเล่มแบบประหยัด")) and book.reread("แปลทั้งไฟล์เป็นไทย"))
 
 
@@ -91,11 +92,25 @@ ai = AI(good, None); out, made = run(ai, BOOK); t("no answer about the names: th
 for name, text, lines in (("a.md", "---\ntitle: A\nkind: page\n---\n# Boats\n\n" + BOOK[:900] + "\n\n| Boat | Price |\n|---|---|\n| Red one | 120 |\n| Blue one | 340 |\n\n" + BOOK[900:1500], True), ("b.md", "| Boat | Price |\n|---|---|\n| Red one | 120 |\n| Blue one | 340 |\n", False)):
     with open(name, "w", encoding="utf-8") as f: f.write(text)
     t(f"{name}: text with a table in it goes line by line, a table alone does not", bool(job.running(name, ask.load(name), "แปลทั้งไฟล์เป็นไทย")) == lines)
-ai = AI(good); run(ai, BOOK[:200]); t("one piece: no request for names", len(ai.sent) == 1, ai.sent)
+ai = AI(good); run(ai, BOOK[:200].replace("lake", "pond")); t("one piece: no request for names", len(ai.sent) == 1, ai.sent)
 fix = lambda p: "\n".join(f"{k}|ไปทะเลสาบ|ไปที่ทะเลสาบ" for k in re.findall(r"(?m)^(\d+)\|.*day 120\b", p)) or "0"
 ai = AI(good); ai.says = fix; out, made = run(ai, BOOK)
 t("read again: every line once, beside its source, and only what was named is changed", sum(len(re.findall(r"(?m)^=\|", p)) for _, p in ai.reading) == len([l for l in BOOK.split("\n") if l.strip()]) and made.count("ไปที่ทะเลสาบ") == 1 and "mended in 1 lines" in out, (out, len(ai.reading)))
 ai = AI(good); out, made = run(ai, BOOK, "แปลทั้งไฟล์เป็นไทย ไม่ต้องตรวจทาน"); t("the order says no: nothing is read again", not ai.reading and "read its translation again" not in out, out)
 def busy(p): raise ValueError("busy")
 ai = AI(good); ai.says = busy; out, made = run(ai, BOOK); t("no answer while reading: the translation stands, and it is told", "were not read again" in out and "covers the whole file" in out and "อลิซ" in made, out)
+half = [0]
+def tired(p):
+    half[0] += 1
+    if half[0] > 1: raise ValueError("busy")
+    return fix(p)
+ai = AI(good); ai.says = tired; out, made = run(ai, BOOK); first = [p for _, p in ai.reading[:1]]
+rest = AI(good); rest.says = fix; job.API = rest
+try: out2 = "\n".join(job.job("a.txt", ask.load("a.txt"), "แปลทั้งไฟล์เป็นไทย", ask_big=False))
+finally: job.API = None
+done = re.findall(r"(?m)^\d+\|(.*)", "\n".join(first)) if len(ai.reading) > 1 else []
+t("the time ran out while reading: the same order reads only the rest, translates nothing again, and keeps what was mended", done and "were not read again" in out and "big FILE" in out and not rest.sent and sorted(done + [l for _, p in rest.reading for l in re.findall(r"(?m)^\d+\|(.*)", p)]) == sorted(l for l in BOOK.split("\n") if l) and "CHECK" not in out2, (out, out2, len(done), len(rest.reading)))
+t("a name after Dr. or Mr. is one, and the title alone is none", slips.capitals(["Dr. Bull smiled.", "Mr Bull rose.", "Dr. Worm sat.", "Mr. Worm ate.", "Then Bull ran."]).keys() == {"Bull", "Worm"}, slips.capitals(["Dr. Bull smiled.", "Mr Bull rose.", "Dr. Worm sat.", "Mr. Worm ate.", "Then Bull ran."]))
+Q = [("The Jackal ran home.", "แจ็กคัลวิ่งกลับบ้าน")] + [("x", "y")] * 9
+t("a mend does not give a word of the whole text another form in one line", not slips.mended(Q, "1|แจ็กคัลวิ่ง|หมาไนวิ่ง", {}, [], slips.borrowed(["แจ็กคัลวิ่ง"] * 3)) and slips.mended(Q, "1|แจ็กคัลวิ่ง|หมาไนวิ่ง", {}, []))
 print(f"slips {ok} ok {bad} bad"); sys.exit(bool(bad))

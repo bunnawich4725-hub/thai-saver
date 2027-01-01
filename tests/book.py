@@ -112,7 +112,9 @@ t("headings once, in order, those without words too, no page numbers", re.sub(r"
 
 # ---- the page does the same
 W = "It was the best of times, it was the worst of times, it was the age of\nwisdom, it was the age of foolishness, it was the epoch of belief, it was\nthe epoch of incredulity.\n\nShort line\nnext line\n"
-CASES = [["text", BOOK, "th"], ["text", W, "th"], ["text", "เรือลำนี้ 1,250 บาท\n\nNginx\n> อ้างอิง ๒๕๖๙\n| ก | ข |\n| ค | ง |", "en"], ["text", "1. One\n2. Two\n  - [x] done thing\nhttps://a.example/only\n---", "th"],
+TOP = "---\nreviewers:\n- someone\ntitle: Big Boats\nkind: page\ndescription: >-\n  They go far.\ntags:\n  - sea trade\n---\n\n- Name: a boat\n---\nThe end"
+t("the block at the top of a page: only what a reader sees is sent, and its names of fields stay", book.Text(TOP, "th", 500).todo == ["Big Boats", "They go far.", "Name: a boat", "The end"] and book.Text(TOP, "th", 500).put({"Big Boats": "เรือ"}).split("\n")[3] == "title: เรือ", book.Text(TOP, "th", 500).lines)
+CASES = [["text", TOP, "th"], ["text", BOOK, "th"], ["text", W, "th"], ["text", "เรือลำนี้ 1,250 บาท\n\nNginx\n> อ้างอิง ๒๕๖๙\n| ก | ข |\n| ค | ง |", "en"], ["text", "1. One\n2. Two\n  - [x] done thing\nhttps://a.example/only\n---", "th"],
          ["answer", ["a b", "c d"], "1| ก\n2|ข\nต่อ\n\nNAMES\na b=ก\nzz=q"], ["answer", ["a b", "c d"], "ก\nข"], ["answer", ["a b", "c d"], "ก"], ["answer", ["a b", "c d"], "```\n๒|ข\n2|ค\n```"],
          ["answer", ["Anna Smith came", "x"], "1|แอนนา สมิธ มา\n2|x\nNAMES:\n- Anna Smith = แอนนา สมิธ"], ["text", "`Waiting` {#state}\n{{< note name=\"x\" >}}\nRun `a` now", "th"],
          ["answer", ["A long line that nobody turned into Thai"], "1|A long line that nobody turned into Thai"], ["answer", ["A long line that nobody turned into Thai"], "1|A long line that nobody turned into Thai", ["A long line that nobody turned into Thai"]],

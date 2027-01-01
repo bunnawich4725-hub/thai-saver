@@ -124,7 +124,7 @@ def translate(path, text, task, ask_big):
     again = to == "th" and book.reread(task)  # only into Thai: there it was measured
     if (size > ONCE[True] or API and len(parts) > 8) and ask_big:
         return [f"BIG FILE: about {tokens(text):,} tokens. " + (f"{had} of {len(t.todo)} lines are translated already and are not sent again. " if had else "Nothing has been read yet. ")
-                + f"Tell the user it would go to {model} in {len(parts)} pieces, about {round(size * (3.6 if again else 1.6)):,} tokens of their quota{", more than half of it for reading the translation again to mend wrong words (the order may say ไม่ต้องตรวจทาน)" if again else ""}, and ask whether to go on. "
+                + f"Tell the user it would go to {model} in {len(parts)} pieces, about {round(size * (4.4 if again else 1.6)):,} tokens of their quota{", more than half of it for reading the translation again to mend wrong words (the order may say ไม่ต้องตรวจทาน)" if again else ""}, and ask whether to go on. "
                 "On yes, run the skill's command once with: big FILE \"request\" (Bash timeout 600000). A question about one topic needs no such run."]
     end, lock, state = time.time() + (NOW if ask_big and not API else LONGEST), threading.Lock(), {"used": 0, "cost": 0, "slow": 0, "saved": time.time(), "why": "", "kept": True, "reading": 0}
     system, other, asked, silent = book.RULES.format(task=task), {}, set(), []  # asked: lines that were sent before; silent: pieces that came without a list of names
@@ -189,7 +189,7 @@ def translate(path, text, task, ask_big):
         except ValueError as e:
             state["why"] = state["why"] or str(e)
         got.update({l: before[l] for l in p if book.doubts([l], got, names) and not book.doubts([l], before, names)})  # the first answer was the better one
-    reads, better = slips.readings([(l, got[l]) for l in t.todo if l in got]) if again and not [l for l in t.todo if l not in got] else [], {}
+    reads, better, done = slips.readings([(l, got[l]) for l in t.todo if book.mark(l) not in memory.read]) if again and not [l for l in t.todo if l not in got] else [], {}, set(memory.read)
 
     def read(pairs):
         """The AI reads its own translation beside the source and names only the words that are wrong. True when it was read."""
@@ -205,6 +205,9 @@ def translate(path, text, task, ask_big):
             state["reading"] += used
             state["cost"] += cost
             better.update(slips.mended(pairs, said, fixed, names.values(), loans))
+            done.update(book.mark(l) for l, _ in pairs)
+            if time.time() - state["saved"] > 3:
+                state["kept"], state["saved"] = memory.save({**got, **better}, names, read=done), time.time()
         return True
 
     loans = slips.borrowed(got.values()) if reads else ()
@@ -212,7 +215,7 @@ def translate(path, text, task, ask_big):
         unread = list(ex.map(read, reads)).count(False)
     got.update(better)
     missing = [l for l in t.todo if l not in got]
-    state["kept"] = memory.save(got, names, not missing)
+    state["kept"] = memory.save(got, names, not missing and not unread, done)
     result, out = t.put(got), new_path(beside(path, f"{os.path.splitext(name)[0]}-แปล.md"))
     with open(out, "x", encoding="utf-8") as f:
         f.write(result.rstrip("\n") + "\n")
@@ -229,7 +232,8 @@ def translate(path, text, task, ask_big):
     if reads and unread < len(reads):
         lines.append(f"The AI read its translation again beside the source ({state['reading']:,} of the tokens): words were mended in {len(better)} lines. It does not find every mistake.")
     if unread:
-        lines.append(f"CHECK: {unread} of {len(reads)} portions of the translation were not read again, for lack of time or of an answer. Tell the user")
+        lines.append(f"CHECK: {unread} of {len(reads)} portions of the translation were not read again, for lack of time or of an answer, so more wrong words may be left there. Tell the user"
+                     + (f'. What is done is kept: on the user\'s yes run the skill\'s command with: big FILE "{task}" (Bash timeout 600000). It sends only what was not read' if state["kept"] else ""))
     odd = book.doubts(t.todo, got, names)
     odd += [(l, got[l], why) for l, why in look(t.todo).items() if l not in {x[0] for x in odd}]
     if odd:

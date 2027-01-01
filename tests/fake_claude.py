@@ -10,5 +10,6 @@ if f=='all': print(json.dumps(dict(is_error=True,usage=dict(input_tokens=0,outpu
 if f and re.search(f,p): print(json.dumps(dict(is_error=True,usage=dict(input_tokens=0,output_tokens=0),result='broken')));sys.exit(1)
 if 'NUMBER<tab>' in s:
     r='\n'.join('\t'.join([l.split(chr(9))[0],*l.split(chr(9))[2:]])+'\t'+('A' if 'one letter' in s else 'ตอบ') for l in p.split('ITEMS:\n')[1].splitlines())
+elif '\nLINES\n' in '\n'+p: r='\n'.join(re.sub(r'^(\d+)\|',r'\1|ผล ',l) for l in p.split('LINES\n',1)[1].split('\n'))
 else: r='ผลลัพธ์ '+' '.join(re.findall(r'MARK\d+',p))
 print(json.dumps(dict(is_error=False,stop_reason='end_turn',total_cost_usd=.001,usage=dict(input_tokens=len(p)//3,output_tokens=len(r)//3),result=r),ensure_ascii=False))

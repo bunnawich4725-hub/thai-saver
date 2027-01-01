@@ -4,11 +4,14 @@
 Translating goes to Haiku, summarising to Sonnet (Haiku when the chat itself runs on Haiku).
 Long files go in pieces, side by side. The other model is the signed-in `claude` command (claude.py), or the one wrap.py speaks to (API).
 """
-import concurrent.futures as cf, os, re, time
+import concurrent.futures as cf, os, re, threading, time
 
+import book
+from build import Paper
 from claude import call as call_claude, chat_model, claude
-from figures import log, tokens
-from table import Table, text_of
+from figures import log, quiet, tokens
+from reader import read_text
+from table import Raw, Table, text_of
 from thai import cut
 from words import TRANSLATE
 
@@ -88,7 +91,126 @@ def numbers_kept(source, result):
     return f"Checked by code: {len(lost)} of {len(had)} different numbers in the file are not in the translation as digits ({', '.join(lost[:12])}); they may be written as words or in another form. Tell the user which to look at."
 
 
+def running(path, data, task):
+    """The file as running text for book.py, or nothing when it is a table, records, or only a part of it is wanted."""
+    if len(data) != 1 or not book.whole(task) or isinstance(data[0][1], (Table, Raw)):
+        return ""
+    d = data[0][1]
+    if not isinstance(d, Paper):
+        return read_text(path) if path.lower().endswith((".txt", ".md", ".markdown")) else ""
+    out, last = [], None
+    for h, b in d:
+        out += [f"## {h}", ""] if h and h != last else []
+        out += [b, ""]
+        last = h
+    return "\n".join(out)
+
+
+def translate(path, text, task, ask_big):
+    """A whole text, line by line: see book.py. What is done is kept as it comes in, so the same command goes on where the time ran out."""
+    if API:
+        model, limit = API.model, API.piece(True)
+    else:
+        model, limit = "haiku", PIECE[True]
+        claude()
+    t = book.Text(text, book.target(task, text), limit)
+    memory, name = book.Memory(path, task, text), os.path.basename(path)
+    got = {l: memory.lines[l] for l in t.todo if l in memory.lines}
+    names, had = dict(memory.names), len(got)
+    todo = [l for l in t.todo if l not in got]
+    parts = book.pieces(todo, limit)
+    size = sum(tokens(l) + 4 for l in todo)
+    if (size > ONCE[True] or API and len(parts) > 8) and ask_big:
+        return [f"BIG FILE: about {tokens(text):,} tokens. " + (f"{had} of {len(t.todo)} lines are translated already and are not sent again. " if had else "Nothing has been read yet. ")
+                + f"Tell the user it would go to {model} in {len(parts)} pieces, about {round(size * 1.6):,} tokens of their quota, and ask whether to go on. "
+                "On yes, run the skill's command once with: big FILE \"request\" (Bash timeout 600000). A question about one topic needs no such run."]
+    end, lock, state = time.time() + (NOW if ask_big and not API else LONGEST), threading.Lock(), {"used": 0, "cost": 0, "slow": 0, "saved": time.time(), "why": "", "kept": True}
+    system, other = book.RULES.format(task=task), {}
+
+    def ask(lines):
+        """Sends some lines once and keeps what comes back; the lines that did not."""
+        left = end - time.time()
+        if left < min(25, LONGEST / 4) or left < state["slow"]:  # it would be paid for and never arrive
+            state["why"] = state["why"] or "the time was over"
+            return lines
+        with lock:
+            p, start = book.prompt(lines, names), time.time()
+        said, used, cost, _ = call(model, system, p, left)
+        found, new = book.answer(lines, said)
+        with lock:
+            state["used"] += used
+            state["cost"] += cost
+            state["slow"] = max(state["slow"], time.time() - start)
+            got.update(found)
+            for a, b in new.items():
+                if names.setdefault(a, b) != b:
+                    other.setdefault(a, {names[a]}).add(b)
+            if time.time() - state["saved"] > 3:
+                state["kept"], state["saved"] = memory.save(got, names), time.time()
+        return [l for l in lines if l not in found]
+
+    def one(lines):
+        for _ in range(2):
+            try:
+                lines = ask(lines)
+            except ValueError as e:
+                state["why"] = str(e)
+                if "PATH" in str(e) or "too long" in str(e):
+                    return
+            if not lines:
+                return
+
+    if len(parts) > 3:  # the first alone: its names hold for all the others
+        one(parts[0])
+    with cf.ThreadPoolExecutor(4 if API else 8) as ex:
+        list(ex.map(one, parts[1:] if len(parts) > 3 else parts))
+    if todo and not any(l in got for l in todo):
+        raise ValueError(state["why"] or f"{model} did not answer line by line")
+    missing = [l for l in t.todo if l not in got]
+    state["kept"] = memory.save(got, names, not missing)
+    result, out = t.put(got), new_path(beside(path, f"{os.path.splitext(name)[0]}-แปล.md"))
+    with open(out, "x", encoding="utf-8") as f:
+        f.write(result.rstrip("\n") + "\n")
+    log(cmd="job", model=model, q=task[:200], job_tokens=state["used"], job_cost=state["cost"])
+    lines = []
+    if missing:
+        lines.append(f"INCOMPLETE: {len(missing)} of {len(t.todo)} lines are not translated ({state['why'] or 'the AI left them out twice'}); they stand in the result marked [ยังไม่ได้แปล]. Tell the user this first. "
+                     + (f'What is done is kept: on the user\'s yes run the skill\'s command with: big FILE "{task}" (Bash timeout 600000). It goes on from here and sends only the missing lines.' if state["kept"] else "Nothing could be kept for a second run, which would begin anew."))
+    lines.append(f"JOB DONE by {model}, {state['used']:,} tokens. Full result saved: {shown(out)}")
+    told = f"Checked by code line by line: {len(t.todo) - len(missing)} of {len(t.todo)} different lines came back." + (f" {had} of them were kept from an earlier run." if had else "") + (f" {t.left} lines were copied as they are (code, or nothing in the other language)." if t.left else "")
+    if not missing:
+        told = f"The translation covers the whole file and is saved{' in the same folder as it' if os.path.dirname(os.path.abspath(out)) == os.path.dirname(os.path.abspath(path)) else ''}; the original is unchanged. " + told
+    lines.append(told)
+    odd = book.doubts(t.todo, got, names)
+    if odd:
+        lines.append(f"CHECK: {len(odd)} lines lack a number or link of the source, or are much shorter; they may be right in another form. Tell the user which to look at:")
+        lines += [f"- {why}: {quiet(a[:90])} › {quiet(b[:90])}" for a, b, why in odd[:6]]
+    elif not missing:
+        lines.append("Every number above 20 and every link stands in the line it belongs to. Style and meaning were not checked.")
+    if other:
+        lines.append("CHECK: these names were translated in more than one way, tell the user: " + "; ".join(f"{a} = {', '.join(sorted(b))}" for a, b in list(other.items())[:8]))
+    small = tokens(result) <= SHOW
+    lines += ["Result:" if small else f"Start of the result, only to show you what it looks like ({tokens(result):,} tokens in all; the user reads the rest in the file):", result if small else result[:500] + " ..."]
+    if os.environ.get("THAI_SAVER_CHECK_TRANSLATION"):
+        from translated import report
+        lines += report([("\n".join(l for l in p if l in got), "\n".join(got[l] for l in p if l in got)) for p in book.pieces(t.todo, limit)])
+    return lines
+
+
+def beside(path, name):
+    """Where a result goes: next to the file, or in the folder the program runs in when that one may not be written."""
+    folder = os.path.dirname(os.path.abspath(path))
+    return os.path.join(folder if os.access(folder, os.W_OK) else os.getcwd(), name)
+
+
+def shown(out):
+    return out if os.path.splitdrive(out)[0] != os.path.splitdrive(os.getcwd())[0] else os.path.relpath(out)
+
+
 def job(path, data, task, cheap=False, ask_big=True):
+    text = running(path, data, task) if re.search(TRANSLATE, task.lower()) else ""
+    if text.strip():
+        return translate(path, text, task, ask_big)
     whole = "\n".join(text_of(d) for _, d in data)
     size, change = tokens(whole), bool(re.search(TRANSLATE, task.lower()))
     if API:
@@ -138,8 +260,7 @@ def job(path, data, task, cheap=False, ask_big=True):
         except ValueError as e:
             note += f" The {n} pieces could not be merged ({e}); the file holds their separate notes."
     folder = os.path.dirname(os.path.abspath(path))
-    out = f"{os.path.splitext(name)[0]}-{'แปล' if change else 'สรุป'}.md"
-    out = new_path(os.path.join(folder if os.access(folder, os.W_OK) else os.getcwd(), out))
+    out = new_path(beside(path, f"{os.path.splitext(name)[0]}-{'แปล' if change else 'สรุป'}.md"))
     with open(out, "x", encoding="utf-8") as f:
         f.write(text + "\n")
     log(cmd="job", model=model, q=task[:200], job_tokens=used, job_cost=cost)
@@ -149,5 +270,5 @@ def job(path, data, task, cheap=False, ask_big=True):
     if change and os.environ.get("THAI_SAVER_CHECK_TRANSLATION"):
         from translated import report
         checks = report([(a, g[0]) for a, g in zip(texts, got) if not isinstance(g, ValueError)])
-    return [l for l in (note.strip(), f"JOB DONE by {model}, {used:,} tokens. Full result saved: {out if os.path.splitdrive(out)[0] != os.path.splitdrive(os.getcwd())[0] else os.path.relpath(out)}",
+    return [l for l in (note.strip(), f"JOB DONE by {model}, {used:,} tokens. Full result saved: {shown(out)}",
             checked.strip(), "Result:" if small else f"Start of the result, only to show you what it looks like ({tokens(text):,} tokens in all; the user reads the rest in the file):", text if small else text[:500] + " ...") if l] + checks

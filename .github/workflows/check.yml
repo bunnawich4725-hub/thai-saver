@@ -37,6 +37,9 @@ jobs:
       - name: other agent programs
         if: always()
         run: python tests/agent.py thai-saver
+      - name: whole texts translated
+        if: always()
+        run: python tests/book.py thai-saver
       - name: the checks on a translation
         run: python tests/translated.py thai-saver
       - name: answers that turn a quote around

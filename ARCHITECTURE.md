@@ -10,7 +10,7 @@ A question goes down the layers and its answer comes back up. A file may use the
 | 4 | Calculating | `table.py` a table, its groups and formulas. `worth.py` price times quantity, rates, units. `units.py` the column that says in which unit a quantity is: a total for each unit, none across them. `again.py` kinds of rows that tell the same things twice, found by their sums |
 | 5 | What a question wants | `files.py` which file. `joins.py` several files as one table, and why they may not be added up. `said.py` everyday ways to ask, turned into ones the code answers. `slots.py` what the calling AI wrote behind ขอ= เฉพาะ= ไม่นับ= แยก= เทียบ=, matched with the file. `heard.py` the rows that the question itself means when it comes with slots, and its words that nobody could read. `lookup.py` rows and figures for a table. `paper.py` passages for a document. `guard.py` the last look at a table's figures: nothing uncertain leaves unmarked |
 | 6 | Checking an answer | `proof.py` figures, quotes, conditions of what an AI wrote. `placed.py` whether each figure stands at its own name, column and unit. `origin.py` the sheet and rows an answer stands in. `turned.py` whether an answer turns its own quote around: must for need not, at least for at most. `translated.py` a translation against its source, off unless `THAI_SAVER_CHECK_TRANSLATION=1`; parts of it from OpenNative (MIT, `LICENSE-OpenNative.txt`) |
-| 7 | Jobs over a whole file | `job.py` in pieces, `rows.py` row by row |
+| 7 | Jobs over a whole file | `job.py` in pieces, `book.py` a whole text translated line by line: numbered lines, names, what is kept for the next run, `rows.py` row by row |
 | 8 | The way in | `ask.py` for Claude Code, `agent.py` for other agent programs (it asks no second AI, and puts the skill in their folder), `wrap.py` for an AI service, or a text to paste into a chat |
 | | Services, beside the layers | `api.py`, `claude.py`. They know nothing of the rest. Only layers 7 and 8 call them |
 
@@ -20,7 +20,8 @@ A question goes down the layers and its answer comes back up. A file may use the
 - **A new way people ask for the same thing**: not a new rule. See the line above. `said.py` only shrinks from here.
 - **A new check of an answer**: `proof.py`. **One retry that tells the AI what looked wrong**: `wrap.py`.
 - **A question over several files**: `joins.py`, for tables. It has three conditions (one kind, no row twice, all told), found in the files and never in the words of the question. A case that gets past them goes into the README as a limit, not into a fourth condition. Several documents: not there yet.
-- **Checking a translation**: a file of its own in layer 6, called by `job.py` only when switched on.
+- **Checking a translation**: a file of its own in layer 6, called by `job.py` only when switched on. What code can see line by line (a line, a number, a link that is gone) is always looked at, in `book.py`.
+- **Translating by hand in any chat**: `docs/translate.html`, one file that needs nothing else. It cuts, asks and reads as `book.py` does; change both together, `tests/book.py` compares them (with node).
 - **A new kind of file, or scans**: a reader in layer 2 that gives the same rows or passages as the others.
 - **A new AI service**: a line in the list in `api.py`.
 - **Another agent program**: nothing, when it reads `.agents/skills`. Gemini CLI also gets a command, `COMMAND-gemini.toml`, by which the code runs before the AI is asked. What it is told stands in `SKILL-other-agents.md`; `SKILL.md` is for Claude Code only.

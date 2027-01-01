@@ -82,6 +82,7 @@ AI เขียนต่อท้ายคำถามได้ว่าเข�
 - **อ่านตารางได้หลายแบบขึ้น:** หัวหลายแถว วันเรียงเป็นคอลัมน์ และชีตแยกเดือน ถ้าอ่านหัวไม่ออกจะบอก
 - **ถามเลขข้อในข้อสอบได้ตรงขึ้น:** ถามว่าข้อ 1 ถามอะไร รุ่น 1.7 ส่งข้อความผิดส่วน รุ่น 2.0 ส่งข้อ 1 พร้อมเฉลย
 - **แก้ยอดที่ 1.7 ให้ผิดโดยไม่เตือน:** เช่น ถามมูลค่าสต็อกในตารางที่หัวช่องเขียนว่า จำนวน หรือ Qty แล้วได้แค่ผลบวกของราคา
+- **หน่วยปนกันไม่ถูกรวมเป็นเลขเดียว:** ถ้าช่องหน่วยมีทั้งชิ้นและลิตร จะได้ยอดแยกตามหน่วย เช่น 12 ชิ้น กับ 5 ลิตร ส่วนยอดเงินยังรวมกันได้ รุ่น 1.7 รวมเป็น 17 โดยไม่เตือน
 - **AI บอกได้ว่าเข้าใจคำถามอย่างไร:** ผ่านช่องหลัง // แล้วโค้ดคำนวณตามนั้น
 - **ไฟล์ยาวยังประหยัดมาก:** ระเบียบหนึ่งเล่มใช้เฉลี่ย 4,400 โทเคนต่อคำถาม เทียบกับราว 12,500 ถ้าส่งทั้งไฟล์ (วัดกับ AI ตัวอื่น 1 ม.ค. 2027)
 
@@ -102,9 +103,8 @@ AI เขียนต่อท้ายคำถามได้ว่าเข�
 - **ชื่อเดือนที่เขียนไม่เหมือนกัน:** ถามว่า "พฤศจิกายน" แต่ชีตชื่อ "พ.ย. 69" อาจตอบว่าไม่มีข้อมูล ให้พิมพ์ชื่อเดือนตามชื่อชีต เช่น "ยอดขายรวม พ.ย. 69"
 - **เทียบยอดรวมระหว่างกลุ่ม:** ถามว่า "สาขาไหนเหลือเยอะสุด" อาจได้แถวที่มากสุดแทนยอดรวมของสาขา ให้ถามว่า "รวมคงเหลือแยกตามสาขา"
 - **ยอดรวมของคอลัมน์ในตารางหัวสองแถว:** เช่น เป้ากับจริง โค้ดรวมให้แค่สี่คอลัมน์แรก ที่เหลือ AI บวกเองซึ่งผิดได้
-<!-- UNIT-FIX: ที่เว้นไว้สำหรับเรื่องยอดที่หน่วยปนกัน ข้อความข้างล่างจริงกับโค้ด 45856fa แก้เมื่อยืนยันผลแล้ว / place kept for the mixed-unit fix; true of 45856fa; change once it is confirmed -->
-- **หน่วยปนกันในคอลัมน์หน่วย:** ถ้าแถวที่ถามมีทั้งชิ้นและลิตร ระบบอาจรวมเป็นเลขเดียวโดยไม่เตือนเรื่องหน่วย (1.7 ก็เป็น)
-<!-- /UNIT-FIX -->
+- **หัวช่องหน่วยที่ระบบยังไม่รู้จัก:** ถ้าช่องชื่อ หน่วยขาย หน่วยบรรจุ ชนิดหน่วย หรือ บรรจุภัณฑ์ ยอดยังรวมเป็นเลขเดียวโดยไม่เตือน เช่น 20 กล่อง + 30 ขวด + 5 กล่อง ได้ 55 ให้แก้ชื่อช่องเป็น หน่วย ก่อนถาม
+- **ไม่แปลงหน่วย:** กรัมกับกิโลกรัมแยกเป็นคนละยอด และตารางที่หน่วยปนกันใช้โทเคนมากขึ้น ไฟล์ 1,500 แถวที่มี 8 หน่วยเพิ่มจาก 68 เป็น 341
 - **เอกสารยาวอาจได้ไม่ครบ:** ถ้าถามด้วยคำที่ไม่ตรงกับในเอกสารและไม่มีคำใบ้ ข้อสอบชุดหนึ่งขาดราวหนึ่งในสาม ส่วนใหญ่มีคำเตือนแต่ไม่ทุกข้อ (28 ธ.ค. 2026)
 - **สิ่งที่เอกสารไม่ได้เขียนไว้:** อาจไม่เตือนว่าไม่มี
 - **รวมแถวเดียวข้ามหลายวัน:** ตารางที่วันที่ 1 ถึง 30 เป็นคอลัมน์ โค้ดคำนวณให้แค่สี่วันแรก ที่เหลือ AI บวกเอง
@@ -123,7 +123,7 @@ AI เขียนต่อท้ายคำถามได้ว่าเข�
 
 ### 1.7 กับ 2.0 เมื่อให้ AI จริงตอบ (1 ม.ค. 2027)
 
-คำถาม 36 ข้อบนไฟล์ที่เราแต่งขึ้น 7 ไฟล์ ถามข้อละครั้งกับ AI สองตัว ผู้ช่วย AI ของโปรเจคอ่านตรวจทุกคำตอบ คำตอบที่ไม่ครบนับว่าผิด
+คำถาม 36 ข้อบนไฟล์ที่เราแต่งขึ้น 7 ไฟล์ ถามข้อละครั้งกับ AI สองตัว ผู้ช่วย AI ของโปรเจคอ่านตรวจทุกคำตอบ คำตอบที่ไม่ครบนับว่าผิด การสอบนี้ทำก่อนแก้เรื่องหน่วยปนกัน ซึ่งไม่เปลี่ยนสิ่งที่โค้ดส่งให้ AI ใน 36 ข้อนี้
 
 ![จำนวนคำตอบที่ถูก ถูกแต่เตือน ผิดแต่เตือน และผิดไม่เตือน ของรุ่น 1.7 และ 2.0 กับ AI สองตัว](docs/images/answers-1.7-2.0.png)
 
@@ -169,6 +169,7 @@ AI เขียนต่อท้ายคำถามได้ว่าเข�
 | ถามตามวันที่และช่วงราคา | อาจผิด | อาจผิด | ได้ | ได้ |
 | Word และ PDF | ไม่ได้ | ไม่ได้ | ได้ | ได้ รวมหัวและท้ายกระดาษ |
 | ตารางหัวสองแถว | ไม่รวมยอดให้ | ไม่รวมยอดให้ | ไม่รวมยอดให้ | รวมยอดให้บางคอลัมน์ |
+| ช่องหน่วยมีหลายหน่วย | รวมปนกัน | รวมปนกัน | รวมปนกัน | แยกยอดตามหน่วย |
 | ใช้กับ AI ตัวอื่น ผ่านคำสั่งในเครื่อง | ไม่ได้ | ไม่ได้ | ได้ | ได้ พร้อมบอกแถวที่ใช้ |
 
 ### กับ Claude จริง (วัดก่อนรุ่น 2.0)
@@ -273,6 +274,7 @@ In every use, Claude Code included:
 - **Reads more kinds of tables:** several heading rows, days as columns, monthly sheets.
 - **Finds numbered exam questions** and brings the answer from a key at the end of the file.
 - **Mends silent faults of 1.7,** such as a stock value that was only the sum of the prices.
+- **Keeps mixed units apart:** when a unit column holds pieces and litres, each unit gets its own total, such as 12 ชิ้น and 5 ลิตร. Money still adds up. Version 1.7 gave 17 with no warning.
 - **Long files still save much:** about 4,400 tokens per question on a book of rules, against about 12,500 for the whole file (other AIs, 1 Jan 2027).
 
 With an AI other than Claude, where code also checks the answer. Two live models gave 72 answers per version on 1 January 2027:
@@ -290,9 +292,8 @@ With an AI other than Claude, where code also checks the answer. Two live models
 - **Month names written differently,** such as "พฤศจิกายน" for a sheet named "พ.ย. 69", may be answered with "no data".
 - **"Which branch has the most"** may give the largest row, not the largest branch total.
 - **Tables with many number columns,** as under a two-row heading: code totals only the first four, and the AI may add the others up wrongly.
-<!-- UNIT-FIX: ที่เว้นไว้สำหรับเรื่องยอดที่หน่วยปนกัน ข้อความข้างล่างจริงกับโค้ด 45856fa แก้เมื่อยืนยันผลแล้ว / place kept for the mixed-unit fix; true of 45856fa; change once it is confirmed -->
-- **Mixed units in a unit column:** pieces and litres may be added into one figure with no warning about the units (1.7 does this too).
-<!-- /UNIT-FIX -->
+- **Unit columns it does not recognise:** under the headings หน่วยขาย, หน่วยบรรจุ, ชนิดหน่วย or บรรจุภัณฑ์ the total is still one figure with no warning, such as 55 for 20 boxes + 30 bottles + 5 boxes. Rename the heading to หน่วย before asking.
+- **Units are not converted:** grams and kilograms get a total each. Tables with mixed units use more tokens: 68 became 341 on a file of 1,500 rows with 8 units.
 - **Long documents can come back incomplete** when the question uses other words and there are no hints, about a third in one test set, mostly but not always with a warning (28 Dec 2026).
 - **Something the document does not say** may get no warning.
 - **Adding up one row over many days:** code works out only the first four days and the AI adds the rest.
@@ -312,6 +313,7 @@ With an AI other than Claude, where code also checks the answer. Two live models
 | Wrong without a warning | 5 | 5 | 7 | 4 |
 | Tokens in all | 72,935 | 99,396 | 66,883 | 81,458 |
 
+- **Measured before the mixed-unit fix,** which changes nothing in what code sends for these 36 questions.
 - **This does not show that 2.0 is right more often.** 58 against 55 of 72 may be chance. The fall in needless doubts is clearer.
 - **Whole files** would take about 213,000 tokens for the 36 questions, by our own count.
 - **The letters** are those of the White Paper. This table compares versions of thai saver and does not rank the models. Model B is missing because the test key no longer works.
@@ -339,7 +341,7 @@ The examples on this page use shop files only to show what it does. The White Pa
 
 ## รุ่นที่ผ่านมา / Changelog
 
-### 2.0 (RELEASE-DATE) รุ่นหลัก
+### 2.0 (1 ม.ค. 2027) รุ่นหลัก
 
 - ชื่อสั้นในตารางไม่ปนกับคำอื่นที่มีตัวอักษรเดียวกัน ยอดรวมจึงถูกขึ้น
 - อ่านตารางที่หัวหลายแถวหรือมีวันเรียงเป็นคอลัมน์ได้มากขึ้น ถ้าอ่านหัวไม่ออกจะส่งตารางตามจริงและบอก
@@ -347,7 +349,7 @@ The examples on this page use shop files only to show what it does. The White Pa
 - เลือกชีตรายเดือนตามเดือนที่ถามได้ แม้ชื่อชีตไม่มีปี เช่น Jan หรือ Nov
 - ถามเอกสารยาวด้วยภาษาพูดได้ข้อมูลครบขึ้น แต่ถ้าไม่มีคำใบ้จะใช้โทเคนมากขึ้น
 - เมื่อใช้กับ AI ตัวอื่น จับคำตอบที่กลับความหมายหรือหยิบตัวเลขผิดช่องได้มากขึ้น แต่ไม่ทุกครั้ง
-<!-- UNIT-FIX: เพิ่มบรรทัดเรื่องยอดแยกตามหน่วยตรงนี้ เมื่อยืนยันผลแล้ว -->
+- ช่องหน่วยที่มีหลายหน่วย ได้ยอดแยกตามหน่วย ไม่รวมเป็นเลขเดียว ส่วนยอดเงินรวมกันตามเดิม
 
 ### 2.0-beta (28 ธ.ค. 2026) รุ่นทดลอง รวม 1.8 ที่ไม่ได้ปล่อยแยก
 

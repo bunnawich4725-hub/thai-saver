@@ -253,9 +253,9 @@ One old check changed on purpose: "จำนวนรวมเท่าไหร
 
 `scripts/guard.py` looks at every table answer last, by the columns and not by the words. A price beside a quantity never goes out as a bare total, average, group or order without a CHECK line that gives the money or its formula. A word that leaves something out (ไม่, ยกเว้น, นอกจาก, ตัด...ออก, หัก) gives NOT APPLIED when no row was left out. On 23 wordings nobody had tuned for, silent wrong answers went from 4 to 0; 42 usual jobs cost 2% more tokens for it. New wordings are not to be answered by more rules in `said.py`.
 
-## 2.0-beta to be replaced, 1 Jan 2027
+## 2.0 as the main version, 1 Jan 2027
 
-The owner asked for the file of `demo-2.0-beta` to be replaced under the same version. `release.sh` leaves a released version alone, so the zip and the text have to be changed by the owner on the release page; the session that prepared them may not write there. The first file is commit 67d8746, kept on the branch `backup/demo-2.0-beta-67d8746`. The new file holds the four mends described below. Their limits are in the release text and the README.
+The owner chose 2.0 as the main version. It holds the four mends and the unit fix described below, and takes the place of `demo-2.0-beta`, whose file (commit 67d8746) was never replaced. On 36 made-up questions to two live models it was right 58 times of 72 against 55 for 1.7, doubted 7 right answers against 17, and used 22 to 36% more tokens. Limits of the unit fix left as they are: หน่วยขาย, หน่วยบรรจุ, ชนิดหน่วย and บรรจุภัณฑ์ are not seen as unit columns, and units are not converted. The pictures in `docs/images` are of that round.
 
 ## One round of fixes, 30 Dec 2026 (branch claude/v2-fix-four, from 2a8e5a0)
 

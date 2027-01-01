@@ -63,7 +63,7 @@ t('haiku on request','JOB DONE by haiku' in run(box('doc.txt'),'doc.txt สร�
 # odd files
 d=tempfile.mkdtemp();W=lambda n,x:open(d+'/'+n,'wb').write(x)
 W('ไฟล์ มี ช่องว่าง.csv','ชื่อ,หมายเหตุ,ราคา\nส้ม,"หวาน\nมาก",10\nเงาะ,"a, b",20\nมะม่วง,,30\n'.encode())
-o=run(d,'ไฟล์ มี ช่องว่าง.csv มะม่วงกี่บาท');t('odd: spaces, line break in a cell','มะม่วง|-|30' in o)
+o=run(d,'ไฟล์ มี ช่องว่าง.csv มะม่วงกี่บาท');t('odd: spaces, line break in a cell','มะม่วง||30' in o)
 W('u16.txt','ชื่อ\tราคา\nส้ม\t10\nเงาะ\t20\n'.encode('utf-16'));t('odd: utf-16','เงาะ|20' in run(d,'u16.txt เงาะ'))
 W('prose.txt','สวัสดี, นี่คือบันทึก\nวันนี้ฝนตก, รถติด\nพรุ่งนี้ประชุม 10 โมง\nจบ\n'.encode());t('odd: prose stays prose','พรุ่งนี้ประชุม 10 โมง' in run(d,'prose.txt ประชุมกี่โมง'))
 W('empty.csv',b'');W('head.csv','ก,ข\n'.encode());W('lock.xlsx',b'\xd0\xcf\x11\xe0'+b'0'*99);W('jag.csv','ก,ข,ค\n1,2\n3,4,5,6\n'.encode())

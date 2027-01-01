@@ -4,7 +4,9 @@ import os, sys, tempfile
 
 for x in (sys.stdout, sys.stderr): x.reconfigure(encoding="utf-8")
 sys.path.insert(0, os.path.join(os.path.abspath(sys.argv[1]), "scripts")); sys.dont_write_bytecode = True
-import ask, wrap
+import ask, lookup, wrap
+
+lookup.FEW = 0  # as wrap.prepare does for an AI service: these cases are about what such a service is sent
 
 good = bad = 0
 DEEP = "สาขา,ไตรมาส 1,,ไตรมาส 2,\n,เป้า,จริง,เป้า,จริง\nระยอง,100,40,120,60\nตรัง,200,210,220,180\nเลย,50,70,65,75\n"

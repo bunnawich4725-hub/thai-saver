@@ -47,6 +47,7 @@ class Table:
         self.name, self.titles, self.totals, self.base, self.sheetcol, self.first = "", [], [], {}, None, ""
         self.parts, self.file, self.asked, self.valued, self.single = [], "", (None, None), (None, None), (None, None)
         self.across, self.among = False, False  # do days stand side by side as columns, is it one of several tables in a sheet: see heads.py
+        self.cells = []  # the heading and the rows as the file writes them, see as_written()
         self.slots = ()  # what the calling AI wrote behind เฉพาะ= and the like, when heard.py reads the question beside it
         self.late = False  # does the question leave something out at its end, see thai.scope
         self.two = False  # are two groups compared, see said.compared
@@ -212,6 +213,15 @@ class Table:
 
     def pack(self):
         return ["# START"] + self.common + self.about() + [f"ทุกรายการ {s}" for s in self.shared] + ["# MIDDLE"] + [self.head()] + [self.row(n) for n in self.rows] + ["# END"] + self.notes(self.rows) + self.warn
+
+    def as_written(self):
+        """The whole table as the file writes it, in as few words as that takes: what every row repeats stands once above it."""
+        if not self.cells:
+            return []
+        head, rows = self.cells[0], self.cells[1:]
+        same = [i for i in range(1, len(head)) if len(rows) > 3 and rows[0][i].strip() and len({r[i] for r in rows}) == 1]
+        line = lambda r: "|".join(re.sub(r"\s*[\r\n]+\s*", " ", c).strip().replace("|", "¦") for i, c in enumerate(r) if i not in same).rstrip("|")
+        return [f"above the table: {x}" for x in self.titles] + ([quiet("every row: " + "; ".join(f"{head[i]} = {rows[0][i]}" for i in same))] if same else []) + [quiet(line(r)) for r in (head, *rows)]
 
     def about(self):
         """What stands around the table: the text above it and the file's own total rows."""
@@ -482,6 +492,7 @@ def grid(s):
     """A Sheet as a Table, or as text parts when it is one column of writing."""
     if s.unread:
         return Raw(s)
+    cells = [s.head, *s.rows]
     s = split_totals(s)
     head, rows = s.head, s.rows
     if not rows:
@@ -506,7 +517,7 @@ def grid(s):
         out.append((n if seen[n] == 1 else f"{n} #{seen[n]}", dict(zip(head[1:], r[1:]))))
     t = Table(head[1:], out, [], [])
     t.name, t.titles, t.totals, t.base, t.warn, t.sheetcol, t.parts, t.first = s.name, s.titles, s.totals, base, s.warn, getattr(s, "sheetcol", None), s.parts, head[0]
-    t.across, t.among = s.across, s.among
+    t.across, t.among, t.cells = s.across, s.among, cells
     for f in head[1:]:  # 1, 2, 3 ... down the table: a figure of nothing
         if re.match(r"(?:ลำดับ(?:ที่)?|ที่|no\.?|#)$", f.lower()) and [t.num[n].get(f) for n, _ in out] == list(range(1, len(out) + 1)):
             t.numeric, t.calc = [x for x in t.numeric if x != f], [x for x in t.calc if x != f]

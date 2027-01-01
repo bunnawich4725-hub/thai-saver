@@ -83,7 +83,7 @@ line = re.search(r"(?m)^!\{(.+)\}$", text); line = line[1] if line else ""
 def gemini(asked):  # as Gemini CLI fills it in: the request as one quoted word
     if WIN: return run("powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", line.replace("{{args}}", "'" + asked.replace("'", "''") + "'"))
     return run("sh", "-c", line.replace("{{args}}", "'" + asked.replace("'", "'\\''") + "'"))
-code, out = gemini("stock.csv คงเหลือรวมของเจริญยนต์เท่าไหร่"); t("its line, run as it stands", code == 0 and "total 22,500" in out and out == ask(text="stock.csv คงเหลือรวมของเจริญยนต์เท่าไหร่")[1], (line, out))
+code, out = gemini("stock.csv คงเหลือรวมของเจริญยนต์เท่าไหร่"); t("its line, run as it stands", code == 0 and "total 22,500" in out and out.startswith(ask(text="stock.csv คงเหลือรวมของเจริญยนต์เท่าไหร่")[1].rstrip()) and "RULES:" in out, (line, out))
 shutil.copy(os.path.join(work, "stock.csv"), os.path.join(work, "ของ ฉัน.csv")); code, out = gemini('"ของ ฉัน.csv" คงเหลือรวม // ขอ=คงเหลือ เฉพาะ=เจริญยนต์'); t("a file with a space in its name, and a hint", "FILE ของ ฉัน.csv" in out and "22,500" in out, out); os.remove(os.path.join(work, "ของ ฉัน.csv"))
 code, out = gemini("$(touch x1) `touch x2` ; touch x3 it's stock.csv"); t("an order to the shell inside the request is only text", not [x for x in os.listdir(work) if x.startswith("x")], out)
 code, out = gemini(""); t("nothing asked: help", out.startswith("HELP"), out)

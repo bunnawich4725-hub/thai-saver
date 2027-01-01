@@ -129,7 +129,11 @@ def prepare(words, api):
     room, size = free(api), sizes(api)
     for wide in WIDER if getattr(api, "each", None) else (1,):  # paper.py counts Thai as Claude does, near twice what these services take: it is given more, and less again when that proves too much
         paper.LEFT = round((room - 200) * wide)  # a document is cut to the room by what is closest, not from its end
-        lines = ask.answer(words, several=False).split("\n")  # the check of an answer knows one file
+        few, lookup.FEW = lookup.FEW, 0  # the rules of these services say never to work out a figure: a small table goes to them as it did
+        try:
+            lines = ask.answer(words, several=False).split("\n")  # the check of an answer knows one file
+        finally:
+            lookup.FEW = few
         lines[0] = file_line(words, lines[0])
         if not proof.document(lines) or sum(size(l) + 1 for l in lines) <= room - 60:
             break

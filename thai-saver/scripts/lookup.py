@@ -22,6 +22,9 @@ WORDS = {  # question word: words to look for in field names
 RANK = (r"สุด|เรียง|อันดับ|รวม|ทั้งหมด|ทุก|เฉลี่ย|กี่รายการ|กี่อย่าง|กี่ตัว|กี่แห่ง|กี่ราย|กี่คน|กี่สาขา|กี่เส้นทาง|กี่ชนิด|อะไรบ้าง|ไหนบ้าง|ตัวไหน|อันไหน|แบบไหน|รุ่นไหน|สินค้าไหน|อะไรที่|มีอะไร"
         r"|" + OVER_UNDER + r"|เกิน|ไม่ถึง|ใกล้หมด|ขายดี|บ้าง|most|least|highest|lowest|cheapest|total|average|all |which|under|over|below|above")
 WHOLE = int(os.environ.get("ASK_WHOLE", 4500))  # a file this small (tokens) is sent whole
+FEW = 40  # rows: up to here two AIs were tried with the whole table (35 questions, 1 Jan 2027); nothing is known of longer ones
+EVERY_ROW = "every row of the file:"
+STOPPED = "Nothing was added up"
 BULK = r"ทุกแถว|ทีละแถว|ทุกข้อความ|ทุกรีวิว|แยกหมวด|จัดหมวด|แยกรีวิว|แยกความเห็น|ติดป้าย|แปลทุก|แปลทีละ|แต่ละแถว|classify|label|each row|every row"
 OUT = r"หมดสต|ของหมด|สินค้าหมด|(?<!ทั้ง)หมด(?:แล้ว|กี่|เกลี้ยง)|(?:ไหน|อะไร|ที่|ตัว|ชิ้น|รายการ)หมด(?!อายุ)|เหลือ\s*(?:เป็น\s*)?(?:0|ศูนย์)(?![\d.,])|sold.?out|out of stock"
 LIMITS = {r"ไม่เกิน|<=|≤": "<=", r"ไม่ต่ำกว่า|ไม่น้อยกว่า|ตั้งแต่|>=|≥": ">=", r"น้อยกว่า|ต่ำกว่า|ไม่ถึง|<|below|under|less than": "<", r"มากกว่า|สูงกว่า|เกิน|>|above|over|more than": ">"}
@@ -505,7 +508,23 @@ def ask_one(d, q):
     if isinstance(d, list):
         return [quiet(joined(d))] if tokens(joined(d)) <= 1500 else ask_text(d, q)
     d, note = named_part(d, q)
-    return note + (ask_across(d, q) or ask_table(d, q))
+    whole = [] if note or d.common or len(d.rows) > FEW or re.search(BULK, q.lower()) else d.as_written()
+    return note + (ask_across(d, q) or with_whole(ask_table(d, q), whole))
+
+
+def with_whole(out, whole):
+    """What is said of a small table, with the table as the file writes it in place of the rows picked from it, and without the long refusal: the AI sees every row, so it can look for itself."""
+    at = next((i for i, l in enumerate(out) if l.startswith("NOT CALCULATED") and STOPPED in l), None)
+    if not whole or tokens("\n".join(whole)) > WHOLE or at is None and "# START" not in out:  # the figures alone answer it
+        return out
+    if at is not None:  # the words of the file, offered for another try, stand in the table
+        end = next((i for i in range(at + 1, len(out)) if re.match(r"[A-Z][A-Z ]+[A-Z0]\b", out[i])), len(out))
+        why = out[at].split(". " + STOPPED)[0].replace("NOT CALCULATED", "NOT CALCULATED by code", 1)
+        why = re.sub(r"no name or value in the file matches '(.*)'$", lambda m: "nothing matches '" + ", ".join(m[1].split(", ")[:3]) + "'", why)
+        out = out[:at] + [why + ". Look in the rows; a figure of your own: say so"] + out[end:]
+    if "# START" in out:
+        out = out[:out.index("# START")] + out[out.index("# END") + 1:]
+    return [EVERY_ROW] + whole + [l for l in out if not re.match(r"READ AS: '(.+?)' in the question as '\1' in|above the table: |total row written in the file", l)]
 
 
 def touched(d, q):

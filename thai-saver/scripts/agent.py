@@ -13,7 +13,7 @@ in another program that would send the file to a company the user did not choose
 import os, re, shutil, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import ask, job
+import ask, job, lookup
 from api import Nobody
 
 SKILL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -40,6 +40,22 @@ def answer(words):
     return out.replace("Start Claude Code in the folder", "Start this program in the folder", 1) if out.startswith("NO DATA") else out
 
 
+def with_rules(words):
+    """The same for /thai of Gemini CLI, and below it the rules that these lines need, and no others: on a small file the fixed rules cost more than the file."""
+    lines, rules = answer(words).split("\n"), []
+    small, lines = lookup.EVERY_ROW in lines[1:3], [l for l in lines if l != lookup.EVERY_ROW]
+    if any(re.search(r": count [\d,]+, total|^worked out from|^GROUPS|\d rows\b", l) for l in lines):
+        rules.append("Copy the figures exactly, with their units; do not add them up again.")
+    notes = [l for l in lines if re.match(r"[A-Z][A-Z0 ]{3,}( by code)?:", l)]
+    if any(not l.startswith(("NOT CALCULATED by code", "READ AS")) for l in notes):  # those two say all of it themselves
+        rules.append("Do what the lines in capitals say, tell in plain Thai what they mean for the user, and hide nothing that is missing.")
+    if re.match(r"FILE .*\(.+\)", lines[0]):
+        rules.append("The file was guessed: name it.")
+    if not small:
+        rules.append("If nothing above answers the request, say that it was not found in that file, and stop. Only when the request needs the whole file (summary, translation, every row): say that this uses many tokens and ask the user first. Keep conditions and real doubt. Health, food, electricity, gas, law: keep the safety limits.")
+    return "\n".join(lines + ["RULES:"] * bool(rules) + rules)
+
+
 def ours(folder):
     """Is this folder a thai saver, which may be replaced by a newer one?"""
     try:
@@ -61,7 +77,7 @@ def command(target):
                 return f"\nข้อควรรู้: มี {at} ของคุณอยู่แล้ว จึงไม่ได้แตะ"
     with open(os.path.join(SKILL, COMMAND), encoding="utf-8") as f:
         text = f.read()
-    run = f'& "{target}\\scripts\\ts.ps1" --agent --asked {{{{args}}}}' if os.name == "nt" else f'sh "{target}/scripts/ts.sh" --agent --asked {{{{args}}}}'
+    run = f'& "{target}\\scripts\\ts.ps1" --agent --asked --rules {{{{args}}}}' if os.name == "nt" else f'sh "{target}/scripts/ts.sh" --agent --asked --rules {{{{args}}}}'
     os.makedirs(os.path.dirname(at), exist_ok=True)
     with open(at, "w", encoding="utf-8", newline="\n") as f:
         f.write(text.replace("{{RUN}}", "{" + run + "}"))
@@ -114,6 +130,6 @@ if __name__ == "__main__":
     else:
         if words[:1] == ["--asked"]:  # one text, from ts.sh; ts.ps1 takes it out itself
             words = ask.split_words(" ".join(words[1:]).strip())
-            print(answer(words))
         else:
-            print(answer(words or ask.typed()))
+            words = words or ask.typed()
+        print(with_rules(words[1:]) if words[:1] == ["--rules"] else answer(words))

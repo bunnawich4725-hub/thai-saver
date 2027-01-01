@@ -73,6 +73,9 @@ jobs:
       - name: headings of several rows, days side by side
         if: always()
         run: python tests/headings.py thai-saver && python tests/cells.py thai-saver
+      - name: a condition that chose no rows is told, a small table goes whole
+        if: always()
+        run: python tests/unused.py thai-saver && python tests/small.py thai-saver
       - name: one question over several files
         if: always()
         run: python tests/many.py thai-saver

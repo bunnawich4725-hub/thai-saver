@@ -53,6 +53,7 @@ class Table:
         self.shared, self.fields, self.label, self.rows = [], [], {}, {n: {} for n, _ in rows}
         self.num = {n: {} for n, _ in rows}
         self.raw, self.zero, self.units, self.why, self.mixed = {}, {}, {}, {}, {}
+        self.again = {}  # by column: kinds of rows that tell the same things twice, see again.py
         self.measured = None  # the column of units and the columns counted in them, see units.py
         self.counts = []  # fields that answer "how many glasses", also when every row says 1
         self.dates, self.part = None, False  # is the first column a date; were rows cut away for a period or a range
@@ -278,14 +279,14 @@ class Table:
         got = [self.value(x) for x in exprs]
         val = {n: [get(n) for get, _ in got] for n in names}
         units = [measures.kinds(self, x, among or names) for x in exprs]  # by column: {unit: rows} when they differ
-        own = by == measures.column(self)[0]  # the groups are the units
+        own = by == (measures.twice(self, exprs[0]) or measures.column(self))[0] if exprs else False  # the groups are the units
 
         def cells(rows, last=False):
             out = [str(len(rows))]
             for i in range(len(exprs)):
                 v = [val[n][i] for n in rows if val[n][i] is not None]
                 if units[i] and own and last:
-                    out += ["not added, units differ"] * (1 + mean)
+                    out += ["not added, " + ("counted twice" if measures.twice(self, exprs[i]) else "units differ")] * (1 + mean)
                     continue
                 if units[i] and not (own and len({u for u, r in units[i].items() for n in rows if n in set(r)}) < 2):
                     v = [(u, [val[n][i] for n in r if n in of and val[n][i] is not None]) for of in [set(rows)] for u, r in units[i].items()]

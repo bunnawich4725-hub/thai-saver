@@ -6,6 +6,7 @@ It goes by the headings and the cells of the rows that are left, never by the wo
 import re
 from collections import Counter
 
+import again
 from figures import fmt
 from marks import DASH
 from words import PIECES
@@ -61,7 +62,7 @@ def kinds(t, x, names):
     """{unit: its rows} when the rows hold quantities of more than one unit that the formula would add up, else {}. Rows with no unit stand under ""."""
     f, some = column(t)
     if not f or not set(x and t.value(x)[1]) <= some or re.search(r"[/÷]", x) or re.search(r"[*×]", x) and len(t.value(x)[1]) > 1:
-        return {}
+        return again.kinds(t, x, names) if x in t.calc else {}
     said, by, spelled = told(t, f), {}, {}
     for n in names:
         w = " ".join(said.get(n, "").split())
@@ -71,14 +72,19 @@ def kinds(t, x, names):
         by.setdefault(k, []).append(n)
         spelled.setdefault(k, Counter())[w] += 1
     if sum(map(bool, by)) < 2:
-        return {}
+        return again.kinds(t, x, names) if x in t.calc else {}
     name = {k: min(c, key=lambda w: (-c[w], w)) for k, c in spelled.items()}
     return {name[k]: by[k] for k in sorted(by, key=lambda k: (not k, -len(by[k]), name[k]))}
 
 
 def of_row(t, x, names):
     """{row: " ชิ้น"}, to stand behind the figure of one row; empty when one unit holds for all of them."""
-    return {n: f" {u}" for u, rows in kinds(t, x, names).items() for n in rows if u}
+    return {} if twice(t, x) else {n: f" {u}" for u, rows in kinds(t, x, names).items() for n in rows if u}
+
+
+def twice(t, x):
+    """Is x cut by kinds that count things twice, and not by units?"""
+    return t.again.get((x, len(t.rows)))
 
 
 def named(x, u):
@@ -86,6 +92,8 @@ def named(x, u):
 
 
 def note(t, x, by):
+    if twice(t, x):
+        return again.note(t, x)
     return f"UNITS DIFFER: {x} is in {len(by)} units, see {column(t)[0]}; they can't be added together, so give each with its unit and no total of all"
 
 

@@ -2,7 +2,7 @@
 """What a question wants of a table: the rows it means, the figures asked for, and the lines that go to the AI."""
 import math, os, re, types
 from collections import Counter
-import dates, guard
+import dates, guard, units
 from figures import DIGITS, NUM, few, fmt, norm, num, quiet, tokens
 from marks import explained
 from query import averages, counted, narrow
@@ -109,6 +109,11 @@ def figure_only(q):
     return bool(re.search(FIGURE_ONLY, q.lower()) and not re.search(LISTS, q.lower()))
 
 
+def ranked(x, sums, ends):
+    """The totals of a column with the rows that come first and last in it; those stand on a line of their own when units differ."""
+    return [sums[0] + ends] if len(sums) == 1 else sums[:-1] + [f"{x}, row by row" + ends] * bool(ends) + sums[-1:]
+
+
 def facts(t, q, pool, cannot):
     """What the question asks to have worked out, done here so that nobody has to call again for it. Every line names its formula."""
     low, out, used, done, met = q.lower(), [], [], set(), []
@@ -164,20 +169,21 @@ def facts(t, q, pool, cannot):
         used, done = used + some, done | set(some)
         if not v:
             continue
-        line = f"{x}: count {len(v)}, total {fmt(sum(y for _, y in v))}, average {fmt(sum(y for _, y in v) / len(v))}"
+        line, of = units.totals(t, x, v), units.of_row(t, x, [n for n, _ in v])
+        ends = ""
         if re.search(r"สุด|อันดับ|เรียง|ไหน|อะไรบ้าง|most|least|top|highest|lowest|which", low) and len(v) > 1:
             m = re.search(r"(\d+)\s*(?:อันดับ|ตัว|รายการ|ชิ้น|อย่าง)|(?:อันดับ|top)\s*(\d+)", low)
             k = min(max(int(m[1] or m[2]) if m else 0, 5), 40)
-            part = lambda n, y: f"{n} {fmt(y)} (" + ", ".join(f"{f} {fmt(t.num[n][f])}" for f in some) + ")"
+            part = lambda n, y: f"{n} {fmt(y)}{of.get(n, '')} (" + ", ".join(f"{f} {fmt(t.num[n][f])}" for f in some) + ")"
 
             def first(rows):
                 same = sum(y == rows[min(k, len(rows)) - 1][1] for _, y in rows[k:])
                 return "; ".join(part(n, y) for n, y in rows[:k]) + (f"; and {same} more rows as high or low as the last one" if same else "")
             if not re.search("น้อยสุด|น้อยที่สุด|ต่ำสุด|ต่ำที่สุด|least|lowest", low) or re.search("มากสุด|มากที่สุด|สูงสุด|สูงที่สุด", low):
-                line += "; highest: " + first(v)
+                ends += "; highest: " + first(v)
             if re.search("น้อยสุด|น้อยที่สุด|ต่ำสุด|ต่ำที่สุด|least|lowest", low):
-                line += "; lowest: " + first(v[::-1])
-        out.append(line)
+                ends += "; lowest: " + first(v[::-1])
+        out += ranked(x, line, ends)
     for f in list(cannot):
         by = {u: [x for n, x in rows.items() if n in set(pool)] for u, rows in t.mixed.get(f, {}).items()}
         by = {u: v for u, v in by.items() if v}
@@ -352,7 +358,6 @@ def answer_table(t, q):
     if asked.hide and not asked.on:
         want = [f for f in want if f not in asked.hide]
     pool = exact or members or list(t.rows)
-    plain = lambda f, v: f"{f}: count {len(v)}, total {fmt(sum(v))}, average {fmt(sum(v) / len(v))}"
     known, used, done, met, missed = [], [], set(), False, []
     if exact or members or rank or score < 0.75:
         known, used, done, pool, met, missed = facts(t, q, pool, cannot)
@@ -362,7 +367,7 @@ def answer_table(t, q):
     listed = rank and members and len(members) <= 40 and len(exact) < 2 and not met
     if (small or listed or exact) and re.search("รวม|บวก|เฉลี่ย|total|average", q.lower()):  # no adding up by eye
         more = [f for f in want if (met or f not in done) and any(f in t.num[n] for n in pool)]
-        known, used = known + [plain(f, [t.num[n][f] for n in pool if f in t.num[n]]) for f in more], used + more
+        known, used = known + [l for f in more for l in units.totals(t, f, [(n, t.num[n][f]) for n in pool if f in t.num[n]])], used + more
     base = exact or members or list(t.rows)
     if known:
         known.insert(0, f"worked out from {'all ' if len(base) == len(t.rows) else 'only the '}{len(base)} rows" + ("" if len(base) == len(t.rows) else f" of '{few(dict.fromkeys(t.base.get(n, n) for n in exact), 5) if exact else kind}'") + ":")
@@ -406,17 +411,17 @@ def answer_table(t, q):
         full = not less and re.search(r"\d|เรียง|ทุก|ทั้งหมด|sort|all ", re.sub("|".join(map(re.escape, exact)) or "$^", "", q))
         for f in want:
             r, _ = t.ranked(f, pool)
-            v = [x[1] for x in r]
-            if not v:
+            if not r:
                 continue
-            line = lambda x: "; ".join(f"{n} {fmt(y)}" for n, y in x)
+            sums, of = units.totals(t, f, r), units.of_row(t, f, [n for n, _ in r])
+            line = lambda x: "; ".join(f"{n} {fmt(y)}{of.get(n, '')}" for n, y in x)
             down = "high to low"
             if LEAST.search(q.lower()) and not re.search("มาก(?:ที่)?สุด|สูง(?:ที่)?สุด|แพง(?:ที่)?สุด|highest|most", q.lower()):
                 r, down = r[::-1], "low to high"
             ends = "" if f in done or figure_only(q) else f"; {down}: " + (line(r) if len(r) <= (150 if full else 24) else line(r[:8]) + f" ... {len(r) - 16} more ... " + line(r[-8:]))
             if " more ... " in ends and r[0][1] == r[7][1]:  # the head of the list holds only some of those that are first
                 ends += f". CHECK: {sum(x[1] == r[0][1] for x in r)} rows share the {'least' if down[0] == 'l' else 'most'}, {fmt(r[0][1])}: say how many, do not name these as the only ones"
-            out.append(plain(f, v) + ends)
+            out += ranked(f, sums, ends)
         out += less + t.unsaid(dict.fromkeys([*want, *used]), pool, 12, done, base)
         out += t.notes([n for n in t.note if n not in shown][:20])
     else:

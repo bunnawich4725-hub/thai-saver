@@ -291,3 +291,17 @@ Before the first change every output of 93cdd41 was kept: 4,039 from the questio
 - **A name behind // that stands in a raw table** (`ask.in_raw`): its rows are sent in place of "is not in the file". A name that stands nowhere is still told.
 
 Limits: an answer key that is a table of its own (ข้อ | เฉลย) is not joined to the item. A sheet name counts as a month without a year only when it is nothing but the month. Old and not touched: the sum of a row whose headings are the days 1 to 30 gives the first four columns only; "OT รวมทั้งสาขา".
+
+## Totals of different units kept apart, 1 Jan 2027 (branch claude/v2-units, from 45856fa)
+
+12 ชิ้น and 5 ลิตร in one column gave "total 17" with no warning, in 1.7 as in 2.0. SAP's list tables show a total for each unit in the same case ("a total appears for each unit", help.sap.com); so does this code now (`units.py`).
+
+- When the rows that are left hold more than one unit in a unit column (หน่วย, หน่วยนับ, ลักษณนาม, unit, UOM), a quantity gets a total, an average, a highest and a share for each unit, also inside every group and between two sides, and a line UNITS DIFFER. It still answers.
+- Money adds up as ever: a price times a quantity, a column of money, and a column with a measure of its own (น้ำหนัก (กก.), จำนวนวัน).
+- It goes by headings and by the cells of the rows left after filtering. No word of the question decides it. Spellings of one unit (กก., KG, กิโลกรัม) are one.
+
+What it could have broken, each with a test in `tests/units.py` (1,234, of which 45856fa passed about a fifth): money, rows of one unit, one item, blanks beside one unit, departments under a heading หน่วย, months side by side, averages for each month, two sides with a unit each, a table in a Word file. Every table there is asked as csv, tsv and xlsx, turned around, and with a report's lines on top. All 4,160 kept outputs and the 4,634 of `tests/same.py` are the same; the saved real answers stay at 15 of 101 doubted. No real AI was asked.
+
+Cost: only mixed tables grow. 24 questions on four mixed files: 2,447 -> 6,190 tokens, most of it where eight units stand in each of fifteen groups (307 -> 1,360).
+
+Limits: units are not converted (g and kg, ตัน and กก. stay apart). A unit column by another heading, or two unit columns in one table, is not seen: one total as before. Under หน่วย or unit at least one cell has to be a known unit. The unit belongs to every quantity column of the row. A heading that says only รวม, ยอดขาย or total is money when a price or a quantity stands beside it. A quantity in the first column is still taken for a name (old). Units written inside the cells (12 ชิ้น) were kept apart before, and with slots are still refused (old). The highest of single rows is compared by its number, each with its unit beside it.

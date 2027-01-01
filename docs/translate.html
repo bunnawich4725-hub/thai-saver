@@ -235,6 +235,7 @@ $("clear").onclick = () => { $("sure").hidden = false; }; $("no").onclick = () =
 $("yes").onclick = () => { job = text = null; keep(); $("src").value = $("ans").value = $("file").value = ""; $("sure").hidden = true; say(""); draw(); };
 try { job = JSON.parse(localStorage.getItem(KEY)); } catch (e) { job = null; }
 if (job) { try { load(); say("ทำต่อจากครั้งก่อน"); } catch (e) { job = text = null; } }
+$("save").hidden = self !== top;  // a page shown inside another may not save files
 draw();
 }</script>
 </main></body></html>

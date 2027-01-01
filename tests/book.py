@@ -24,6 +24,7 @@ class AI:
     def piece(self, change): return self.size
 
     def call(self, system, prompt, timeout, most=None):
+        if system.startswith("Check"): return "0", 0, 0, 1  # the second reading: tests/slips.py
         with self.lock: self.sent.append(prompt); n = len(self.sent)
         time.sleep(self.slow)
         lines = prompt.split("LINES\n", 1)[1].split("\n"); said = [re.sub(r"^(\d+\|)(.*)", lambda m: m[1] + turn(m[2]), l) for l in lines]

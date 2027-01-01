@@ -5,7 +5,7 @@ import os, re, sys, tempfile, threading
 S = os.path.join(os.path.abspath(sys.argv[1]), "scripts"); sys.path.insert(0, S); sys.dont_write_bytecode = True
 for x in (sys.stdout, sys.stderr): x.reconfigure(encoding="utf-8")
 TMP = tempfile.mkdtemp(); os.chdir(TMP); os.environ["THAI_SAVER_CACHE"] = os.path.join(TMP, "cache")
-import ask, job, slips
+import ask, book, job, slips
 ok = bad = 0
 
 
@@ -36,14 +36,29 @@ cut = {**long, "And all the people who stood on the shore were glad, and they sa
 t("a line far shorter than the others", [w for w in slips.risky(cut, {}, [], slips.usual(cut.items())).values()] == ["much shorter"] and not slips.risky(long, {}, [], slips.usual(long.items())))
 
 
+# ---- borrowed words, and spellings that no Thai word has
+t("a word that comes in three lines is borrowed, one that comes once may be garbled", slips.borrowed(["ดูทราฟฟิกนี้", "มีทราฟฟิกมาก", "ทราฟฟิกช้า", "เธอืนมอง"]) and not any("ืน" in x for x in slips.borrowed(["ดูทราฟฟิกนี้", "มีทราฟฟิกมาก", "ทราฟฟิกช้า", "เธอืนมอง"])))
+t("no garbled word is excused because a long line has a word that sounds like it", all(slips.garbled("He stopped to listen. He could not tell what it was, but one thing he was sure of, at that time of the day.", x) for x in ("เขาสโตปฟัง", "แตาสิ่งหนึ่งที่เขามั่นใจ")))
+
+# ---- the AI reads its own work: only words that stand there are replaced
+P = [("There was a puzzled frown on his face.", "มีรอยยิ้มงุนงงบนใบหน้าของเขา"), ("Alice paid 250 baht.", "อลิซจ่าย 250 บาท"), ("He did not go.", "เขาไม่ไป"), ("She sat down.", "เธอนั่งลง"), ("It rained.", "ฝนตก")]
+for said, want in (("1|รอยยิ้มงุนงง|รอยขมวดคิ้วงุนงง", {P[0][0]: "มีรอยขมวดคิ้วงุนงงบนใบหน้าของเขา"}), ("2|อลิซ|อลิส", {}), ("2|250 บาท|สองร้อยบาท", {}), ("3|ไม่ไป|ไม่ไป (ควรใช้คำว่า ไม่ได้ไป)", {}), ("3|ไม่เคยไป|ไม่ได้ไป", {}), ("9|ไม่ไป|ไม่ได้ไป", {}), ("3|ไม่ไป|ไม่ได้ผู้คณาไป", {}),
+                   ("0", {}), ("No faults found.", {}), ("1|มี|พบ\n2|จ่าย|ให้\n3|ไม่ไป|ไม่ได้ไป\n4|นั่งลง|นั่ง", {})):
+    t(f"reading again: {said[:40]}", slips.mended(P, said, {"Alice": "อลิซ"}, ["อลิซ"]) == want, slips.mended(P, said, {"Alice": "อลิซ"}, ["อลิซ"]))
+t("the order may say that it is not wanted", not any(book.reread(x) for x in ("แปลทั้งไฟล์เป็นไทย ไม่ต้องตรวจทาน", "แปลทั้งไฟล์ ไม่ต้องอ่านทวน", "แปลทั้งเล่มแบบประหยัด")) and book.reread("แปลทั้งไฟล์เป็นไทย"))
+
+
 # ---- a whole job with a stand-in AI
 class AI:
     model, pace = "stand-in", type("P", (), {"most": 0})
 
-    def __init__(self, turn, names="Alice=อลิซ\nMabel=มาเบล"): self.sent, self.turn, self.names, self.lock = [], turn, names, threading.Lock()
+    def __init__(self, turn, names="Alice=อลิซ\nMabel=มาเบล"): self.sent, self.turn, self.names, self.lock, self.reading, self.says = [], turn, names, threading.Lock(), [], lambda p: "0"
     def piece(self, change): return 700
 
     def call(self, system, prompt, timeout, most=None):
+        if system.startswith("Check"):
+            self.reading.append((system, prompt))
+            return self.says(prompt), 70, 0, 2
         with self.lock: self.sent.append((system, prompt))
         if "name=translation" in system:
             if self.names is None: raise ValueError("busy")
@@ -52,11 +67,11 @@ class AI:
         return "\n".join(f"{i}|{self.turn(l, again, prompt)}" for i, l in lines) + "\nNAMES", 100, 0, 50
 
 
-def run(ai, text):
+def run(ai, text, task="แปลทั้งไฟล์เป็นไทย"):
     for x in os.listdir("."): os.path.isfile(x) and os.remove(x)
     with open("a.txt", "w", encoding="utf-8") as f: f.write(text)
     job.API = ai
-    try: out = "\n".join(job.job("a.txt", ask.load("a.txt"), "แปลทั้งไฟล์เป็นไทย", ask_big=False))
+    try: out = "\n".join(job.job("a.txt", ask.load("a.txt"), task, ask_big=False))
     finally: job.API = None
     return out, open(re.search(r"saved: (\S+)", out)[1], encoding="utf-8").read()
 
@@ -77,4 +92,10 @@ for name, text, lines in (("a.md", "---\ntitle: A\nkind: page\n---\n# Boats\n\n"
     with open(name, "w", encoding="utf-8") as f: f.write(text)
     t(f"{name}: text with a table in it goes line by line, a table alone does not", bool(job.running(name, ask.load(name), "แปลทั้งไฟล์เป็นไทย")) == lines)
 ai = AI(good); run(ai, BOOK[:200]); t("one piece: no request for names", len(ai.sent) == 1, ai.sent)
+fix = lambda p: "\n".join(f"{k}|ไปทะเลสาบ|ไปที่ทะเลสาบ" for k in re.findall(r"(?m)^(\d+)\|.*day 120\b", p)) or "0"
+ai = AI(good); ai.says = fix; out, made = run(ai, BOOK)
+t("read again: every line once, beside its source, and only what was named is changed", sum(len(re.findall(r"(?m)^=\|", p)) for _, p in ai.reading) == len([l for l in BOOK.split("\n") if l.strip()]) and made.count("ไปที่ทะเลสาบ") == 1 and "mended in 1 lines" in out, (out, len(ai.reading)))
+ai = AI(good); out, made = run(ai, BOOK, "แปลทั้งไฟล์เป็นไทย ไม่ต้องตรวจทาน"); t("the order says no: nothing is read again", not ai.reading and "read its translation again" not in out, out)
+def busy(p): raise ValueError("busy")
+ai = AI(good); ai.says = busy; out, made = run(ai, BOOK); t("no answer while reading: the translation stands, and it is told", "were not read again" in out and "covers the whole file" in out and "อลิซ" in made, out)
 print(f"slips {ok} ok {bad} bad"); sys.exit(bool(bad))

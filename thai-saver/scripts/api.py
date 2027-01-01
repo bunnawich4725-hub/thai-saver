@@ -9,7 +9,7 @@ import email.utils, json, math, os, re, threading, time, urllib.error, urllib.pa
 # room: tokens one request may hold, question and answer together. key: the environment variable, empty for an AI on this computer. more: extra settings of a request.
 # think: tokens the service writes to itself before the answer, kept free beside it. gap: seconds between requests, on average, that the service allows.
 # each: what the tokens of a letter, digit and sign were measured to be there (see MEASURED); without it they are counted high.
-# whole: (model, more) for translating a whole text, where another one of the same price writes better Thai; the usual one takes over when it is gone.
+# whole: (model, more, what else when it reads its translation again) for translating a whole text, where another one of the same price writes better Thai; the usual one takes over when it is gone.
 # wait: seconds given to one answer, where the usual ones are too few. backup: who is asked when it stays silent, only when that one's key is set too. note: what the user has to know before sending.
 MEASURED = 0.66, 1.1, 0.35, 1.0  # tokens of a Thai letter, a digit, a Latin letter or space, any other sign. Fitted to 577 requests that Typhoon, SEA-LION and Gemini counted themselves (29 Dec 2026): never below what any of them counted, for Typhoon a fifth above
 KNOWN = {
@@ -22,7 +22,7 @@ KNOWN = {
     # The limits are not on them (each account sees its own in AI Studio); a user reported 15 a minute and 500 a day for the Flash-Lite before this one
     # whole: chosen 2 Jan 2027, after both had translated the same text; docs/deprecations: not shut down before 7 May 2027. Its pages advise against a temperature of one's own
     "gemini": dict(url="https://generativelanguage.googleapis.com/v1beta/openai", model="gemini-3.5-flash-lite", room=32000, key="GEMINI_API_KEY", each=MEASURED, more={"reasoning_effort": "minimal"}, think=1000, gap=6.5,
-                   whole=("gemini-3.1-flash-lite", {"reasoning_effort": "minimal", "temperature": None}),
+                   whole=("gemini-3.1-flash-lite", {"reasoning_effort": "minimal", "temperature": None}, {"reasoning_effort": "medium"}),
                    note="แบบฟรีของ Google นำสิ่งที่ส่งไปพัฒนาผลิตภัณฑ์ และอาจมีคนอ่าน ใช้กับไฟล์สมมติเท่านั้น"),
     # From here on: written from each service's own pages, read 1 Jan 2027, and tried only against a stand-in, never against the service itself. None is anybody's backup.
     # A setting of None is taken out of the request. cap: the service's own name for the most tokens of an answer
@@ -153,7 +153,7 @@ class Api:
         if at.username or at.query:
             raise ValueError("the address of the AI must hold no key or password")
         self.url, self.model, self.room, self.more, self.sleep, self.think = url.rstrip("/"), model, room, more or {}, sleep, think
-        self.each, self.cap, self.wait, self.whole, self.usual = each, cap, wait, whole, None
+        self.each, self.cap, self.wait, self.whole, self.usual, self.reads = each, cap, wait, whole, None, {}
         self.pace, self.clock = Pace.of(self.url, gap), clock
         self._key, self.asked, self.used = key, 0, {"prompt": 0, "completion": 0}
 
@@ -171,17 +171,17 @@ class Api:
         """From now on a whole text is translated: the model that is better at it, where the list names one."""
         if self.whole and not self.usual:
             self.usual = self.model, self.more
-            self.model, self.more = self.whole
+            self.model, self.more, self.reads = self.whole
 
     def clean(self, s):
         return str(s).replace(self._key, "[key]") if self._key else str(s)
 
-    def call(self, system, prompt, timeout=120, most=None):
+    def call(self, system, prompt, timeout=120, most=None, reading=False):
         """One request, no tools: (answer, tokens, cost, tokens written). The cost is 0: only the service knows its price."""
         left = self.room - self.size(system + prompt) - 64
         if left < 200:
             raise ValueError(f"too long for {self.model}: it takes {self.room:,} tokens in all")
-        body = {"model": self.model, "temperature": 0, "stream": False, self.cap: min(left, most + self.think if most else left), "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}], **self.more}
+        body = {"model": self.model, "temperature": 0, "stream": False, self.cap: min(left, most + self.think if most else left), "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}], **self.more, **(self.reads if reading else {})}
         body = {k: v for k, v in body.items() if v is not None}
         head = {"Content-Type": "application/json", "User-Agent": "thai-saver", **({"Authorization": f"Bearer {self._key}"} if self._key else {})}
         ask = urllib.request.Request(self.url + "/chat/completions", json.dumps(body, ensure_ascii=False).encode(), head)
@@ -210,7 +210,7 @@ class Api:
                 why = {401: "the key was refused", 403: "the key may not use this model", 404: "no such address or model", 429: "too many requests for now"}.get(e.code, "it answered with an error")
                 error = f"{self.model}: {why} (HTTP {e.code}) {self.clean(say)[:200]}".strip()
                 if e.code == 404 and self.usual and self.usual[0] != self.model:  # shut down: the usual one does it
-                    (self.model, self.more), self.whole = self.usual, None
+                    (self.model, self.more), self.whole, self.reads = self.usual, None, {}
                     return self.call(system, prompt, end - self.clock(), most)
                 if e.code != 429 and e.code < 500:
                     raise ValueError(error)

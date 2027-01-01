@@ -29,6 +29,11 @@ def whole(task):
     return not re.search(PART, task.lower())
 
 
+def reread(task):
+    """Is the translation to be read again by the AI? Yes, unless the order says that it is not wanted."""
+    return not re.search(r"ไม่(?:ต้อง|ตรวจ|อ่าน)\s*(?:ตรวจ|อ่าน)?(?:ทาน|ทวน|ซ้ำ|คำแปล)|แปลรอบเดียว|ประหยัด|no (?:second )?(?:check|proofread|review)", task.lower())
+
+
 def target(task, text):
     """"th", "en", or "" when it is another language or not certain; then every line with a letter is sent."""
     t = task.lower()

@@ -113,7 +113,9 @@ AI เขียนต่อท้ายคำถามได้ว่าเข�
 - **หัวตารางบรรทัดเดียวใน .txt:** เช่น `[ไตรมาส 1: เป้า | จริง]` ชื่อคอลัมน์อาจเพี้ยน
 - **งานทีละแถว สรุป และแปล:** แยกหมวด 160 แถวถูก 97.5 ถึง 99.4% ส่วนสรุปและแปล ระบบตรวจแค่ว่าตัวเลขครบ ไม่ได้ตรวจสำนวน
 - **ไฟล์ที่อ่านไม่ได้:** PDF ที่สแกนหรือล็อก รูปภาพ .doc .xls รุ่นเก่า และไฟล์ใส่รหัส ระบบจะบอกและไม่เดา
-- **ใช้นอก Claude Code ไม่ได้ และไม่ช่วยงานเขียนโค้ด** ส่วน Windows ที่ไม่มี Git ต้องกดอนุญาตก่อน และใช้โทเคนเพิ่มอีกหนึ่งรอบ
+- **ใช้ได้สองทางเท่านั้น:** พิมพ์ `/thai-saver` ใน Claude Code หรือรันคำสั่งในเครื่องเพื่อถาม AI ตัวอื่น ซึ่งไม่ต้องมี Claude Code แต่ต้องมี key ของบริการนั้น ใช้ในแชท Claude ธรรมดาไม่ได้
+- **ไม่ช่วยลดโทเคนในงานเขียนโค้ด**
+- **Windows ที่ไม่มี Git:** ใน Claude Code ต้องกดอนุญาตก่อน และใช้โทเคนเพิ่มอีกหนึ่งรอบ
 
 ## เทียบรุ่น
 
@@ -167,7 +169,7 @@ AI เขียนต่อท้ายคำถามได้ว่าเข�
 | ถามตามวันที่และช่วงราคา | อาจผิด | อาจผิด | ได้ | ได้ |
 | Word และ PDF | ไม่ได้ | ไม่ได้ | ได้ | ได้ รวมหัวและท้ายกระดาษ |
 | ตารางหัวสองแถว | ไม่รวมยอดให้ | ไม่รวมยอดให้ | ไม่รวมยอดให้ | รวมยอดให้บางคอลัมน์ |
-| ใช้กับ AI ตัวอื่น | ไม่ได้ | ไม่ได้ | ได้ | ได้ พร้อมบอกแถวที่ใช้ |
+| ใช้กับ AI ตัวอื่น ผ่านคำสั่งในเครื่อง | ไม่ได้ | ไม่ได้ | ได้ | ได้ พร้อมบอกแถวที่ใช้ |
 
 ### กับ Claude จริง (วัดก่อนรุ่น 2.0)
 
@@ -297,6 +299,7 @@ With an AI other than Claude, where code also checks the answer. Two live models
 - **"เอาแต่ ก กับ ข" (only A and B)** may count only A without a warning.
 - **Exams:** "how many questions" needs the whole file, and an answer key laid out as its own table is not sent along.
 - **A heading on one line of a .txt file,** such as `[ไตรมาส 1: เป้า | จริง]`, can get broken column names.
+- **Works in two ways only:** as `/thai-saver` in Claude Code, or as a command on your computer that asks another AI, which needs a key of that service but not Claude Code. It does not work in an ordinary Claude chat.
 - **Scanned or locked PDFs** can't be read, and coding tasks are not helped.
 
 ### Comparison

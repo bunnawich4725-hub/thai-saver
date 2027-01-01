@@ -38,7 +38,7 @@ class Service(http.server.BaseHTTPRequestHandler):
         if step == "hang": return time.sleep(2)  # takes the request and never answers in time
         if step == "junk": return self.send(200, b"<html>")
         text = b["messages"][-1]["content"]
-        size = api.estimate(text) + b["max_tokens"]
+        size = api.estimate(text) + (b.get("max_tokens") or b["max_completion_tokens"])
         if size > 8192: return self.send(400, {"error": {"message": f"{size} tokens is more than 8192"}})
         say, why = step if isinstance(step, tuple) else ("" if step == "empty" else "คำตอบทดสอบ", "stop")
         if step == "echo": say = text
@@ -244,5 +244,48 @@ size = lambda some: sum(ty.size(l) + 1 for l in some)
 both = wrap.beside(FOUND + ["CHECK: x"], MORE, size(FOUND) + size(MORE[:3]) + 70, ty.size)
 t("a second look adds what fits and puts out no line found first", both == FOUND[:2] + MORE[:3] + FOUND[2:], both)
 t("a second look for which there is no room is not sent", wrap.beside(FOUND, MORE, size(FOUND) + 61, ty.size) == [] and wrap.beside(FOUND, FOUND[3:5], 10 ** 6, ty.size) == [])
+# every service of the list: what each request holds. The first three were tried for real, and may not change unseen; the others follow their own documents, read 1 Jan 2027
+def asked_of(name, model=None, most=50):
+    new([("ตอบ", "stop")]); one = api.known(name, model); one.url, one._key, one.pace = URL, KEY, api.Pace(0); one.call("s", "p", most=most); return LOG[0][2]
+TALK = [{"role": "system", "content": "s"}, {"role": "user", "content": "p"}]
+WANT = {"typhoon": {"model": "typhoon-v2.5-30b-a3b-instruct", "temperature": 0, "stream": False, "max_tokens": 50, "messages": TALK, "repetition_penalty": 1.05},
+        "sealion": {"model": "aisingapore/Qwen-SEA-LION-v5-27B", "temperature": 0, "stream": False, "max_tokens": 50, "messages": TALK, "chat_template_kwargs": {"enable_thinking": False}},
+        "gemini": {"model": "gemini-3.5-flash-lite", "temperature": 0, "stream": False, "max_tokens": 1050, "messages": TALK, "reasoning_effort": "minimal"},
+        "openai": {"model": "gpt-6-luna", "stream": False, "max_completion_tokens": 50, "messages": TALK, "reasoning_effort": "none"},
+        "claude": {"model": "claude-haiku-5-5", "stream": False, "max_tokens": 4050, "messages": TALK},
+        "deepseek": {"model": "deepseek-flash", "temperature": 0, "stream": False, "max_tokens": 50, "messages": TALK, "thinking": {"type": "disabled"}},
+        "groq": {"model": "openai/gpt-oss-20b", "temperature": 0, "stream": False, "max_tokens": 1050, "messages": TALK, "reasoning_effort": "low", "include_reasoning": False},
+        "openrouter": {"model": "m", "temperature": 0, "stream": False, "max_tokens": 50, "messages": TALK},
+        "ollama": {"model": "m", "temperature": 0, "stream": False, "max_tokens": 50, "messages": TALK, "reasoning_effort": "none"},
+        "lmstudio": {"model": "m", "temperature": 0, "stream": False, "max_tokens": 50, "messages": TALK}}
+t("every service of the list has its request written down here", set(WANT) == set(api.KNOWN), set(WANT) ^ set(api.KNOWN))
+for name, want in WANT.items():
+    got = asked_of(name, want["model"] if not api.KNOWN[name]["model"] else None); t(f"the request to {name}", got == want and list(got)[0] == "model", got)
+t("every address is safe, every note tells the user something, and none of the new ones is asked unless it is chosen", all(x["url"].startswith("https://") or x["url"].startswith("http://localhost:") and not x["key"] for x in api.KNOWN.values()) and all(len(x["note"]) > 30 for x in api.KNOWN.values()) and {x.get("backup") for x in api.KNOWN.values()} == {None, "sealion"})
+t("a service that was never tried for real says so before anything is sent", all(("ยังไม่ได้ลองกับของจริง" in x["note"]) == (n not in ("typhoon", "sealion", "gemini")) for n, x in api.KNOWN.items()))
+for name in ("openrouter", "ollama", "lmstudio"): code, out, err = cli(*ASKED, "--api", name); t(f"{name} holds many models: one has to be named", code == 1 and "--model" in out and not err, out + err)
+code, out, err = cli(*ASKED, "--api", "openai"); t("a new service without a key: its variable is named, and a local AI is not in the list of keys", code == 1 and "OPENAI_API_KEY" in out and "ollama" not in out and "()" not in out, out)
+# an AI on this computer: no key, little room, more time
+api.KNOWN["ollama"]["url"], was = URL, api.KNOWN["ollama"]["url"]; real = Service.do_POST
+def keyless(self):  # a local one asks for no key
+    b = json.loads(self.rfile.read(int(self.headers["Content-Length"]))); LOG.append((self.path, dict(self.headers), b)); self.send(200, {"choices": [{"message": {"content": "ยอดรวม 22,500 ชิ้น"}, "finish_reason": "stop"}], "usage": {}})
+Service.do_POST = keyless; new(); one, _ = wrap.setup(["--api", "ollama", "--model", "m"]); text = wrap.respond(ASKED, one)[0]
+t("a local AI is asked without a key", len(LOG) == 1 and "Authorization" not in LOG[0][1] and text.startswith("ยอดรวม 22,500"), (LOG, text))
+t("and is given more time than a service", wrap.patience(one) == 120 and wrap.patience(api.known("typhoon")) == wrap.PATIENCE and wrap.patience(wrap.setup(["--api", URL, "--model", "m"])[0]) == 120)
+over = []
+for q in (["big.csv", "table"], [DOC, "ก่อไฟได้ไหม"], ["long.txt", "ข้อ 7 ว่าอย่างไร"]):
+    new(); wrap.respond(q, one); over += [x for _, _, x in LOG if api.estimate("".join(m["content"] for m in x["messages"])) + x["max_tokens"] > 4096]
+t("no request is larger than the 4,096 tokens it keeps, or it would cut the beginning without a word", not over, [len(str(x)) for x in over]); Service.do_POST = real; api.KNOWN["ollama"]["url"] = was
+# the text for a chat
+new(); code, out, err = cli("--paste", *ASKED, **{"TYPHOON_API_KEY": KEY, "THAI_SAVER_API": "typhoon"}); shown = cli("--show", *ASKED)[1]
+t("--paste: nothing is sent, and the figure is in it", code == 0 and not LOG and "total 22,500" in out and out.startswith("Answer the question from RESULT"), out + err)
+t("--paste: word for word what a service would get", out.strip() == shown[shown.index("Answer the question from RESULT"):].strip(), (out, shown))
+t("--paste: what it holds of the file, and that no code checks the answer, is told beside the text", "ข้อมูลจากไฟล์ของคุณ" in err and "ไม่ผ่านการตรวจ" in err and "ข้อมูลจากไฟล์ของคุณ" not in out and KEY not in out + err, err)
+code, out, err = cli("--paste", *ASKED, "--save", "ถามแชท.txt"); first = open("ถามแชท.txt", encoding="utf-8-sig").read(); cli("--paste", "stock.csv", "คงเหลือรวมของหมวดขนมเท่าไหร่", "--save", "ถามแชท.txt")
+t("--paste --save: into a file, and never over one", code == 0 and "total 22,500" in first and "total 22,500" not in out and open("ถามแชท.txt", encoding="utf-8-sig").read() == first and os.path.exists("ถามแชท-2.txt"), out + err)
+for q in (["sub.txt", "สรุปทั้งไฟล์"], ["long.txt", "แปลทั้งไฟล์เป็นอังกฤษ"], [DOC, "แปลทั้งไฟล์เป็นอังกฤษ"]): new(); code, out, err = cli("--paste", *q); t(f"--paste of a whole-file job: told to attach the file, and no half text: {q[1]} {os.path.basename(q[0])}", code == 1 and "แนบไฟล์" in out and "RESULT" not in out and not LOG, out[:400] + err)
+code, out, err = cli("--paste", DOC, "ก่อไฟได้ไหม"); t("--paste of a document: the words that answer are in it, and a quote is asked for", code == 0 and "ถังเหล็ก" in out and "QUOTE:" in out, out[:500])
+code, out, err = cli("--paste", "none.csv", "ยอดรวม"); t("--paste without a file is told", code == 1 and "ยังตอบไม่ได้" in out, out + err)
+code, out, err = cli("--paste"); t("--paste without a question is told", code == 1 and "--paste needs a question" in out and not err, out + err)
 service.shutdown()
 print("wrap", good, "ok", bad, "bad"); sys.exit(bad > 0)

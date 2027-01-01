@@ -6,10 +6,10 @@ The key comes from the environment only: it is never an argument, never in a fil
 import email.utils, json, math, os, re, threading, time, urllib.error, urllib.parse, urllib.request
 
 # Every service in one list, and all that differs between them: a new one is one new entry. Nothing else in this skill knows them by name.
-# room: tokens one request may hold, question and answer together. key: the environment variable. more: extra settings of a request.
+# room: tokens one request may hold, question and answer together. key: the environment variable, empty for an AI on this computer. more: extra settings of a request.
 # think: tokens the service writes to itself before the answer, kept free beside it. gap: seconds between requests, on average, that the service allows.
 # each: what the tokens of a letter, digit and sign were measured to be there (see MEASURED); without it they are counted high.
-# backup: who is asked when it stays silent, only when that one's key is set too. note: what the user has to know before sending.
+# wait: seconds given to one answer, where the usual ones are too few. backup: who is asked when it stays silent, only when that one's key is set too. note: what the user has to know before sending.
 MEASURED = 0.66, 1.1, 0.35, 1.0  # tokens of a Thai letter, a digit, a Latin letter or space, any other sign. Fitted to 577 requests that Typhoon, SEA-LION and Gemini counted themselves (29 Dec 2026): never below what any of them counted, for Typhoon a fifth above
 KNOWN = {
     "typhoon": dict(url="https://api.opentyphoon.ai/v1", model="typhoon-v2.5-30b-a3b-instruct", room=8192, key="TYPHOON_API_KEY", each=MEASURED, more={"repetition_penalty": 1.05}, gap=0.4, backup="sealion",
@@ -21,6 +21,28 @@ KNOWN = {
     # The limits are not on them (each account sees its own in AI Studio); a user reported 15 a minute and 500 a day for the Flash-Lite before this one
     "gemini": dict(url="https://generativelanguage.googleapis.com/v1beta/openai", model="gemini-3.5-flash-lite", room=32000, key="GEMINI_API_KEY", each=MEASURED, more={"reasoning_effort": "minimal"}, think=1000, gap=6.5,
                    note="แบบฟรีของ Google นำสิ่งที่ส่งไปพัฒนาผลิตภัณฑ์ และอาจมีคนอ่าน ใช้กับไฟล์สมมติเท่านั้น"),
+    # From here on: written from each service's own pages, read 1 Jan 2027, and tried only against a stand-in, never against the service itself. None is anybody's backup.
+    # A setting of None is taken out of the request. cap: the service's own name for the most tokens of an answer
+    # docs/models/gpt-6-luna: 1,050,000 tokens, reasoning none to max; latest-model guide: no temperature beside reasoning, so it is left out; your-data: not used to train, kept up to 30 days
+    "openai": dict(url="https://api.openai.com/v1", model="gpt-6-luna", room=32000, key="OPENAI_API_KEY", more={"reasoning_effort": "none", "temperature": None}, cap="max_completion_tokens", gap=0,
+                   note="ยังไม่ได้ลองกับของจริง บริการนี้คิดเงินตามการใช้ เอกสารของ OpenAI บอกว่าไม่นำข้อมูลจาก API ไปฝึกโมเดล แต่เก็บไว้ได้ถึง 30 วัน"),
+    # platform.claude.com, OpenAI SDK compatibility: a temperature below 1 is refused, thinking is on and can't be steered from here, so it gets room; meant for trying out, not for lasting use
+    "claude": dict(url="https://api.anthropic.com/v1", model="claude-haiku-5-5", room=32000, key="ANTHROPIC_API_KEY", more={"temperature": None}, think=4000, gap=0,
+                   note="ยังไม่ได้ลองกับของจริง บริการนี้คิดเงินตามการใช้ เอกสารของ Anthropic บอกว่าไม่นำข้อมูลที่เก็บไว้ไปฝึกโมเดลถ้าไม่ได้อนุญาต และลบภายใน 30 วันโดยทั่วไป"),
+    # api-docs.deepseek.com: 1M tokens, thinks unless told not to. The privacy policy (10 Feb 2026) names China and training; the terms of the open platform say nothing of training
+    "deepseek": dict(url="https://api.deepseek.com", model="deepseek-flash", room=32000, key="DEEPSEEK_API_KEY", more={"thinking": {"type": "disabled"}}, gap=0,
+                     note="ยังไม่ได้ลองกับของจริง บริการนี้คิดเงินตามการใช้ นโยบายของ DeepSeek เก็บข้อมูลในจีน และใช้ข้อมูลฝึกโมเดลได้ อย่าส่งข้อมูลส่วนตัวหรือความลับ"),
+    # console.groq.com: 10 requests and 8,000 tokens a minute; the thoughts stay out of the answer but take room in it
+    "groq": dict(url="https://api.groq.com/openai/v1", model="openai/gpt-oss-20b", room=8000, key="GROQ_API_KEY", more={"reasoning_effort": "low", "include_reasoning": False}, think=1000, gap=6.5,
+                 note="ยังไม่ได้ลองกับของจริง รับราว 8,000 โทเคนต่อนาที ถามติดกันจึงอาจต้องรอ เอกสารของ Groq บอกว่าปกติไม่เก็บสิ่งที่ส่ง ยกเว้นบางกรณีเก็บได้ถึง 30 วัน"),
+    # openrouter.ai: one key for the models of many companies, so the user names one
+    "openrouter": dict(url="https://openrouter.ai/api/v1", model="", room=32000, key="OPENROUTER_API_KEY", gap=0,
+                       note="ยังไม่ได้ลองกับของจริง ข้อมูลผ่าน OpenRouter ไปยังบริษัทเจ้าของโมเดลที่เลือก ซึ่งแต่ละเจ้ามีเงื่อนไขต่างกัน"),
+    # on this computer, no key. docs.ollama.com: 4,096 tokens under 24 GB of video memory, and a longer request can't ask for more, so this is the room until the user gives --room
+    "ollama": dict(url="http://localhost:11434/v1", model="", room=4096, key="", more={"reasoning_effort": "none"}, gap=0, wait=120,
+                   note="ยังไม่ได้ลองกับของจริง โมเดลรันในเครื่องนี้ ถ้าไม่ได้เลือกโมเดลแบบ cloud ข้อมูลไม่ออกนอกเครื่อง ถ้าตั้ง context ของ Ollama ไว้มากกว่า 4,096 ให้เติม --room ตามนั้น"),
+    "lmstudio": dict(url="http://localhost:1234/v1", model="", room=4096, key="", gap=0, wait=120,
+                     note="ยังไม่ได้ลองกับของจริง โมเดลรันในเครื่องนี้ ข้อมูลไม่ออกนอกเครื่อง ตอนโหลดโมเดลตั้ง context ไว้เท่าไร ให้เติม --room ตามนั้น"),
 }
 WAITS = (2, 5, 10)  # seconds before each new try when the service is busy
 
@@ -92,7 +114,9 @@ class Silent(ValueError):
 def known(name, model=None, room=None):
     """An AI of the list, with its key from the environment."""
     one = KNOWN[name]
-    return Api(one["url"], model or one["model"], int(room or one["room"]), os.environ.get(one["key"], "").strip(), one.get("more"), think=one.get("think", 0), gap=one.get("gap", 0), each=None if model and model != one["model"] else one.get("each"))
+    if not (model or one["model"]):
+        raise ValueError(f"{name} holds many models, so it also needs --model NAME")
+    return Api(one["url"], model or one["model"], int(room or one["room"]), os.environ.get(one["key"], "").strip(), one.get("more"), think=one.get("think", 0), gap=one.get("gap", 0), each=None if model and model != one["model"] else one.get("each"), cap=one.get("cap", "max_tokens"), wait=one.get("wait"))
 
 
 class Stay(urllib.request.HTTPRedirectHandler):
@@ -105,12 +129,13 @@ class Nobody:
     url, model, think, gap, each = "", "AI", 0, 0, MEASURED
 
     def __init__(self, why, room=32000):
-        self.why, self.room, self.pace = why, room, Pace(0)
+        self.why, self.room, self.pace, self.whole = why, room, Pace(0), False  # whole: a job over the whole file was asked for
 
     def size(self, s):
         return estimate(s, self.each)
 
     def piece(self, change):
+        self.whole = True
         raise ValueError(self.why)
 
     def call(self, *a, **k):
@@ -118,14 +143,14 @@ class Nobody:
 
 
 class Api:
-    def __init__(self, url, model, room, key, more=None, sleep=time.sleep, think=0, gap=0, clock=time.monotonic, each=None):
+    def __init__(self, url, model, room, key, more=None, sleep=time.sleep, think=0, gap=0, clock=time.monotonic, each=None, cap="max_tokens", wait=None):
         at = urllib.parse.urlsplit(url)
         if at.scheme != "https" and not (at.scheme == "http" and at.hostname in ("localhost", "127.0.0.1", "::1")):
             raise ValueError("the address of the AI has to start with https://")
         if at.username or at.query:
             raise ValueError("the address of the AI must hold no key or password")
         self.url, self.model, self.room, self.more, self.sleep, self.think = url.rstrip("/"), model, room, more or {}, sleep, think
-        self.each = each
+        self.each, self.cap, self.wait = each, cap, wait
         self.pace, self.clock = Pace.of(self.url, gap), clock
         self._key, self.asked, self.used = key, 0, {"prompt": 0, "completion": 0}
 
@@ -147,7 +172,8 @@ class Api:
         left = self.room - self.size(system + prompt) - 64
         if left < 200:
             raise ValueError(f"too long for {self.model}: it takes {self.room:,} tokens in all")
-        body = {"model": self.model, "temperature": 0, "stream": False, "max_tokens": min(left, most + self.think if most else left), "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}], **self.more}
+        body = {"model": self.model, "temperature": 0, "stream": False, self.cap: min(left, most + self.think if most else left), "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}], **self.more}
+        body = {k: v for k, v in body.items() if v is not None}
         head = {"Content-Type": "application/json", "User-Agent": "thai-saver", **({"Authorization": f"Bearer {self._key}"} if self._key else {})}
         ask = urllib.request.Request(self.url + "/chat/completions", json.dumps(body, ensure_ascii=False).encode(), head)
         end, x, gone, refused = self.clock() + timeout, None, ValueError, 0  # refused: seconds spent waiting after "too many requests"

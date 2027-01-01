@@ -4,10 +4,15 @@
 
 wrap.py [FILE] "question"                      asks Typhoon; the key is read from TYPHOON_API_KEY
 wrap.py --show [FILE] "question"               prints what would be sent, sends nothing, needs no key
+wrap.py --paste [FILE] "question"              the text to copy into any AI chat yourself: no key, and nothing is sent from here
+        [--save NAME.txt]                      writes that text to a file instead of the screen, in letters that every program reads
 wrap.py rows FILE "TASK" --labels a,b,c        one simple job on every row, see rows.py
 --api URL --model NAME [--room TOKENS]         another service with OpenAI-style chat requests; its key is read from THAI_SAVER_KEY
 --api sealion                                  asks SEA-LION; the key is read from SEALION_API_KEY
 --api gemini                                   asks Google's Gemini (GEMINI_API_KEY). Its free tier uses what is sent to improve Google's products and people may read it: made-up files only
+--api openai | claude | deepseek | groq        the same with these; each key's variable is named when it is missing. --show tells what each does with the lines
+--api openrouter --model NAME                  one key for the models of many companies (OPENROUTER_API_KEY)
+--api ollama | lmstudio --model NAME           a model on this computer: no key, and the lines stay here
 THAI_SAVER_API=NAME in the environment         the service asked when there is no --api; without it, Typhoon
 --no-backup                                    never sends to a second AI (see below)
 --yes                                          go on with a long summary or translation, which takes many requests
@@ -19,7 +24,7 @@ import os, re, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ask, files, job, lookup, paper, proof, build
-from api import Api, KNOWN, Silent, estimate, known
+from api import Api, KNOWN, Nobody, Silent, estimate, known
 from origin import origin
 from proof import numbers
 from sums import proven
@@ -97,6 +102,11 @@ def sizes(api):
     return getattr(api, "size", estimate)
 
 
+def patience(api):
+    """Seconds for one request: a model on the user's own computer may take longer than a service."""
+    return getattr(api, "wait", None) or PATIENCE
+
+
 def free(api):
     """Tokens left for RESULT in one request."""
     return api.room - sizes(api)(RULES + NOTES + SUM + proof.ASK) - ANSWER - api.think - 100
@@ -133,17 +143,17 @@ class Talk:
 
     def say(self, system, prompt, most=ANSWER):
         try:
-            return self.api.call(system, prompt, PATIENCE, most)[0]
+            return self.api.call(system, prompt, patience(self.api), most)[0]
         except Silent as e:
             if not self.spare:
                 raise
             self.spare, self.why = 0, str(e)
             self.api = self.backup or self.api
-            return self.api.call(system, prompt, PATIENCE, most)[0]
+            return self.api.call(system, prompt, patience(self.api), most)[0]
 
     def second(self, system, prompt, most=10):
         """A short check, by the AI that answered: the backup is for silence only."""
-        return self.api.call(system, prompt, PATIENCE, most)[0]
+        return self.api.call(system, prompt, patience(self.api), most)[0]
 
 
 # the lines of code in Thai, for the user who gets them with no AI in between
@@ -351,7 +361,33 @@ def setup(words):
         raise ValueError(f"no service '{url}' in the list: {', '.join(KNOWN)}, or an address that starts with https://")
     if not model:
         raise ValueError("--api with an address also needs --model NAME")
-    return Api(url, model, int(room or 32000), os.environ.get("THAI_SAVER_KEY", "").strip()), "THAI_SAVER_KEY"
+    return Api(url, model, int(room or 32000), os.environ.get("THAI_SAVER_KEY", "").strip(), wait=120 if url.startswith("http://") else None), "THAI_SAVER_KEY"
+
+
+def whole(lines, words):
+    """One request as one text: what a service gets in two parts, and a chat in one."""
+    return f"{rules(lines)}\n\nQUESTION: {question(words)}\n\nRESULT:\n" + "\n".join(lines)
+
+
+def paste(words):
+    """The text that the user copies into a chat. What surrounds it goes to stderr, so that a pipe to the clipboard takes the text alone."""
+    save = ask.flag(words, "--save")
+    if not words:
+        raise ValueError('--paste needs a question: wrap.py --paste FILE "question"')
+    job.API = api = Nobody("the whole file is needed")
+    lines, told = prepare(words, api)
+    if lines is None or api.whole:
+        raise ValueError(told if told and not api.whole else "งานนี้ต้องใช้เนื้อหาทั้งไฟล์ จึงย่อให้ไม่ได้ ถ้าไฟล์ไม่เป็นความลับ ให้แนบไฟล์ในแชทนั้นเอง หรือถามเฉพาะเรื่อง")
+    text = whole(lines, words)
+    print(f"ข้อความนี้มีข้อมูลจากไฟล์ของคุณ {len(lines) - 1} บรรทัด ราว {api.size(text):,} โทเคน ยังไม่ได้ส่งไปไหน อ่านก่อนวาง เพราะแชทที่คุณวางจะเห็นทั้งหมด\n"
+          "คำตอบที่ได้ในแชทไม่ผ่านการตรวจของ thai saver ให้เทียบตัวเลขกับข้อความนี้\n", file=sys.stderr, flush=True)
+    if save:
+        save = job.new_path(save)
+        with open(save, "x", encoding="utf-8-sig") as f:  # with the mark by which Notepad and Excel know Thai
+            f.write(text + "\n")
+        text = f"บันทึกไว้ที่ {save} เปิดไฟล์ คัดลอกทั้งหมด แล้ววางในแชท"
+    print(text)
+    return 0
 
 
 def main(words):
@@ -359,20 +395,22 @@ def main(words):
     big = "--yes" in words
     words = [w for w in words if w not in ("--show", "--yes")]
     try:
+        if "--paste" in words:
+            return paste([w for w in words if w != "--paste"])
         api, name = setup(words)
         backup = second(words, api)
         if not words:
             print(__doc__)
             return 0
         if show:
-            whole = []
+            sizes_asked = []
 
             def nobody(system, prompt, timeout):
-                whole.append(sizes(api)(system + prompt))
+                sizes_asked.append(sizes(api)(system + prompt))
                 raise ValueError("--show sends nothing")
             api.call, job.API = nobody, api
             lines, told = prepare(words, api)
-            if whole:
+            if sizes_asked:
                 lines, told = None, f"งานนี้ต้องส่งเนื้อหาทั้งไฟล์ให้ {api.model} ที่ {api.url}"
             if backup and lines is not None:
                 print(f"ถ้า {api.model} ไม่ตอบใน {PATIENCE} วินาที จะส่งบรรทัดเดียวกันให้ {backup.model} ที่ {backup.url} (ปิดได้ด้วย --no-backup)")
@@ -382,10 +420,10 @@ def main(words):
             note = next((one["note"] for one in KNOWN.values() if one["url"] == api.url), "")
             if note:
                 print(f"ข้อควรรู้: {note}")
-            print(told if lines is None else f"จะส่งให้ {api.model} ที่ {api.url} ราว {sizes(api)(rules(lines) + question(words) + chr(10).join(lines)):,} โทเคน:\n\n{rules(lines)}\n\nQUESTION: {question(words)}\n\nRESULT:\n" + "\n".join(lines))
+            print(told if lines is None else f"จะส่งให้ {api.model} ที่ {api.url} ราว {sizes(api)(rules(lines) + question(words) + chr(10).join(lines)):,} โทเคน:\n\n" + whole(lines, words))
             return 0
         if not api._key and api.url.startswith("https://"):
-            others = "" if name == "THAI_SAVER_KEY" else " Or choose another AI with --api: " + ", ".join(f"{a} ({one['key']})" for a, one in KNOWN.items() if one["key"] != name)
+            others = "" if name == "THAI_SAVER_KEY" else " Or choose another AI with --api: " + ", ".join(f"{a} ({one['key']})" for a, one in KNOWN.items() if one["key"] not in ("", name))
             raise ValueError(f"no key. Put it in the environment variable {name} on this computer; never type it in a chat or in the command.{others}")
         job.API = api
         if words[0] == "rows":

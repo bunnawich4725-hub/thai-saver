@@ -6,16 +6,18 @@
 
 จัดทำโดย / By **Bunnawich** · **[Read in English](#english)**
 
+หน้านี้มี: [ดาวน์โหลด](#ดาวน์โหลด--download) · [ทำงานอย่างไร](#ทำงานอย่างไร) · [ทฤษฎี](#ทฤษฎี) · [จุดเด่น](#จุดเด่นของ-20) · [จุดอ่อน](#จุดอ่อนของ-20) · [เทียบรุ่น](#เทียบรุ่น)
+
 ## ดาวน์โหลด / Download
 
-- **[รุ่นทดลอง 2.0 / Trial 2.0](https://github.com/bunnawich4725-hub/thai-saver/releases/tag/demo-2.0-beta):** ของใหม่ล่าสุด ไฟล์โหลดตอนนี้ยังเป็นของ 28 ธ.ค. 2026 แต่ยังไม่ได้สอบใหญ่กับ Claude จริงและเอกสารจริง / *Newest. The download is still the file of 28 Dec 2026. Not yet tested at scale with live Claude or real documents.*
-- **[รุ่นหลัก 1.7 / Main version 1.7](https://github.com/bunnawich4725-hub/thai-saver/releases/latest):** รุ่นที่แนะนำสำหรับใช้ทั่วไป / *Recommended for general use.*
+- **[รุ่นหลัก 2.0 / Main version 2.0](https://github.com/bunnawich4725-hub/thai-saver/releases/latest):** อ่านตารางและข้อสอบได้หลายแบบขึ้น และถามเอกสารยาวได้ครบขึ้น แต่ใช้โทเคนมากกว่า 1.7 / *Reads more kinds of tables and finds more in long documents, but uses more tokens than 1.7.*
+- **[รุ่นก่อน 1.7 / Earlier version 1.7](https://github.com/bunnawich4725-hub/thai-saver/releases/tag/demo-1.7):** ยังโหลดได้ ใช้โทเคนน้อยกว่า / *Still available, uses fewer tokens.*
 
 กดไฟล์ .zip ใต้หัวข้อ Assets / *Pick the .zip file under Assets.*
 
-รุ่น 2.0 ใช้ฟรี ห้ามใช้ในธุรกิจ / *Version 2.0 is free for noncommercial use only.* [เงื่อนไข / Terms](NOTICE.md)
+รุ่น 2.0 ใช้ฟรี ห้ามใช้ในธุรกิจ ร้านค้าและบริษัทต้องขอก่อน / *Version 2.0 is free for noncommercial use only. Shops and companies need to ask first.* [เงื่อนไข / Terms](NOTICE.md)
 
-หน้านี้อธิบายรุ่นทดลอง 2.0 ส่วนคู่มือของ 1.7 อยู่ในไฟล์ที่โหลด / *This page describes trial 2.0. The manual of 1.7 is in its download.*
+หน้านี้อธิบายรุ่น 2.0 ส่วนคู่มือของ 1.7 อยู่ในไฟล์ที่โหลด / *This page describes 2.0. The manual of 1.7 is in its download.*
 
 ## ติดตั้งและเริ่มใช้ / Install
 
@@ -39,7 +41,18 @@
 - **แยกหมวดทีละแถว:** เช่น แยกรีวิวเป็น สินค้า ราคา จัดส่ง แล้วเก็บเป็น result.csv
 - **ไฟล์ที่อ่านได้:** .xlsx .xlsm .xlsb .csv .tsv .docx .pdf .txt .md .json .jsonl
 
-## ช่องหลังเครื่องหมาย // (รุ่นทดลอง 2.0)
+## ทำงานอย่างไร
+
+โค้ดในเครื่องของคุณอ่านไฟล์ก่อน แล้วส่งเฉพาะส่วนที่คำถามต้องใช้ให้ AI
+
+![หกขั้นตอน: ถามเป็นภาษาไทย โค้ดอ่านไฟล์ โค้ดเลือกหรือคำนวณ โค้ดใส่คำเตือน AI ตอบ และโค้ดตรวจคำตอบเมื่อใช้กับ AI ตัวอื่น](docs/images/how-it-works.png)
+
+- **ตาราง:** โค้ดบวกและคูณให้ แล้วส่งผลพร้อมบอกว่านับแถวไหน AI จึงไม่ต้องคิดเลขเองในเรื่องที่โค้ดคำนวณได้
+- **เอกสาร:** ฉบับสั้นส่งทั้งฉบับ ฉบับยาวส่งเฉพาะส่วนที่ใกล้คำถามที่สุด ราว 4,000 โทเคน พร้อมบอกหน้าหรือหัวข้อ
+- **คำใบ้:** AI เติมคำที่เอกสารน่าจะใช้ได้ เช่น ถามว่า "ใครคุม" เติม "หัวหน้า ผู้รับผิดชอบ" แล้วโค้ดค้นด้วยคำนั้น
+- **คำเตือน:** ถ้าหาชื่อไม่เจอ ใช้เงื่อนไขไม่ได้ หรือข้อมูลอาจไม่ครบ โค้ดเขียนเตือนไว้ให้ AI บอกคุณ
+
+### ช่องหลังเครื่องหมาย //
 
 AI เขียนต่อท้ายคำถามได้ว่าเข้าใจอะไร แล้วโค้ดคำนวณตามนั้น เช่น
 
@@ -50,44 +63,123 @@ AI เขียนต่อท้ายคำถามได้ว่าเข�
 - ใส่ชื่อแค่บางส่วนได้ เช่น วีออส หรือ ของเทียบ ระบบบอกว่าตรงกี่ชื่อกี่แถว ถ้าคำนั้นอยู่ในหลายคอลัมน์จะถามกลับ
 - คำถามกับช่องขัดกัน หรือมีคำที่อาจเป็นเงื่อนไขแต่ใช้ไม่ได้ เช่น "ใกล้หมด" ในไฟล์ที่ไม่มีจุดสั่งซื้อ ระบบจะเตือนหรือไม่ให้ยอด
 
-## ขอบเขตการทำงาน (รุ่นทดลอง 2.0) / Scope
+## ทฤษฎี
 
-### ดีเยี่ยม
+ห้าข้อที่ใช้ตัดสินใจตอนออกแบบ สูตรและที่มาเต็มอยู่ใน [White Paper](docs/whitepaper/thai-saver-white-paper-2.0.md)
 
-รุ่นก่อนหน้าทดสอบกับ Claude จริงแล้วตอบถูกเกือบทุกข้อ ส่วนโทเคนที่ลดได้กับตารางต่างกันมากในแต่ละรอบ (ดูหัวข้อ "ลดโทเคนได้เท่าไหร่")
+1. **ภาษาไทยกินโทเคนมากกว่า:** บทความเดียวกัน 48 เรื่อง ฉบับไทยใช้โทเคน 1.94 เท่าของฉบับอังกฤษ (ชุดข้อมูล XQuAD ตัวนับ o200k, 28 ธ.ค. 2026)
+2. **ส่งน้อยแต่ตรง ดีกว่าส่งหมด:** งานวิจัยพบว่า AI ใช้ข้อมูลที่อยู่กลางข้อความยาวๆ ได้ไม่ดีเท่าต้นหรือท้าย (Liu และคณะ อ้างอิงใน White Paper)
+3. **งานคิดเลขเป็นของโค้ด:** โค้ดบวกกี่แถวก็ได้ผลเดิมทุกครั้ง AI มีหน้าที่เข้าใจคำถามและเรียบเรียงคำตอบ
+4. **ผิดเงียบอันตรายที่สุด:** คำตอบที่ผิดแต่ไม่เตือน เกิดจากสองทาง คือโค้ดส่งข้อมูลไม่ครบแล้วไม่บอก กับ AI อ่านข้อมูลที่ครบแล้วแต่ตอบผิด โค้ดลดได้เฉพาะทางแรก จึงไม่มีทางถูกครบทุกข้อ
+5. **มีจุดคุ้มทุน:** ไฟล์ต้องยาวกว่าส่วนที่เลือกส่ง จึงจะประหยัด ในการวัดของเรา จุดนี้อยู่ราว 3,200 ถึง 4,700 โทเคนสำหรับเอกสาร (28 ธ.ค. 2026)
 
-- ถามราคาหรือสต็อกจากไฟล์ใหญ่ รวมถึง Excel หลายชีต
-- ยอดรวม มูลค่าสต็อก กำไร และรวมยอดแยกตามผู้ขาย
-- ถามเฉพาะบางรุ่น บางผู้ขาย หรือ "ไม่ใช่ของ..."
+โปรเจคนี้ให้คำตอบที่ถูกมาก่อนการประหยัด รุ่น 2.0 จึงยอมใช้โทเคนเพิ่ม เพื่อส่งข้อความรอบคำตอบมากขึ้นและตรวจคำตอบเพิ่ม
 
-### ดี
+## จุดเด่นของ 2.0
 
-ใช้งานได้ แต่ควรตรวจผลก่อนนำไปใช้
+**ทุกการใช้งาน รวมถึงใน Claude Code**
 
-- แยกหมวดทีละแถว: ไฟล์ทดสอบ 160 แถว ถูก 97.5-99.4% จึงยังมีบางแถวที่ผิด
-- สรุปและแปลเอกสาร: ระบบตรวจให้แค่ว่าตัวเลขครบ ไม่ได้ตรวจสำนวน
-- ไฟล์ที่มีช่องว่าง, "-" หรือหน่วยปนกัน: ระบบบอกว่าข้ามแถวไหน และนับ "ชิ้น" "ตัว" "อัน" รวมกัน แต่หน่วยที่รวมกันไม่ได้ เช่น กล่องกับชิ้น จะแยกยอดและบอกเหตุผล
-- ถามตามวันที่หรือช่วงตัวเลข: ระบบบอกทุกครั้งว่านับแถวช่วงไหน ถ้าไฟล์มีหลายปีแต่ไม่บอกปี จะไม่ให้ยอดจนกว่าจะบอก
-- ชื่อที่สะกดไม่ตรง เช่น พิมพ์ vios แต่ในไฟล์เขียน วีออส: ระบบหาให้และบอกว่าอ่านเป็นคำไหน ควรดูว่าตรงกับที่ตั้งใจ
-- ถามชื่อที่ไม่มีในไฟล์: ระบบจะไม่ให้ยอด แต่บางครั้งคำถามธรรมดาที่ใช้คำแปลกก็ไม่ได้ยอดเช่นกัน ให้ลองถามใหม่ด้วยคำที่ตรงกับหัวตาราง
-- Word และ PDF ที่เป็นข้อความ: ถาม AI จริงสามตัวด้วยเอกสารที่เราแต่งขึ้น 36 คำถาม ตัวที่ดีที่สุดถูกครบ (ดูตารางในหัวข้อ "ใช้กับ AI ตัวอื่น") ส่วน Claude จริงลองไม่กี่ข้อกับรุ่นก่อนหน้า ไม่มีเลขหน้าของไฟล์ Word จึงบอกเป็นหัวข้อแทน ถ้าคำถามใช้คำไม่ตรงกับในเอกสาร อาจหาไม่เจอ ช่วยได้ด้วยการเติมคำที่เอกสารน่าจะใช้หลัง ` // ` เช่น `ใครคุม // หัวหน้า ผู้รับผิดชอบ`
-- เอกสารยาว 50 ถึง 500 หน้า: ทดสอบการค้นกับเอกสารที่เราสร้างเอง PDF 519 หน้าอ่านครั้งแรก 43 วินาทีบนเครื่องทดสอบ ถามซ้ำ 1.3 วินาที
-- Windows ที่ไม่มี Git: ต้องกดอนุญาตก่อนรัน และใช้โทเคนเพิ่มอีกหนึ่งรอบ
+- **อ่านตารางได้หลายแบบขึ้น:** หัวหลายแถว วันเรียงเป็นคอลัมน์ และชีตแยกเดือน ถ้าอ่านหัวไม่ออกจะบอก
+- **ถามเลขข้อในข้อสอบได้ตรงขึ้น:** ถามว่าข้อ 1 ถามอะไร รุ่น 1.7 ส่งข้อความผิดส่วน รุ่น 2.0 ส่งข้อ 1 พร้อมเฉลย
+- **แก้ยอดที่ 1.7 ให้ผิดโดยไม่เตือน:** เช่น ถามมูลค่าสต็อกในตารางที่หัวช่องเขียนว่า จำนวน หรือ Qty แล้วได้แค่ผลบวกของราคา
+- **AI บอกได้ว่าเข้าใจคำถามอย่างไร:** ผ่านช่องหลัง // แล้วโค้ดคำนวณตามนั้น
+- **ไฟล์ยาวยังประหยัดมาก:** ระเบียบหนึ่งเล่มใช้เฉลี่ย 4,400 โทเคนต่อคำถาม เทียบกับราว 12,500 ถ้าส่งทั้งไฟล์ (วัดกับ AI ตัวอื่น 1 ม.ค. 2027)
 
-### แย่
+**เมื่อใช้กับ AI ตัวอื่น**
 
-ยังทำไม่ได้ หรือไม่คุ้มที่จะใช้
+ส่วนนี้มีโค้ดตรวจคำตอบ ซึ่งไม่ทำงานใน Claude Code ตัวเลขมาจากการถาม AI จริงสองตัว รวม 72 คำตอบต่อรุ่น (1 ม.ค. 2027)
 
-- **รวมยอดของแถวเดียวข้ามหลายวัน** ในตารางที่วันที่ 1 ถึง 30 เป็นคอลัมน์ โค้ดคำนวณให้แค่สี่วันแรก ที่เหลือ AI ต้องบวกเอง จึงควรตรวจยอด
-- **ถามว่า "มีกี่ข้อ"** ในข้อสอบที่มีเฉลย โค้ดไม่นับให้ ต้องให้ AI อ่านทั้งไฟล์ จึงใช้โทเคนมากขึ้น
-- **เฉลยที่จัดเป็นตารางแยก** จะไม่ถูกส่งมาพร้อมข้อที่ถาม ให้เปิดดูตารางเฉลยเอง
-- **หัวตารางในไฟล์ .txt ที่เขียนรวมบรรทัดเดียว** เช่น `[ไตรมาส 1: เป้า | จริง]` ชื่อคอลัมน์อาจเพี้ยน
-- ไฟล์เล็กไม่กี่แถว หรือเอกสารสั้นไม่กี่หน้า: ประหยัดได้น้อย หรืออาจใช้โทเคนมากกว่าส่งทั้งไฟล์
-- ชื่อเล่นที่เสียงไม่ใกล้กับชื่อในไฟล์: ระบบจะบอกว่าไม่พบ และไม่ให้ยอด
-- PDF ที่สแกนมา, PDF ที่ล็อกหรือเข้ารหัส, .doc และ .xls รุ่นเก่า รูปภาพ และไฟล์ที่ใส่รหัสผ่าน: ระบบบอกว่าอ่านไม่ได้ และไม่เดา
-- งานเขียนโค้ด: ไม่ช่วยลดโทเคน
-- แชท Claude ธรรมดา: ต้องใช้ใน Claude Code
-- งานสรุป แปล และแยกหมวดผ่าน AI ตัวอื่น: ใช้ได้ แต่ทดสอบกับบริการจำลองเท่านั้น ยังไม่รู้คุณภาพคำตอบ
+- **ลังเลผิดๆ น้อยลง:** คำตอบที่ถูกแต่ขึ้นเตือนว่าไม่แน่ใจ ลดจาก 17 เหลือ 7
+- **ถูกและไม่ลังเลมากขึ้น:** จาก 38 เป็น 51 คำตอบ
+- **บอกแถวที่ใช้:** คำตอบจากตารางบอกว่ามาจากแถวไหน จึงเปิดไฟล์ตรวจตามได้
+
+## จุดอ่อนของ 2.0
+
+- **ใช้โทเคนมากกว่า 1.7:** มากกว่า 36% กับ AI ตัว A และ 22% กับ AI ตัว C ในการสอบ 1 ม.ค. 2027 ส่วนใน Claude Code ยังไม่ได้วัด
+- **ยังมีคำตอบที่ผิดโดยไม่เตือน:** 9 จาก 72 คำตอบ (1.7 มี 12) ตัวเลขสำคัญต้องเทียบกับไฟล์เสมอ
+- **ไฟล์สั้นไม่คุ้ม:** ไฟล์ไม่กี่แถวหรือไม่กี่หน้า ใช้โทเคนมากกว่าส่งทั้งไฟล์ ในการสอบเดียวกันเป็นแบบนี้ 4 จาก 7 ไฟล์
+- **ยังไม่ได้สอบใหญ่กับ Claude จริงและเอกสารจริง:** ผลในหน้านี้ที่เทียบ 1.7 กับ 2.0 มาจาก AI ตัวอื่น ไฟล์เราแต่งขึ้นเอง และคำตอบตรวจโดยผู้ช่วย AI ของโปรเจค ไม่ใช่คนนอก
+- **ชื่อเดือนที่เขียนไม่เหมือนกัน:** ถามว่า "พฤศจิกายน" แต่ชีตชื่อ "พ.ย. 69" อาจตอบว่าไม่มีข้อมูล ให้พิมพ์ชื่อเดือนตามชื่อชีต เช่น "ยอดขายรวม พ.ย. 69"
+- **เทียบยอดรวมระหว่างกลุ่ม:** ถามว่า "สาขาไหนเหลือเยอะสุด" อาจได้แถวที่มากสุดแทนยอดรวมของสาขา ให้ถามว่า "รวมคงเหลือแยกตามสาขา"
+- **ยอดรวมของคอลัมน์ในตารางหัวสองแถว:** เช่น เป้ากับจริง โค้ดรวมให้แค่สี่คอลัมน์แรก ที่เหลือ AI บวกเองซึ่งผิดได้
+<!-- UNIT-FIX: ที่เว้นไว้สำหรับเรื่องยอดที่หน่วยปนกัน ข้อความข้างล่างจริงกับโค้ด 45856fa แก้เมื่อยืนยันผลแล้ว / place kept for the mixed-unit fix; true of 45856fa; change once it is confirmed -->
+- **หน่วยปนกันในคอลัมน์หน่วย:** ถ้าแถวที่ถามมีทั้งชิ้นและลิตร ระบบอาจรวมเป็นเลขเดียวโดยไม่เตือนเรื่องหน่วย (1.7 ก็เป็น)
+<!-- /UNIT-FIX -->
+- **เอกสารยาวอาจได้ไม่ครบ:** ถ้าถามด้วยคำที่ไม่ตรงกับในเอกสารและไม่มีคำใบ้ ข้อสอบชุดหนึ่งขาดราวหนึ่งในสาม ส่วนใหญ่มีคำเตือนแต่ไม่ทุกข้อ (28 ธ.ค. 2026)
+- **สิ่งที่เอกสารไม่ได้เขียนไว้:** อาจไม่เตือนว่าไม่มี
+- **รวมแถวเดียวข้ามหลายวัน:** ตารางที่วันที่ 1 ถึง 30 เป็นคอลัมน์ โค้ดคำนวณให้แค่สี่วันแรก ที่เหลือ AI บวกเอง
+- **คำว่า "เอาแต่ ก กับ ข":** อาจนับแค่ ก โดยไม่เตือน ให้ดูบรรทัดที่บอกว่านับแถวไหน
+- **ข้อสอบ:** ถามว่า "มีกี่ข้อ" ต้องให้ AI อ่านทั้งไฟล์ และเฉลยที่เป็นตารางแยกไม่ถูกส่งมาพร้อมข้อ
+- **หัวตารางบรรทัดเดียวใน .txt:** เช่น `[ไตรมาส 1: เป้า | จริง]` ชื่อคอลัมน์อาจเพี้ยน
+- **งานทีละแถว สรุป และแปล:** แยกหมวด 160 แถวถูก 97.5 ถึง 99.4% ส่วนสรุปและแปล ระบบตรวจแค่ว่าตัวเลขครบ ไม่ได้ตรวจสำนวน
+- **ไฟล์ที่อ่านไม่ได้:** PDF ที่สแกนหรือล็อก รูปภาพ .doc .xls รุ่นเก่า และไฟล์ใส่รหัส ระบบจะบอกและไม่เดา
+- **ใช้ได้สองทางเท่านั้น:** พิมพ์ `/thai-saver` ใน Claude Code หรือรันคำสั่งในเครื่องเพื่อถาม AI ตัวอื่น ซึ่งไม่ต้องมี Claude Code แต่ต้องมี key ของบริการนั้น ใช้ในแชท Claude ธรรมดาไม่ได้
+- **ไม่ช่วยลดโทเคนในงานเขียนโค้ด**
+- **Windows ที่ไม่มี Git:** ใน Claude Code ต้องกดอนุญาตก่อน และใช้โทเคนเพิ่มอีกหนึ่งรอบ
+
+## เทียบรุ่น
+
+**เลือกรุ่นไหนดี:** ถ้าไฟล์มีหัวตารางซับซ้อน เป็นข้อสอบ หรือใช้กับ AI ตัวอื่น ใช้ 2.0 ถ้าโทเคนสำคัญที่สุดและไฟล์เป็นตารางธรรมดา 1.7 ก็พอ
+
+### 1.7 กับ 2.0 เมื่อให้ AI จริงตอบ (1 ม.ค. 2027)
+
+คำถาม 36 ข้อบนไฟล์ที่เราแต่งขึ้น 7 ไฟล์ ถามข้อละครั้งกับ AI สองตัว ผู้ช่วย AI ของโปรเจคอ่านตรวจทุกคำตอบ คำตอบที่ไม่ครบนับว่าผิด
+
+![จำนวนคำตอบที่ถูก ถูกแต่เตือน ผิดแต่เตือน และผิดไม่เตือน ของรุ่น 1.7 และ 2.0 กับ AI สองตัว](docs/images/answers-1.7-2.0.png)
+
+| | AI ตัว A: 1.7 | AI ตัว A: 2.0 | AI ตัว C: 1.7 | AI ตัว C: 2.0 |
+|---|---|---|---|---|
+| ถูก จาก 36 | 27 | 27 | 28 | 31 |
+| ในข้อที่ถูก เตือนว่าไม่แน่ใจ | 9 | 5 | 8 | 2 |
+| ผิด แต่มีคำเตือน | 4 | 4 | 1 | 1 |
+| ผิดและไม่เตือน | 5 | 5 | 7 | 4 |
+| โทเคนรวม | 72,935 | 99,396 | 66,883 | 81,458 |
+
+- **ยังสรุปไม่ได้ว่า 2.0 ตอบถูกมากกว่า:** รวมแล้วถูก 58 เทียบกับ 55 จาก 72 ต่างกันแค่ 3 และ AI ตัว A ถูกเท่าเดิม อาจเป็นความบังเอิญ
+- **ที่ต่างชัดกว่าคือการลังเลผิดๆ** ซึ่งลดจาก 17 เหลือ 7
+- **ชื่อ AI:** ใช้ A และ C แบบเดียวกับใน White Paper เพราะตารางนี้เทียบรุ่นของ thai saver ไม่ได้จัดอันดับ AI ส่วนตัว B ไม่อยู่ในรอบนี้ เพราะคีย์ที่ใช้ทดสอบใช้ไม่ได้แล้ว จึงไม่มีคำตอบ
+
+![โทเคนเฉลี่ยต่อคำถาม: AI ตัว A 2,026 เป็น 2,761 และ AI ตัว C 1,858 เป็น 2,263 ถ้าส่งทั้งไฟล์ราว 5,923](docs/images/tokens-1.7-2.0.png)
+
+### คุ้มเมื่อไหร่
+
+![โทเคนต่อคำถามของเจ็ดไฟล์ เทียบส่งทั้งไฟล์กับรุ่น 2.0 ไฟล์ยาวสามไฟล์ใช้น้อยลง ไฟล์สั้นสี่ไฟล์ใช้มากขึ้น](docs/images/when-it-saves.png)
+
+แท่งสีเทาคือขนาดเนื้อหาของไฟล์ที่เรานับเองด้วยตัวนับ o200k ส่วนสีน้ำเงินคือที่บริการ AI แจ้ง รวมคำสั่งและการตรวจซ้ำ ตัวนับไม่เหมือนกันจึงเทียบได้คร่าวๆ
+
+### ถามยอดจากตาราง ตั้งแต่ 1.3 ถึง 2.0
+
+![43 คำถาม: รุ่น 1.3 ถูก 5 รุ่น 1.4 ถูก 23 รุ่น 1.7 และ 2.0 ถูก 41 ผิดไม่เตือน 16, 4, 0 และ 0](docs/images/versions-tables.png)
+
+| รุ่น | ถูก จาก 43 | ไม่ให้ยอด | ผิดและไม่เตือน | โทเคนเฉลี่ยต่อคำถาม |
+|---|---|---|---|---|
+| 1.3 | 5 | 22 | 16 | 1,076 |
+| 1.4 | 23 | 16 | 4 | 1,268 |
+| 1.7 | 41 | 2 | 0 | 646 |
+| 2.0 | 41 | 2 | 0 | 693 |
+| ส่งทั้งไฟล์ | | | | 4,659 |
+
+ตรวจเฉพาะยอดที่โค้ดคำนวณ ไม่ได้ให้ AI ตอบ คำถามแต่งเมื่อ 26 ธ.ค. 2026 และรันทั้งสี่รุ่นซ้ำเมื่อ 1 ม.ค. 2027
+
+### แต่ละรุ่นทำอะไรได้
+
+| | 1.3 | 1.4 | 1.7 | 2.0 |
+|---|---|---|---|---|
+| ยอดเฉพาะรายการ หรือ "ยกเว้น" | อาจผิด | ได้ | ได้ | ได้ |
+| ถามตามวันที่และช่วงราคา | อาจผิด | อาจผิด | ได้ | ได้ |
+| Word และ PDF | ไม่ได้ | ไม่ได้ | ได้ | ได้ รวมหัวและท้ายกระดาษ |
+| ตารางหัวสองแถว | ไม่รวมยอดให้ | ไม่รวมยอดให้ | ไม่รวมยอดให้ | รวมยอดให้บางคอลัมน์ |
+| ใช้กับ AI ตัวอื่น ผ่านคำสั่งในเครื่อง | ไม่ได้ | ไม่ได้ | ได้ | ได้ พร้อมบอกแถวที่ใช้ |
+
+### กับ Claude จริง (วัดก่อนรุ่น 2.0)
+
+| เมื่อไหร่ | โค้ด | ผล |
+|---|---|---|
+| 25 ธ.ค. 2026 | หลังรุ่น 1.4, 8 งาน | โทเคนลดลง 25% กับ Sonnet และ 47% กับ Haiku |
+| 26 ธ.ค. 2026 | 1.8 ที่ไม่ได้ปล่อย, 10 คำถาม | เอกสารยาวลดลง 55% ส่วนตารางและแชตพอๆ กับไม่ใช้ |
+| 26 ธ.ค. 2026 | 1.8 ที่ไม่ได้ปล่อย, 54 คำถาม | Sonnet ถูก 50 ไม่ครบ 1 ผิดโดยไม่เตือน 3 |
+
+ไฟล์และงานต่างกันในแต่ละรอบ จึงเอาตัวเลขมาเทียบกันตรงๆ ไม่ได้ รุ่น 2.0 ยังไม่ได้วัดกับ Claude จริง
 
 ## ใช้กับ AI ตัวอื่น (ทดลอง)
 
@@ -124,37 +216,7 @@ python thai-saver/scripts/wrap.py --show stock.csv "คงเหลือรว�
 
 **ข้อมูลไปที่ไหน:** ผลที่ได้จากไฟล์ถูกส่งไปที่บริการนั้น ถ้าสั่งสรุปหรือแปล จะส่งเนื้อหาทั้งไฟล์ เงื่อนไขของ Typhoon (อ่านเมื่อ 26 ธ.ค. 2026) ให้บริษัทใช้ข้อความที่ส่งไปพัฒนาโมเดลได้ และห้ามส่งข้อมูลส่วนบุคคล จึงอย่าใช้กับรายชื่อลูกค้าหรือข้อมูลลับ
 
-ถามเรื่องในไฟล์ Word และ PDF กับ AI จริง (26 ธ.ค. 2026, เอกสารที่เราแต่งขึ้น 4 ไฟล์, 36 คำถาม) อ่านตรวจทุกคำตอบ
-
-| AI | ถูก | ในข้อที่ถูก ขึ้นว่ายังไม่แน่ใจ | ผิดแต่เตือน | ผิดหรือไม่ครบ และไม่เตือน | ไม่ตอบ | โทเคนรวม |
-|---|---|---|---|---|---|---|
-| SEA-LION v5 27B | 36 | 3 | 0 | 0 | 0 | 68,373 |
-| Gemini 3.5 Flash-Lite | 34 | 4 | 2 | 0 | 0 | 85,201 |
-| Typhoon 2.5 30B | 31 | 9 | 2 | 1 | 2 | 86,245 |
-
-ถ้าส่งทั้งไฟล์ทุกคำถามจะใช้ราว 206,000 โทเคน (เราประมาณเอง) ที่ประหยัดได้มาจากเอกสารยาว ส่วน PDF สั้นหนึ่งไฟล์ใช้พอๆ กับส่งทั้งไฟล์หรือมากกว่า
-
-ถามจากตารางกับ Typhoon จริง (รอบล่าสุดของ thai saver, typhoon-v2.5-30b-a3b-instruct, 26 ธ.ค. 2026, ไฟล์สมมติ) โทเคนนับจากที่บริการแจ้ง
-
-| วิธีถาม | ถูก | โทเคนเฉลี่ยต่อข้อ |
-|---|---|---|
-| ผ่าน thai saver 26 คำถาม | 26 | 389 |
-| ให้ Typhoon อ่านทั้งไฟล์ 13 คำถาม (เฉพาะไฟล์ที่ส่งได้ในครั้งเดียว) | 4 | 4,554 |
-
-เป็นคำถาม 13 แบบบนไฟล์ที่เราสร้างเอง ผลกับไฟล์ของคุณอาจต่างไป และไฟล์เล็กไม่กี่แถวใช้โทเคนมากกว่าส่งทั้งไฟล์
-
-## ลดโทเคนได้เท่าไหร่ / Token savings
-
-วัดกับ Claude จริง 8 งานเดียวกัน เทียบกับไม่ใช้ skill เฉลี่ยต่องาน
-
-| โมเดล | ลดได้ | คิดเป็น |
-|---|---|---|
-| Sonnet | ราว 11,600 โทเคน | 25% |
-| Haiku | ราว 31,700 โทเคน | 47% |
-
-เป็นไฟล์ทดสอบของเราเอง และวัดกับโค้ดช่วงพัฒนาหลังรุ่น 1.4 ผลกับไฟล์ของคุณอาจต่างไป
-
-วัดอีกรอบกับรุ่น 1.8 และ Sonnet 10 คำถาม ถามอย่างละครั้ง: เอกสารยาวลดได้ 55% แต่ตารางและแชตใช้พอๆ กับไม่ใช้ skill รุ่นทดลอง 2.0 ยังไม่ได้วัดกับ Claude จริง
+ผลสอบรอบล่าสุดกับ AI จริงอยู่ในหัวข้อ[เทียบรุ่น](#เทียบรุ่น) ส่วนรอบก่อนหน้าอยู่ใน White Paper
 
 ## เอกสารวิชาการ / White Paper
 
@@ -166,8 +228,8 @@ thai saver Demo by **Bunnawich** is a skill for Claude Code. Code on your comput
 
 ### Versions
 
-- **[Trial 2.0](https://github.com/bunnawich4725-hub/thai-saver/releases/tag/demo-2.0-beta):** the newest, for people who want to try it early.
-- **[Main version 1.7](https://github.com/bunnawich4725-hub/thai-saver/releases/latest):** recommended for general use.
+- **[Main version 2.0](https://github.com/bunnawich4725-hub/thai-saver/releases/latest):** reads more kinds of tables and finds more in long documents, but uses more tokens than 1.7.
+- **[Earlier version 1.7](https://github.com/bunnawich4725-hub/thai-saver/releases/tag/demo-1.7):** still available, uses fewer tokens.
 
 ### Install
 
@@ -185,19 +247,77 @@ You need Claude Code and Python 3.8 or newer. On Windows, Git for Windows is rec
 - **Handles whole files:** a cheaper Claude model summarises, translates, or labels every row.
 - **File types:** .xlsx .xlsm .xlsb .csv .tsv .docx .pdf .txt .md .json .jsonl
 
-### Limits of trial 2.0
+### How it works
 
-- **Not tested at scale with live Claude or real documents.** Automatic tests pass, on files we made up. With live Claude, version 1.8 (not released) got 50 of 54 questions right, 1 incomplete and 3 wrong without a warning. The code was mended afterwards and those questions were not asked again.
-- **Short documents cost more tokens** than sending the file, about 21 to 34% more in our tests. The clear saving is on long documents. On tables it varied from a clear saving to none.
-- **Long documents can come back incomplete** when the question uses other words than the document. In one test set about a third did, mostly with a warning.
+1. You ask in Thai. The calling AI may add how it read the question.
+2. Code on your computer reads the file.
+3. Code works out the figure from a table, or picks the closest parts of a document.
+4. Code adds a warning when a name is not found or something may be missing.
+5. The AI answers from those lines, not from the whole file.
+6. With an AI other than Claude, code checks the answer once more.
+
+### Theory
+
+- **Thai costs more tokens:** the same 48 articles took 1.94 times the tokens in Thai as in English (XQuAD, o200k, 28 Dec 2026).
+- **Less text, better chosen:** models use information less reliably in the middle of a long input.
+- **Arithmetic belongs to code:** it gives the same total every time.
+- **A silent error is the worst result:** it comes from missing evidence that nobody mentions, or from an AI misreading complete evidence. Code can only reduce the first.
+- **There is a break-even size:** about 3,200 to 4,700 tokens for a document in our tests. Shorter files cost more this way.
+
+Formulas and sources are in the [White Paper](docs/whitepaper/thai-saver-white-paper-2.0.md).
+
+### Strengths of 2.0
+
+In every use, Claude Code included:
+
+- **Reads more kinds of tables:** several heading rows, days as columns, monthly sheets.
+- **Finds numbered exam questions** and brings the answer from a key at the end of the file.
+- **Mends silent faults of 1.7,** such as a stock value that was only the sum of the prices.
+- **Long files still save much:** about 4,400 tokens per question on a book of rules, against about 12,500 for the whole file (other AIs, 1 Jan 2027).
+
+With an AI other than Claude, where code also checks the answer. Two live models gave 72 answers per version on 1 January 2027:
+
+- **Fewer needless doubts:** right answers marked as uncertain fell from 17 to 7.
+- **More right answers without a doubt:** 51, up from 38.
+- **Shows its rows:** an answer from a table names the rows it used.
+
+### Weaknesses of 2.0
+
+- **Uses more tokens than 1.7:** 36% more with model A and 22% more with model C. Not measured inside Claude Code.
+- **Still gives wrong answers without a warning:** 9 of 72 (12 with 1.7). Check important figures against the file.
+- **Short files cost more** than sending the whole file. This was so for 4 of the 7 test files.
+- **Not tested at scale with live Claude or real documents.** The comparison of 1.7 and 2.0 used other AIs and made-up files, and was graded by the AI assistants of the project, not by an outsider.
+- **Month names written differently,** such as "พฤศจิกายน" for a sheet named "พ.ย. 69", may be answered with "no data".
+- **"Which branch has the most"** may give the largest row, not the largest branch total.
+- **Tables with many number columns,** as under a two-row heading: code totals only the first four, and the AI may add the others up wrongly.
+<!-- UNIT-FIX: ที่เว้นไว้สำหรับเรื่องยอดที่หน่วยปนกัน ข้อความข้างล่างจริงกับโค้ด 45856fa แก้เมื่อยืนยันผลแล้ว / place kept for the mixed-unit fix; true of 45856fa; change once it is confirmed -->
+- **Mixed units in a unit column:** pieces and litres may be added into one figure with no warning about the units (1.7 does this too).
+<!-- /UNIT-FIX -->
+- **Long documents can come back incomplete** when the question uses other words and there are no hints, about a third in one test set, mostly but not always with a warning (28 Dec 2026).
 - **Something the document does not say** may get no warning.
-- **Adding up one row over many days,** in a table with the days 1 to 30 as columns: code works out only the first four days and the AI has to add the rest, so check the total.
-- **"How many questions are there"** in an exam with an answer key is not counted by code. The AI has to read the whole file, which takes more tokens.
-- **An answer key laid out as a table of its own** does not come with the question asked about. Read the key yourself.
-- **A heading written on one line of a .txt file,** such as `[ไตรมาส 1: เป้า | จริง]`, can get broken column names.
-- **"เอาแต่ ก กับ ข" (only A and B)** may count only A without a warning. Check the line that says which rows were counted, or ask about each apart.
+- **Adding up one row over many days:** code works out only the first four days and the AI adds the rest.
+- **"เอาแต่ ก กับ ข" (only A and B)** may count only A without a warning.
+- **Exams:** "how many questions" needs the whole file, and an answer key laid out as its own table is not sent along.
+- **A heading on one line of a .txt file,** such as `[ไตรมาส 1: เป้า | จริง]`, can get broken column names.
+- **Works in two ways only:** as `/thai-saver` in Claude Code, or as a command on your computer that asks another AI, which needs a key of that service but not Claude Code. It does not work in an ordinary Claude chat.
 - **Scanned or locked PDFs** can't be read, and coding tasks are not helped.
-- **Check important figures** against the file itself.
+
+### Comparison
+
+| Live models, 36 questions each, 1 Jan 2027 | A: 1.7 | A: 2.0 | C: 1.7 | C: 2.0 |
+|---|---|---|---|---|
+| Right | 27 | 27 | 28 | 31 |
+| of these, doubted | 9 | 5 | 8 | 2 |
+| Wrong with a warning | 4 | 4 | 1 | 1 |
+| Wrong without a warning | 5 | 5 | 7 | 4 |
+| Tokens in all | 72,935 | 99,396 | 66,883 | 81,458 |
+
+- **This does not show that 2.0 is right more often.** 58 against 55 of 72 may be chance. The fall in needless doubts is clearer.
+- **Whole files** would take about 213,000 tokens for the 36 questions, by our own count.
+- **The letters** are those of the White Paper. This table compares versions of thai saver and does not rank the models. Model B is missing because the test key no longer works.
+- **Table totals worked out by code,** 43 questions, no AI, right / silently wrong: 1.3 5 / 16, 1.4 23 / 4, 1.7 41 / 0, 2.0 41 / 0.
+
+The charts are in the [Thai part](#เทียบรุ่น).
 
 ### Where your data goes
 
@@ -209,7 +329,7 @@ You need Claude Code and Python 3.8 or newer. On Windows, Git for Windows is rec
 
 ### Terms
 
-Copyright 2026 Bunnawich. From 2.0-beta on, free for noncommercial use under [PolyForm Noncommercial 1.0.0](LICENSE.md).
+Copyright 2026 Bunnawich. From 2.0-beta on, and so in 2.0, free for noncommercial use under [PolyForm Noncommercial 1.0.0](LICENSE.md).
 
 - **No need to ask:** personal use, study, experiments, hobbies, schools, charities and government.
 - **Ask first:** use in a shop or company, your own shop's stock included, and selling it. Open an [issue](https://github.com/bunnawich4725-hub/thai-saver/issues), which everyone can see.
@@ -219,9 +339,7 @@ The examples on this page use shop files only to show what it does. The White Pa
 
 ## รุ่นที่ผ่านมา / Changelog
 
-### 2.0-beta (28 ธ.ค. 2026) รุ่นทดลอง รวม 1.8 ที่ไม่ได้ปล่อยแยก
-
-**โค้ดในหน้านี้ แก้ถึง 1 ม.ค. 2027 (ชื่อรุ่นเดิม ยังไม่อยู่ในไฟล์โหลด)**
+### 2.0 (RELEASE-DATE) รุ่นหลัก
 
 - ชื่อสั้นในตารางไม่ปนกับคำอื่นที่มีตัวอักษรเดียวกัน ยอดรวมจึงถูกขึ้น
 - อ่านตารางที่หัวหลายแถวหรือมีวันเรียงเป็นคอลัมน์ได้มากขึ้น ถ้าอ่านหัวไม่ออกจะส่งตารางตามจริงและบอก
@@ -229,13 +347,12 @@ The examples on this page use shop files only to show what it does. The White Pa
 - เลือกชีตรายเดือนตามเดือนที่ถามได้ แม้ชื่อชีตไม่มีปี เช่น Jan หรือ Nov
 - ถามเอกสารยาวด้วยภาษาพูดได้ข้อมูลครบขึ้น แต่ถ้าไม่มีคำใบ้จะใช้โทเคนมากขึ้น
 - เมื่อใช้กับ AI ตัวอื่น จับคำตอบที่กลับความหมายหรือหยิบตัวเลขผิดช่องได้มากขึ้น แต่ไม่ทุกครั้ง
-- ข้อจำกัดที่เหลืออยู่ในหัวข้อขอบเขตการทำงาน
+<!-- UNIT-FIX: เพิ่มบรรทัดเรื่องยอดแยกตามหน่วยตรงนี้ เมื่อยืนยันผลแล้ว -->
 
-**รุ่นแรก 28 ธ.ค. 2026**
+### 2.0-beta (28 ธ.ค. 2026) รุ่นทดลอง รวม 1.8 ที่ไม่ได้ปล่อยแยก
 
 - ใส่ชื่อผู้จัดทำและเงื่อนไขการใช้งาน: ใช้ฟรี ห้ามใช้ในธุรกิจ
 - เอกสารสั้นส่งทั้งฉบับ เอกสารยาวส่งข้อความรอบคำตอบมากขึ้น จึงครบขึ้นแต่ใช้โทเคนมากขึ้น
-- ยังมีจุดอ่อน: คำว่า "เอาแต่ ก กับ ข" อาจนับแค่ ก โดยไม่เตือน
 - ช่อง `ขอ= เฉพาะ= ไม่นับ= แยก= เทียบ=` ให้ AI บอกความต้องการ แล้วโค้ดคำนวณ (ไฟล์ใหม่ `slots.py`)
 - แก้จุดผิดของรุ่นทดลองวันที่ 26 ธ.ค.: ใส่แค่ `ขอ=คงเหลือ` แล้วเงื่อนไขในคำถามหาย จนรวมทั้งไฟล์ ตอนนี้ใช้คำถามและช่องร่วมกันเสมอ (ไฟล์ใหม่ `heard.py`)
 - ใส่ชื่อแค่บางส่วนในช่องได้
@@ -310,14 +427,6 @@ python3 tests/all.py
 - เครื่องที่หยุดคำสั่งยาวๆ แบ่งรันทีละส่วนได้: `python3 tests/all.py --part 1/8` ไปจนถึง `8/8`
 - รันเฉพาะเรื่อง: `python3 tests/all.py slots`
 - ชุดเดียวกันรันบน GitHub ทุกครั้งก่อนปล่อยรุ่น รุ่นที่เลขลงท้ายด้วย `-dev` จะไม่ถูกปล่อย ส่วน `-beta` ปล่อยเป็นรุ่นทดลองและไม่แทนรุ่นหลัก
-
-## ทดสอบอะไรแล้วบ้าง
-
-- ชุดทดสอบอัตโนมัติรันบน Windows, Mac และ Linux ด้วย AI จำลอง
-- Claude จริง (รุ่น 1.4 และก่อนหน้า): ถามเฉพาะบางรายการถูก 30 จาก 30 ครั้ง ถามชื่อที่ไม่มีในไฟล์ถูก 12 จาก 12 ครั้ง งานทั่วไป 10 แบบถูก 20 จาก 20 ครั้ง และแยกหมวดผ่าน 9 จาก 9 รอบ
-- Claude จริงกับรุ่น 1.8 (26 ธ.ค. 2026 ถามข้อละครั้ง): Sonnet ถูก 50 จาก 54 ข้อ ไม่ครบ 1 ข้อ และผิดโดยไม่เตือน 3 ข้อ แก้โค้ดหลังจากนั้นแล้ว แต่ยังไม่ได้ถามซ้ำ
-- รุ่น 2.0-beta ผ่านข้อสอบอัตโนมัติ แต่ยังไม่ได้สอบใหญ่กับ Claude จริง
-- เป็นรุ่นทดลอง ตัวเลขสำคัญควรเทียบกับไฟล์จริงก่อนใช้
 
 ## เงื่อนไขการใช้งาน / Terms
 

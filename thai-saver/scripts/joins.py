@@ -119,6 +119,8 @@ def odd(got, each):
         hit = next((c for c in groups if len(like(c)) >= (1 if len(c) == n - 1 else 2)), None)
         if hit:
             out.append(f"{got[i][0]} has the total of {', '.join(got[j][0] for j in hit)} together, as a summary of them would")
+    if out:  # a row of a summary is large for that reason, not for its unit
+        return out
     for f in dict.fromkeys(f for m in middle for f in m):
         have = [(m[f], got[i][0]) for i, m in enumerate(middle) if f in m]
         low, high = min(have), max(have)

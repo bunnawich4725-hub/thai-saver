@@ -1,6 +1,6 @@
 # Required Notice: Copyright 2026 Bunnawich (https://github.com/bunnawich4725-hub/thai-saver). Noncommercial use only, see LICENSE.md
 """Reads .csv .tsv .xlsx .xlsm .xlsb .txt .md .json .jsonl with the standard library only."""
-import csv, datetime, io, json, os, re, statistics, struct, zipfile
+import csv, datetime, functools, io, json, os, re, statistics, struct, zipfile
 import xml.etree.ElementTree as ET
 from collections import Counter
 
@@ -536,17 +536,20 @@ def join(sheets):
     return out
 
 
+@functools.lru_cache(1 << 16)
+def figure(c):
+    c = c.replace(",", "").strip("฿ ")
+    return float(c) if re.fullmatch(r"-?\d+(?:\.\d+)?", c) else None
+
+
 def split_totals(s):
     """Takes the file's own total rows out, so that they are not counted as items."""
-    def number(c):
-        c = c.replace(",", "").strip("฿ ")
-        return float(c) if re.fullmatch(r"-?\d+(?:\.\d+)?", c) else None
     width = range(len(s.head))
     group, every, seen, rows, totals = [0.0] * len(s.head), [0.0] * len(s.head), 0, [], []
 
     def adds_up(r):  # a column that equals the sum of the rows above it, of all or since the last total
         near = lambda x, y: x and abs(x - y) <= max(0.011, abs(y) * 1e-6)
-        return seen > 1 and any(near(number(r[i]), x[i]) for i in width if number(r[i]) for x in (group, every))
+        return seen > 1 and any(near(figure(r[i]), x[i]) for i in width if figure(r[i]) for x in (group, every))
     for r in s.rows:
         named = [i for i, c in enumerate(r[:3]) if c and TOTAL.fullmatch(norm(c))]
         first = next((c for c in r if c), "")
@@ -565,7 +568,7 @@ def split_totals(s):
         rows.append(r)
         seen += 1
         for i in width:
-            x = number(r[i])
+            x = figure(r[i])
             if x:
                 group[i] += x
                 every[i] += x

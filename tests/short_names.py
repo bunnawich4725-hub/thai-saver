@@ -12,6 +12,9 @@ NICK = "พนักงาน,แผนก,ยอดขาย\nยอด,หน�
 CODE = "กลุ่ม,จำนวน,ราคาต่อหน่วย\nA,10,5\nB,20,6\nAB,30,7\n"
 SIZE = "ขนาด,ขายได้ (ชิ้น)\nเล็ก,12\nกลาง,20\nใหญ่,31\nพิเศษ,4\n"
 SEAT = "โซน,ที่นั่ง,ว่าง\nบน,40,3\nล่าง,60,9\nใน,20,1\nนอก,30,6\n"
+# rows called by a number, and the same numbers as quantities: 12 rows have หมายเลข 1 to 12
+COUNT = [5, 5, 5, 8, 12, 20, 5, 12, 8, 20, 5, 12]
+RANKS = {h: f"{h},สินค้า,จำนวน,ราคา (บาท)\n" + "".join(f"{i},สินค้า{chr(64 + i)},{n},{10 * i}\n" for i, n in enumerate(COUNT, 1)) for h in ("อันดับ", "เลขที่", "เลขบิล", "ห้อง", "Rank", "ลำดับ")}
 all_ = lambda text: sum(int(l.split(",")[1]) for l in text.split("\n")[1:] if l)
 CASES = [  # table, question, the figure that has to be there, a figure that must not
     # inside another word: the total of all rows
@@ -23,6 +26,13 @@ CASES = [  # table, question, the figure that has to be there, a figure that mus
     (PLOT, "แปลง ก ผลผลิตเท่าไร", 100, None), (PLOT, "แปลงกได้ผลผลิตกี่กก.", 100, None), (PLOT, "ผลผลิตของแปลง ง", 109, None), (PLOT, "ก กับ ข รวมกันได้ผลผลิตเท่าไร", 203, None), (PLOT, "แปลง ก ข ค รวมผลผลิตเท่าไร", 309, None), (PLOT, "ผลผลิตของ ค", 106, None), (SMALL, "แปลงขผลผลิตเท่าไร", 200, None),
     (NICK, "ฝนขายได้เท่าไร", 500, None), (NICK, "ยอดขายของฝน", 500, None), (NICK, "ยอดขายของยอดเท่าไร", 100, "total 1,500"), (NICK, "ต้นกับฝนขายรวมเท่าไร", 700, None), (NICK, "น้องใหม่ขายได้กี่บาท", 300, None), (NICK, "ใหม่ขายได้เท่าไร", 300, None), (NICK, "พี่เดือนขายได้เท่าไร", 400, None), (NICK, "คุณต้นยอดขายเท่าไร", 200, None), (NICK, "ยอดขาย ฝน", 500, None),
     (CODE, "กลุ่ม A จำนวนเท่าไร", 10, None), (CODE, "กลุ่ม AB จำนวนเท่าไร", 30, None), (SIZE, "ขนาดเล็กขายได้กี่ชิ้น", 12, None), (SEAT, "โซนบนมีที่นั่งเท่าไร", 40, None)]
+NUMBERED = [  # question and slots, the figure, for every heading in RANKS: the number of a limit is no name of a row
+    ("จำนวนมากกว่า 10 มีกี่รายการ", "จำนวน > 10: 5 rows"), ("จำนวนไม่เกิน 8 มีกี่รายการ", "จำนวน <= 8: 7 rows"), ("ราคาเกิน 11 มีกี่รายการ", "ราคา (บาท) > 11: 11 rows"),
+    ("จำนวนเป็น 12 มีกี่รายการ // ขอ=จำนวนแถว เฉพาะ=จำนวน=12", "rows: 3"), ("จำนวน 12 มีกี่รายการ // ขอ=จำนวนแถว เฉพาะ=จำนวน=12", "rows: 3"), ("จำนวนเท่ากับ 5 มีกี่รายการ // ขอ=จำนวนแถว เฉพาะ=จำนวน=5", "rows: 5"), ("ราคาเป็น 10 มีกี่รายการ // ขอ=จำนวนแถว เฉพาะ=ราคา (บาท)=10", "rows: 1"),
+    ("จำนวนมากกว่า 10 มีกี่รายการ // ขอ=จำนวนแถว เฉพาะ=จำนวน>10", "rows: 5"),
+    # and where the row is meant it is still found
+    ("ราคาของ{h} 12 รวมเท่าไหร่", "count 1, total 120"), ("{h} 12 ราคาเท่าไหร่ // ขอ=ราคา", "count 1, total 120"), ("{h} 5 ราคาเท่าไหร่ // ขอ=ราคา เฉพาะ={h}=5", "count 1, total 50"), ("{h} 12 ที่จำนวนมากกว่า 5 ราคารวมเท่าไหร่ // ขอ=ราคา", "count 1, total 120"),
+    ("จำนวนของ{h} 12 // ขอ=จำนวน เฉพาะ=จำนวน=12", "count 1, total 12")]
 ok = bad = 0
 
 
@@ -44,6 +54,14 @@ with tempfile.TemporaryDirectory() as box:
             with open("ตาราง.csv", "w", encoding="utf-8") as f: f.write(text)
             out = ask.answer(["ตาราง.csv", q])
             t(q, rows_or_figure(out, want) and "NOT CALCULATED" not in out and not (never and never in out), out)
+        for h, text in RANKS.items():
+            with open("ตาราง.csv", "w", encoding="utf-8") as f: f.write(text)
+            for q, want in NUMBERED:
+                if h == "ลำดับ" and "{h}" in q:  # a running number is a column here, and the rows are called by their goods
+                    continue
+                q = q.replace("{h}", h)
+                out = ask.answer(["ตาราง.csv", q])
+                t(f"{h}: {q}", re.search(re.escape(want) + r"(?![\d,.]*\d)", out) and "NOT CALCULATED" not in out, out)
         with open("ตาราง.csv", "w", encoding="utf-8") as f: f.write(NICK)
         out = ask.answer(["ตาราง.csv", "เดือนยอดขายรวมเท่าไร"])
         t("a row that has the name of a common word is told", "'เดือน'" in out and "1,500" in out, out)

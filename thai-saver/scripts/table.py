@@ -8,6 +8,7 @@ from build import DOCS, read as read_paper
 from dates import cell_date, column, today
 from figures import DIGITS, NUM, ONE, SCALE, cell, few, fmt, norm, num, quiet, tokens
 from marks import DASH
+from query import of_columns
 from reader import EXCEL, Sheet, broken_json, json_of, read_text, readable, split_totals, tables
 from thai import Alone, cut, scope
 from words import OVER_UNDER
@@ -46,6 +47,7 @@ class Table:
         self.name, self.titles, self.totals, self.base, self.sheetcol, self.first = "", [], [], {}, None, ""
         self.parts, self.file, self.asked, self.valued, self.single = [], "", (None, None), (None, None), (None, None)
         self.across, self.among = False, False  # do days stand side by side as columns, is it one of several tables in a sheet: see heads.py
+        self.slots = ()  # what the calling AI wrote behind เฉพาะ= and the like, when heard.py reads the question beside it
         self.late = False  # does the question leave something out at its end, see thai.scope
         self.two = False  # are two groups compared, see said.compared
         self.given = None  # a formula that the words of the question stand for, see worth.pieces
@@ -394,6 +396,7 @@ class Table:
 
     def match(self, q):
         """Names the question mentions, best first; letters shared by many names count little."""
+        q = of_columns(self, q, self.slots)
         k, names = norm(q), list(self.rows)
         alone = self.alone(q)
         if self.by_date():
@@ -422,7 +425,7 @@ class Table:
     def scope(self, q):
         """The rows the question means, see thai.py."""
         if self.asked[0] != q:
-            whole, q = q, EVERY.sub("ทั้งหมด", q)  # ทุกกอง leaves no row out, though some names hold the word กอง
+            whole, q = q, EVERY.sub("ทั้งหมด", of_columns(self, q, self.slots))  # ทุกกอง leaves no row out, though some names hold the word กอง
             values = {f: v for f, v in self.raw.items() if f in self.why and f not in self.mixed or re.search(KINDS, f.lower())}
             bare = [re.sub(r"\(.*?\)", "", f) for f in self.raw]
             bare += [x for x in (re.sub(r"\s*(?:ต่อ|/).*", "", f) for f in bare) if len(x) > 3 and x not in bare]  # น้ำหนัก of น้ำหนักต่อชิ้น

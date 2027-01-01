@@ -245,7 +245,7 @@ def listen(t, q, known=(), figure=""):
     if not q.strip():
         return heard
     t = copy.copy(t)  # reading a question makes columns and remembers a scope: the table stays as it is
-    t.raw, t.why, t.asked = dict(t.raw), dict(t.why), (None, None)
+    t.raw, t.why, t.asked, t.slots = dict(t.raw), dict(t.why), (None, None), known
     text = shared_front(t, plain_leaves(t, q))
     chosen = t.yes_no(text)
     if chosen and chosen[0]:

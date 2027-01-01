@@ -3,7 +3,7 @@
 import re
 
 import dates
-from figures import norm
+from figures import NUM, norm
 from words import IN_STOCK, PIECES
 
 UNITS = {"ศูนย์": 0, "หนึ่ง": 1, "เอ็ด": 1, "สอง": 2, "ยี่": 2, "สาม": 3, "สี่": 4, "ห้า": 5, "หก": 6, "เจ็ด": 7, "แปด": 8, "เก้า": 9}
@@ -79,6 +79,18 @@ def field_for(t, q, at, sign, unit, before):
     named = [f for f in names if bare(f) in head]
     named = [f for f in named if not any(f != g and bare(f) in bare(g) for g in named)]
     return named[0] if len(named) == 1 else None
+
+
+def of_columns(t, q, known=()):
+    """The question without the numbers that are a limit on a column: 10 in จำนวนมากกว่า 10 is a quantity, never the row called 10.
+
+    known: what the slots hold. Only where one of them says จำนวน=12 is the 12 of จำนวนเป็น 12 such a limit too: without slots nobody works it out, and ราคา 12 may be the price of row 12."""
+    slots = {norm(x) for x in known}
+    for f in sorted((f for f in t.calc if f != t.first and bare(f)), key=len, reverse=True):
+        for m in reversed(list(re.finditer(rf"{re.escape(bare(f))}(?:ที่|มี|อยู่|\s)*(?:(?P<s>{SIGN})\s*(?:หรือเท่ากับ)?|เป็น|เท่ากับ|=)?\s*(?P<n>{NUM})(?![\d.,/-]*\d)", q, re.I))):
+            if m["s"] or {norm(f + m["n"]), norm(bare(f) + m["n"])} & slots:
+                q = q[:m.start("n")] + " " + q[m.end("n"):]
+    return q
 
 
 def lasting(t):

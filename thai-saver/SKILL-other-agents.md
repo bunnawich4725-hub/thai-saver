@@ -6,7 +6,7 @@ compatibility: Any agent that can run a shell command, with Python 3.8+ on Windo
 metadata:
   author: "Bunnawich"
   version: "2.0"
-  build: "2"
+  build: "3"
 ---
 
 Do not open the file. Run this one command in the user's folder, then answer from what it prints:

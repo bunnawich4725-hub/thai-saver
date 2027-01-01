@@ -166,8 +166,8 @@ AI เขียนต่อท้ายคำถามได้ว่าเข�
 |---|---|---|
 | XQuAD ไทย และ iapp-wiki-qa | คำตอบอยู่ในส่วนที่ส่ง: Word | 4,811 จาก 4,823 |
 | | PDF (สุ่ม) | 642 จาก 646 |
-| | .txt | 5,331 จาก 5,787 โดย 245 ข้อขาดและไม่เตือน |
-| SQUALL บน WikiTableQuestions | คำนวณถูก เมื่อคำใบ้ถูกต้องทุกข้อ | 2,221 จาก 3,088 |
+| | .txt | ชุดที่ 3: 5,703 จาก 5,787 โดย 7 ข้อขาดและไม่เตือน (ชุดที่ 2: 5,331 และ 245) |
+| SQUALL บน WikiTableQuestions | คำนวณถูก เมื่อคำใบ้ถูกต้องทุกข้อ | ชุดที่ 3: 2,217 จาก 3,088 (ชุดที่ 2: 2,221) |
 | | ตัวเลขผิดและไม่เตือน | 5 จาก 3,088 และ 9 เมื่อไม่มีคำใบ้ |
 
 **เทียบรุ่นก่อนๆ ตาราง 3,088 ข้อชุดเดียวกัน**
@@ -350,8 +350,8 @@ With an AI other than Claude, where code also checks the answer. Two live models
 
 **Public test sets, 1 Jan 2027.** This measures what code sends to the AI, not the AI's final answers.
 
-- **Thai documents** (XQuAD and iapp-wiki-qa): the answer was in what was sent for 4,811 of 4,823 questions with Word, 642 of 646 with PDF and 5,331 of 5,787 with .txt, where 245 were missing without a warning.
-- **Tables** (SQUALL on WikiTableQuestions, Thai sentences from templates, correct hints for every question): 2,221 of 3,088 worked out right, 5 wrong without a warning, 9 when there were no hints.
+- **Thai documents** (XQuAD and iapp-wiki-qa): the answer was in what was sent for 4,811 of 4,823 questions with Word, 642 of 646 with PDF and, in the third set, 5,703 of 5,787 with .txt, where 7 were missing without a warning (second set: 5,331 and 245).
+- **Tables** (SQUALL on WikiTableQuestions, Thai sentences from templates, correct hints for every question): 2,217 of 3,088 worked out right in the third set and 2,221 in the second, 5 wrong without a warning, 9 when there were no hints.
 
 ![Results on 3,088 table questions, by version](images/intl-en.png)
 
@@ -394,6 +394,16 @@ The examples on this page use shop files only to show what it does. The White Pa
 ## รุ่นที่ผ่านมา / Changelog
 
 ### 2.0 (1 ม.ค. 2027) รุ่นหลัก
+
+**ชุดที่ 3 (1 ม.ค. 2027)** ใช้ชื่อรุ่นเดิมแต่ไฟล์ใหม่ บรรทัดแรกของ README.md ในโฟลเดอร์เขียนว่า "ชุดที่ 3"
+
+- อ่าน .ods, .xls รุ่นเก่า (Excel 5 ขึ้นไป) และ .pptx ได้
+- ไฟล์ .txt ยาวค้นแบบเดียวกับ Word พบคำตอบ 5,703 จาก 5,787 ข้อ จากเดิม 5,331 แต่ใช้ราว 5,130 โทเคนต่อข้อ จากเดิม 845 (ค่าประเมินในโค้ด)
+- ตัวเลขที่อ่านได้สองแบบ เช่น `125,00` หรือ `12 500` ไม่ถูกเดา โค้ดไม่คำนวณคอลัมน์นั้นและบอกเหตุผล
+- แถวยอดย่อยที่เท่ากับผลบวกของแถวข้างบนตั้งแต่สองคอลัมน์ไม่ถูกนับซ้ำ
+- ถ้าคอลัมน์ที่ถามใช้คำนวณไม่ได้ ไม่เอายอดของคอลัมน์อื่นมาตอบแทน
+- อ่านหน่วยและสกุลเงินที่อยู่ในรูปแบบช่องของ Excel บอกจำนวนแถวที่ซ่อนไว้ และอ่านกล่องข้อความในตาราง Word
+- เมื่อคำใบ้ถูกทุกข้อ ตารางคำนวณถูก 2,217 จาก 3,088 ข้อ จากเดิม 2,221 สี่ข้อที่หายเป็นคอลัมน์ที่ใช้จุลภาคแทนจุดทศนิยม ตอนนี้ไม่ตอบแทนที่จะเดา
 
 **ชุดที่ 2 (1 ม.ค. 2027)** ใช้ชื่อรุ่นเดิมแต่ไฟล์ใหม่ เพิ่มและแก้ตามนี้ คนที่มีชุดแรกดูได้จากบรรทัดแรกของ README.md ในโฟลเดอร์ ชุดแรกไม่มีคำว่า "ชุดที่ 2"
 

@@ -7,7 +7,7 @@ allowed-tools: Bash(sh "${CLAUDE_SKILL_DIR}/scripts/ts.sh" *)
 metadata:
   author: "Bunnawich"
   version: "2.0"
-  build: "2"
+  build: "3"
 ---
 
 Code has already handled the request. The result:

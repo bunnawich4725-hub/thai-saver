@@ -79,6 +79,7 @@ function shortName(n) {
   return c.length > 30 ? c.slice(0, 15).join('') + '…' + c.slice(-13).join('') : n;
 }
 async function take(name, blob) {
+  stopAI?.abort();
   if (blob.size > MOST_MB * 1e6) return refuse({ title: 'ไฟล์ใหญ่เกินไป', text: `${name} มีขนาด ${(blob.size / 1e6).toFixed(0)} MB หน้าทดลองนี้รับได้ไม่เกิน ${MOST_MB} MB`, help: 'แยกเป็นไฟล์เล็กลง แล้วเลือกใหม่' });
   const mine = ++turn;
   let bytes;
@@ -102,7 +103,7 @@ async function take(name, blob) {
   const size = r.kind === 'table' ? `อ่านแล้ว มี ${num(r.rows)} ${r.row_word}` : r.kind === 'raw' ? 'อ่านแล้ว แต่ไม่แน่ใจว่าตารางเริ่มตรงไหน' : `อ่านแล้ว เป็นเอกสาร${r.pages ? ` ${num(r.pages)} หน้า` : ''}`;
   const card = el('section', 'card', el('h2', '', size), el('p', '', name));
   if (r.kind === 'table') for (const t of r.tables.slice(0, 6)) card.append(el('p', '', r.tables.length > 1 ? `${t.name} (${num(t.rows)}): ` : 'ช่อง: ', t.columns.slice(0, 14).join(' · ') + (t.columns.length > 14 ? ' …' : '')));
-  if (r.kind === 'document') card.append(el('p', '', 'ไฟล์แบบนี้จะได้ข้อความส่วนที่ใกล้คำถาม ยังสรุปให้ไม่ได้ เพราะ AI ปิดอยู่'));
+  if (r.kind === 'document') card.append(el('p', '', 'ไฟล์แบบนี้จะได้ข้อความส่วนที่ใกล้คำถาม ถ้าอยากได้สรุป กด “ให้ AI ช่วยอธิบาย” หลังได้คำตอบ'));
   if (r.odd_count) card.append(el('div', 'note', el('h2', '', `พบ ${num(r.odd_count)} ช่องที่ไม่ใช่ตัวเลข`), ...r.odd.slice(0, 3).map((o) => el('div', '', `${o.name} ช่อง${o.column}${o.text ? `เขียนว่า “${o.text}”` : 'ว่างอยู่'}`)), r.odd_count > 3 && el('div', '', `และอีก ${num(r.odd_count - 3)} ช่อง`)));
   for (const n of r.notes) card.append(el('p', n.kind === 'info' ? 'fine' : 'note', n.text));
   $('talk').append(el('div', 'turn', card), chips('ลองถามแบบนี้', r.suggest));
@@ -137,8 +138,8 @@ const waiting = (text) => {
   w.remove = () => { later.forEach(clearTimeout); gone(); };
   return w;
 };
-function chips(title, questions) {
-  return questions.length ? el('div', 'chips', el('p', '', title), questions.map((q) => button('', q, () => ask(q)))) : '';
+function chips(title, questions, answered) {
+  return questions.length || answered ? el('div', 'chips', el('p', '', title), questions.map((q) => button('', q, () => ask(q))), answered && button('', 'ให้ AI ช่วยอธิบาย', () => explain(answered))) : '';
 }
 function show(e) { const c = $('chat'); c.scrollTop += e.getBoundingClientRect().top - c.getBoundingClientRect().top - 10; }
 
@@ -213,7 +214,7 @@ function answer(box, r, question) {
   if (r.kind === 'stop' || r.kind === 'none') {
     box.append(el('section', 'card', el('h2', '', r.title), r.text && el('p', '', r.text), r.notes.map((n) => el('p', 'fine', n.text))));
     const asks = r.options.filter((o) => o.ask).map((o) => o.ask);
-    box.append(chips('ลองถามแบบนี้', asks.length ? asks : about.suggest));
+    box.append(chips('ลองถามแบบนี้', asks.length ? asks : about.suggest, r));
     return;
   }
   const lack = r.missing.length || r.unsure.length, card = el('section', lack ? 'card short' : 'card');
@@ -235,7 +236,7 @@ function answer(box, r, question) {
   if (!lack && r.kind !== 'passage' && !r.notes.some((n) => n.kind !== 'info')) card.append(el('p', 'fine', 'ไม่พบปัญหาในแถวที่นับ ตัวเลขสำคัญควรเทียบกับไฟล์อีกครั้ง'));
   box.append(card);
   const asks = r.options.filter((o) => o.ask).map((o) => o.ask);
-  box.append(chips('ถามต่อ', [...new Set([...asks, ...about.suggest])].filter((q) => q !== question).slice(0, 3)));
+  box.append(chips('ถามต่อ', [...new Set([...asks, ...about.suggest])].filter((q) => q !== question).slice(0, 3), r));
 }
 
 // ---- the rows, in full screen
@@ -286,6 +287,116 @@ async function part(given) {
 }
 $('close').onclick = () => $('rows').close();
 $('rows').onclose = () => { view = null; };
+
+// ---- an AI, only when the user has chosen one and has seen the text that goes to it
+
+const AIS = [
+  { id: 'off', name: 'ปิดอยู่', label: 'ไม่ใช้ AI', text: 'ไม่มีอะไรถูกส่งออกจากเครื่อง' },
+  { id: 'haiku', name: 'Claude Haiku 5.5', model: 'claude-haiku-5-5', tier: 'quick', text: 'เร็วและใช้โควตาน้อยที่สุด เหมาะกับอธิบายสั้นๆ' },
+  { id: 'sonnet', name: 'Claude Sonnet 5.6', model: 'claude-sonnet-5-6', tier: 'default', text: 'สมดุล เหมาะกับใช้ทั่วไปและสรุปเอกสาร' },
+  { id: 'opus', name: 'Claude Opus 5.6', model: 'claude-opus-5-6', tier: 'complex', text: 'ละเอียดที่สุด แต่ช้ากว่าและใช้โควตามากกว่า' },
+  { id: 'copy', name: 'AI ตัวอื่น', label: 'AI ตัวอื่น (คัดลอกไปวางเอง)', text: 'Gemini, ChatGPT, Typhoon หรือตัวไหนก็ได้ หน้านี้ส่งให้โดยตรงไม่ได้ จึงเตรียมข้อความให้คัดลอก' },
+];
+let ai = AIS[0], sample = null, about_to = null, stopAI = null;
+try { ai = AIS.find((a) => a.id === localStorage.getItem('thai-saver-ai')) || ai; } catch { /* not remembered here */ }
+const asked = Promise.resolve(window.claude?.use?.('sample')).catch(() => null).then((s) => { sample = s || null; return sample; });
+
+function pickAI(a) {
+  ai = a;
+  $('ainame').textContent = a.name;
+  try { localStorage.setItem('thai-saver-ai', a.id); } catch { /* not remembered here */ }
+}
+async function choose(then) {
+  const draw = (none) => {
+    $('nosample').hidden = !none;
+    $('ais').replaceChildren(...AIS.map((a) => {
+      const i = el('input');
+      Object.assign(i, { type: 'radio', name: 'ai', value: a.id, checked: a === ai, disabled: Boolean(none && a.model), onchange: () => pickAI(a) });
+      return el('label', '', i, el('span', '', el('b', '', a.label || a.name), el('small', '', a.text)));
+    }));
+  };
+  draw(false);
+  $('choosedone').textContent = then ? 'ใช้ตัวนี้' : 'เสร็จแล้ว';
+  $('choose').onclose = () => { $('choose').onclose = null; if (then && $('choose').returnValue === 'done' && ai.id !== 'off') then(); };
+  $('choose').returnValue = '';
+  $('choose').showModal();
+  if (!await asked) draw(true);
+}
+$('choosedone').onclick = () => $('choose').close('done');
+$('ai').onclick = () => choose();
+pickAI(ai);
+
+async function explain(r) {
+  if (busy) return;
+  if (ai.id === 'off') return choose(() => explain(r));
+  if (ai.model && !await asked) return choose(() => explain(r));
+  let b;
+  try { await opened(); b = await call('brief', { result: r, table: false }); } catch { return tell('เตรียมข้อความไม่สำเร็จ ลองกดใหม่อีกครั้ง'); }
+  about_to = { r, turn };
+  $('sendhead').textContent = ai.model ? `ส่งให้ ${ai.name}` : 'คัดลอกไปถาม AI ตัวอื่น';
+  $('sendtext').value = b.text;
+  $('sendtext').scrollTop = 0;
+  $('withrows').hidden = !b.rows;
+  $('rowstoo').checked = false;
+  $('rowstoo').disabled = !b.can;
+  $('rowslabel').textContent = b.can ? `แนบตารางทั้ง ${num(b.rows)} ${r.row_word}ไปด้วย (ข้อความที่แก้ไว้จะเริ่มใหม่)` : `ตารางมี ${num(b.rows)} ${r.row_word} ใหญ่เกินกว่าจะแนบ ส่งได้เฉพาะผลที่คิดแล้ว`;
+  $('sendnote').textContent = ai.model ? 'ใช้โควตา Claude จากบัญชีของคุณ ครั้งแรก Claude จะขออนุญาตก่อน' : 'ผู้ให้บริการแต่ละเจ้าเก็บข้อมูลต่างกัน อย่าส่งข้อมูลส่วนตัวหรือความลับ';
+  $('sendgo').textContent = ai.model ? 'ส่งให้ Claude' : 'คัดลอกข้อความ';
+  $('sendstop').textContent = ai.model ? 'ไม่ส่ง' : 'ปิด';
+  $('sending').showModal();
+}
+$('rowstoo').onchange = async () => {
+  const mine = about_to, table = $('rowstoo').checked;
+  $('sendgo').disabled = true;
+  try { const b = await call('brief', { result: mine.r, table }); if (mine === about_to) $('sendtext').value = b.text; } catch { $('rowstoo').checked = !table; }
+  $('sendgo').disabled = false;
+};
+$('sendstop').onclick = () => $('sending').close();
+$('sendgo').onclick = async () => {
+  const text = $('sendtext').value.trim();
+  if (!text) return;
+  if (ai.model) { $('sending').close(); return send(text, about_to); }
+  try { await navigator.clipboard.writeText(text); $('sendgo').textContent = 'คัดลอกแล้ว นำไปวางได้เลย'; } catch { $('sendtext').focus(); $('sendtext').select(); $('sendnote').textContent = 'คัดลอกอัตโนมัติไม่ได้ ข้อความถูกเลือกไว้แล้ว แตะค้างแล้วกดคัดลอก'; }
+};
+
+const SORRY = {
+  cancelled: 'หยุดแล้ว', not_granted: 'ยังไม่ได้อนุญาตให้หน้านี้ใช้ Claude ถ้าเปลี่ยนใจ ให้เปิดหน้านี้ใหม่แล้วกดอนุญาต', sampling_disabled: 'บัญชีนี้ใช้ Claude จากหน้าเว็บไม่ได้',
+  rate_limited: 'ใช้ถี่เกินไปหรือโควตา Claude หมดชั่วคราว รอสักพักแล้วลองใหม่', session_expired: 'ต้องเข้าสู่ระบบ Claude ใหม่ก่อน', prompt_too_large: 'ข้อความยาวเกินไป ลบบางส่วนแล้วส่งใหม่', refused: 'Claude ไม่ตอบข้อความนี้ ลองถามอีกแบบ',
+};
+function tell(text) { const b = el('div', 'turn', el('section', 'card', el('p', '', text))); $('talk').append(b); show(b); }
+
+async function send(text, { r, turn: mine }) {
+  if (busy || mine !== turn) return;
+  busy = $('send').disabled = true;
+  const who = ai, ctl = stopAI = new AbortController(), said = el('p', 'said', 'กำลังคิด อาจใช้เวลาถึงหนึ่งนาที'), stop = button('line', 'หยุด', () => ctl.abort());
+  const tag = el('span', 'tag ai', who.name), card = el('section', 'card', tag, said, stop), box = el('div', 'turn', el('div', 'me', `ให้ ${who.name} ช่วยอธิบาย`), card);
+  const old = $('talk').querySelector('.chips:last-child, .turn:last-child > .chips');
+  $('talk').append(box);
+  show(box);
+  let done = null, wrong = null;
+  try {
+    done = await sample(text, { model: who.model, modelTier: who.tier, signal: ctl.signal, onText: ({ text: t }) => { said.textContent = t; } });
+  } catch (e) { wrong = e || {}; }
+  stop.remove();
+  busy = $('send').disabled = false;
+  if (stopAI === ctl) stopAI = null;
+  if (mine !== turn) return;
+  const answer = done ? done.text : wrong.code === 'refused' ? '' : wrong.text || '';
+  said.textContent = answer;
+  if (wrong) card.append(el('div', 'note', (SORRY[wrong.code] || 'Claude ตอบไม่สำเร็จ ลองใหม่อีกครั้ง') + (answer ? ' ข้อความด้านบนจึงยังไม่จบ' : '')));
+  if (done?.truncated) card.append(el('div', 'note', 'คำตอบยาวเกินไปและถูกตัด ข้อความด้านบนจึงยังไม่จบ'));
+  if (done && done.modelApplied !== who.model) { tag.textContent = 'Claude'; card.append(el('p', 'fine', `${who.name} ไม่พร้อมหรือแอปไม่ได้ยืนยันรุ่น คำตอบนี้อาจมาจาก Claude รุ่นอื่น`)); }
+  if (answer) {
+    if (r.missing.length) card.append(el('div', 'note', `ยอดนี้ยังไม่ครบ ขาด ${num(r.missing.length)} ${r.row_word}`));
+    let odd = null;
+    try { odd = await call('unseen', { sent: text, answer }); } catch { /* said below */ }
+    if (!odd) card.append(el('div', 'note', 'ยังเช็คตัวเลขในคำตอบของ AI ไม่ได้ เทียบกับไฟล์ก่อนใช้'));
+    else if (odd.length) card.append(el('div', 'note', `AI เขียนตัวเลขที่ไม่มีในข้อความที่ส่งไป: ${odd.slice(0, 8).join(', ')}${odd.length > 8 ? ' …' : ''} ตรวจก่อนใช้`));
+    card.append(el('p', 'fine', 'AI เขียนข้อความนี้และอาจผิดได้ ให้ยึดตัวเลขที่โค้ดคิดและแถวในไฟล์'));
+  }
+  if (old) box.append(old);
+  show(box);
+}
 
 // a half-written question outlives a new version of the page
 window.claude?.hot?.snapshot?.(() => ({ q: $('q').value }));

@@ -31,7 +31,7 @@ let page, errors = [], outside = [];
   await open('สต็อกร้านกาแฟ.xlsx');  // chosen while Python is still on its way
   console.log('     first file open after', Date.now() - t0, 'ms'); await snap('2-opened');
   ok('opened', /มี 8 แถว/.test(await last()) && /รอนับ/.test(await last()));
-  ok('AI off', await page.locator('#ai').isDisabled());
+  ok('AI off', /ปิดอยู่/.test(await page.innerText('#ai')));
   let t = await ask('ของจากร้านลุงชัย มูลค่าเท่าไหร่'); await snap('3-scope');
   ok('5,205 of 4 of 8', /5,205/.test(t) && /นับเฉพาะ.*ร้านลุงชัย.*4 จาก 8/s.test(t), t);
   await page.locator('.turn').last().getByText('ดูแถวที่ใช้คิด').tap(); await page.waitForSelector('#table tr.used'); await snap('4-rows');

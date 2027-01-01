@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Thai saver ทดลองบนมือถือ</title>
-<meta name="claude:search" content="หน้าทดลอง Thai saver บนมือถือ หน้าตาแบบแชต เลือกไฟล์ตารางหรือเอกสารจากเครื่อง ถามเป็นภาษาไทย แล้วเห็นคำตอบพร้อมแถวที่ใช้คิด แถวที่ขาดเป็นสีแดง คำถามกำกวมจะถามกลับ ทุกอย่างคิดในเบราว์เซอร์ ไฟล์ไม่ออกจากเครื่อง A phone chat page for asking a spreadsheet questions in Thai.">
+<meta name="claude:search" content="หน้าทดลอง Thai saver บนมือถือ หน้าตาแบบแชต เลือกไฟล์ตารางหรือเอกสารจากเครื่อง ถามเป็นภาษาไทย แล้วเห็นคำตอบพร้อมแถวที่ใช้คิด แถวที่ขาดเป็นสีแดง คำถามกำกวมจะถามกลับ ตัวเลขคิดในเบราว์เซอร์ เลือกให้ Claude ช่วยอธิบายได้ โดยเห็นข้อความก่อนส่งทุกครั้ง A phone chat page for asking a spreadsheet questions in Thai.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -27,14 +27,14 @@
   </section>
   <section class="card" id="where">
     <h2>ไฟล์ของคุณไปไหนบ้าง</h2>
-    <p>อ่านและคำนวณในเครื่องนี้ ไฟล์กับคำถามไม่ถูกส่งออกไปไหน ปิดหน้านี้แล้วต้องเลือกไฟล์ใหม่</p>
+    <p>อ่านและคำนวณในเครื่องนี้ ส่วนที่ให้ AI ช่วย จะให้ดูข้อความก่อนส่งทุกครั้ง ถ้าไม่ใช้ AI ไม่มีอะไรถูกส่งออกไป ปิดหน้านี้แล้วต้องเลือกไฟล์ใหม่</p>
     <p><a href="licenses.txt">สัญญาอนุญาตของส่วนที่ใช้</a></p>
   </section>
   <div id="talk" aria-live="polite"></div>
 </main>
 
 <form id="form" hidden>
-  <button type="button" id="ai" disabled>ให้ AI ช่วยอธิบาย <small>ปิดไว้ ยังไม่ได้เลือก AI</small></button>
+  <button type="button" id="ai">AI: <b id="ainame">ปิดอยู่</b> <u>เลือก</u></button>
   <div><input id="q" maxlength="300" placeholder="ถามเรื่องในไฟล์" aria-label="คำถาม" enterkeyhint="send" autocomplete="off"><button id="send" aria-label="ส่งคำถาม"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6" fill="none" stroke="currentColor" stroke-width="3"/></svg></button></div>
 </form>
 
@@ -44,6 +44,23 @@
   <div id="table" tabindex="0" role="region" aria-label="ตาราง เลื่อนซ้ายขวาได้"></div>
   <div id="pages"></div>
   <div id="why"></div>
+</dialog>
+<dialog id="choose" class="sheet" aria-labelledby="choosehead">
+  <h2 id="choosehead">เลือก AI</h2>
+  <p>AI ช่วยอธิบายและสรุปเท่านั้น ตัวเลขยังคิดโดยโค้ดในเครื่องนี้</p>
+  <div id="ais" role="radiogroup" aria-labelledby="choosehead"></div>
+  <p id="nosample" class="note" hidden>หน้านี้เรียก Claude ไม่ได้ในตอนนี้ เปิดจาก claude.ai หรือแอป Claude แล้วลองใหม่ หรือใช้แบบคัดลอก</p>
+  <button type="button" class="line" id="choosedone">ปิดหน้าต่างนี้</button>
+</dialog>
+
+<dialog id="sending" class="sheet" aria-labelledby="sendhead">
+  <h2 id="sendhead"></h2>
+  <p>นี่คือข้อความทั้งหมดที่จะส่ง แก้หรือลบส่วนที่ไม่อยากส่งได้</p>
+  <label id="withrows"><input type="checkbox" id="rowstoo"> <span id="rowslabel"></span></label>
+  <textarea id="sendtext" aria-label="ข้อความที่จะส่ง" spellcheck="false"></textarea>
+  <p id="sendnote" class="fine"></p>
+  <button type="button" class="red" id="sendgo"></button>
+  <button type="button" class="line" id="sendstop">ไม่ส่ง</button>
 </dialog>
 <noscript>หน้านี้ต้องเปิด JavaScript</noscript>
 <script src="app.js"></script>

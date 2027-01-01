@@ -1,5 +1,5 @@
 // Runs Thai saver 2.0 in Python, away from the page, so that a slow or a broken file never freezes the screen.
-// Messages in:  {id, do: 'open', name, bytes} | {id, do: 'ask', question, pick} | {id, do: 'rows', sheet, row, start, size}
+// Messages in:  {id, do: 'open', name, bytes} | {id, do: 'ask', question, pick} | {id, do: 'rows', sheet, row, start, size} | {id, do: 'brief', result, table} | {id, do: 'unseen', sent, answer}
 // Messages out: {load: bytes, of: bytes} | {ready: true} | {id, ok: answer} | {id, fail: text}
 const SIZES = /*SIZES*/{};
 const here = (p) => new URL(p, self.location.href).href;
@@ -82,7 +82,7 @@ def _put(name, data):
 def _do(what, path, given):
     given = json.loads(given)
     os.environ["ASK_TODAY"] = given.pop("today")
-    r = saver_core.look(path) if what == "open" else saver_core.ask(path, **given) if what == "ask" else saver_core.rows(path, **given)
+    r = saver_core.look(path) if what == "open" else saver_core.ask(path, **given) if what == "ask" else saver_core.brief(path, **given) if what == "brief" else saver_core.unseen(**given) if what == "unseen" else saver_core.rows(path, **given)
     return json.dumps(r, ensure_ascii=False)
 
 (_put, _do)

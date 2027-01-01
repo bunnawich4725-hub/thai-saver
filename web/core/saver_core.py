@@ -18,7 +18,7 @@ import figures, job, lookup, paper, reader, table, thai, units, worth, wrap
 from api import Nobody
 from figures import fmt, norm
 
-import notes
+import helper, notes
 from watch import Watch
 
 TABLES = (".xlsx", ".xlsm", ".xlsb", ".csv", ".tsv", ".json", ".jsonl", ".txt", ".md")
@@ -161,6 +161,21 @@ def rows(path, sheet="", row=None, start=0, size=200):
     return {"name": s.name, "head": s.head, "numeric": [f in s.t.calc for f in s.head], "start": start, "count": len(s.rows), "several": several,
             "rows": [{**a, "cells": r, "total": p in skip} for r, a, p in zip(s.rows[start:start + size], at[start:], s.src[start:])],
             "tables": [{"name": x.name, "sheet": _at(path, x.src[0])["sheet"] if x.src else "", "rows": len(x.rows)} for x in w.tables]}
+
+
+def brief(path, result, table=False):
+    """The text that an AI may be given about an answer of ask(), for the user to see first. table: the rows of the file go along (see helper.MOST).
+
+    Gives {text, rows}: rows is how many rows the table holds, and `can` whether they may go along."""
+    at = (result["used"] or result["missing"] or [{"sheet": ""}])[0]
+    t = rows(path, sheet=at["sheet"], size=helper.MOST) if result["kind"] != "passage" else {"count": 0, "head": []}
+    can = 0 < t["count"] <= helper.MOST
+    return {"text": helper.brief(result, t if table and can else None), "rows": t["count"], "can": can}
+
+
+def unseen(sent, answer):
+    """Numbers in an AI's answer that were not in the text it was sent."""
+    return helper.unseen(sent, answer)
 
 
 def _odd_cells(path, w):

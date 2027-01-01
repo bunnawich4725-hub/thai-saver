@@ -10,6 +10,7 @@ import difflib, re
 import dates, guard, query, units, worth
 from collections import Counter
 from figures import DIGITS, few, fmt, norm
+from lookup import unused_line
 from heard import MADE, cells, headings, left_away, listen, sorts, tidy, values_said
 from reader import FILES
 from table import KINDS, Table, difference
@@ -628,12 +629,16 @@ def joined(t, groups, rows):
 def unread(ask, q, parts, groups, want):
     """A line for the words of the question that may be a name or a limit and chose no rows; refused when nothing else narrows the question, for then the figure would be of the whole file."""
     words = list(dict.fromkeys(ask.open + ([] if groups or want.how in ("most", "least", "list") else ask.vague)))
-    if not words:
+    if not words and not ask.unused:
         return []
     said = lambda p: any(norm(v) in norm(q) for v in p.values) or any(query.show(float(str(x).replace(",", "").rstrip(".") or 0)) in q.replace(",", "") for x in p.limits)
     meant = [re.sub(r" in it \(.*", "", p.say) for p in parts if not said(p)]
     if meant:  # the AI put the asker's word into the file's: ของปลอม, เฉพาะ=ของเทียบ
+        words = words or ask.unused
         ask.lines.append(f"READ AS: '{', '.join(words)}' in the question as {'; '.join(meant)}, as the slots say. Say so")
+        return []
+    if not words:
+        ask.lines.append(unused_line(ask.unused))
         return []
     if not parts and not ask.say:
         raise Unclear(f"'{', '.join(words)}' in the question may be a name or a limit, no slot says it, and nothing in the file matches it; a figure for the whole file would not answer the question. Ask again with it in เฉพาะ= as the file writes it (a limit: คงเหลือ < 10), or without it if it is only a way of speaking")

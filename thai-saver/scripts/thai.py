@@ -63,6 +63,7 @@ class Scope:
     """rows: those meant, or None for all; said: the words that say so; stop: why the rows can't be told; odd: words left over; unknown: words that may be a name or a condition, and no row has."""
     def __init__(self, rows=None, said="", stop="", odd=(), left_out=False, each=(), unknown=()):
         self.unknown = list(dict.fromkeys(unknown))
+        self.unused = []  # everyday words that may be a condition, and chose no rows
         self.each = each  # the rows of every word
         self.rows, self.said, self.stop, self.odd, self.left_out = rows, said, stop, list(odd), left_out
 
@@ -87,9 +88,12 @@ def places(word, k):
 
 SHORT = 3  # letters: a name up to here is in the middle of many other words
 COMMON = {norm(w) for w in [*ASKING, *TALK] if not w.isascii()}
+CHAT = COMMON - {norm(w) for w in ASKING}
+plain_word = lambda w: w in COMMON or len(w) == 2 and not w.isdigit()  # passed over unless the question says it as a condition
 PIECE = f"{either(w for w in [*ASKING, *TALK] if len(w) > 1)}|{NOT.pattern}|{ALSO.pattern}"
 AFTER_PIECE, BEFORE_PIECE = re.compile(PIECE), re.compile(rf"(?:{PIECE})$")
 NAMING = re.compile("(?:ของ|เฉพาะ|คุณ|พี่|น้อง|นาย|นางสาว|นาง|ป้า|ลุง|น้า|อา|ช่าง|ครู|หมอ|ชื่อ|" + JOINS + ")$")  # what follows is a name
+CLAIM = re.compile("(?:(?:ที่|ซึ่ง)(?:เป็น|ถูก|โดน)?|เฉพาะ)$")  # what follows says which rows are meant: งานที่เสร็จ
 DOING = re.compile("(?:ขาย|ทำ|ซื้อ|ปลูก|ผลิต|ส่ง|รับ|เก็บ|ได้|มี|" + JOINS + ")")
 
 
@@ -139,15 +143,42 @@ class Alone:
 DOTTED = re.compile(r"(?<![ก-๙.])(?:เ?[ก-ฮ][ิี]?\.){2}")
 
 
+def claimed(alone, word, heading=""):
+    """The places where an everyday word is said as a condition: after ที่ or its own heading, and ending where a word ends."""
+    k, h = alone.k, norm(re.sub(r"\s*\(.*?\)", "", heading))
+    return [(a, b) for a, b in places(word, k) if (CLAIM.search(k[:a]) or len(h) > 1 and re.search(re.escape(h) + "(?:เป็น|คือ|ว่า)?$", k[:a])) and not re.match("[ะ-ฺ็-๎]", k[b:]) and (b in alone.cuts or AFTER_PIECE.match(k, b))]
+
+
 def scope(q, names, values, fields=(), about=(), noun="", late=False):
     """The rows a question means (late: what it leaves out is told at its end); its pieces are the stretches of the question that hold a word no row has, for spell.py."""
-    pieces = []
-    s = _scope(q, names, values, fields, about, pieces, norm(noun), late)
+    pieces, taken = [], []
+    s = _scope(q, names, values, fields, about, pieces, norm(noun), late, taken)
     s.pieces = list(dict.fromkeys(pieces))
+    s.unused = unused(Alone(q, fields, names.values()), values, [norm(x) for x in (*fields, *about, noun)], taken)
     return s
 
 
-def _scope(q, names, values, fields, about, pieces, noun="", late=False):
+def unused(alone, values, known, taken):
+    """Everyday words that may be a condition and chose no rows: a value of the file, or what follows ที่ when the file has no such word."""
+    k, out = alone.k, []
+    spots = lambda some: [p for w in some if len(w) > 1 for p in places(w, k)]
+    taken = spots(known) + taken
+    free = lambda a, b: not any(x < b and a < y for x, y in taken)
+
+    def clause(a, b, w):
+        """Does งานที่จบ, เฉพาะที่โอน or ที่ส่งแล้ว stand here, and not ยอดที่ขาย or เฉพาะการจองที่ ...?"""
+        if k[:a].endswith("เฉพาะ"):
+            return not re.match("ที่|ซึ่ง", k[b:])
+        noun = k[max(c for c in alone.cuts if c <= a):a]
+        return w in CHAT or k.startswith("แล้ว", b) or "เฉพาะ" in noun
+    for w in {norm(v) for cells in values.values() for v in cells.values()}:
+        out += [(a, w) for a, b in (places(w, k) if w in COMMON else alone.at(w) if plain_word(w) else []) if len(w) > 1 and free(a, b) and not alone.held(w, a, b)]
+    for w in COMMON:
+        out += [(a, w) for a, b in claimed(alone, w) if free(a, b) and not alone.held(w, a, b) and clause(a, b, w)]
+    return list(dict.fromkeys(w for _, w in sorted(out)))
+
+
+def _scope(q, names, values, fields, about, pieces, noun="", late=False, taken=None):
     """names: {row: its name}; values: {field: {row: text}}; fields: headings; about: words of the file, sheet and title. Neither says which rows are meant."""
     k, cuts = squeeze(q)
     alone_ = Alone(q, fields, names.values())
@@ -194,21 +225,21 @@ def _scope(q, names, values, fields, about, pieces, noun="", late=False):
         for n, v in cells.items():
             if v not in after:
                 w = norm(v)
-                after[v] = w if w and w in k and (len(w) > 2 and says(w) or re.search(rf"{short}\s*{re.escape(v.strip().lower())}(?=\s|$)", low)) else ""
+                after[v] = w if w and w in k and (len(w) > 2 and says(w) or plain_word(w) and claimed(alone_, w, f) or re.search(rf"{short}\s*{re.escape(v.strip().lower())}(?=\s|$)", low)) else ""
             if after[v]:
                 add(after[v], n, f, 0)
 
     def terms():
         out = []
         for (w, f), (rows, place) in found.items():
-            for s in alone_.at(w) or [m.span() for m in re.finditer(re.escape(w), k)]:
+            for s in alone_.at(w) or f and plain_word(w) and claimed(alone_, w, f) or [m.span() for m in re.finditer(re.escape(w), k)]:
                 out.append(Term(w, rows, s, f, place))
         for t in [t for t in out if t.field == "" and t.place == {0}]:  # หม้อหุงข้าว Philips กับ Sharp: rice cookers of both, not every Sharp
             tail = [o for o in out if o.field == "" and o.at[1] == t.at[1] and o.at[0] > t.at[0] and not o.place & {0}]
             for p in tail[:1]:
                 if any(o.field == "" and o.place & p.place and not o.rows & p.rows and re.fullmatch(rf"(?:{ALSO.pattern})(?:ของ|ยี่ห้อ|แบรนด์|รุ่น|สี)?", k[t.at[1]:o.at[0]]) for o in out if o.at[0] > t.at[1]):
                     out.remove(t)
-        keep = lambda t: not (noun and t.text == noun and t.field == "") and not inside(t.at, fixed) and (not inside(t.at, asking) or t.at[0] in cuts and t.at[1] in cuts and re.fullmatch("[ก-ฮ]{1,2}", t.text) or t.field and (SORT.search(k[:t.at[0]]) or k[:t.at[0]].endswith(norm(bare(t.field))))) and not any(
+        keep = lambda t: not (noun and t.text == noun and t.field == "") and not inside(t.at, fixed) and (not inside(t.at, asking) or t.at[0] in cuts and t.at[1] in cuts and re.fullmatch("[ก-ฮ]{1,2}", t.text) or t.field and (plain_word(t.text) and t.at in claimed(alone_, t.text, t.field) or SORT.search(k[:t.at[0]]) or k[:t.at[0]].endswith(norm(bare(t.field))))) and not any(
             o.at != t.at and o.at[0] <= t.at[0] and t.at[1] <= o.at[1] for o in out)
         same, one = {}, []
         for t in filter(keep, out):  # a word that stands in a name and in a field as well
@@ -273,6 +304,8 @@ def _scope(q, names, values, fields, about, pieces, noun="", late=False):
                         if w in plain(v):
                             add(w, n, f, 0)
     got = terms()
+    if taken is not None:
+        taken += [t.at for t in got]
     left = [(w, a, b) for w, a, b in rest() if re.search(r"[^\W\d_]", w) and not talk(a, b)]
     joined = {}  # a name that begins with a common word, put back together: มา + สด้า, at the start of a word or after ของ
     for w, a, b in left:

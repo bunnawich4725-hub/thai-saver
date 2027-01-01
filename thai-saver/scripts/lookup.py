@@ -305,6 +305,10 @@ def with_conditions(t, q):
     return out + [l for l in read if l != read_as or not any(x.startswith("NOT CALCULATED: no name") or x.startswith("NO DATA") for x in out)]
 
 
+def unused_line(words):
+    return "CHECK: '" + "', '".join(words) + "' in the question was not used to choose rows. If it is a condition, tell the user it was not applied"
+
+
 def kept_rows(t, q, keep, lines, stop, used):
     if stop:
         return [f"NOT CALCULATED: {stop}. Nothing was added up. Tell the user"] + t.warn
@@ -342,6 +346,8 @@ def answer_table(t, q):
     check = [f"CHECK: '{', '.join(s.odd)}' in the question was not used to choose rows. If it is a condition, tell the user it was not applied"] if s.odd and not exact else []
     if not exact and not members:
         check += [f"CHECK: '{w}' is also the name of a row here, but was read as an ordinary word, so no row was chosen by it. If the user means that row, ask once more with a word such as ของ before the name" for w in dict.fromkeys(t.alone(q).common) if any(norm(n) == w for n in t.rows)]
+    if s.unused and not exact:
+        check.append(unused_line(s.unused))
     top = [] if small else ([] if t.part else [f"{len(t.rows)} rows in the file; only what matches the question is below."]) + t.common + t.about() + [f"every row: {x}" for x in t.shared]
     if by and not stop:
         groups = ask_groups(t, q, by)

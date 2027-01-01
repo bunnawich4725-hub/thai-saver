@@ -75,7 +75,7 @@ class Heard:
     """names, limits: the rows the question means by its names, and by its limits and periods (None: it says none); say: how each was read, with its rows;
     open: words that may be a name or a limit and choose no rows; read: were all its names read; left_out: does it leave something out; lines: for the reader."""
     def __init__(self):
-        self.names, self.limits, self.say, self.open, self.read, self.left_out, self.lines, self.vague, self.owner, self.unsure = None, None, [], [], True, False, [], [], [], ""
+        self.names, self.limits, self.say, self.open, self.read, self.left_out, self.lines, self.vague, self.owner, self.unsure, self.unused = None, None, [], [], True, False, [], [], [], "", []
 
     def limit(self, rows, say):
         self.limits = set(rows) if self.limits is None else self.limits & set(rows)
@@ -310,6 +310,7 @@ def listen(t, q, known=(), figure=""):
         return heard
     heard.lines = [l for l in read if l.startswith("READ AS")]
     heard.say += [(w, rows) for w, rows in heard.owner if s.rows is None or set(s.rows) - rows]
+    heard.unused = [w for w in s.unused if not any(w in norm(x) for x in [*known, figure])]
     if s.rows is not None:
         heard.names, heard.left_out = set(s.rows), s.left_out or heard.left_out
         heard.say.append((s.said, set(s.rows)))

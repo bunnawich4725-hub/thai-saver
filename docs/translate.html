@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!-- Required Notice: Copyright 2026 Bunnawich (https://github.com/bunnawich4725-hub/thai-saver). Noncommercial use only, see LICENSE.md -->
 <html lang="th"><head><meta charset="utf-8"><title>แปลทั้งเล่มทีละชิ้น</title>
-<meta name="claude:search" content="A Thai tool that splits a long text or Word file into pieces to copy into any AI chat for translation, checks each pasted answer line by line, and joins the result. Works on a phone; the file stays in the browser.">
+<meta name="claude:search" content="A Thai tool that splits a long text, Word file or PDF into pieces to copy into any AI chat for translation, checks each pasted answer line by line, and joins the result. Works on a phone; the file stays in the browser.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;600&display=swap">
 <style>
@@ -29,7 +29,7 @@ ol{padding-left:22px;margin:8px 0}
 <p class="mute">ใช้กับแชท AI ใดก็ได้ ไฟล์อยู่ในเครื่องนี้ มีเฉพาะชิ้นที่คุณนำไปวางเท่านั้นที่ส่งไปหา AI</p>
 
 <section id="start">
-<label for="file">เลือกไฟล์ .txt .md หรือ .docx</label><input type="file" id="file" accept=".txt,.md,.markdown,.docx">
+<label for="file">เลือกไฟล์ .pdf .docx .txt หรือ .md</label><input type="file" id="file" accept=".pdf,.docx,.txt,.md,.markdown">
 <label for="src">หรือวางข้อความ</label><textarea id="src" placeholder="วางหนังสือ บทความ หรือรายงานที่นี่"></textarea>
 <div class="two"><div><label for="to">แปลเป็น</label><select id="to"><option value="th">ไทย</option><option value="en">อังกฤษ</option></select></div>
 <div><label for="size">ขนาดชิ้น</label><select id="size"><option value="2000">เล็ก แม่นกว่า</option><option value="4000" selected>กลาง</option><option value="8000">ใหญ่ คัดลอกน้อยครั้ง</option></select></div></div>
@@ -57,6 +57,7 @@ const RULES = "Translate. {task}\nLines look like 7|text. Answer with every line
   "After the last line write NAMES and below it each new name of a person, place or organisation as source=translation, or nothing. No other words.";
 const LEAD = /^\s*(?:(?:#{1,6}|>|[-*+•]|\[[ xX]\])\s+)*/, FENCE = /^\s*(?:```|~~~)/;
 const START = /^\s*(?:#{1,6}\s|>|[-*+•–]\s|\||```|~~~|\(?[\d๐-๙]{1,3}(?:\.[\d๐-๙]+)*[.)]\s|(?:-{3,}|={3,}|\*{3,})\s*$)/;
+const BARE = /https?:\/\/\S+|`[^`]*`|\{\{.*?\}\}|\{#[^}]*\}/g, STRANGE = /[\u0370-\u05FF\u0600-\u06FF\u0900-\u0DFF\u0E80-\u0EFF\u3040-\u30FF\u3400-\u9FFF\uAC00-\uD7AF]/g;
 const LETTER = /\p{L}/gu, FOREIGN = /(?![\u0E00-\u0E7F])\p{L}/gu, THAI = /[\u0E01-\u0E2E]/g;
 const has = (x, s) => s.search(x) >= 0, bars = s => s.split("|").length - 1, arab = s => s.replace(/[๐-๙]/g, c => c.charCodeAt(0) - 0x0E50);
 const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -95,7 +96,7 @@ function textOf(text, to, limit) {
   let code = false, left = 0; const lines = [];
   for (const l of unwrapped(text.split("\n"))) {
     const fence = FENCE.test(l), front = l.match(LEAD)[0], body = l.slice(front.length);
-    const say = !code && !fence && has(to === "th" ? FOREIGN : to === "en" ? THAI : LETTER, body.replace(/https?:\/\/\S+/g, ""));
+    const say = !code && !fence && has(to === "th" ? FOREIGN : to === "en" ? THAI : LETTER, body.replace(BARE, ""));
     if (!say && has(LETTER, body)) left++;
     if (fence) code = !code;
     lines.push(say ? [front, cut(body, limit)] : [l, null]);
@@ -111,12 +112,19 @@ function pieces(todo, limit) {
 }
 const stands = (name, text) => /[\u0E00-\u0E7F]/.test(name) ? text.includes(name) : new RegExp("(?<![\\p{L}\\p{N}_])" + esc(name) + "(?![\\p{L}\\p{N}_])", "u").test(text);
 
-function prompt(piece, names) {
-  const text = piece.map((l, i) => `${i + 1}|${l}`).join("\n"), here = Object.entries(names).filter(([a]) => stands(a, text)).slice(0, 60);
-  return (here.length ? "NAMES\n" + here.map(([a, b]) => `${a}=${b}`).join("\n") + "\n\n" : "") + "LINES\n" + text;
+function strange(line, turned) {
+  if (!/[\u0E00-\u0E7F]/.test(line + turned)) return "";
+  const odd = [...new Set(turned.match(STRANGE) || [])].filter(x => !line.includes(x)).join("");
+  return odd || (turned.match(/(?<=[\u0E01-\u0E4E])[a-z]{1,3}(?=[\u0E01-\u0E4E])/g) || []).find(x => !new RegExp(`(?<![A-Za-z])${x}(?![A-Za-z])`).test(line)) || "";
 }
 
-function answer(piece, said) {
+function prompt(piece, names) {
+  const text = piece.map((l, i) => `${i + 1}|${l}`).join("\n"), here = Object.entries(names).filter(([a]) => stands(a, text)).slice(0, 60);
+  return (here.length ? "NAMES\n" + here.map(([a, b]) => `${a}=${b}`).join("\n") + "\n\n" : "") + "LINES\n" + text + (piece.length > 9 ? "\n\nAfter the last line: NAMES and the names." : "");
+}
+
+function answer(piece, said, asked = []) {
+  asked = new Set(asked);
   let got = {}, last = 0, tail = false; const names = {}, out = {};
   said = said.replace(/\r/g, "").replace(/^```\w*\s*$/gm, "").trim();
   const before = said.split("NAMES")[0], strip = s => s.replace(/^[ \-*•\t]+|[ \-*•\t]+$/g, "");
@@ -130,7 +138,7 @@ function answer(piece, said) {
     } else if (last && l.trim()) got[last] += " " + l.trim();
   }
   if (!Object.keys(got).length && !tail) { const plain = said.split("\n").map(x => x.trim()).filter(Boolean); if (plain.length === piece.length) got = Object.fromEntries(plain.map((x, i) => [i + 1, x])); }
-  piece.forEach((l, i) => { const t = got[i + 1] || ""; if (t && !(t === l && (l.match(LETTER) || []).length > 20)) out[l] = t; });
+  piece.forEach((l, i) => { const t = got[i + 1] || ""; if (t && (asked.has(l) || !(t === l && (l.match(LETTER) || []).length > 20 || strange(l, t)))) out[l] = t; });
   return [out, names];
 }
 
@@ -145,7 +153,7 @@ function lost(line, turned) {
 }
 function run(c) {  // for the test
   if (c[0] === "text") { const x = textOf(c[1], c[2], 1e6); return [x.todo, x.left, put(x, Object.fromEntries(x.todo.slice(1).map(l => [l, `<${l}>`])))]; }
-  return c[0] === "answer" ? answer(c[1], c[2]) : c[0] === "lost" ? lost(c[1], c[2]) : prompt(c[1], c[2]);
+  return c[0] === "answer" ? answer(c[1], c[2], c[3]) : c[0] === "strange" ? strange(c[1], c[2]) : c[0] === "lost" ? lost(c[1], c[2]) : prompt(c[1], c[2]);
 }
 </script>
 <script>{
@@ -189,6 +197,82 @@ async function docx(file) {
   }
   throw new Error("ไม่พบข้อความในไฟล์ .docx นี้");
 }
+// PDF: the Python of thai saver itself reads it, here in the browser (Pyodide). The file goes to no server; only the reader is fetched, once.
+const READER = ["pyodide/", "https://cdn.jsdelivr.net/npm/pyodide@0.29.5/"];  // a copy beside this page when there is one: pages that may not fetch from elsewhere need it, with the library of Python as text in library.json
+const SAYS = [[/is a scan: its (\d+)/, m => `ไฟล์นี้เป็นภาพสแกนทั้ง ${m[1]} หน้า ไม่มีตัวหนังสือให้อ่าน ใช้ไฟล์ที่ส่งออกจากโปรแกรมต้นทาง หรือไฟล์ Word แทน`],
+  [/letters in .* can't be read/, () => "ไฟล์นี้ไม่บอกว่ารูปตัวอักษรไหนคือตัวอะไร อ่านแล้วจะเพี้ยน จึงไม่ได้อ่าน ลองส่งออกเป็น PDF ใหม่ หรือใช้ไฟล์ Word แทน"],
+  [/is locked \(encrypted\)/, () => "ไฟล์นี้ล็อกไว้ ให้เปิดแล้วพิมพ์เป็น PDF ใหม่ก่อน ถ้ามีสิทธิ์ทำได้"],
+  [/is not a PDF|no pages that can be read/, () => "ไฟล์นี้ไม่ใช่ PDF หรือเสียหาย ลองเปิดแล้วบันทึกเป็น PDF ใหม่"],
+  [/holds no text/, () => "ไฟล์นี้ไม่มีตัวหนังสือ ถ้าเป็นภาพสแกนยังอ่านไม่ได้"],
+  [/pages (.+) of \d+ are pictures or scans/, m => `หน้า ${m[1]} เป็นภาพหรือสแกน ข้อความในหน้านั้นไม่ติดมา`],
+  [/some letters on pages (.+) could not be read/, m => `หน้า ${m[1]} มีตัวอักษรที่อ่านไม่ออก แสดงเป็น \uFFFD`],
+  [/text of pages (.+) was made by a scanner/, m => `ข้อความหน้า ${m[1]} มาจากเครื่องสแกนอ่านให้ ซึ่งอ่านภาษาไทยผิดได้ ควรเทียบตัวเลขกับหน้าจริง`],
+  [/pages (.+) are damaged or too heavy/, m => `หน้า ${m[1]} เสียหรือซับซ้อนเกินไป ข้อความอาจไม่ครบ`],
+  [/stored some Thai marks wrongly \((\d+)/, m => `สระหรือวรรณยุกต์ผิดที่ ${m[1]} แห่ง มาจากโปรแกรมที่สร้างไฟล์ ควรตรวจชื่อเฉพาะกับหน้าจริง`],
+  [/page (\d+) begins with a line that may belong/, m => `ต้นหน้า ${m[1]} มีบรรทัดที่อาจเป็นส่วนของตารางหน้าก่อน`]];
+const thai = s => { for (const [x, f] of SAYS) { const m = s.match(x); if (m) return f(m); } return "อ่านได้ไม่ครบ: " + s; };
+function inWorker() {
+  let py;
+  const packed = files => {  // the library as the one zip file that Pyodide asks for, nothing pressed
+    const crcs = Uint32Array.from({ length: 256 }, (_, n) => { for (let k = 8; k--;) n = n & 1 ? 0xEDB88320 ^ n >>> 1 : n >>> 1; return n; }), enc = new TextEncoder(), parts = [], list = []; let at = 0;
+    const head = (sign, rest) => { const v = new DataView(new ArrayBuffer(rest.reduce((n, [size]) => n + size, 4))); v.setUint32(0, sign, true); let p = 4; for (const [size, x] of rest) { size === 4 ? v.setUint32(p, x, true) : v.setUint16(p, x, true); p += size; } return new Uint8Array(v.buffer); };
+    for (const name in files) {
+      const n = enc.encode(name), b = enc.encode(files[name]); let c = ~0; for (const x of b) c = crcs[(c ^ x) & 255] ^ c >>> 8;
+      const same = [[2, 20], [2, 0], [2, 0], [2, 0], [2, 33], [4, ~c >>> 0], [4, b.length], [4, b.length], [2, n.length], [2, 0]];
+      parts.push(head(0x04034b50, same), n, b); list.push(head(0x02014b50, [[2, 20], ...same, [2, 0], [2, 0], [2, 0], [4, 0], [4, at]]), n); at += 30 + n.length + b.length;
+    }
+    const size = list.reduce((n, x) => n + x.length, 0), count = Object.keys(files).length;
+    return new Response(new Blob([...parts, ...list, head(0x06054b50, [[2, 0], [2, 0], [2, count], [2, count], [4, size], [4, at], [2, 0]])]));
+  };
+  onmessage = async ({ data: { base, own, code, file } }) => {
+    try {
+      if (!py) {
+        try {
+          const get = fetch;
+          if (own) self.fetch = async (x, o) => String(x.url || x).endsWith("python_stdlib.zip") ? packed(await (await get(base + "library.json")).json()) : get(x, o);
+          importScripts(base + "pyodide.js"); py = await loadPyodide({ indexURL: base }); } catch (e) { return postMessage({ gone: String(e) }); }
+        for (const n in code) py.FS.writeFile(n + ".py", code[n]);
+        py.globals.set("tell", n => postMessage({ page: n }));
+        py.runPython(`import json, build, pdf
+whole, seen = pdf.Read, [0]
+def one(page):
+    seen[0] += 1
+    tell(seen[0])
+    return whole(page)
+pdf.Read = one
+def read(path):
+    seen[0] = 0
+    try:
+        p = build.read(path)
+        return json.dumps(dict(text=p.running(), warn=p.warn, pages=p.count, tables=sum(x.rows is not None for x in p.parts)))
+    except ValueError as e:
+        return json.dumps(dict(no=str(e)))
+    except Exception as e:
+        return json.dumps(dict(no="is not a PDF " + type(e).__name__))`);
+      }
+      py.FS.writeFile("a.pdf", new Uint8Array(file));
+      postMessage({ done: JSON.parse(py.runPython("read('a.pdf')")) });
+      py.FS.unlink("a.pdf");
+    } catch (e) { postMessage({ done: { no: String(e) } }); }
+  };
+}
+let reader = null;
+async function pdf(file) {
+  if (file.size > 60e6) throw new Error("PDF ใหญ่เกิน 60 MB แยกไฟล์ก่อน");
+  say("กำลังเตรียมตัวอ่าน PDF ครั้งแรกโหลดราว 6 MB");
+  if (!reader) {
+    const r = await fetch("translate-pdf.json"); if (!r.ok) throw new Error("โหลดตัวอ่าน PDF ไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่");
+    const here = await fetch(READER[0] + "pyodide.js", { method: "HEAD" }).then(x => x.ok, () => false);
+    reader = { own: here, base: new URL(READER[here ? 0 : 1], document.baseURI).href, code: await r.json(), at: new Worker(URL.createObjectURL(new Blob([`(${inWorker})()`], { type: "text/javascript" }))) };
+  }
+  const buf = await file.arrayBuffer(), to = reader;
+  return new Promise((ok, no) => {
+    const stop = s => { to.at.terminate(); reader = null; no(new Error(s)); };
+    to.at.onerror = e => stop("ตัวอ่าน PDF หยุดกลางคัน เครื่องนี้อาจมีหน่วยความจำไม่พอ ลองแยกไฟล์");
+    to.at.onmessage = ({ data: d }) => d.page ? say(`กำลังอ่านหน้า ${d.page.toLocaleString()}`) : d.gone ? stop("โหลดตัวอ่าน PDF ไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่") : d.done.no ? no(new Error(thai(d.done.no))) : ok(d.done);
+    to.at.postMessage({ base: to.base, own: to.own, code: to.code, file: buf }, [buf]);
+  });
+}
 async function plain(file) {
   const b = await file.arrayBuffer(), u = new Uint8Array(b);
   if (u[0] === 0xFF && u[1] === 0xFE) return new TextDecoder("utf-16le").decode(b);
@@ -196,13 +280,17 @@ async function plain(file) {
 }
 $("file").onchange = async () => {
   const f = $("file").files[0]; if (!f) return;
+  $("begin").disabled = $("file").disabled = true; $("src").value = "";  // nothing of the file before may be taken for this one
   try {
-    const word = /\.docx$/i.test(f.name);
-    if (!word && !/\.(txt|md|markdown)$/i.test(f.name)) throw new Error("เปิดได้เฉพาะ .txt .md และ .docx");
-    $("src").value = word ? await docx(f) : await plain(f);
+    const word = /\.docx$/i.test(f.name), page = /\.pdf$/i.test(f.name) ? await pdf(f) : null;
+    if (!word && !page && !/\.(txt|md|markdown)$/i.test(f.name)) throw new Error("เปิดได้เฉพาะ .pdf .docx .txt และ .md");
+    $("src").value = page ? page.text : word ? await docx(f) : await plain(f);
     const s = $("src").value; $("to").value = (s.match(THAI) || []).length > 0.5 * (s.match(FOREIGN) || []).length ? "en" : "th";
-    say(`อ่าน ${f.name} แล้ว ${s.length.toLocaleString()} ตัวอักษร` + (word ? " ได้เฉพาะข้อความ รูปและการจัดหน้าไม่ติดมา" : ""));
+    const old = (s.match(/[\u00A1-\u00FB]/g) || []).length > 0.3 * s.replace(/\s/g, "").length, warn = [...(page ? page.warn.map(thai) : []), ...(old ? ["ข้อความดูเป็นตัวประหลาด ไฟล์นี้อาจใช้ฟอนต์ไทยแบบเก่า"] : [])];
+    say([`อ่าน ${f.name} แล้ว ${page ? page.pages.toLocaleString() + " หน้า " : ""}${s.length.toLocaleString()} ตัวอักษร` + (word || page ? " ได้เฉพาะข้อความ รูปและการจัดหน้าไม่ติดมา" : ""),
+      page && page.tables ? `มีตาราง ${page.tables} ตาราง ช่องคั่นด้วย |` : "", ...warn, page ? (warn.length ? "ดูข้อความในกล่องก่อนแบ่งเป็นชิ้น จะได้ไม่เสียโทเคนเปล่า" : "เลื่อนดูข้อความในกล่องก่อนแบ่งเป็นชิ้น") : ""].filter(Boolean).join("\n"), warn.length > 0);
   } catch (e) { say("เปิดไฟล์ไม่ได้: " + e.message, true); }
+  $("begin").disabled = $("file").disabled = false;
 };
 const load = () => { text = textOf(job.src, job.to, job.size); };
 $("begin").onclick = () => {
@@ -214,18 +302,23 @@ $("begin").onclick = () => {
 $("copy").onclick = () => copy(full(now()), "คัดลอกแล้ว เปิดแชทใหม่แล้ววาง");
 $("take").onclick = () => {
   const p = now(), a = $("ans").value; if (!a.trim()) return say("ยังไม่ได้วางคำตอบ", true);
-  const [got, names] = answer(p, a), n = Object.keys(got).length;
+  const [got, names] = answer(p, a, job.asked || []), n = Object.keys(got).length;
+  if (!n && /^\s*[\d๐-๙]{1,4}\s*[|｜]/m.test(a)) { job.asked = p; keep(); return say("คำตอบนี้มีแต่บรรทัดที่ยังไม่ได้แปลหรือมีอักษรภาษาอื่นปน จึงยังไม่ได้เก็บ ลองถามอีกครั้ง ถ้าตอบเหมือนเดิมจะเก็บตามนั้น", true); }
   if (!n) return say("ไม่พบบรรทัดที่มีเลขกำกับในคำตอบ จึงยังไม่ได้เก็บ ตรวจว่าคัดลอกคำตอบมาทั้งหมดและเป็นของชิ้นนี้", true);
+  const slip = p.filter(l => got[l] && strange(l, got[l])), same = p.filter(l => got[l] === l && (l.match(LETTER) || []).length > 20);
   const odd = p.filter(l => got[l]).map(l => [l, lost(l, got[l])]).filter(x => x[1].length);
   const wrong = odd.length > 3 && odd.length > 0.5 * p.filter(l => numbers(l).length).length;
   const two = Object.entries(names).filter(([x, y]) => job.names[x] && job.names[x] !== y);
-  job.past.push(Object.keys(got)); Object.assign(job.got, got); job.names = { ...names, ...job.names }; $("ans").value = "";
+  job.past.push(Object.keys(got)); Object.assign(job.got, got); job.names = { ...names, ...job.names }; job.asked = p.filter(l => !got[l]); $("ans").value = "";
   const kept = keep();
   say([n === p.length ? `ครบ ${n} บรรทัด` : `ได้ ${n} จาก ${p.length} บรรทัด ที่ขาด ${p.length - n} บรรทัดจะอยู่ในชิ้นถัดไป`,
     wrong ? "ตัวเลขไม่ตรงเกินครึ่ง อาจวางคำตอบของชิ้นอื่น กด ย้อนชิ้นล่าสุด ได้" : "",
     odd.length ? "ตัวเลขที่ควรดู: " + odd.slice(0, 5).map(([l, x]) => `${x.join(", ")} ใน "${l.slice(0, 60)}"`).join("\n") : "",
+    slip.length ? "มีอักษรภาษาอื่นปนในคำแปล ควรอ่านดู: " + slip.slice(0, 3).map(l => `"${got[l].slice(0, 60)}"`).join(", ") : "",
+    same.length ? `AI ส่งกลับมาโดยไม่แปล ${same.length} บรรทัด` : "",
+    p.length > 9 && !/^[^\p{L}\p{N}_]*NAMES[^\p{L}\p{N}_]*$/mu.test(a) ? "AI ไม่ได้ให้รายชื่อเฉพาะมา ชื่อเดียวกันในชิ้นอื่นอาจสะกดไม่เหมือนกัน" : "",
     two.length ? "ชื่อที่แปลไม่เหมือนเดิม: " + two.map(([x, y]) => `${x} เดิม ${job.names[x]} ชิ้นนี้ ${y}`).join(", ") : "",
-    kept ? "" : "เบราว์เซอร์จำงานนี้ไม่ได้ อย่าเพิ่งปิดหน้า"].filter(Boolean).join("\n"), n < p.length || odd.length || two.length || !kept);
+    kept ? "" : "เบราว์เซอร์จำงานนี้ไม่ได้ อย่าเพิ่งปิดหน้า"].filter(Boolean).join("\n"), n < p.length || odd.length || two.length || slip.length || same.length || !kept);
   draw(); $("msg").scrollIntoView({ block: "center" });
 };
 $("all").onclick = () => copy(put(text, job.got), "คัดลอกผลทั้งหมดแล้ว");

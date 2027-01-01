@@ -40,6 +40,9 @@ jobs:
       - name: whole texts translated
         if: always()
         run: python tests/book.py thai-saver
+      - name: the page that translates piece by piece reads PDF with the same files
+        if: always()
+        run: python tests/page_reader.py thai-saver
       - name: the checks on a translation
         run: python tests/translated.py thai-saver
       - name: answers that turn a quote around

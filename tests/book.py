@@ -97,17 +97,32 @@ EN, TH = "The boats came home late.", "เรือกลับบ้านช�
 for task, text, to in (("แปลเป็นไทย", EN, "th"), ("แปลเป็นภาษาอังกฤษ", TH, "en"), ("แปลทั้งไฟล์", EN, "th"), ("แปลทั้งไฟล์", TH, ""), ("แปลเป็นญี่ปุ่น", EN, ""), ("แปลเป็นอังกฤษ", EN, ""), ("translate into English", TH, "en"), ("แปลไฟล์ภาษาอังกฤษนี้เป็นไทย", EN, "th"), ("แปลอังกฤษ", TH, "")): t(f"language: {task}", book.target(task, text) == to, book.target(task, text))
 open("t.csv", "w", encoding="utf-8").write("name,price\n" + "\n".join(f"hat {i},{i}" for i in range(40))); job.API = ai = type("Old", (AI,), {"call": lambda self, s, p, x: (self.sent.append(p) or "ผล", 1, 0, 1)})(); job.job("t.csv", ask.load("t.csv"), "แปลทั้งไฟล์เป็นไทย"); job.API = None; t("a table goes as before", ai.sent and "TASK: " in ai.sent[0], ai.sent[:1])
 
+# ---- a line that is only code is not sent, one with strange letters is asked for again, a missing list of names is told
+t("only code: not sent", book.Text("`Waiting` {#state}\nRun it", "th", 500).todo == ["Run it"])
+t("letters of a third alphabet are seen", book.strange("She ran", "เธอ\u0637วิ่ง") and not book.strange("She ran", "เธอวิ่ง") and not book.strange("the Pod", "ใช้Podได้"))
+class Slips(AI):
+    def call(self, s, p, x):
+        out = super().call(s, p, x)
+        return (out[0].split("NAMES")[0].replace("คำ 7 ", "คำ\u0637 7 ", 1), *out[1:])
+six = Slips(piece=900); out, made = run(six, BOOK); t("strange letters twice: told", "letters of another language" in out and "INCOMPLETE" not in out, out); t("no list of names: told", "gave no list of names" in out, out)
+import build
+b = build.Build(); b.head("One", 0, 1); b.head("Two", 1, 1); b.para("first", 1); b.head("Empty", 1, 2); b.head("Three", 1, 2); b.para("ข้อ 1 second", 2); b.para("ข้อ 2 third", 3)
+t("headings once, in order, those without words too, no page numbers", re.sub(r"\n+", "|", build.Paper("x", b.parts, b.outline, [], 3).running()).strip("|") == "# One|## Two|first|## Empty|## Three|ข้อ 1 second|ข้อ 2 third", build.Paper("x", b.parts, b.outline, [], 3).running())
+
 # ---- the page does the same
 W = "It was the best of times, it was the worst of times, it was the age of\nwisdom, it was the age of foolishness, it was the epoch of belief, it was\nthe epoch of incredulity.\n\nShort line\nnext line\n"
 CASES = [["text", BOOK, "th"], ["text", W, "th"], ["text", "เรือลำนี้ 1,250 บาท\n\nNginx\n> อ้างอิง ๒๕๖๙\n| ก | ข |\n| ค | ง |", "en"], ["text", "1. One\n2. Two\n  - [x] done thing\nhttps://a.example/only\n---", "th"],
          ["answer", ["a b", "c d"], "1| ก\n2|ข\nต่อ\n\nNAMES\na b=ก\nzz=q"], ["answer", ["a b", "c d"], "ก\nข"], ["answer", ["a b", "c d"], "ก"], ["answer", ["a b", "c d"], "```\n๒|ข\n2|ค\n```"],
-         ["answer", ["Anna Smith came", "x"], "1|แอนนา สมิธ มา\n2|x\nNAMES:\n- Anna Smith = แอนนา สมิธ"], ["lost", "in 1999, 1,250 of 3 and ๔๕", "พ.ศ. 2542 1250 สาม"], ["lost", "75% of 3.50 and 75", "75 3.5"], ["prompt", ["Anna came", "she left"], {"Anna": "แอนนา", "Ann": "แอน"}]]
+         ["answer", ["Anna Smith came", "x"], "1|แอนนา สมิธ มา\n2|x\nNAMES:\n- Anna Smith = แอนนา สมิธ"], ["text", "`Waiting` {#state}\n{{< note name=\"x\" >}}\nRun `a` now", "th"],
+         ["answer", ["A long line that nobody turned into Thai"], "1|A long line that nobody turned into Thai"], ["answer", ["A long line that nobody turned into Thai"], "1|A long line that nobody turned into Thai", ["A long line that nobody turned into Thai"]],
+         ["answer", ["She ran", "The Pod ran"], "1|เธอطวิ่ง\n2|พPodวิ่ง"], ["answer", ["She ran"], "1|เธอطวิ่ง", ["She ran"]], ["strange", "much sooner", "เร็utกว่า"], ["strange", "use tcp now", "ใช้tcpได้"], ["strange", "ก א", "a א"], ["prompt", list("abcdefghij"), {}], ["lost", "in 1999, 1,250 of 3 and ๔๕", "พ.ศ. 2542 1250 สาม"], ["lost", "75% of 3.50 and 75", "75 3.5"], ["prompt", ["Anna came", "she left"], {"Anna": "แอนนา", "Ann": "แอน"}]]
 t("a page broken into lines is put together, short lines are not", [p for _, ps in book.Text(W, "th", 5000).lines if ps for p in ps][1:] == ["Short line", "next line"], book.Text(W, "th", 5000).lines)
 
 
 def here(c):
     if c[0] == "text": x = book.Text(c[1], c[2], 10 ** 6); return [x.todo, x.left, x.put({l: f"<{l}>" for l in x.todo[1:]})]
-    if c[0] == "answer": return list(book.answer(c[1], c[2]))
+    if c[0] == "answer": return list(book.answer(*c[1:]))
+    if c[0] == "strange": return book.strange(c[1], c[2])
     return book.lost(c[1], c[2]) if c[0] == "lost" else book.prompt(c[1], c[2])
 
 

@@ -21,7 +21,7 @@ A question goes down the layers and its answer comes back up. A file may use the
 - **A new check of an answer**: `proof.py`. **One retry that tells the AI what looked wrong**: `wrap.py`.
 - **A question over several files**: `joins.py`, for tables. It has three conditions (one kind, no row twice, all told), found in the files and never in the words of the question. A case that gets past them goes into the README as a limit, not into a fourth condition. Several documents: not there yet.
 - **Checking a translation**: a file of its own in layer 6, called by `job.py` only when switched on. What code can see line by line (a line, a number, a link that is gone) is always looked at, in `book.py`.
-- **Translating by hand in any chat**: `docs/translate.html`, one file that needs nothing else. It cuts, asks and reads as `book.py` does; change both together, `tests/book.py` compares them (with node).
+- **Translating by hand in any chat**: `docs/translate.html`, one page. It cuts, asks and reads as `book.py` does; change both together, `tests/book.py` compares them (with node). A PDF is read by the skill's own files, carried in `docs/translate-pdf.json` and run in the browser by Pyodide: after a change to one of them run `python3 tests/page_reader.py thai-saver --write`.
 - **A new kind of file, or scans**: a reader in layer 2 that gives the same rows or passages as the others.
 - **A new AI service**: a line in the list in `api.py`.
 - **Another agent program**: nothing, when it reads `.agents/skills`. Gemini CLI also gets a command, `COMMAND-gemini.toml`, by which the code runs before the AI is asked. What it is told stands in `SKILL-other-agents.md`; `SKILL.md` is for Claude Code only.

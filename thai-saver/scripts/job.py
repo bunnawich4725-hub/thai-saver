@@ -98,12 +98,7 @@ def running(path, data, task):
     d = data[0][1]
     if not isinstance(d, Paper):
         return read_text(path) if path.lower().endswith((".txt", ".md", ".markdown")) else ""
-    out, last = [], None
-    for h, b in d:
-        out += [f"## {h}", ""] if h and h != last else []
-        out += [b, ""]
-        last = h
-    return "\n".join(out)
+    return d.running()
 
 
 def translate(path, text, task, ask_big):
@@ -125,7 +120,7 @@ def translate(path, text, task, ask_big):
                 + f"Tell the user it would go to {model} in {len(parts)} pieces, about {round(size * 1.6):,} tokens of their quota, and ask whether to go on. "
                 "On yes, run the skill's command once with: big FILE \"request\" (Bash timeout 600000). A question about one topic needs no such run."]
     end, lock, state = time.time() + (NOW if ask_big and not API else LONGEST), threading.Lock(), {"used": 0, "cost": 0, "slow": 0, "saved": time.time(), "why": "", "kept": True}
-    system, other = book.RULES.format(task=task), {}
+    system, other, asked, silent = book.RULES.format(task=task), {}, set(), []  # asked: lines that were sent before; silent: pieces that came without a list of names
 
     def ask(lines):
         """Sends some lines once and keeps what comes back; the lines that did not."""
@@ -136,12 +131,14 @@ def translate(path, text, task, ask_big):
         with lock:
             p, start = book.prompt(lines, names), time.time()
         said, used, cost, _ = call(model, system, p, left)
-        found, new = book.answer(lines, said)
+        found, new = book.answer(lines, said, asked)
         with lock:
             state["used"] += used
             state["cost"] += cost
             state["slow"] = max(state["slow"], time.time() - start)
             got.update(found)
+            asked.update(lines)
+            silent.append(lines[0]) if len(lines) > 9 and not re.search(r"(?m)^\W*NAMES\W*$", said) else None
             for a, b in new.items():
                 if names.setdefault(a, b) != b:
                     other.setdefault(a, {names[a]}).add(b)
@@ -183,12 +180,14 @@ def translate(path, text, task, ask_big):
     lines.append(told)
     odd = book.doubts(t.todo, got, names)
     if odd:
-        lines.append(f"CHECK: {len(odd)} lines lack a number or link of the source, or are much shorter; they may be right in another form. Tell the user which to look at:")
+        lines.append(f"CHECK: {len(odd)} lines lack a number or link of the source, are much shorter, came back as they were or hold letters of another language; they may be right in another form. Tell the user which to look at:")
         lines += [f"- {why}: {quiet(a[:90])} › {quiet(b[:90])}" for a, b, why in odd[:6]]
     elif not missing:
         lines.append("Every number above 20 and every link stands in the line it belongs to. Style and meaning were not checked.")
     if other:
         lines.append("CHECK: these names were translated in more than one way, tell the user: " + "; ".join(f"{a} = {', '.join(sorted(b))}" for a, b in list(other.items())[:8]))
+    if silent and len(parts) > 1:
+        lines.append(f"CHECK: the AI gave no list of names for {len(silent)} of {len(parts)} pieces, so one name may be spelled in more than one way. Tell the user")
     small = tokens(result) <= SHOW
     lines += ["Result:" if small else f"Start of the result, only to show you what it looks like ({tokens(result):,} tokens in all; the user reads the rest in the file):", result if small else result[:500] + " ..."]
     if os.environ.get("THAI_SAVER_CHECK_TRANSLATION"):

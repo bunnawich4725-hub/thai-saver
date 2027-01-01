@@ -17,6 +17,8 @@ RULES = ("Translate. {task}\nLines look like 7|text. Answer with every line, in 
 LEAD = re.compile(r"\s*(?:(?:#{1,6}|>|[-*+•]|\[[ xX]\])\s+)*")
 START = re.compile(r"\s*(?:#{1,6}\s|>|[-*+•–]\s|\||```|~~~|\(?[\d๐-๙]{1,3}(?:\.[\d๐-๙]+)*[.)]\s|(?:-{3,}|={3,}|\*{3,})\s*$)")
 FENCE = re.compile(r"\s*(?:```|~~~)")
+BARE = re.compile(r"https?://\S+|`[^`]*`|\{\{.*?\}\}|\{#[^}]*\}")  # an address, code, a mark of a page builder: nothing to translate
+STRANGE = re.compile(r"[\u0370-\u05FF\u0600-\u06FF\u0900-\u0DFF\u0E80-\u0EFF\u3040-\u30FF\u3400-\u9FFF\uAC00-\uD7AF]")  # letters of other languages than Thai and English
 LETTER, FOREIGN, THAI = re.compile(r"[^\W\d_]"), re.compile(r"[^\W\d_\u0E00-\u0E7F]"), re.compile(r"[\u0E01-\u0E2E]")
 OTHER = r"จีน|ญี่ปุ่น|เกาหลี|ฝรั่งเศส|เยอรมัน|สเปน|ลาว|พม่า|เขมร|เวียดนาม|มาเลย์|อินโด|รัสเซีย|อาหรับ|chinese|japanese|korean|french|german|spanish|lao|burmese|khmer|vietnamese|malay|indonesian|russian|arabic"
 PART = r"สรุป|ย่อ|เฉพาะ|แค่|หัวข้อ|หน้า(?:ที่)?\s*[\d๐-๙]|บทที่|ข้อ(?:ที่)?\s*[\d๐-๙]|ตาราง|summar|\bonly\b|\bpage\b|\bchapter\b|\btable\b"
@@ -63,7 +65,7 @@ class Text:
             fence = bool(FENCE.match(l))
             front = LEAD.match(l)[0]
             body = l[len(front):]
-            say = not code and not fence and bool((FOREIGN if to == "th" else THAI if to == "en" else LETTER).search(re.sub(r"https?://\S+", "", body)))
+            say = not code and not fence and bool((FOREIGN if to == "th" else THAI if to == "en" else LETTER).search(BARE.sub("", body)))
             self.left += bool(not say and LETTER.search(body))
             code ^= fence
             self.lines.append((front, cut(body, limit) if say and tokens(body) > limit else [body]) if say else (l, None))
@@ -92,14 +94,23 @@ def stands(name, text):
     return name in text if re.search(r"[\u0E00-\u0E7F]", name) else bool(re.search(rf"(?<!\w){re.escape(name)}(?!\w)", text))
 
 
+def strange(line, turned):
+    """Letters in a Thai or English translation that belong to neither and are not in the source either: some AIs slip into another alphabet in the middle of a word."""
+    if not re.search(r"[\u0E00-\u0E7F]", line + turned):
+        return ""
+    slips = re.findall(r"(?<=[\u0E01-\u0E4E])[a-z]{1,3}(?=[\u0E01-\u0E4E])", turned)
+    return "".join(x for x in dict.fromkeys(STRANGE.findall(turned)) if x not in line) or next((x for x in slips if not re.search(rf"(?<![A-Za-z]){x}(?![A-Za-z])", line)), "")
+
+
 def prompt(piece, names):
     text = "\n".join(f"{i}|{l}" for i, l in enumerate(piece, 1))
     here = [f"{a}={b}" for a, b in names.items() if stands(a, text)][:60]
-    return ("NAMES\n" + "\n".join(here) + "\n\n" if here else "") + "LINES\n" + text
+    return ("NAMES\n" + "\n".join(here) + "\n\n" if here else "") + "LINES\n" + text + ("\n\nAfter the last line: NAMES and the names." if len(piece) > 9 else "")  # said again at the end: without it an AI left the list out of long pieces
 
 
-def answer(piece, said):
-    """({line: its translation}, {name: its translation}) of what an AI answered. A line that did not come back is missing from the first."""
+def answer(piece, said, asked=()):
+    """({line: its translation}, {name: its translation}) of what an AI answered. A line that did not come back is missing from the first.
+    So is one that came back as it was or with strange letters, unless it was `asked` for before: then it stays so, and doubts() tells of it."""
     got, names, last, tail = {}, {}, 0, False
     said = re.sub(r"(?m)^```\w*\s*$", "", said).strip()
     for l in said.split("\n"):
@@ -124,7 +135,7 @@ def answer(piece, said):
     out = {}
     for i, l in enumerate(piece, 1):
         t = got.get(i, "")
-        if t and not (t == l and len(LETTER.findall(l)) > 20):  # sent back as it was
+        if t and (l in asked or not (t == l and len(LETTER.findall(l)) > 20 or strange(l, t))):
             out[l] = t
     return out, names
 
@@ -157,6 +168,10 @@ def doubts(todo, got, names):
         links = [x for x in re.findall(r"https?://[^\s<>\"')\]\u0E00-\u0E7F]+", l) if x not in t]
         if gone or links:
             out.append((l, t, ", ".join(gone + links)))
+        elif strange(l, t):
+            out.append((l, t, "letters of another language"))
+        elif t == l and len(LETTER.findall(l)) > 20:
+            out.append((l, t, "came back as it was"))
         elif len(l) > 80 and len(t) < len(l) * 0.25:
             out.append((l, t, "much shorter"))
     return out

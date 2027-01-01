@@ -6,7 +6,7 @@
 
 **[⬇ ดาวน์โหลด 2.0](https://github.com/bunnawich4725-hub/thai-saver/releases/latest)** · **[อ่านฉบับเต็ม (PDF)](docs/thai-saver-2.0-report-th.pdf)** · [คู่มือ](thai-saver/README.md) · [รุ่นก่อน 1.7](https://github.com/bunnawich4725-hub/thai-saver/releases/tag/demo-1.7)
 
-![หกขั้นตอน: ถามเป็นภาษาไทย โค้ดอ่านไฟล์ โค้ดเลือกหรือคำนวณ โค้ดใส่คำเตือน AI ตอบ และโค้ดตรวจคำตอบเมื่อใช้กับ AI ตัวอื่น](docs/images/how-it-works.png)
+<img src="docs/images/how-it-works.png" width="400" alt="หกขั้นตอน: ถามเป็นภาษาไทย โค้ดอ่านไฟล์ โค้ดเลือกหรือคำนวณ โค้ดใส่คำเตือน AI ตอบ และโค้ดตรวจคำตอบเมื่อใช้กับ AI ตัวอื่น">
 
 ## ทำอะไรได้
 
@@ -27,7 +27,7 @@
 | Gemini CLI | รัน `python3 thai-saver/scripts/agent.py install` | `/thai stock.xlsx ตัวไหนใกล้หมด` |
 | Codex, Copilot CLI, Cursor, Antigravity | คำสั่งเดียวกับ Gemini CLI | ดู[คู่มือ](thai-saver/README.md#ใช้กับโปรแกรม-ai-ตัวอื่น-ทดลอง) |
 
-ปิดแล้วเปิดโปรแกรมใหม่ก่อนใช้ ถ้ามีโฟลเดอร์ `thai-saver` เก่าให้ลบก่อน
+Windows พิมพ์ `python` แทน `python3` ปิดแล้วเปิดโปรแกรมใหม่ก่อนใช้ โปรแกรมอื่นนอกจาก Claude Code ลองกับ AI จริงแล้วเฉพาะ Gemini CLI ถ้ามีโฟลเดอร์ `thai-saver` เก่าให้ลบก่อน
 
 ## ควรรู้ก่อนโหลด
 

@@ -28,7 +28,8 @@ class Part:
 
 class Paper(list):
     """What the other commands use as text parts [(place, text)], with the parts, the headings and the warnings."""
-    def __init__(self, name, parts, outline, warn, count, printed=0):
+    def __init__(self, name, parts, outline, warn, count, printed=0, start="ต้นเอกสาร"):
+        self.start = start  # what a passage without page, heading or clause is called
         self.name, self.parts, self.outline, self.warn, self.count, self.printed = name, parts, outline, warn, count, printed
         super().__init__((self.place(p), self.words(p)) for p in parts)
 
@@ -41,7 +42,7 @@ class Paper(list):
     def place(self, p):
         heads = [h for h in p.heads if h]
         heads = heads[-2:]
-        return " · ".join(filter(None, [self.pages(p.first, p.last), " > ".join(short(h) for h in heads), p.clause if not any(p.clause in h for h in heads) else ""])) or "ต้นเอกสาร"
+        return " · ".join(filter(None, [self.pages(p.first, p.last), " > ".join(short(h) for h in heads), p.clause if not any(p.clause in h for h in heads) else ""])) or self.start
 
     def words(self, p):
         if p.rows is None:
@@ -156,6 +157,21 @@ def read(path):
 
 
 EDGES = "หัวกระดาษ", "ท้ายกระดาษ"
+
+
+def from_text(name, text):
+    """Plain writing as a Paper: headings by their #, passages by the empty lines between them; a long one by its lines."""
+    b = Build()
+    for block in re.split(r"\n\s*\n|\n(?=#+ )", text.replace("\r\n", "\n")):
+        block = block.strip()
+        m = re.match(r"(#+) +(.+)", block)
+        if m:
+            b.head(m[2].strip(), len(m[1]), None)
+            block = block[m.end():].strip()
+        for x in [block] if len(block) <= b.room else block.split("\n"):
+            if x.strip():
+                b.para(x.strip(), None)
+    return Paper(name, [p for p in b.parts if p.text], b.outline, [], 0, start="ต้นเอกสาร" if b.outline else "ในไฟล์")
 
 
 def margin_parts(parts, edges):

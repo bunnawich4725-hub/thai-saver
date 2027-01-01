@@ -19,7 +19,7 @@ import os, re, shlex, subprocess, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import joins, lookup
-from build import Paper
+from build import Paper, from_text
 from figures import few, fmt, log, norm, quiet, tokens
 from files import MADE, files_here, find, listing, unnamed
 from items import asked as asked_for, how_many
@@ -30,6 +30,7 @@ import kept
 import guard
 import slots
 import units
+from reader import read_text, records
 from words import TRANSLATE
 
 ALL = r"สรุป|ไหนบ้าง|ทั้งไฟล์|ทั้งหมด|ทุก(?:ข้อ|ชุด|หัวข้อ|เรื่อง|บท|ส่วน|หน้า)|กี่(?:ข้อ|ครั้ง|คน|เรื่อง)|เรียบเรียง|summar"
@@ -249,7 +250,11 @@ def run(words, given=None, several=True):
                               "Begin the answer by telling the user that it covers only part of the file, and why")
         else:
             found, note = asked_for(q, whole)
-            out = ["The items of the file that the question names:"] + [note] * bool(note) + [quiet(whole[a:z].strip()) for _, a, z in found] if found else ask_text(parts, q)
+            out = ["The items of the file that the question names:"] + [note] * bool(note) + [quiet(whole[a:z].strip()) for _, a, z in found] if found else None
+            if not out and path.lower().endswith(".txt") and not records(whole):  # the way of Word: it finds more, and tells when it is not sure
+                out, hint = ask_paper(from_text(os.path.basename(path), read_text(path)), q, kit(), hint=hint), ""
+                count = []  # told among those lines already
+            out = out or ask_text(parts, q)
             out[1:1] = count
             if every:
                 out.insert(0, f"INCOMPLETE: the request needs the whole file ({size:,} tokens), but the other model could not read it ({why[:200]}). Below are only {len(out) - 1} of {len(parts)} parts. "

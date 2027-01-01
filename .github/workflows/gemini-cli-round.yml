@@ -19,7 +19,9 @@ jobs:
         with: {node-version: "22"}
       - run: npm i -g --silent --no-audit --no-fund @google/gemini-cli@0.74.1
       - name: the same against a stand-in first
-        run: python tests/gemini_cli/round.py thai-saver fake --fake | tee /dev/stderr | grep -q 'words looked for: True'
+        run: |
+          set -o pipefail
+          python tests/gemini_cli/round.py thai-saver fake --fake > fake.txt; cat fake.txt; grep -q 'words looked for: True' fake.txt
       - run: python tests/gemini_cli/round.py thai-saver out
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}

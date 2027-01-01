@@ -13,9 +13,9 @@ LAYERS = [("words and numbers", "words figures sums"),
           ("what a question wants", "files said slots heard guard lookup paper"),
           ("checking an answer", "origin proof placed translated turned"),
           ("jobs over a whole file", "job rows"),
-          ("the way in", "ask wrap")]
+          ("the way in", "ask wrap agent")]
 SERVICES = {"api", "claude"}  # beside the layers: they know nothing of the rest, and only jobs and the way in may call them
-CALLERS = {"job", "ask", "wrap"}
+CALLERS = {"job", "ask", "wrap", "agent"}
 LATE = {("job", "translated"), ("ask", "job"), ("ask", "rows"), ("wrap", "rows")}  # imported inside a function, for start time: most questions need no job
 ok = bad = 0
 

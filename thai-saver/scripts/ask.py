@@ -232,6 +232,12 @@ def split_words(text):
         return text.split()
 
 
+def typed():
+    """The request when it comes as one text: from ts.ps1 in a variable, else from stdin."""
+    asked = os.environ.pop("THAI_SAVER_ASKED", None)
+    return split_words((sys.stdin.read() if asked is None else asked).lstrip("\ufeff").strip().replace("$ARGUMENTS", ""))
+
+
 def answer(words):
     """What to show for these words, as text. A failure is told in it too: nothing is raised."""
     if " ".join(words).strip().lower() in FORGET:
@@ -254,7 +260,4 @@ if __name__ == "__main__":
     if words[:1] == ["rows"]:
         from rows import main
         sys.exit(main(words[1:]))
-    if not words:
-        asked = os.environ.pop("THAI_SAVER_ASKED", None)  # from ts.ps1
-        words = split_words((sys.stdin.read() if asked is None else asked).lstrip("\ufeff").strip().replace("$ARGUMENTS", ""))
-    print(answer(words))  # and exit 0: a failing command would stop the whole skill from loading
+    print(answer(words or typed()))  # and exit 0: a failing command would stop the whole skill from loading

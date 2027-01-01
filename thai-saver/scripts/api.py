@@ -100,6 +100,23 @@ class Stay(urllib.request.HTTPRedirectHandler):
         return None
 
 
+class Nobody:
+    """Stands where an AI would, when none may be asked: it has the sizes of one, and whatever would send something fails with `why`."""
+    url, model, think, gap, each = "", "AI", 0, 0, MEASURED
+
+    def __init__(self, why, room=32000):
+        self.why, self.room, self.pace = why, room, Pace(0)
+
+    def size(self, s):
+        return estimate(s, self.each)
+
+    def piece(self, change):
+        raise ValueError(self.why)
+
+    def call(self, *a, **k):
+        raise ValueError(self.why)
+
+
 class Api:
     def __init__(self, url, model, room, key, more=None, sleep=time.sleep, think=0, gap=0, clock=time.monotonic, each=None):
         at = urllib.parse.urlsplit(url)

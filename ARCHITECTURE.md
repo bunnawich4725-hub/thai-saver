@@ -11,7 +11,7 @@ A question goes down the layers and its answer comes back up. A file may use the
 | 5 | What a question wants | `files.py` which file. `said.py` everyday ways to ask, turned into ones the code answers. `slots.py` what the calling AI wrote behind ขอ= เฉพาะ= ไม่นับ= แยก= เทียบ=, matched with the file. `heard.py` the rows that the question itself means when it comes with slots, and its words that nobody could read. `lookup.py` rows and figures for a table. `paper.py` passages for a document. `guard.py` the last look at a table's figures: nothing uncertain leaves unmarked |
 | 6 | Checking an answer | `proof.py` figures, quotes, conditions of what an AI wrote. `placed.py` whether each figure stands at its own name, column and unit. `origin.py` the sheet and rows an answer stands in. `turned.py` whether an answer turns its own quote around: must for need not, at least for at most. `translated.py` a translation against its source, off unless `THAI_SAVER_CHECK_TRANSLATION=1`; parts of it from OpenNative (MIT, `LICENSE-OpenNative.txt`) |
 | 7 | Jobs over a whole file | `job.py` in pieces, `rows.py` row by row |
-| 8 | The way in | `ask.py` for Claude, `wrap.py` for any other AI |
+| 8 | The way in | `ask.py` for Claude Code, `agent.py` for other agent programs (it asks no second AI, and puts the skill in their folder), `wrap.py` for an AI service, or a text to paste into a chat |
 | | Services, beside the layers | `api.py`, `claude.py`. They know nothing of the rest. Only layers 7 and 8 call them |
 
 ## Where a new piece goes
@@ -23,6 +23,7 @@ A question goes down the layers and its answer comes back up. A file may use the
 - **Checking a translation**: a file of its own in layer 6, called by `job.py` only when switched on.
 - **A new kind of file, or scans**: a reader in layer 2 that gives the same rows or passages as the others.
 - **A new AI service**: a line in the list in `api.py`.
+- **Another agent program**: nothing, when it reads `.agents/skills`. What it is told stands in `SKILL-other-agents.md`; `SKILL.md` is for Claude Code only.
 
 ## What does not belong
 

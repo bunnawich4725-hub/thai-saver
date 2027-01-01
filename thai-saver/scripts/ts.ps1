@@ -6,6 +6,8 @@ try { [Console]::OutputEncoding = $utf8 } catch { }
 $env:PYTHONUTF8 = '1'; $env:PYTHONIOENCODING = 'utf-8'; $env:PYTHONDONTWRITEBYTECODE = '1'
 $ask = Join-Path $PSScriptRoot 'ask.py'
 $words = @($args | ForEach-Object { if ($_ -is [array]) { $_ -join ',' } else { "$_" } })  # a,b,c arrives as a list
+$program = 'Claude Code'
+if ($words.Count -and $words[0] -eq '--agent') { $words = @($words | Select-Object -Skip 1); $ask = Join-Path $PSScriptRoot 'agent.py'; $program = 'this program' }  # see agent.py
 # The question comes as one text after --asked. It goes on in a variable: a pipe or an argument of Windows PowerShell 5.1 would spoil Thai or quotes.
 $typed = $null
 if ($words.Count -and $words[0] -eq '--asked') { $typed = ($words | Select-Object -Skip 1) -join ' '; $words = @() }
@@ -21,5 +23,5 @@ foreach ($p in $places) {
     exit 0
   }
 }
-Write-Output "NO DATA: this computer has no Python 3.8 or newer. Tell the user to install it from python.org (tick 'Add python.exe to PATH'), reopen Claude Code and try again."
+Write-Output "NO DATA: this computer has no Python 3.8 or newer. Tell the user to install it from python.org (tick 'Add python.exe to PATH'), reopen $program and try again."
 exit 0

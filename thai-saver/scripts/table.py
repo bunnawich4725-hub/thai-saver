@@ -1,6 +1,6 @@
 # Required Notice: Copyright 2026 Bunnawich (https://github.com/bunnawich4725-hub/thai-saver). Noncommercial use only, see LICENSE.md
 """A table as the code holds it: its rows, what each column is, its figures, groups and formulas; and how a file becomes one."""
-import difflib, json, math, re
+import difflib, functools, json, math, re
 from collections import Counter
 import kept
 import units as measures
@@ -33,6 +33,13 @@ KINDS = r"สาขา|หมวด|กลุ่ม|ประเภท|ชั้
 EVERY = re.compile(r"ทุก(?:ๆ)?\s*(?:กอง|สาขา|แผนก|ฝ่าย|สำนัก|หน่วยงาน|หน่วย|ร้าน|คลัง|โกดัง|อาคาร|ตึก|ชั้น|ห้อง|จังหวัด|อำเภอ|เขต|โซน|ภาค|หมวดหมู่|หมวด|ประเภท|ชนิด|กลุ่ม|ยี่ห้อ|แบรนด์|รุ่น|ขนาด|สี|ทีม|โรงเรียน|หมู่บ้าน)(?=\s|$|รวม|มี|กี่|เท่า|ใช้|ได้|เป็น|แล้ว|คิด|เหลือ|เดือน|ปี|วัน|ต่อ|ละ|ตก|อยู่|จ่าย|ขาย|ซื้อ)")
 
 
+@functools.lru_cache(1 << 16)
+def around(v):
+    """A cell with one number in it: (all, in front, the number, behind)."""
+    m = re.fullmatch(rf"(\D*?)({NUM})(?:\s*(\D*))?", v)
+    return m and (m[0], *m.groups())
+
+
 class Table:
     def __init__(self, fields, rows, common, changes):
         self.common, self.changes, self.warn = common, changes, []
@@ -60,7 +67,7 @@ class Table:
             if len(vals) == len(rows) > 3 and len(set(vals.values())) == 1:
                 self.shared.append(f"{f}: {next(iter(vals.values()))}")
                 continue
-            m = {n: re.fullmatch(rf"(\D*?)({NUM})(?:\s*(\D*))?", v) for n, v in vals.items()}
+            m = {n: around(v) for n, v in vals.items()}
             pre = {(x[1], x[3] or "") for x in m.values() if x}
             if all(m.values()) and len(pre) == 1:
                 a, b = next(iter(pre))
@@ -97,7 +104,8 @@ class Table:
 
     def figures(self, f, vals):
         """Reads the numbers of one field, or notes why it has none to calculate with."""
-        got = {n: cell(v, bool(re.search(STOCK, f.lower()))) for n, v in vals.items()}
+        stock = bool(re.search(STOCK, f.lower()))
+        got = {n: cell(v, stock) for n, v in vals.items()}
         nums, words = {n: x for n, x in got.items() if x[0] == "number"}, [n for n, x in got.items() if x[0] == "words"]
         zero, units = {n for n, x in got.items() if x[0] == "zero"}, Counter(x[2] for x in nums.values())
         if not nums or len(words) >= len(nums) + len(zero):

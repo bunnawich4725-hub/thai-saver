@@ -26,6 +26,7 @@ SCALE = r"โหล|คู่|กุรุส|ลัง|กล่อง|แพ�
 ONE = {"ชิ้น", "อัน", "ตัว", "pcs", "pcs.", "pc", "pc.", "piece", "pieces"}  # words for one single piece: these count alike
 
 
+@functools.lru_cache(1 << 16)  # the same few texts stand in most cells of a large file
 def cell(text, sold_out=False):
     """What one cell holds: ("number", value, unit), ("zero",), ("none",) when nothing was filled in, or ("words",)."""
     k = norm(text)

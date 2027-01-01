@@ -18,7 +18,7 @@ EXPR and COND use field names: (ราคาขาย - ต้นทุน) * �
 import os, re, shlex, subprocess, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import lookup
+import joins, lookup
 from build import Paper
 from figures import few, fmt, log, norm, quiet, tokens
 from files import MADE, files_here, find, listing, unnamed
@@ -125,16 +125,58 @@ def in_raw(data, q, given):
     return [f"CHECK: the words after // were not used to work anything out: {', '.join(words)} stands in a table whose headings could not be read. Answer from its rows below"] + out
 
 
-def run(words, given=None):
+def together(paths, words, hint, given, add):
+    """One question over several files, see joins.py; None when they are not several tables."""
+    found = joins.joined(paths)
+    if not found:
+        return None
+    first, table, why, tell = found
+    if table is None or why and not add:
+        out = [first, f"NOT ADDED UP over the files: {'; '.join(why)}. Tell the user this, and give no total over the files." + (" When the user says that the files are right as they are, ask again with --add-up" if table else "")] + tell
+        if len(paths) > joins.SHOWN:
+            return out + [f"Each file by itself is not shown, there are more than {joins.SHOWN}. Ask again with the names of the files"]
+        for p in paths:
+            try:
+                out += ["", *(run([p, *words] + ["//", hint] * bool(hint), given, False) or [])]
+            except ValueError as e:
+                out.append(f"FILE {os.path.relpath(p)}: {e}")
+        return out
+    q = " ".join(words)
+    if not q.strip() and not given:
+        raise ValueError("the files are known, but there is no question. Ask the user what they want to know")
+    out = slots.answers([("", table)], q, given) if given else ask_one(table, q)
+    figure = re.compile(r": count [\d,]+, total ")
+    if len(paths) <= joins.SHOWN and any(map(figure.search, out)):  # a total never stands without its parts
+        alone = []
+        for n, p in zip(joins.names(paths), paths):
+            try:
+                alone += [f"{n}: {l}" for l in run([p, *words], given, False) or [] if figure.search(l)]
+            except ValueError:
+                pass  # writing beside the tables: told already
+        out += ["Each file by itself:"] * bool(alone) + alone
+    out += [f"WARNING: added up because the user said so, although {'; '.join(why)}"] * bool(why) + tell + [w for w in table.warn if w not in out]
+    if hint:
+        out.append(f"CHECK: the words after // were not used: {quiet(hint)[:200]}. If they are part of the question, ask again without //")
+    log(cmd="files", q=q, sent_tokens=tokens("\n".join(out)), file_tokens=size_of([("", table)]))
+    return [first] + out
+
+
+def run(words, given=None, several=True):
     """given: what the calling AI wrote into slots, see slots.py."""
     said = slots.cut(words) if given is None else None
     if said:  # only a table is worked out by them; for a document they stay the hint words they were
-        out = run(*said)
+        out = run(*said, several)
         if out:
             return out
     big = bool(words) and words[0].lower() == "big"
     sheet, cheap = flag(words, "--sheet"), "--haiku" in words
     words, hint = hinted([w for w in words if w != "--haiku"])
+    add, words = "--add-up" in words, [w for w in words if w != "--add-up"]
+    group = joins.which(words) if several and not big and not sheet else None
+    if group:
+        out = together(*group, hint, given, add)
+        if out:
+            return out
     path, words, how = find(words[1:] if big else words)
     if not words and hint and not big:  # FILE // question: nothing stands before the //, so what follows is the question
         words, hint = hinted([hint])
@@ -239,13 +281,13 @@ def typed():
     return split_words((sys.stdin.read() if asked is None else asked).lstrip("\ufeff").strip().replace("$ARGUMENTS", ""))
 
 
-def answer(words):
-    """What to show for these words, as text. A failure is told in it too: nothing is raised."""
+def answer(words, several=True):
+    """What to show for these words, as text. A failure is told in it too: nothing is raised. several: may one question go over several files?"""
     if " ".join(words).strip().lower() in FORGET:
         gone, size, stuck = kept.forget()
         return f"HELP: show this to the user as it is.\n" + (f"ลบไฟล์ที่จำไว้แล้ว {gone} ไฟล์ ({size / 1e6:.1f} MB)" if gone else "ไม่มีไฟล์ที่จำไว้") + (f" ลบไม่ได้ {stuck} ไฟล์ ให้ลบเองที่ {kept.folder()}" if stuck else "")
     try:
-        return "\n".join(run(words)) if words else HELP + "\nไฟล์ในโฟลเดอร์นี้: " + listing([p for p in files_here() if not re.search(MADE, os.path.basename(p))])
+        return "\n".join(run(words, several=several)) if words else HELP + "\nไฟล์ในโฟลเดอร์นี้: " + listing([p for p in files_here() if not re.search(MADE, os.path.basename(p))])
     except PermissionError as e:
         return f"NO DATA: this computer does not let the file be read or written ({e.filename}). Tell the user to close it in Excel, check that it is not locked, and try again; on a Mac also allow Files and Folders for the terminal in System Settings, Privacy & Security"
     except (ValueError, OSError, SyntaxError, subprocess.SubprocessError) as e:

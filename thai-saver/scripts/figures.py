@@ -6,7 +6,7 @@ from words import HUNDREDS
 
 NUM = r"-?\d[\d,]*(?:\.\d+)?"
 # the skill's own lines start with these; a line of the file that does gets a mark in front
-OURS = re.compile(r"(?m)^(?=[ \t]*(?:FILE|HELP|REQUEST|CHECK|UNIT|WARNING|INCOMPLETE|BIG FILE|NO DATA|NO FIGURE|READ AS|ROW JOB|JOB DONE|LEFT OUT|COUNTED AS 0|SHEETS NOT|NOT [A-Z]{2,})\b)")
+OURS = re.compile(r"(?m)^(?=[ \t]*(?:FILES?|HELP|REQUEST|CHECK|UNIT|WARNING|INCOMPLETE|BIG FILE|NO DATA|NO FIGURE|READ AS|ROW JOB|JOB DONE|LEFT OUT|COUNTED AS 0|SHEETS NOT|NOT [A-Z]{2,})\b)")
 
 
 def tokens(s):  # fitted to measured counts; Thai letters cost about three times Latin ones

@@ -21,7 +21,7 @@ In Windows PowerShell:
 ```
 
 - Script not found: it stands in `scripts` beside this SKILL.md. Use its full path, and do not open the file instead.
-- FILE: its path, in quotes when it holds a space. Leave it out when the user named none: the code finds it.
+- FILE: its path, in quotes when it holds a space. Leave it out when the user named none: the code finds it. One figure over several files: name them all, or write `ทุกไฟล์` in the question for every file of the folder. `NOT ADDED UP`: say why and give no total. Add `--add-up` only after the user says that the files are right as they are.
 - QUESTION: the user's own words, unchanged, in Thai, without any single quote.
 - HINT: for figures from a table, only what applies of `ขอ=` the figure, `เฉพาะ=` keep only, `ไม่นับ=` leave out, `แยก=` group by, `เทียบ=` compare, such as `ขอ=จำนวน เฉพาะ=ตรัง ไม่นับ=ยกเลิก แยก=เดือน`. For .docx and .pdf: 2-3 formal words the document may use for each everyday word asked about. Leave out ` // HINT` when there is none.
 

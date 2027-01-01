@@ -102,9 +102,7 @@ AI เขียนต่อท้ายคำถามได้ว่าเข�
 - **ชื่อเดือนที่เขียนไม่เหมือนกัน:** ถามว่า "พฤศจิกายน" แต่ชีตชื่อ "พ.ย. 69" อาจตอบว่าไม่มีข้อมูล ให้พิมพ์ชื่อเดือนตามชื่อชีต เช่น "ยอดขายรวม พ.ย. 69"
 - **เทียบยอดรวมระหว่างกลุ่ม:** ถามว่า "สาขาไหนเหลือเยอะสุด" อาจได้แถวที่มากสุดแทนยอดรวมของสาขา ให้ถามว่า "รวมคงเหลือแยกตามสาขา"
 - **ยอดรวมของคอลัมน์ในตารางหัวสองแถว:** เช่น เป้ากับจริง โค้ดรวมให้แค่สี่คอลัมน์แรก ที่เหลือ AI บวกเองซึ่งผิดได้
-<!-- UNIT-FIX: ที่เว้นไว้สำหรับเรื่องยอดที่หน่วยปนกัน ข้อความข้างล่างจริงกับโค้ด 45856fa แก้เมื่อยืนยันผลแล้ว / place kept for the mixed-unit fix; true of 45856fa; change once it is confirmed -->
-- **หน่วยปนกันในคอลัมน์หน่วย:** ถ้าแถวที่ถามมีทั้งชิ้นและลิตร ระบบอาจรวมเป็นเลขเดียวโดยไม่เตือนเรื่องหน่วย (1.7 ก็เป็น)
-<!-- /UNIT-FIX -->
+- **หน่วยปนกันในคอลัมน์หน่วย:** ถ้ามีทั้งชิ้นและลิตร ระบบให้ยอดแยกตามหน่วยและไม่รวมข้ามหน่วย แต่ไม่แปลงหน่วย (กรัมกับกิโลกรัมแยกกัน) และถ้าหัวคอลัมน์ไม่มีคำว่าหน่วย มีคอลัมน์หน่วยสองช่อง (หน่วยซื้อ หน่วยขาย) หรือทุกช่องเป็นหน่วยที่ระบบไม่รู้จัก ยังอาจรวมเป็นเลขเดียวโดยไม่เตือน
 - **เอกสารยาวอาจได้ไม่ครบ:** ถ้าถามด้วยคำที่ไม่ตรงกับในเอกสารและไม่มีคำใบ้ ข้อสอบชุดหนึ่งขาดราวหนึ่งในสาม ส่วนใหญ่มีคำเตือนแต่ไม่ทุกข้อ (28 ธ.ค. 2026)
 - **สิ่งที่เอกสารไม่ได้เขียนไว้:** อาจไม่เตือนว่าไม่มี
 - **รวมแถวเดียวข้ามหลายวัน:** ตารางที่วันที่ 1 ถึง 30 เป็นคอลัมน์ โค้ดคำนวณให้แค่สี่วันแรก ที่เหลือ AI บวกเอง
@@ -290,9 +288,7 @@ With an AI other than Claude, where code also checks the answer. Two live models
 - **Month names written differently,** such as "พฤศจิกายน" for a sheet named "พ.ย. 69", may be answered with "no data".
 - **"Which branch has the most"** may give the largest row, not the largest branch total.
 - **Tables with many number columns,** as under a two-row heading: code totals only the first four, and the AI may add the others up wrongly.
-<!-- UNIT-FIX: ที่เว้นไว้สำหรับเรื่องยอดที่หน่วยปนกัน ข้อความข้างล่างจริงกับโค้ด 45856fa แก้เมื่อยืนยันผลแล้ว / place kept for the mixed-unit fix; true of 45856fa; change once it is confirmed -->
-- **Mixed units in a unit column:** pieces and litres may be added into one figure with no warning about the units (1.7 does this too).
-<!-- /UNIT-FIX -->
+- **Mixed units in a unit column:** pieces and litres get a total each and are never added together. Units are not converted (grams and kilograms stay apart). If the heading does not say หน่วย or unit, there are two unit columns, or none of the units is known, they may still be added into one figure with no warning.
 - **Long documents can come back incomplete** when the question uses other words and there are no hints, about a third in one test set, mostly but not always with a warning (28 Dec 2026).
 - **Something the document does not say** may get no warning.
 - **Adding up one row over many days:** code works out only the first four days and the AI adds the rest.
@@ -347,7 +343,7 @@ The examples on this page use shop files only to show what it does. The White Pa
 - เลือกชีตรายเดือนตามเดือนที่ถามได้ แม้ชื่อชีตไม่มีปี เช่น Jan หรือ Nov
 - ถามเอกสารยาวด้วยภาษาพูดได้ข้อมูลครบขึ้น แต่ถ้าไม่มีคำใบ้จะใช้โทเคนมากขึ้น
 - เมื่อใช้กับ AI ตัวอื่น จับคำตอบที่กลับความหมายหรือหยิบตัวเลขผิดช่องได้มากขึ้น แต่ไม่ทุกครั้ง
-<!-- UNIT-FIX: เพิ่มบรรทัดเรื่องยอดแยกตามหน่วยตรงนี้ เมื่อยืนยันผลแล้ว -->
+- ถ้าคอลัมน์หน่วยมีหลายหน่วย เช่น ชิ้นกับลิตร ให้ยอดแยกตามหน่วย ไม่บวกข้ามหน่วย ส่วนยอดเงินยังรวมได้
 
 ### 2.0-beta (28 ธ.ค. 2026) รุ่นทดลอง รวม 1.8 ที่ไม่ได้ปล่อยแยก
 

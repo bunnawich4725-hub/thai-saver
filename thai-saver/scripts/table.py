@@ -6,7 +6,7 @@ import kept
 import units as measures
 from build import DOCS, read as read_paper
 from dates import cell_date, column, today
-from figures import DIGITS, NUM, ONE, SCALE, cell, few, fmt, norm, num, quiet, tokens
+from figures import DIGITS, NUM, ONE, SCALE, UNSURE, cell, few, fmt, norm, num, quiet, tokens
 from marks import DASH
 from query import of_columns
 from reader import EXCEL, Sheet, broken_json, json_of, read_text, readable, split_totals, tables
@@ -55,6 +55,7 @@ class Table:
         self.shared, self.fields, self.label, self.rows = [], [], {}, {n: {} for n, _ in rows}
         self.num = {n: {} for n, _ in rows}
         self.raw, self.zero, self.units, self.why, self.mixed = {}, {}, {}, {}, {}
+        self.odd = set()  # fields of figures that can't be read for certain, or that words stand among: no other field answers for them
         self.again = {}  # by column: kinds of rows that tell the same things twice, see again.py
         self.measured = None  # the column of units and the columns counted in them, see units.py
         self.counts = []  # fields that answer "how many glasses", also when every row says 1
@@ -113,6 +114,11 @@ class Table:
         zero, units = {n for n, x in got.items() if x[0] == "zero"}, Counter(x[2] for x in nums.values())
         if not nums or len(words) >= len(nums) + len(zero):
             self.why[f] = "it holds words, not numbers" if words else "it has no numbers"
+            odd = [vals[n] for n in words if UNSURE.fullmatch(vals[n])]
+            if 2 * (len(odd) + len(nums)) >= len(vals):
+                self.odd.add(f)
+            if 2 * len(odd) >= len(vals):
+                self.why[f] = f"its figures are written in a way that can't be read for certain ({few(odd, 2)}): the comma or the space may part thousands or decimals"
             return
         named = [u for u in units if u]
         if len(named) > 1 and not ONE.issuperset(named) or named and units[""] and re.search(SCALE, named[0]):

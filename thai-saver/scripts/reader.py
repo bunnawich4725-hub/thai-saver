@@ -5,7 +5,7 @@ import xml.etree.ElementTree as ET
 from collections import Counter
 
 import heads
-from figures import norm
+from figures import few, grouped, norm
 
 EXCEL = (".xlsx", ".xlsm", ".xlsb")
 FILES = (".md", ".csv", ".tsv", ".txt") + EXCEL + (".docx", ".pdf", ".jsonl", ".json")
@@ -538,19 +538,53 @@ def join(sheets):
 
 @functools.lru_cache(1 << 16)
 def figure(c):
+    if not grouped(c):
+        return None
     c = c.replace(",", "").strip("฿ ")
     return float(c) if re.fullmatch(r"-?\d+(?:\.\d+)?", c) else None
 
 
+def summed(rows, width):
+    """(rows that equal the sum of the rows above them in two columns of figures or more and differ in none, rows that do so with less to tell it by).
+
+    Told by arithmetic and by no word (as in AggreCol, EDBT 2022): ตรัง รวม below the rows of ตรัง, ยอดยกไป, ยอดยกมา. The sum runs from the last such row or from the top.
+    Two columns that keep one ratio, as 1, 2, 3 pieces at one price do, count as one; below two rows only, the row has to leave empty what both of them fill."""
+    value = [[figure(r[i]) for i in range(width)] for r in rows]
+    cols = [i for i in range(1, width) if sum(v[i] is not None for v in value) >= 0.6 * len(value)]
+    sure, maybe, start = set(), set(), 0
+    fresh = lambda: [[0.0, 0] for _ in cols]
+    since, every = fresh(), fresh()
+    for k, v in enumerate(value):
+        for a, run in ((start, since), (0, every)):
+            hit = [i for i, (total, n) in zip(cols, run) if v[i] and n > 1 and abs(total - v[i]) < 0.011]
+            if hit and not any((v[i] or total) and v[i] is not None for i, (total, _) in zip(cols, run) if i not in hit):
+                above = [j for j in range(a, k) if j not in sure]
+                apart = any(abs(value[j][i] * v[hit[0]] - value[j][hit[0]] * v[i]) > 1e-6 * abs(v[i] * v[hit[0]]) for i in hit[1:] for j in above if value[j][i] is not None and value[j][hit[0]] is not None)
+                empty = any(not rows[k][i] and all(rows[j][i] for j in above) for i in range(width))
+                if apart and (empty or len(above) > 2):
+                    sure.add(k)
+                    start, since = k + 1, fresh()
+                elif empty or len(above) > 2 and len(hit) > 1:
+                    maybe.add(k)
+                break
+        if k not in sure:
+            for run in since, every:
+                for x, i in zip(run, cols):
+                    if v[i]:
+                        x[0], x[1] = x[0] + v[i], x[1] + 1
+    return sure, maybe
+
+
 def split_totals(s):
     """Takes the file's own total rows out, so that they are not counted as items."""
-    width = range(len(s.head))
+    width, sums, maybe = range(len(s.head)), *summed(s.rows, len(s.head))
+    told = []
     group, every, seen, rows, totals = [0.0] * len(s.head), [0.0] * len(s.head), 0, [], []
 
     def adds_up(r):  # a column that equals the sum of the rows above it, of all or since the last total
         near = lambda x, y: x and abs(x - y) <= max(0.011, abs(y) * 1e-6)
         return seen > 1 and any(near(figure(r[i]), x[i]) for i in width if figure(r[i]) for x in (group, every))
-    for r in s.rows:
+    for k, r in enumerate(s.rows):
         named = [i for i, c in enumerate(r[:3]) if c and TOTAL.fullmatch(norm(c))]
         first = next((c for c in r if c), "")
         if named and not any(r[:named[0]]):
@@ -560,9 +594,11 @@ def split_totals(s):
             if named and not total:
                 s.warn.append(f"CHECK: the row '{first}' has '{r[named[0]]}' in it and was counted as an item. Tell the user if it may be a total")
         else:
-            total = False
+            total = k in sums
+            told += [first] * total
         if total:
             totals.append(r)
+            maybe.discard(k)
             group = [0.0] * len(s.head)
             continue
         rows.append(r)
@@ -572,6 +608,10 @@ def split_totals(s):
             if x:
                 group[i] += x
                 every[i] += x
+    if told and rows:
+        s.warn.append(f"CHECK: {len(told)} rows equal the sum of the rows above them in every column of figures, so they were taken as totals and not as items: {few(told, 12)}. Tell the user")
+    if maybe:
+        s.warn.append(f"CHECK: {few([next(c for c in s.rows[k] if c) for k in sorted(maybe)], 6)} equals the sum of the rows above it and was counted as an item. Tell the user if it may be a total")
     if rows and totals:
         s.totals = [" | ".join(f"{h} {c}" if i else c for i, (h, c) in enumerate(zip(s.head, r)) if c) for r in totals]
         s.rows = rows

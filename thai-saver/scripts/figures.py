@@ -18,6 +18,15 @@ def num(s):
     return float(s.replace(",", ""))
 
 
+def grouped(s):
+    """Do its commas part thousands? 1,250 does, and 12,34,567; 12,50 does not: it may be twelve and a half, or two numbers."""
+    return "," not in s or bool(re.fullmatch(r"\D*\d+(?:,\d\d\d?)*,\d{3}(?:\.\d+)?\D*", s))
+
+
+# a figure written in a way that cannot be read for certain: 125,00 or 12 500
+UNSURE = re.compile(r"[฿$€£¥(\s-]*(?:\d[\d,]*,\d[\d,]*(?:\.\d+)?|\d{1,3}(?:[ \u00a0\u202f]\d{3})+(?:[.,]\d+)?)[\s)]*(?:฿|บาท|บ\.)?")
+
+
 GONE = {"หมด", "ของหมด", "สินค้าหมด", "หมดแล้ว", "หมดสต็อก", "หมดสต๊อก", "soldout", "outofstock"}
 NONE = {"", "na", "nan", "null", "none", "nil", "ไม่มี", "ไม่มีข้อมูล", "ไม่ระบุ", "ไม่ทราบ", "ยังไม่ระบุ"}  # norm() turns - and ? into ""
 BAHT, MONEY = {"฿", "บาท", "บ.", "บ", "thb", "baht", ".-", "-"}, "฿$€£¥"
@@ -34,10 +43,10 @@ def cell(text, sold_out=False):
         return ("zero",) if sold_out else ("none",)
     if k in NONE or text.startswith("#"):
         return ("none",)
-    if re.fullmatch(rf"[฿]?\(\d[\d,]*(?:\.\d+)?\)", text):  # (500) in accounts is minus 500
+    if re.fullmatch(rf"[฿]?\(\d[\d,]*(?:\.\d+)?\)", text) and grouped(text):  # (500) in accounts is minus 500
         return "number", -num(text.strip("฿()")), ""
     m = re.fullmatch(rf"([^\d\s-]*)\s*({NUM})\s*(\D*)", text)
-    if not m or m[1].lower() not in ("", "thb") and m[1] not in MONEY:
+    if not m or not grouped(m[2]) or m[1].lower() not in ("", "thb") and m[1] not in MONEY:
         return ("words",)
     unit = m[3].strip().lower()
     if unit and unit not in BAHT and not re.search(r"[^\W\d_]|%", unit):

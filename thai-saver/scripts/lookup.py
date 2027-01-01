@@ -83,13 +83,13 @@ def wanted(t, q):
     k = norm(q)
     said = lambda f: norm(f) in k or norm(re.sub(r"\(.*", "", f)) in k
     want = [f for f in dict.fromkeys([*t.fields, *t.counts]) if f in t.calc and said(f) and not re.search(KINDS, f.lower())]
-    cannot = [f for f in t.why if said(f) and "units" in t.why[f]]
+    cannot = [f for f in t.why if said(f) and ("units" in t.why[f] or f in t.odd)]
     named = list(want)
     low = q.lower() if not (want or cannot) or "ขาย" in q else re.sub("เท่าไ", " ", q.lower())  # "how much" is about the price only when no field is named
     for a, b in WORDS.items():
         if re.search(a, low) and not any(re.search(b, f.lower()) for f in named):
             want += [f for f in t.numeric if re.search(b, f.lower()) and f not in want]
-            cannot += [f for f in t.why if re.search(b, f.lower()) and "units" in t.why[f] and f not in cannot]
+            cannot += [f for f in t.why if re.search(b, f.lower()) and ("units" in t.why[f] or f in t.odd) and f not in cannot]
     return (want or ([] if cannot else t.numeric))[:4], cannot
 
 

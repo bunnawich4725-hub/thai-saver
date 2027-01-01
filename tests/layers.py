@@ -9,7 +9,7 @@ S = os.path.join(sys.argv[1], "scripts")
 LAYERS = [("words and numbers", "words figures sums"),
           ("reading files", "heads thai reader pdf word marks build kept"),
           ("the words of a question", "dates spell query refs items"),
-          ("calculating", "worth units table"),
+          ("calculating", "worth again units table"),
           ("what a question wants", "files joins said slots heard guard lookup paper"),
           ("checking an answer", "origin proof placed translated turned"),
           ("jobs over a whole file", "job rows"),

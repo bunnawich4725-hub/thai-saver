@@ -104,7 +104,8 @@ a = fresh(0, after="4000"); start = CLOCK.now
 try: a.call("s", "p", 560); said = ""
 except api.Silent as e: said = str(e)
 t("told to come back after the time is over: given up at once, with the reason", len(SEEN) == 1 and CLOCK.now - start < 1 and "4,000" in said, (said, len(SEEN)))
-t("the services of the list have a pace", all(api.known(n).pace.most for n in api.KNOWN) and api.known("sealion").pace.most == 9, [api.known(n).pace.most for n in api.KNOWN])
+PACES = {n: api.known(n, "m").pace.most for n in api.KNOWN}  # None: their documents give no number a minute, so it is learnt from the first refusal, as tested above
+t("the services of the list have a pace, or say that none is known", all("gap" in x for x in api.KNOWN.values()) and all(PACES[n] for n in ("typhoon", "sealion", "gemini", "groq")) and PACES["sealion"] == PACES["groq"] == 9 and {n for n, x in PACES.items() if not x} == {"openai", "claude", "deepseek", "openrouter", "ollama", "lmstudio"}, PACES)
 
 # ---------------------------------------------------------------- JSON, however it is written
 ROWS = [{"สินค้า": "ปากกา", "ราคา": 15, "คงเหลือ": 4}, {"สินค้า": "สมุด", "ราคา": 40, "คงเหลือ": 10}, {"สินค้า": "ยางลบ", "ราคา": 5, "คงเหลือ": 30}]

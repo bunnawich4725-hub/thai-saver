@@ -74,7 +74,7 @@ AI เขียนต่อท้ายคำถามได้ว่าเข�
 
 - **ใช้โทเคนมากกว่า 1.7:** มากกว่า 36% กับ AI ตัว A และ 22% กับ AI ตัว C ในการสอบ 1 ม.ค. 2027 ส่วนใน Claude Code ยังไม่ได้วัด
 - **ยังมีคำตอบที่ผิดโดยไม่เตือน:** 9 จาก 72 คำตอบ (1.7 มี 12) ตัวเลขสำคัญต้องเทียบกับไฟล์เสมอ
-- **ไฟล์สั้นไม่คุ้ม:** ไฟล์ไม่กี่แถวหรือไม่กี่หน้า ใช้โทเคนมากกว่าส่งทั้งไฟล์ ในการสอบเดียวกันเป็นแบบนี้ 4 จาก 7 ไฟล์
+- **ไฟล์สั้นไม่คุ้ม:** ไฟล์ไม่กี่แถวหรือไม่กี่หน้า ใช้โทเคนมากกว่าส่งทั้งไฟล์ และตารางเล็กตอบถูกน้อยกว่าด้วย ในการสอบเดียวกันเป็นแบบนี้ 4 จาก 7 ไฟล์
 - **ยังไม่ได้สอบใหญ่กับ Claude จริงและเอกสารจริง:** ผลในหน้านี้ที่เทียบ 1.7 กับ 2.0 มาจาก AI ตัวอื่น ไฟล์เราแต่งขึ้นเอง และคำตอบตรวจโดยผู้ช่วย AI ของโปรเจค ไม่ใช่คนนอก
 - **ชื่อเดือนที่เขียนไม่เหมือนกัน:** ถามว่า "พฤศจิกายน" แต่ชีตชื่อ "พ.ย. 69" อาจตอบว่าไม่มีข้อมูล ให้พิมพ์ชื่อเดือนตามชื่อชีต เช่น "ยอดขายรวม พ.ย. 69"
 - **เทียบยอดรวมระหว่างกลุ่ม:** ถามว่า "สาขาไหนเหลือเยอะสุด" อาจได้แถวที่มากสุดแทนยอดรวมของสาขา ให้ถามว่า "รวมคงเหลือแยกตามสาขา"
@@ -96,6 +96,7 @@ AI เขียนต่อท้ายคำถามได้ว่าเข�
 - **แถวยอดย่อยที่ไม่มีคำว่า "รวม" นำหน้า:** โค้ดดูจากผลบวกของแถวข้างบน ถ้าตรงตั้งแต่สองคอลัมน์จะไม่นับซ้ำ ถ้ามีหลักฐานแค่คอลัมน์เดียว โค้ดยังนับและขึ้น CHECK
 - **ไฟล์ .txt ยาว:** ค้นแบบเดียวกับ Word พลาดน้อยลงมาก แต่ใช้ราว 5,100 โทเคนต่อคำถาม จากเดิมราว 850
 - **ถามหลายไฟล์:** ใช้ได้เฉพาะตาราง ยังใช้ผ่าน `wrap.py` ไม่ได้ และยังจับฉบับร่างกับฉบับแก้ไม่ได้ถ้ายอดต่างกันและไม่มีเลขที่บิล
+- **เงื่อนไขที่เป็นคำอาจถูกข้าม:** เช่น "เฉพาะงานแอร์ที่เสร็จแล้ว" โค้ดไม่กรองคำว่าเสร็จและไม่เตือน
 - **เงื่อนไขว่าตัวเลข "เป็น" เท่าไร:** เช่น "จำนวนเป็น 12 รวมราคาเท่าไหร่" ถ้าไม่มีคำใบ้ โค้ดอาจไม่กรองและไม่เตือน
 - **ช่วงปีในคำถาม:** อาจถูกใช้กับคอลัมน์ผิดแล้วได้ 0 แถว
 - **ค่าที่ต่างกันแค่เครื่องหมาย:** เช่น @MIN กับ MIN ถูกนับรวมกัน
@@ -160,6 +161,33 @@ AI เขียนต่อท้ายคำถามได้ว่าเข�
 | ช่องหน่วยมีหลายหน่วย | ไม่รวมยอดให้ | รวมปนกัน | รวมปนกัน | แยกยอดตามหน่วย |
 | ใช้กับ AI ตัวอื่น ผ่านคำสั่งในเครื่อง | ไม่ได้ | ไม่ได้ | ได้ | ได้ พร้อมบอกแถวที่ใช้ |
 
+### ถามจริง 100 ข้อ (1 ม.ค. 2027)
+
+ให้ AI สองตัวตอบคำถามเดียวกัน 100 ข้อสองวิธี คือส่งทั้งไฟล์ และผ่าน thai saver 2.0 ชุดที่ 3 โดยไม่มีคำใบ้ ถามวิธีละครั้ง รวม 400 คำตอบ
+
+![ผลของ 100 ข้อ: X ส่งทั้งไฟล์ ถูก 82 ผิดไม่เตือน 16, X ผ่าน thai saver ถูก 79 ผิดไม่เตือน 3, Y ส่งทั้งไฟล์ ถูก 75 ผิดไม่เตือน 21, Y ผ่าน thai saver ถูก 79 ผิดไม่เตือน 8](images/hundred-th.png)
+
+| | X ทั้งไฟล์ | X thai saver | Y ทั้งไฟล์ | Y thai saver |
+|---|---|---|---|---|
+| ถูก จาก 100 | 82 | 79 | 75 | 79 |
+| ผิดโดยไม่เตือน | 16 | **3** | 21 | **8** |
+| โทเคนรับเข้า | 1,106,245 | **177,705** | 1,495,481 | **239,793** |
+| **ตารางไทยใหญ่** ถูก จาก 20 | 6 | **16** | 7 | **16** |
+| **เอกสารไทย** ถูก จาก 45 | **45** | 41 | **44** | 43 |
+| **ตารางเล็กอังกฤษ** ถูก จาก 35 | **31** | 22 | **24** | 20 |
+| ตอบว่าไม่พบหรือไม่ได้คำนวณ | 2 | 18 | 4 | 13 |
+| โทเคนคำตอบ | 1,357 | 5,195 | 2,643 | 6,508 |
+
+![ร้อยละที่ถูก ส่งทั้งไฟล์เทียบ thai saver: ตารางไทยใหญ่ X 30 เป็น 80 Y 35 เป็น 80, เอกสารไทย X 100 เป็น 91 Y 98 เป็น 96, ตารางเล็กอังกฤษ X 89 เป็น 63 Y 69 เป็น 57](images/kinds-th.png)
+
+- **ข้อสอบ:** สุ่มก่อนถาม จาก XQuAD 30 ข้อ (10 ข้อไฟล์ไม่มีคำตอบ), iapp-wiki-qa 15, WikiTableQuestions 25, [TAT-QA](https://github.com/NExTplusplus/TAT-QA) 10 และตารางไทย 440 กับ 520 แถวที่เราแต่งขึ้น 20 ข้อ
+- **นัยสำคัญ (McNemar):** จำนวนข้อที่ถูก p = 0.69 (X) และ 0.52 (Y) จึงยังไม่ต่างกันชัดเจน ส่วนผิดโดยไม่เตือน p = 0.002 และ 0.007
+- **ตารางเล็ก:** ผลของ X ต่างชัด (p = 0.01) ของ Y ไม่ชัด (p = 0.34) และ thai saver ใช้โทเคนมากกว่า เช่น 33,074 เทียบกับ 23,495 ของ X การแยกกลุ่มทำหลังเห็นผล
+- **ทำไมไม่ถูก:** ในตัวละ 21 ข้อ ส่วนใหญ่โค้ดไม่ได้คำนวณหรือหาไม่เจอ (12 และ 13) มีหนึ่งข้อที่โค้ดให้ยอดผิดโดยไม่เตือน คือถาม "เฉพาะงานแอร์ที่เสร็จแล้ว" แต่โค้ดไม่ได้กรองคำว่าเสร็จ ได้ 12,550 แทน 10,450 ยังไม่ได้แก้
+- **คำสั่งภายในหลุดในคำตอบ:** 15 ข้อของ X และ 1 ข้อของ Y
+- **ข้อจำกัด:** ผู้ช่วย AI ของโปรเจคเป็นผู้ตรวจ ข้อสอบสาธารณะอาจอยู่ในข้อมูลฝึกของ AI และเราเขียนตารางไทยเอง
+- **ชื่อ AI:** X กับ Y ตั้งแยกจาก A ถึง C ที่ใช้ด้านบน โทเคนของสองตัวนับต่างกัน ให้เทียบเฉพาะสองวิธีใน AI ตัวเดียวกัน
+
 ### ชุดทดสอบสากล (1 ม.ค. 2027)
 
 วัดสิ่งที่โค้ดส่งให้ AI ไม่ได้ให้ AI ตอบ จึงไม่ใช่คะแนนของคำตอบสุดท้าย และเทียบกับคะแนนของโมเดลในงานอื่นไม่ได้
@@ -172,7 +200,7 @@ AI เขียนต่อท้ายคำถามได้ว่าเข�
 | SQUALL บน WikiTableQuestions | คำนวณถูก เมื่อคำใบ้ถูกต้องทุกข้อ | ชุดที่ 3: 2,217 จาก 3,088 (ชุดที่ 2: 2,221) |
 | | ตัวเลขผิดและไม่เตือน | 5 จาก 3,088 และ 9 เมื่อไม่มีคำใบ้ |
 
-**เทียบกับการส่งทั้งไฟล์ นับโทเคนด้วย Gemini** นับอย่างเดียว ไม่ได้เทียบว่าแบบใดตอบถูกกว่า
+**เทียบกับการส่งทั้งไฟล์ นับโทเคนด้วย Gemini** นับอย่างเดียว ส่วนแบบใดตอบถูกกว่า ดู[ถามจริง 100 ข้อ](#ถามจริง-100-ข้อ-1-มค-2027)
 
 ![โทเคนที่ Gemini นับ ส่งทั้งไฟล์เทียบ 2.0 ชุดที่ 2 และ 3: ตาราง 20,000 แถว 547,050 เหลือ 112, PDF 36,425 เหลือ 1,616, Word 34,494 เหลือ 1,434, .txt 34,495 เหลือ 289 และ 1,392](images/raw-th.png)
 
@@ -314,7 +342,7 @@ With an AI other than Claude, where code also checks the answer. Two live models
 
 - **Uses more tokens than 1.7:** 36% more with model A and 22% more with model C. Not measured inside Claude Code.
 - **Still gives wrong answers without a warning:** 9 of 72 (12 with 1.7). Check important figures against the file.
-- **Short files cost more** than sending the whole file. This was so for 4 of the 7 test files.
+- **Short files cost more** than sending the whole file, and small tables were answered right less often. This was so for 4 of the 7 test files.
 - **Not tested at scale with live Claude or real documents.** The comparison of 1.7 and 2.0 used other AIs and made-up files, and was graded by the AI assistants of the project, not by an outsider.
 - **Month names written differently,** such as "พฤศจิกายน" for a sheet named "พ.ย. 69", may be answered with "no data".
 - **"Which branch has the most"** may give the largest row, not the largest branch total.
@@ -332,6 +360,7 @@ With an AI other than Claude, where code also checks the answer. Two live models
 - **Subtotal rows without the word for total in front:** code goes by the sums of the rows above. With two columns that agree the row is not counted twice; with only one it is still counted, with a CHECK line.
 - **Long .txt files** are searched the way of Word: far fewer misses, for about 5,100 tokens a question instead of about 850.
 - **One question over several files** works on tables only, not through `wrap.py`, and misses a draft beside its final version when the totals differ and there is no bill number.
+- **A condition in words may be skipped,** such as "only finished air-conditioner jobs", without a warning.
 - **A figure that "is" some number,** such as the total price where จำนวน is 12: without a hint, code may not apply the condition and does not say so.
 - **A range of years in the question** may be applied to the wrong column and give 0 rows.
 - **Values that differ only by a sign,** such as @MIN and MIN, are counted together.
@@ -355,12 +384,39 @@ With an AI other than Claude, where code also checks the answer. Two live models
 - **The letters** are those of the White Paper. This table compares versions of thai saver and does not rank the models. Model B is missing because the test key no longer works.
 - **Table totals worked out by code,** 43 questions, no AI, right / silently wrong: 1.3 5 / 16, 1.4 23 / 4, 1.7 41 / 0, 2.0 41 / 0.
 
+#### 100 live questions, 1 Jan 2027
+
+Two AIs answered the same 100 questions in two ways: with the whole file, and through the third set of thai saver 2.0 without hints. Each was asked once, 400 answers in all.
+
+![Results of 100 questions: X whole file 82 right, 16 silently wrong; X thai saver 79 and 3; Y whole file 75 and 21; Y thai saver 79 and 8](images/hundred-en.png)
+
+| | X, whole file | X, thai saver | Y, whole file | Y, thai saver |
+|---|---|---|---|---|
+| Right, of 100 | 82 | 79 | 75 | 79 |
+| Wrong without a warning | 16 | **3** | 21 | **8** |
+| Input tokens | 1,106,245 | **177,705** | 1,495,481 | **239,793** |
+| **Large Thai tables:** right, of 20 | 6 | **16** | 7 | **16** |
+| **Thai documents:** right, of 45 | **45** | 41 | **44** | 43 |
+| **Small English tables:** right, of 35 | **31** | 22 | **24** | 20 |
+| Said not found or not calculated | 2 | 18 | 4 | 13 |
+| Output tokens | 1,357 | 5,195 | 2,643 | 6,508 |
+
+![Percentage right, whole file against thai saver: large Thai tables X 30 to 80, Y 35 to 80; Thai documents X 100 to 91, Y 98 to 96; small English tables X 89 to 63, Y 69 to 57](images/kinds-en.png)
+
+- **Questions,** drawn before asking: XQuAD 30 (10 with no answer in the file), iapp-wiki-qa 15, WikiTableQuestions 25, [TAT-QA](https://github.com/NExTplusplus/TAT-QA) 10, and 20 on two Thai tables of 440 and 520 rows that we made up.
+- **McNemar's test:** right answers p = 0.69 (X) and 0.52 (Y), so no clear difference. Wrong without a warning p = 0.002 and 0.007.
+- **Small tables:** the loss is clear for X (p = 0.01) and not for Y (p = 0.34). thai saver used more tokens there, 33,074 against 23,495 for X. The groups were made after seeing the results.
+- **Why answers were not right:** of 21 per AI, in 12 and 13 the code did not calculate or found nothing. In one the code gave a wrong total without a warning: asked for "only finished air-conditioner jobs", it did not select on "finished" and gave 12,550 instead of 10,450. Not mended yet.
+- **Inner instructions leaked** into 15 answers of X and 1 of Y.
+- **Limits:** graded by the AI assistant of the project. The public questions may be in the AIs' training data, and we wrote the Thai tables.
+- **The letters X and Y** are separate from A to C above. The two count tokens differently, so compare only the two ways within one AI.
+
 **Public test sets, 1 Jan 2027.** This measures what code sends to the AI, not the AI's final answers.
 
 - **Thai documents** (XQuAD and iapp-wiki-qa): the answer was in what was sent for 4,811 of 4,823 questions with Word, 642 of 646 with PDF and, in the third set, 5,703 of 5,787 with .txt, where 7 were missing without a warning (second set: 5,331 and 245).
 - **Tables** (SQUALL on WikiTableQuestions, Thai sentences from templates, correct hints for every question): 2,217 of 3,088 worked out right in the third set and 2,221 in the second, 5 wrong without a warning, 9 when there were no hints.
 
-**Against sending the whole file, tokens counted by Gemini.** This is a count only. It does not say which way is right more often.
+**Against sending the whole file, tokens counted by Gemini.** This is a count only. For which way is right more often, see [100 live questions](#100-live-questions-1-jan-2027).
 
 ![Tokens counted by Gemini, whole file against the second and third sets of 2.0: table of 20,000 rows 547,050 to 112, PDF 36,425 to 1,616, Word 34,494 to 1,434, .txt 34,495 to 289 and 1,392](images/raw-en.png)
 

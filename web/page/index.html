@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>Thai saver ทดลองบนมือถือ</title>
+<meta name="claude:search" content="หน้าทดลอง Thai saver บนมือถือ หน้าตาแบบแชต เลือกไฟล์ตารางหรือเอกสารจากเครื่อง ถามเป็นภาษาไทย แล้วเห็นคำตอบพร้อมแถวที่ใช้คิด แถวที่ขาดเป็นสีแดง คำถามกำกวมจะถามกลับ ทุกอย่างคิดในเบราว์เซอร์ ไฟล์ไม่ออกจากเครื่อง A phone chat page for asking a spreadsheet questions in Thai.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div><h1>Thai saver</h1><p id="file">ถามเรื่องในไฟล์</p></div>
+  <label class="change" id="change" hidden>เปลี่ยนไฟล์<input type="file" id="again"></label>
+</header>
+
+<main id="chat">
+  <section class="card" id="first">
+    <h2>เลือกไฟล์ แล้วถามได้เลย</h2>
+    <p>Excel, CSV, Word, PDF หรือข้อความ</p>
+    <label class="red">เลือกไฟล์จากมือถือ<input type="file" id="pick"></label>
+    <button type="button" class="line" id="sample">ลองกับไฟล์ตัวอย่าง (ร้านสมมติ)</button>
+  </section>
+  <section class="card" id="loading">
+    <h2 id="loadtitle">กำลังเตรียมตัวอ่านไฟล์</h2>
+    <div class="bar" role="progressbar" aria-labelledby="loadtitle"><i id="loadbar"></i></div>
+    <p id="loadtext">เลือกไฟล์รอไว้ได้</p>
+  </section>
+  <section class="card" id="where">
+    <h2>ไฟล์ของคุณไปไหนบ้าง</h2>
+    <p>อ่านและคำนวณในเครื่องนี้ ไฟล์กับคำถามไม่ถูกส่งออกไปไหน ปิดหน้านี้แล้วต้องเลือกไฟล์ใหม่</p>
+    <p><a href="licenses.txt">สัญญาอนุญาตของส่วนที่ใช้</a></p>
+  </section>
+  <div id="talk" aria-live="polite"></div>
+</main>
+
+<form id="form" hidden>
+  <button type="button" id="ai" disabled>ให้ AI ช่วยอธิบาย <small>ปิดไว้ ยังไม่ได้เลือก AI</small></button>
+  <div><input id="q" maxlength="300" placeholder="ถามเรื่องในไฟล์" aria-label="คำถาม" enterkeyhint="send" autocomplete="off"><button id="send" aria-label="ส่งคำถาม"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6" fill="none" stroke="currentColor" stroke-width="3"/></svg></button></div>
+</form>
+
+<dialog id="rows" aria-labelledby="rowshead">
+  <div class="top"><div><h2 id="rowshead">แถวที่ใช้คิด</h2><p id="rowstitle"></p><p id="rowscount"></p></div><button type="button" id="close">ปิด</button></div>
+  <div id="sheets"></div>
+  <div id="table" tabindex="0" role="region" aria-label="ตาราง เลื่อนซ้ายขวาได้"></div>
+  <div id="pages"></div>
+  <div id="why"></div>
+</dialog>
+<noscript>หน้านี้ต้องเปิด JavaScript</noscript>
+<script src="app.js"></script>
+</body>
+</html>

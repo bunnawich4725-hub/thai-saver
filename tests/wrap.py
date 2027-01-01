@@ -33,7 +33,7 @@ class Service(http.server.BaseHTTPRequestHandler):
         LOG.append((self.path, dict(self.headers), b))
         step = PLAN.pop(0) if PLAN else ELSE[0]
         if self.headers.get("Authorization") != f"Bearer {KEY}": return self.send(401, {"error": {"message": f"bad key {self.headers.get('Authorization')}"}})
-        if step in (429, 500, 400): return self.send(step, {"error": {"message": f"told {step} for {KEY}"}})
+        if step in (429, 500, 400, 404): return self.send(step, {"error": {"message": f"told {step} for {KEY}"}})
         if step == "away": return self.send(302, {}, Location=f"http://127.0.0.1:{PORT}/stolen")
         if step == "hang": return time.sleep(2)  # takes the request and never answers in time
         if step == "junk": return self.send(200, b"<html>")
@@ -258,6 +258,12 @@ WANT = {"typhoon": {"model": "typhoon-v2.5-30b-a3b-instruct", "temperature": 0, 
         "openrouter": {"model": "m", "temperature": 0, "stream": False, "max_tokens": 50, "messages": TALK},
         "ollama": {"model": "m", "temperature": 0, "stream": False, "max_tokens": 50, "messages": TALK, "reasoning_effort": "none"},
         "lmstudio": {"model": "m", "temperature": 0, "stream": False, "max_tokens": 50, "messages": TALK}}
+def whole_by(plan, model=None):
+    new(plan); one = api.known("gemini", model); one.url, one._key, one.pace = URL, KEY, api.Pace(0); one.translating(); one.translating(); one.call("s", "p", most=50); one.call("s", "p", most=50)
+    return [{k: v for k, v in x[2].items() if k in ("model", "temperature")} for x in LOG]
+t("a whole text goes to the model that translates better, as that one is to be asked", whole_by([("ตอบ", "stop")] * 2) == [{"model": "gemini-3.1-flash-lite"}] * 2, LOG)
+t("and to the usual one when it is shut down", whole_by([404, ("ตอบ", "stop"), ("ตอบ", "stop")]) == [{"model": "gemini-3.1-flash-lite"}] + [{"model": "gemini-3.5-flash-lite", "temperature": 0}] * 2, LOG)
+t("but never to another than the user named", whole_by([("ตอบ", "stop")] * 2, "mine") == [{"model": "mine", "temperature": 0}] * 2, LOG)
 t("every service of the list has its request written down here", set(WANT) == set(api.KNOWN), set(WANT) ^ set(api.KNOWN))
 for name, want in WANT.items():
     got = asked_of(name, want["model"] if not api.KNOWN[name]["model"] else None); t(f"the request to {name}", got == want and list(got)[0] == "model", got)

@@ -94,8 +94,11 @@ def numbers_kept(source, result):
 
 def running(path, data, task):
     """The file as running text for book.py, or nothing when it is a table, records, or only a part of it is wanted."""
-    if len(data) != 1 or not book.whole(task) or isinstance(data[0][1], (Table, Raw)):
+    if len(data) != 1 or not book.whole(task):
         return ""
+    if isinstance(data[0][1], (Table, Raw)):  # a page of text with a table in it may have been read as that table alone
+        lines = [l for l in read_text(path).split("\n") if l.strip()] if path.lower().endswith((".md", ".markdown")) else []
+        return read_text(path) if sum("|" not in l for l in lines) > 0.5 * len(lines) else ""
     d = data[0][1]
     if not isinstance(d, Paper):
         return read_text(path) if path.lower().endswith((".txt", ".md", ".markdown")) else ""

@@ -6,7 +6,7 @@
 
 **[⬇ ดาวน์โหลด 2.0](https://github.com/bunnawich4725-hub/thai-saver/releases/latest)** · **[อ่านฉบับเต็ม (PDF)](docs/thai-saver-2.0-report-th.pdf)** · [คู่มือ](thai-saver/README.md) · [รุ่นก่อน 1.7](https://github.com/bunnawich4725-hub/thai-saver/releases/tag/demo-1.7)
 
-<img src="docs/images/how-it-works.png" width="400" alt="หกขั้นตอน: ถามเป็นภาษาไทย โค้ดอ่านไฟล์ โค้ดเลือกหรือคำนวณ โค้ดใส่คำเตือน AI ตอบ และโค้ดตรวจคำตอบเมื่อใช้กับ AI ตัวอื่น">
+![หกขั้นตอน: ผู้ใช้ถามเป็นภาษาไทย โค้ดอ่านไฟล์ คัดหรือคำนวณ ใส่คำเตือน AI ตอบ และโค้ดตรวจซ้ำเมื่อใช้กับ AI ที่ไม่ใช่ Claude Code](docs/images/pipe-th.png)
 
 ## ทำอะไรได้
 
@@ -41,13 +41,23 @@ Windows พิมพ์ `python` แทน `python3` ปิดแล้วเป
 
 ใช้ส่วนตัว เรียน ทดลอง โรงเรียน องค์กรการกุศล และหน่วยงานรัฐ ใช้ได้เลย ส่วนร้านค้าและบริษัท รวมถึงใช้กับสต็อกร้านตัวเอง หรือนำไปขาย ต้อง[ขอก่อน](https://github.com/bunnawich4725-hub/thai-saver/issues) สรุปใน [NOTICE.md](NOTICE.md) ฉบับเต็มคือ [PolyForm Noncommercial 1.0.0](LICENSE.md)
 
-**เอกสาร:** [รายงานฉบับเต็ม ภาษาไทย](docs/thai-saver-2.0-report-th.pdf) · [Full report in English](docs/thai-saver-2.0-report-en.pdf) · [รายละเอียด ผลเทียบ และประวัติรุ่น](docs/details.md) · [White Paper](docs/whitepaper/thai-saver-white-paper-2.0.md)
+## รายงานฉบับเต็ม / Full report
+
+กดที่ปกเพื่ออ่าน การทำงาน ทฤษฎี ผลทดลอง และข้อจำกัดทั้งหมด / *Press a cover to read.*
+
+| ภาษาไทย | English |
+|---|---|
+| [<img src="docs/images/cover-th.jpg" width="200" alt="ปกรายงาน thai saver 2.0 ภาษาไทย">](docs/thai-saver-2.0-report-th.pdf) | [<img src="docs/images/cover-en.jpg" width="200" alt="Cover of the thai saver 2.0 report in English">](docs/thai-saver-2.0-report-en.pdf) |
+
+อ่านเพิ่ม: [รายละเอียด ผลเทียบ และประวัติรุ่น](docs/details.md) · [White Paper](docs/whitepaper/thai-saver-white-paper-2.0.md)
 
 ---
 
 ## English
 
 Ask about Thai files without the AI reading all of them. Code on your computer reads, selects and calculates first, then sends the AI only what the question needs. Questions and answers are in Thai.
+
+![Six steps: you ask in Thai, code reads the file, selects or calculates, adds warnings, the AI answers, and code checks again with AIs other than Claude Code](docs/images/pipe-en.png)
 
 Made by **Bunnawich** · free, **not for business use**
 

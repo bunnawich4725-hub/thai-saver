@@ -21,8 +21,8 @@ jobs:
       - name: the same against a stand-in first
         run: |
           set -o pipefail
-          python tests/gemini_cli/round.py thai-saver fake --fake > fake.txt; cat fake.txt; grep -q 'words looked for: True' fake.txt
-      - run: python tests/gemini_cli/round.py thai-saver out
+          python tests/gemini_cli/round.py thai-saver fake --fake --thai > fake.txt; cat fake.txt; grep -q 'words looked for: True' fake.txt
+      - run: python tests/gemini_cli/round.py thai-saver out --thai
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       - if: always()

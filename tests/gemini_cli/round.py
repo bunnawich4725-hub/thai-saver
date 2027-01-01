@@ -3,10 +3,12 @@
     python tests/gemini_cli/round.py thai-saver OUT          needs the gemini command and GEMINI_API_KEY
     python tests/gemini_cli/round.py thai-saver OUT --fake   the same against a stand-in on this computer: nothing is sent
 
+With --thai each goes through the command /thai, where the code runs before the AI is asked.
+
 What the program wrote is saved before it is judged, so that a mistake in the judging needs no second asking."""
 import http.server, json, os, re, shutil, subprocess, sys, tempfile, threading, time
 
-SKILL, OUT = map(os.path.abspath, sys.argv[1:3]); FAKE = "--fake" in sys.argv
+SKILL, OUT = map(os.path.abspath, sys.argv[1:3]); FAKE, THAI = "--fake" in sys.argv, "--thai" in sys.argv
 sys.stdout.reconfigure(encoding="utf-8"); sys.path.insert(0, os.path.join(SKILL, "scripts"))
 from api import estimate
 MODEL = "gemini-3.5-flash-lite"
@@ -28,6 +30,10 @@ ASKED = [("stock.csv คงเหลือรวมของเจริญย�
          ("ใช้ thai-saver ดูว่าน้ำแข็งแห้งใน stock.csv เหลือเท่าไหร่", ["ไม่"], [], "stock.csv")]
 
 
+if THAI:  # the command takes the place of the skill's name
+    ASKED = [("/thai " + re.sub("^ใช้ thai-saver (บอกว่า|ดูว่า)", "", q), *more) for q, *more in ASKED]
+
+
 class Stand(http.server.BaseHTTPRequestHandler):
     """Takes the skill, runs its command, then answers: enough to see that the harness works."""
     def log_message(self, *a): pass
@@ -35,7 +41,7 @@ class Stand(http.server.BaseHTTPRequestHandler):
         b = self.rfile.read(int(self.headers["Content-Length"])).decode()
         n = b.count('"functionResponse"'); here = os.path.join(HOME, ".agents", "skills", "thai-saver", "scripts", "ts.sh")
         call = lambda tool, **a: {"functionCall": {"name": tool, "args": a}}
-        part = call("activate_skill", name="thai-saver") if n == 0 else call("run_shell_command", command=f'sh "{here}" --agent stock.csv "คงเหลือรวมของเจริญยนต์เท่าไหร่"', description="x") if n == 1 else {"text": "RESULT " + "".join(re.findall(r"total [\d,]+", b)[-1:])}
+        part = {"text": "RESULT " + "".join(re.findall(r"total [\d,]+", b)[-1:])} if THAI else call("activate_skill", name="thai-saver") if n == 0 else call("run_shell_command", command=f'sh "{here}" --agent stock.csv "คงเหลือรวมของเจริญยนต์เท่าไหร่"', description="x") if n == 1 else {"text": "RESULT " + "".join(re.findall(r"total [\d,]+", b)[-1:])}
         x = json.dumps({"candidates": [{"content": {"role": "model", "parts": [part]}, "finishReason": "STOP", "index": 0}], "usageMetadata": {"promptTokenCount": 10, "candidatesTokenCount": 2, "totalTokenCount": 12}})
         x = f"data: {x}\n\n".encode() if "stream" in self.path else x.encode()
         self.send_response(200); self.send_header("Content-Type", "text/event-stream" if "stream" in self.path else "application/json"); self.send_header("Content-Length", str(len(x))); self.end_headers(); self.wfile.write(x)
@@ -70,6 +76,6 @@ for i, (q, want, never, name) in enumerate(ASKED[:1] if FAKE else ASKED, 1):
     tools = [f"{x.get('tool_name')} {json.dumps(x.get('parameters'), ensure_ascii=False)}" for x in seen if x.get("type") == "tool_use"]
     stats = next((x.get("stats") for x in reversed(seen) if x.get("type") == "result"), None)
     print(f"\n=== {i}. {q}\nexit {code}, {time.time() - start:.0f} s, whole file about {estimate(FILES[name]):,} tokens by our count\nright by the words looked for: {all(w in plain for w in want)}; holds what it may not: {[w for w in never if re.search(rf'(?<!\d){w}(?!\d)', plain)]}; wanted {want}")
-    print("used thai saver:", any("ts.sh" in x for x in tools)); print("\n".join("  tool: " + x[:500] for x in tools)); print("answer:", text); print("stats:", json.dumps(stats, ensure_ascii=False))
+    print("used thai saver:", any("ts.sh" in x for x in tools), "" if not THAI else "(by /thai, before the AI)"); print("\n".join("  tool: " + x[:500] for x in tools)); print("answer:", text); print("stats:", json.dumps(stats, ensure_ascii=False))
     if code or not text: print("stderr:", err[-1500:])
     time.sleep(0 if FAKE else 15)

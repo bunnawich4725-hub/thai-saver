@@ -78,9 +78,9 @@ def squeeze(q):
 
 def places(word, k):
     """Every place of a word in the question; '5' is not in '50', nor 'pro' in 'product'."""
-    a = r"(?<!\d)" if word[0].isdigit() else r"(?<![a-z])" if re.match("[a-z]", word) else ""
-    if word not in k:
+    if not word or word not in k:  # a row called "-" has no letter left to look for
         return []
+    a = r"(?<!\d)" if word[0].isdigit() else r"(?<![a-z])" if re.match("[a-z]", word) else ""
     b = r"(?!\d)" if word[-1].isdigit() else r"(?![a-z])" if re.search("[a-z]$", word) else ""
     return [m.span() for m in re.finditer(a + re.escape(word) + b, k)]
 

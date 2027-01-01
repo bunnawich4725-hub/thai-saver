@@ -62,6 +62,10 @@ with tempfile.TemporaryDirectory() as box:
                 q = q.replace("{h}", h)
                 out = ask.answer(["ตาราง.csv", q])
                 t(f"{h}: {q}", re.search(re.escape(want) + r"(?![\d,.]*\d)", out) and "NOT CALCULATED" not in out, out)
+        for q, want in (("จำนวนรวมเท่าไหร่", "total 60"), ("จำนวนรวมของตรังเท่าไหร่", "total 35"), ("จำนวนเท่าไหร่ // ขอ=จำนวน เฉพาะ=ตรัง", "total 35")):
+            with open("ตาราง.csv", "w", encoding="utf-8") as f: f.write("สินค้า,สาขา,จำนวน\n*,-,20\n?,ตรัง,30\n-,ตรัง,5\nง,?,5\n")
+            out = ask.answer(["ตาราง.csv", q])
+            t(f"rows called by a sign alone: {q}", want in out and "NO DATA" not in out, out)
         with open("ตาราง.csv", "w", encoding="utf-8") as f: f.write(NICK)
         out = ask.answer(["ตาราง.csv", "เดือนยอดขายรวมเท่าไร"])
         t("a row that has the name of a common word is told", "'เดือน'" in out and "1,500" in out, out)

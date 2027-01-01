@@ -5,7 +5,7 @@ license: PolyForm-Noncommercial-1.0.0, see LICENSE.md and NOTICE.md
 compatibility: Any agent that can run a shell command, with Python 3.8+ on Windows, Mac or Linux
 metadata:
   author: "Bunnawich"
-  version: "2.0"
+  version: "2.1-dev"
 ---
 
 Do not open the file. Run this one command in the user's folder, then answer from what it prints:

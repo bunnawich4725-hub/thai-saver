@@ -27,6 +27,8 @@
 2. ย้ายไปไว้ใน `.claude/skills/` ของโฟลเดอร์ผู้ใช้
 3. ปิดแล้วเปิด Claude Code ใหม่ พิมพ์ `/thai-saver` ตามด้วยสิ่งที่อยากรู้ เช่น `/thai-saver stock.xlsx ตัวไหนใกล้หมด`
 
+**โปรแกรม AI ตัวอื่น:** Gemini CLI, Codex, Copilot CLI, Cursor และ Antigravity กำลังทำสำหรับรุ่นถัดไป ยังไม่อยู่ในไฟล์ 2.0 ที่โหลด ดู[วิธีใช้และสิ่งที่ลองแล้ว](thai-saver/README.md#ใช้กับโปรแกรม-ai-ตัวอื่น-ทดลอง-ตั้งแต่-21)
+
 วิธีติดตั้งแต่ละเครื่อง คำสั่งทั้งหมด และข้อมูลในไฟล์ถูกส่งไปที่ไหน อยู่ใน[คู่มือฉบับเต็ม](thai-saver/README.md)
 
 ## ทำอะไรได้บ้าง / What it does
@@ -239,6 +241,8 @@ You need Claude Code and Python 3.8 or newer. On Windows, Git for Windows is rec
 1. Unzip the download. You get a folder named `thai-saver`.
 2. Move it into `.claude/skills/` in your user folder. If an older `thai-saver` is there, delete it first.
 3. Restart Claude Code and type `/thai-saver` and your question, such as `/thai-saver stock.xlsx ตัวไหนใกล้หมด` (which items are running low).
+
+**Other AI programs** (Gemini CLI, Codex, Copilot CLI, Cursor, Antigravity) are being worked on for the next version and are not in the 2.0 download. From a copy of this page's code, run `python3 thai-saver/scripts/agent.py install`. Only Gemini CLI was tried with a live AI.
 
 ### What it does
 

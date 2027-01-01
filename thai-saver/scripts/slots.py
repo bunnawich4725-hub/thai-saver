@@ -120,7 +120,8 @@ def one_value(t, slot, word, f=None):
         of = {g: rows for g in ([f] if f else headings(t)) if g in t.why or g == t.first for rows in [{n for n, v in cells(t, g).items() if begins(v)}] if rows}
         if len(of) == 1:
             g, rows = next(iter(of.items()))
-            names = list(dict.fromkeys(cells(t, g)[n] for n in t.rows if n in rows))
+            said = cells(t, g)
+            names = list(dict.fromkeys(said[n] for n in t.rows if n in rows))
             return Part(rows, f"{g} beginning with '{word}' ({few(names, 6)})", g, names)
     if len(of) > 1:
         raise Unclear(f"{slot}='{word}' is in more than one column: " + ", ".join(f"{g} ({len(r)} rows)" for g, r in of.items()) + f". Ask again with the heading, such as {slot}={next(iter(of))}={word}")
@@ -152,7 +153,8 @@ def inside(t, slot, word, f=None):
         return None
     g, hit = next(iter(of.items()))
     rows = {n for n, v in cells(t, g).items() if v in hit}
-    names = list(dict.fromkeys(cells(t, g)[n] for n in t.rows if n in rows))
+    said = cells(t, g)
+    names = list(dict.fromkeys(said[n] for n in t.rows if n in rows))
     first = [v for v in names if hit[v] == 0 or not re.match(r"[\w\u0E00-\u0E7F]", v[hit[v] - 1])]
     p = Part(rows, f"{g} with '{word}' in it ({len(names):,} name{'s' * (len(names) > 1)}: {few(names, 4)})", g, [word, *names])
     if first and len(first) < len(names):  # น้ำมันเครื่อง, and ไส้กรองน้ำมัน
@@ -568,7 +570,8 @@ def beside(t, q, given, only, out, both, want, groups, left, ask):
 def figure(t, want, rows):
     """The first figure for some rows; None when none has a number."""
     if not want.formulas:
-        return len({norm(cells(t, want.each).get(n, "")) for n in rows}) if want.each else len(rows)
+        said = cells(t, want.each) if want.each else {}
+        return len({norm(said.get(n, "")) for n in rows}) if want.each else len(rows)
     get, _ = t.value(want.formulas[0])
     v = [x for x in map(get, rows) if x is not None]
     return (sum(v) / len(v) if want.mean else sum(v)) if v else None
@@ -614,7 +617,8 @@ def joined(t, groups, rows):
     """The column to group by; for two of them one is made that holds both."""
     by = ", ".join(groups)
     if len(groups) > 1:
-        t.raw[by], t.why[by] = {n: ", ".join(cells(t, f).get(n) or "(blank)" for f in groups) for n in rows}, MADE
+        held = [cells(t, f) for f in groups]
+        t.raw[by], t.why[by] = {n: ", ".join(c.get(n) or "(blank)" for c in held) for n in rows}, MADE
     return by
 
 

@@ -119,7 +119,8 @@ LEAVE = "ไม่รวม|ไม่นับ|ไม่เอา|นอกจ�
 
 def by_owner(t, text, heard):
     """ของเทียบ, สีดำ, ไม่รวมกล่องใหญ่: words so common or so short that the reader of names passes over them. They count when names of the file hold them as they stand."""
-    kinds = {n: " ".join(norm(cells(t, f).get(n, "")) for f in headings(t) if f in t.why or f == t.first) for n in t.rows}
+    held = [cells(t, f) for f in headings(t) if f in t.why or f == t.first]
+    kinds = {n: " ".join(norm(c.get(n, "")) for c in held) for n in t.rows}
     kept, out, end = [], [], 0
 
     def longest(a, least):

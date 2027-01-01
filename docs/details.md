@@ -165,11 +165,38 @@ AI เขียนต่อท้ายคำถามได้ว่าเข�
 | XQuAD ไทย และ iapp-wiki-qa | คำตอบอยู่ในส่วนที่ส่ง: Word | 4,811 จาก 4,823 |
 | | PDF (สุ่ม) | 642 จาก 646 |
 | | .txt | 5,331 จาก 5,787 โดย 245 ข้อขาดและไม่เตือน |
-| SQUALL บน WikiTableQuestions | คำนวณถูก เมื่อคำใบ้ถูกต้องทุกข้อ | 2,202 จาก 3,088 |
-| | ตัวเลขผิดและไม่เตือน | 9 จาก 3,088 และ 24 เมื่อไม่มีคำใบ้ |
+| SQUALL บน WikiTableQuestions | คำนวณถูก เมื่อคำใบ้ถูกต้องทุกข้อ | 2,221 จาก 3,088 |
+| | ตัวเลขผิดและไม่เตือน | 5 จาก 3,088 และ 9 เมื่อไม่มีคำใบ้ |
+
+**เทียบรุ่นก่อนๆ ตาราง 3,088 ข้อชุดเดียวกัน**
+
+![ผลของตาราง 3,088 ข้อ แยกตามรุ่น](images/intl-th.png)
+
+| รุ่น | คำใบ้ | ถูก | ให้ AI คิดเอง | ไม่ครบ ไม่คำนวณ หรือเตือน | ผิดหรือขาดโดยไม่เตือน |
+|---|---|---|---|---|---|
+| รุ่นแรก | ไม่มี | 3 | 3,065 | 0 | 20 |
+| 1.4 | ไม่มี | 288 | 2,577 | 142 | 81 |
+| 1.7 | ไม่มี | 288 | 2,476 | 252 | 72 |
+| 2.0 ชุดแรก | ไม่มี | 350 | 2,420 | 292 | 26 |
+| **2.0 ชุดที่ 2** | ไม่มี | **382** | 2,438 | 257 | **11** |
+| 2.0 ชุดแรก | ถูกทุกข้อ | 2,202 | 7 | 870 | 9 |
+| **2.0 ชุดที่ 2** | ถูกทุกข้อ | **2,221** | 7 | 855 | **5** |
+
+**เทียบกับ 1.7 ในเอกสารไทย**
+
+| | 1.7 | 2.0 |
+|---|---|---|
+| Word: ส่วนที่ส่งมีคำตอบ จาก 4,823 | 4,766 | 4,811 |
+| Word: โทเคนเฉลี่ยต่อข้อ | 3,530 | 4,750 (เพิ่ม 35%) |
+| .txt: ส่วนที่ส่งมีคำตอบ จาก 5,787 | 5,319 | 5,331 |
+
+- คำใบ้สร้างจากเฉลย ผล 2,221 จึงเป็นเพดาน และรุ่นก่อน 2.0 ใช้คำใบ้ไม่ได้ เมื่อมีคำใบ้ โทเคนที่ส่งเหลือราว 11% ของทั้งไฟล์ ถ้าไม่มีราว 82%
+- SQUALL ถูกใช้ระหว่างแก้โค้ดด้วย จึงลองกับ 204 ข้อจาก 54 ตารางที่ไม่เคยใช้ ผิดโดยไม่เตือนลดจาก 80 เหลือ 0
+- ชุดแรกของ 2.0 อ่านตารางที่มีแถวชื่อ "-" ไม่ได้ 40 จาก 4,448 ข้อ ชุดที่ 2 อ่านได้แล้ว ยังเหลือ 1 ข้อที่แจ้งว่าอ่านไม่ได้ คือคำใบ้ที่หัวคอลัมน์มีตัวเลขและเครื่องหมายเท่ากับ
+- ไม่มีข้อที่ชุดแรกของ 2.0 ตอบถูกแล้วชุดที่ 2 ตอบผิด ส่วนที่ 1.7 ตอบถูก มี 4 ข้อที่ชุดที่ 2 ไม่คำนวณให้
 
 - ประโยคไทยของชุดตารางมาจากแม่แบบ และตารางเป็นภาษาอังกฤษ ผลจากคำถามที่คนพิมพ์จริงน่าจะต่ำกว่านี้
-- ข้อที่คำนวณไม่ถูกส่วนใหญ่ไม่ให้ตัวเลขและบอกเหตุผล (552) หรือบอกค่าสูงสุดต่ำสุดโดยไม่บอกชื่อ (306)
+- ข้อที่คำนวณไม่ถูกส่วนใหญ่ไม่ให้ตัวเลขและบอกเหตุผล (532) หรือบอกค่าสูงสุดต่ำสุดโดยไม่บอกชื่อ (308)
 - เมื่อเอกสารไม่มีคำตอบ โค้ดเตือนไม่เกิน 13% ของ 238 ข้อ ที่เหลือต้องให้ AI บอกเองว่าไม่พบ
 - ที่มา: [XQuAD](https://github.com/google-deepmind/xquad), [iapp-wiki-qa-dataset](https://github.com/iapp-technology/iapp-wiki-qa-dataset), [WikiTableQuestions](https://github.com/ppasupat/WikiTableQuestions), [SQUALL](https://github.com/tzshi/squall)
 
@@ -320,7 +347,25 @@ With an AI other than Claude, where code also checks the answer. Two live models
 **Public test sets, 1 Jan 2027.** This measures what code sends to the AI, not the AI's final answers.
 
 - **Thai documents** (XQuAD and iapp-wiki-qa): the answer was in what was sent for 4,811 of 4,823 questions with Word, 642 of 646 with PDF and 5,331 of 5,787 with .txt, where 245 were missing without a warning.
-- **Tables** (SQUALL on WikiTableQuestions, Thai sentences from templates, correct hints for every question): 2,202 of 3,088 worked out right, 9 wrong without a warning, 24 when there were no hints.
+- **Tables** (SQUALL on WikiTableQuestions, Thai sentences from templates, correct hints for every question): 2,221 of 3,088 worked out right, 5 wrong without a warning, 9 when there were no hints.
+
+![Results on 3,088 table questions, by version](images/intl-en.png)
+
+| Version | Hints | Right | Left to the AI | Partial, declined or warned | Wrong or missing, no warning |
+|---|---|---|---|---|---|
+| First version | none | 3 | 3,065 | 0 | 20 |
+| 1.4 | none | 288 | 2,577 | 142 | 81 |
+| 1.7 | none | 288 | 2,476 | 252 | 72 |
+| 2.0, first set | none | 350 | 2,420 | 292 | 26 |
+| **2.0, second set** | none | **382** | 2,438 | 257 | **11** |
+| 2.0, first set | all correct | 2,202 | 7 | 870 | 9 |
+| **2.0, second set** | all correct | **2,221** | 7 | 855 | **5** |
+
+- **Thai documents against 1.7:** Word 4,811 against 4,766 of 4,823, for 4,750 tokens a question against 3,530 (35% more). .txt 5,331 against 5,319 of 5,787.
+- **The hints came from the answer key,** so 2,221 is a ceiling. Versions before 2.0 take no hints. With hints, about 11% of the file's tokens are sent, without them about 82%.
+- **SQUALL was also used while mending the code.** On 204 questions from 54 tables not used before, wrong figures without a warning fell from 80 to 0.
+- **The first set of 2.0 failed on tables with a row called "-",** 40 of 4,448 questions. The second set reads them. One question still gives "no data", a hint naming a column whose heading holds a number and an equals sign.
+- **Nothing the first set of 2.0 had right is wrong now.** Of those 1.7 had right, 4 are no longer worked out.
 
 The charts are in the [Thai part](#เทียบรุ่น).
 

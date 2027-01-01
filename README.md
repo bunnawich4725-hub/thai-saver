@@ -29,12 +29,26 @@
 
 Windows พิมพ์ `python` แทน `python3` ปิดแล้วเปิดโปรแกรมใหม่ก่อนใช้ โปรแกรมอื่นนอกจาก Claude Code ลองกับ AI จริงแล้วเฉพาะ Gemini CLI ถ้ามีโฟลเดอร์ `thai-saver` เก่าให้ลบก่อน
 
+## เทียบกับรุ่นก่อน
+
+วัดกับชุดทดสอบสากล XQuAD, iapp-wiki-qa และ SQUALL เมื่อ 1 ม.ค. 2027 เป็นผลของสิ่งที่โค้ดเตรียมให้ AI ไม่ใช่คะแนนคำตอบของ AI
+
+| | 1.7 | 2.0 |
+|---|---|---|
+| **ตาราง 3,088 ข้อ** โค้ดคำนวณถูกเอง | 288 | **382** |
+| ผิดหรือขาดโดยไม่เตือน | 72 | **11** |
+| คำนวณถูกเมื่อ AI ใส่คำใบ้ถูกทุกข้อ | ใช้ไม่ได้ | **2,221** |
+| **Word 4,823 ข้อ** ส่วนที่ส่งมีคำตอบ | 4,766 | **4,811** |
+| โทเคนต่อข้อ | **3,530** | 4,750 |
+
+ข้อที่เหลือของตารางส่วนใหญ่โค้ดส่งข้อมูลให้ AI คิดเอง ส่วน 2,221 เป็นเพดาน เพราะคำใบ้มาจากเฉลย ใช้จริงจะได้น้อยกว่านี้ [กราฟและวิธีวัด](docs/details.md#ชุดทดสอบสากล-1-มค-2027)
+
 ## ควรรู้ก่อนโหลด
 
 - **ยังมียอดผิดที่ไม่เตือน** เช่น ราคา `12,50` อ่านเป็น 1,250 หรือช่องหน่วยชื่อ บรรจุภัณฑ์ ทำให้กล่องกับขวดถูกรวมเป็นเลขเดียว ตัวเลขสำคัญต้องเทียบกับไฟล์เสมอ
 - **คุ้มกับไฟล์ยาว** ไฟล์สั้นใช้โทเคนมากกว่าส่งทั้งไฟล์ และ 2.0 ใช้มากกว่า 1.7 อยู่ 22 ถึง 36%
 - **ยังสรุปไม่ได้ว่าตอบถูกกว่า 1.7** ได้ 58 เทียบกับ 55 จาก 72 คำตอบ ที่เห็นชัดกว่าคือเตือนคำตอบที่ถูกอยู่แล้วน้อยลง จาก 17 เหลือ 7
-- **ตัวเลขข้างบนวัดก่อนการแก้ล่าสุด** โดยใช้ AI สองตัวที่ไม่ใช่ Claude กับไฟล์ที่แต่งขึ้น
+- **ตัวเลขสองข้อนี้วัดก่อนการแก้ล่าสุด** โดยใช้ AI สองตัวที่ไม่ใช่ Claude กับไฟล์ที่แต่งขึ้น
 - **อย่าใช้ไฟล์ส่วนตัวหรือข้อมูลลูกค้ากับ AI ตัวอื่น** ส่วนของไฟล์จะถูกส่งไปถึงบริษัทนั้น
 
 ## เงื่อนไข
@@ -83,12 +97,26 @@ You need Python 3.8 or newer. Download the .zip under Assets and unzip it to get
 
 The example asks which items are running low. On Windows type `python` instead of `python3`. Restart the program before use, and delete any older `thai-saver` folder first. Only Gemini CLI was tried with a live AI among the other programs.
 
+### Against the earlier version
+
+Public test sets XQuAD, iapp-wiki-qa and SQUALL, 1 January 2027. This measures what code prepares for the AI, not the AI's answers.
+
+| | 1.7 | 2.0 |
+|---|---|---|
+| **Tables, 3,088 questions:** worked out right by code | 288 | **382** |
+| Wrong or missing without a warning | 72 | **11** |
+| Right when the AI's hint is correct every time | not available | **2,221** |
+| **Word, 4,823 questions:** the answer is in what was sent | 4,766 | **4,811** |
+| Tokens per question | **3,530** | 4,750 |
+
+For most other table questions code sends the data and the AI works it out. 2,221 is a ceiling, because the hints came from the answer key. Real use will give less. [Chart and method](docs/details.md#english)
+
 ### Know before you download
 
 - **Some wrong totals still come without a warning.** For example, `12,50` is read as 1,250, and boxes and bottles are added into one figure when the unit column has a heading it does not know, such as บรรจุภัณฑ์. Always check important figures against the file.
 - **It pays off on long files.** Short files cost more tokens than sending the whole file, and 2.0 uses 22 to 36% more than 1.7.
 - **It is not shown to be right more often than 1.7:** 58 against 55 of 72 answers. The clearer gain is fewer warnings on answers that were right, 7 instead of 17.
-- **These figures were measured before the latest changes,** with two AIs other than Claude and made-up files.
+- **The figures in the last two points were measured before the latest changes,** with two AIs other than Claude and made-up files.
 - **Do not use private or customer files with another AI.** Parts of the file go to that company.
 
 ### Terms

@@ -95,7 +95,7 @@ AI เขียนต่อท้ายคำถามได้ว่าเข�
 - **ช่วงปีในคำถาม:** อาจถูกใช้กับคอลัมน์ผิดแล้วได้ 0 แถว
 - **ค่าที่ต่างกันแค่เครื่องหมาย:** เช่น @MIN กับ MIN ถูกนับรวมกัน
 - **คำว่า "แปล" ในคำถาม:** เช่น "ใครเป็นผู้แปล" ถูกอ่านเป็นคำสั่งแปลทั้งไฟล์ ระบบจะถามก่อนทำ
-- **ไฟล์ใหญ่ช้า:** ตาราง 3 ไฟล์รวม 61,867 แถว ใช้ 51 วินาที
+- **ไฟล์ใหญ่ช้า:** ตาราง 3 ไฟล์รวม 61,867 แถว ใช้ ราว 31 วินาที
 - **ใช้ในแชทธรรมดาไม่ได้:** ต้องใช้ใน Claude Code, ในโปรแกรม AI ที่รันคำสั่งได้ หรือผ่านคำสั่งในเครื่องที่ใช้ key ของบริการ AI นั้น
 - **ไม่ช่วยลดโทเคนในงานเขียนโค้ด**
 - **Windows ที่ไม่มี Git:** ใน Claude Code ต้องกดอนุญาตก่อน และใช้โทเคนเพิ่มอีกหนึ่งรอบ
@@ -295,7 +295,7 @@ With an AI other than Claude, where code also checks the answer. Two live models
 - **One question over several files** works on tables only, not through `wrap.py`, and misses a draft beside its final version when the totals differ and there is no bill number.
 - **A range of years in the question** may be applied to the wrong column and give 0 rows.
 - **Values that differ only by a sign,** such as @MIN and MIN, are counted together.
-- **Large files are slow:** 3 tables with 61,867 rows took 51 seconds.
+- **Large files are slow:** 3 tables with 61,867 rows took about 31 seconds.
 - **Not for an ordinary chat:** it needs Claude Code, an AI program that can run commands, or the command on your computer with a key of an AI service.
 - **Scanned or locked PDFs** can't be read, and coding tasks are not helped.
 
@@ -344,10 +344,11 @@ The examples on this page use shop files only to show what it does. The White Pa
 
 ### 2.0 (1 ม.ค. 2027) รุ่นหลัก
 
-**ชุดที่ 2 (1 ม.ค. 2027)** ใช้ชื่อรุ่นเดิมแต่ไฟล์ใหม่ เพิ่มสองอย่าง ส่วนการคำนวณเดิมไม่เปลี่ยน คนที่มีชุดแรกดูได้จากบรรทัดแรกของ README.md ในโฟลเดอร์ ชุดแรกไม่มีคำว่า "ชุดที่ 2"
+**ชุดที่ 2 (1 ม.ค. 2027)** ใช้ชื่อรุ่นเดิมแต่ไฟล์ใหม่ เพิ่มและแก้ตามนี้ คนที่มีชุดแรกดูได้จากบรรทัดแรกของ README.md ในโฟลเดอร์ ชุดแรกไม่มีคำว่า "ชุดที่ 2"
 
 - ใช้กับ Gemini CLI, Codex, Copilot CLI, Cursor และ Antigravity ได้ (ทดลอง)
 - ถามยอดเดียวจากหลายไฟล์ได้ (ทดลอง)
+- ตารางราว 30,000 แถวที่ AI ใส่คำใบ้มา เคยค้างเกินหนึ่งนาที ตอนนี้ราว 2 วินาที
 
 **ชุดแรก (1 ม.ค. 2027)**
 

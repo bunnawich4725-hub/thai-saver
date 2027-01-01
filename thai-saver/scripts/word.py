@@ -294,9 +294,11 @@ class Reader:
         for e in c:
             if tag(e) == "p":
                 pr = kid(e, "pPr")
-                t = self.text(e)[0].strip()
+                boxes = []
+                t = self.text(e, boxes)[0].strip()
                 if t:
                     out.append(f"{self.number(pr, attr(kid(pr, 'pStyle'), 'val') or self.styles.plain)} {t}".strip())
+                out += map(self.cell, boxes)  # a text box that stands in the cell
             elif tag(e) == "tbl":
                 out += [" / ".join(filter(None, map(self.cell, (x for x in r if tag(x) == "tc")))) for r in e if tag(r) == "tr"]
             elif tag(e) in ("sdt", "sdtContent"):

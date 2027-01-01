@@ -1,7 +1,7 @@
 name: check
 on:
   push:
-    branches: [main, windows-mac, claude/v2-phase1-correct-totals, claude/v2-step2-thai, claude/v2-step3-any-ai, claude/v2-step4-documents, claude/v2-step5-long, claude/v2-stock-value, claude/v2-tidy, claude/v2-slots, claude/v2-slots-fix, claude/v2-part1-selector, claude/v2-part1b-find, claude/v2-part2-translation, claude/v2-part3-answers, claude/v2-fix-four, claude/v2-structure, claude/v2-structure-2, claude/v2-units, claude/v2-units-check, claude/v2-other-ais, claude/v2-many-files, claude/v2-one-release, claude/v2-counted-twice-on-2.0]
+    branches: [main, windows-mac, claude/v2-phase1-correct-totals, claude/v2-step2-thai, claude/v2-step3-any-ai, claude/v2-step4-documents, claude/v2-step5-long, claude/v2-stock-value, claude/v2-tidy, claude/v2-slots, claude/v2-slots-fix, claude/v2-part1-selector, claude/v2-part1b-find, claude/v2-part2-translation, claude/v2-part3-answers, claude/v2-fix-four, claude/v2-structure, claude/v2-structure-2, claude/v2-units, claude/v2-units-check, claude/v2-other-ais, claude/v2-many-files, claude/v2-one-release, claude/v2-counted-twice-on-2.0, claude/v2-next-round]
   workflow_dispatch:
 permissions:
   contents: read
@@ -79,6 +79,12 @@ jobs:
       - name: no total that counts twice
         if: always()
         run: python tests/again.py thai-saver
+      - name: the same file written another way, and files of other programs
+        if: always()
+        run: python tests/changed.py thai-saver && python tests/formats.py thai-saver
+      - name: units that differ
+        if: always()
+        run: python tests/units.py thai-saver
       - name: item numbers apart from option numbers
         if: always()
         run: python tests/items.py thai-saver

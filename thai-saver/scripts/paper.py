@@ -43,7 +43,7 @@ def grams(s):
 def asked_place(paper, q):
     """The parts the question names by page, ข้อ, หมวด or number: (parts, what was named), or (None, what is not there)."""
     k = arabic(q)
-    m = first_place(rf"(?:{PAGE}|page)\s*(?:ที่\s*)?(\d+)(?:\s*(?:-|ถึง)\s*(\d+))?", k, re.I)
+    m = first_place(rf"(?:{PAGE}|page|สไลด์|slide)\s*(?:ที่\s*)?(\d+)(?:\s*(?:-|ถึง)\s*(\d+))?", k, re.I)
     if m and paper.count:
         a, z = int(m[1]), int(m[2] or m[1])
         if a > paper.count:
@@ -97,7 +97,7 @@ def laid_out(paper, parts):
 def asked_items(paper, q, pool, named):
     """Lines for the items the question names (ข้อ 12), found by the run of the numbers through the file, or through the part it names (หมวด 2 ข้อ 3). None when no run tells."""
     k = arabic(q)
-    if re.match(rf"{PAGE}|page", named, re.I) or pool and re.match("ข้อ|มาตรา", named) and all(re.match(r"ข้อ|มาตรา|\d+\.\d", arabic(p.clause)) for p in pool):
+    if re.match(rf"{PAGE}|page|สไลด์|slide", named, re.I) or pool and re.match("ข้อ|มาตรา", named) and all(re.match(r"ข้อ|มาตรา|\d+\.\d", arabic(p.clause)) for p in pool):
         return None
     text, at = laid_out(paper, paper.parts if not pool or re.match("ข้อ|หัวข้อ", named) else pool)
     found, note = asked(k, text)

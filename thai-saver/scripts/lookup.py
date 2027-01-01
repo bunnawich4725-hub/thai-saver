@@ -83,13 +83,14 @@ def wanted(t, q):
     k = norm(q)
     said = lambda f: norm(f) in k or norm(re.sub(r"\(.*", "", f)) in k
     want = [f for f in dict.fromkeys([*t.fields, *t.counts]) if f in t.calc and said(f) and not re.search(KINDS, f.lower())]
-    cannot = [f for f in t.why if said(f) and ("units" in t.why[f] or f in t.odd)]
+    odd = t.odd if re.search(f"{RANK}|{FIGURE_ONLY}|เท่าไ|เท่าใด|how much", q.lower()) else ()  # a cell that is only to be told needs no number
+    cannot = [f for f in t.why if said(f) and ("units" in t.why[f] or f in odd)]
     named = list(want)
     low = q.lower() if not (want or cannot) or "ขาย" in q else re.sub("เท่าไ", " ", q.lower())  # "how much" is about the price only when no field is named
     for a, b in WORDS.items():
         if re.search(a, low) and not any(re.search(b, f.lower()) for f in named):
             want += [f for f in t.numeric if re.search(b, f.lower()) and f not in want]
-            cannot += [f for f in t.why if re.search(b, f.lower()) and ("units" in t.why[f] or f in t.odd) and f not in cannot]
+            cannot += [f for f in t.why if re.search(b, f.lower()) and ("units" in t.why[f] or f in odd) and f not in cannot]
     return (want or ([] if cannot else t.numeric))[:4], cannot
 
 
@@ -184,7 +185,7 @@ def facts(t, q, pool, cannot):
             if re.search("น้อยสุด|น้อยที่สุด|ต่ำสุด|ต่ำที่สุด|least|lowest", low):
                 ends += "; lowest: " + first(v[::-1])
         out += ranked(x, line, ends)
-    for f in list(cannot):
+    for f in [f for f in cannot if f in t.mixed]:
         by = {u: [x for n, x in rows.items() if n in set(pool)] for u, rows in t.mixed.get(f, {}).items()}
         by = {u: v for u, v in by.items() if v}
         out.append(f"{f}, by unit: " + "; ".join(f"{len(v)} rows " + (f"in '{u}'" if u else "with no unit") + f", total {fmt(sum(v))}" for u, v in by.items()))
@@ -381,7 +382,7 @@ def answer_table(t, q):
         top = t.common + t.about()
         return top + known + beside + t.unsaid(used, pool, 12, done, base) + check + t.notes([n for n in t.note if n in set(pool)][:20]) + t.warn
     if small:
-        return t.pack() + known + beside + t.unsaid(used, pool, 12, done, base) + (cant + check if known else [])
+        return t.pack() + known + beside + t.unsaid(used, pool, 12, done, base) + (cant + check if known else [c for f, c in zip(cannot, cant) if f in t.odd])
     out, shown = list(top), []
     if members:  # the kind is certain even when the rest is spelled another way
         close = [n for n in near if n in members]

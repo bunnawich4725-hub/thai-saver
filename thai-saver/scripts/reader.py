@@ -1,14 +1,14 @@
 # Required Notice: Copyright 2026 Bunnawich (https://github.com/bunnawich4725-hub/thai-saver). Noncommercial use only, see LICENSE.md
-"""Reads .csv .tsv .xlsx .xlsm .xlsb .txt .md .json .jsonl with the standard library only."""
-import csv, datetime, functools, io, json, os, re, statistics, struct, zipfile
+"""Reads .csv .tsv .xlsx .xlsm .xlsb .ods .xls .txt .md .json .jsonl with the standard library only."""
+import csv, datetime, functools, io, json, os, re, statistics, struct, zipfile, zlib
 import xml.etree.ElementTree as ET
 from collections import Counter
 
-import heads
-from figures import few, grouped, norm
+import heads, office
+from figures import SCALE, few, grouped, norm
 
-EXCEL = (".xlsx", ".xlsm", ".xlsb")
-FILES = (".md", ".csv", ".tsv", ".txt") + EXCEL + (".docx", ".pdf", ".jsonl", ".json")
+EXCEL = (".xlsx", ".xlsm", ".xlsb", ".ods", ".xls")
+FILES = (".md", ".csv", ".tsv", ".txt") + EXCEL + (".docx", ".pdf", ".pptx", ".jsonl", ".json")
 # the whole of a cell that names a total row: รวม, ยอดรวมสุทธิ, รวมทั้งสิ้น (บาท), Grand total
 TOTAL = re.compile("(?:ยอด|ผล|จำนวน|มูลค่า|ราคา)?รวม(?:ยอด|เงิน|จำนวน|มูลค่า|ราคา|ทั้งหมด|ทั้งสิ้น|ทั้งปี|ทั้งเดือน|ทุกรายการ|สุทธิ|เป็น|บาท|ชิ้น|รายการ|สินค้า)*|(?:ยอด)?สุทธิ|(?:grand|sub|net|overall)*(?:total|sum)s?(?:amount|baht|thb)*")
 csv.field_size_limit(10 ** 9)  # a long note in one cell is no reason to stop
@@ -63,6 +63,8 @@ def date_text(x, base):
 
 def number(x, style, dates, base):
     """A cell's number as text; a date or a time when its style says so."""
+    if x != x or abs(x) == float("inf"):
+        return "#NUM!"
     if style in dates and x >= 0:
         return date_text(x, base) or format(x, ".15g")
     return str(int(x)) if x == int(x) and abs(x) < 1e15 else format(x, ".15g")
@@ -73,19 +75,79 @@ def date_style(k, codes):
 
 
 def workbook(path):
-    """[(sheet name, hidden, rows, number of formulas with no saved value)]"""
-    broken = f"{os.path.basename(path)} is not a readable Excel file (locked with a password, damaged, or an old .xls); save it again as .xlsx or .csv"
+    """[(sheet name, hidden, rows, what the user has to be told of it)]"""
+    broken = f"{os.path.basename(path)} is not a readable Excel file (locked with a password or damaged); save it again as .xlsx or .csv"
     try:
-        z = zipfile.ZipFile(path)
-    except zipfile.BadZipFile:
-        raise ValueError(broken)
-    with z:
-        try:
-            parts = {n.lower(): n for n in z.namelist()}
-            found = (binary if "xl/workbook.bin" in parts else plain)(z, parts)
-            return [(name, hidden, table(grid, merges), empty) for name, hidden, grid, merges, empty in found]
-        except (zipfile.BadZipFile, KeyError, IndexError, struct.error, ET.ParseError, RuntimeError):
+        with open(path, "rb") as f:
+            start = f.read(8)
+        if start == office.OLE or not zipfile.is_zipfile(path):  # the start tells: an old .xls may hold a package somewhere inside
+            with open(path, "rb") as f:
+                found = other(f.read()) if start == office.OLE or path.lower().endswith((".xls", ".xlsx")) else None
+        else:
+            with zipfile.ZipFile(path) as z:
+                parts = {n.lower(): n for n in z.namelist()}
+                found = office.ods(z) if "content.xml" in parts else (binary if "xl/workbook.bin" in parts else plain)(z, parts)
+        if not found:
             raise ValueError(broken)
+        out = []
+        for name, hidden, grid, merges, empty, units, dark in found:
+            with_units(grid, units)
+            out.append((name, hidden, table(grid, merges), told(name, grid, empty, dark)))
+        return out
+    except (zipfile.BadZipFile, KeyError, IndexError, struct.error, ET.ParseError, RuntimeError, StopIteration, UnicodeError, zlib.error, MemoryError):
+        raise ValueError(broken)
+
+
+BASES = datetime.datetime(1899, 12, 30), datetime.datetime(1904, 1, 1)
+
+
+def other(raw):
+    """A file called .xls that is no package: the old Excel itself, or a web page, XML or plain columns under its name."""
+    if raw[:8] == office.OLE:
+        return office.xls(raw, number, date_style, unit_of, rk, ERRORS, BASES)
+    text = decode(raw)
+    m = re.search(r"charset\s*=\s*[\"']?(?:windows-874|tis-?620|iso-8859-11)", text[:3000], re.I)
+    if m:
+        text = raw.decode("cp874", "replace")
+    if "urn:schemas-microsoft-com:office:spreadsheet" in text[:3000] and re.search(r"<(?:\w+:)?Workbook", text[:3000]):
+        return office.xml2003(raw.lstrip())
+    if re.search("<table", text, re.I):
+        return office.web(text)
+    lines = text.splitlines()
+    if "\0" in text or not any("\t" in l for l in lines[:20]):
+        return None
+    return [("", False, {i: dict(enumerate(r)) for i, r in enumerate(csv.reader(io.StringIO(text), delimiter="\t"))}, [], 0, {}, set())]
+
+
+def unit_of(code):
+    """The unit or the currency that a number format writes beside the number: กล่อง in 0 "กล่อง", $ in [$$-409]#,##0."""
+    code = code.split(";")[0]
+    if re.search(r"%|[eE][+-]", code):
+        return ""
+    words = re.findall(r'"([^"]*)"|\[\$([^\]-]*)[^\]]*\]|\\(.)|([$€£¥฿])', code)
+    return " ".join("".join(" ".join(filter(None, w)) for w in words).strip(" -–()/.,:").split())
+
+
+def with_units(grid, units):
+    """Writes the units that the number formats hide behind the figures of a column that has more than one of them: 12 กล่อง and 5 ชิ้น are then not added up. With one unit all along nothing changes."""
+    by = {}
+    for (r, c), u in units.items():
+        by.setdefault(c, {})[r] = "บาท" if u.lower() in ("฿", "baht", "thb", "บาท", "บ.") else u
+    for c, some in by.items():
+        kinds = set(some.values())
+        bare = any(c in l and r not in some and figure(l[c]) is not None for r, l in grid.items())
+        if len(kinds) > 1 or bare and re.search(SCALE, min(kinds).lower()):
+            for r, u in some.items():
+                if c in grid.get(r, {}):
+                    grid[r][c] = f"{u}{grid[r][c]}" if u in "$€£¥" else f"{grid[r][c]} {u}"
+
+
+def told(name, grid, empty, dark):
+    """Lines for the user about one sheet."""
+    dark = [r + 1 for r in sorted(dark) if any(grid.get(r, {}).values())]
+    return ([f"WARNING: sheet '{name}' has {empty} formula cells with no saved result; those figures are missing here. Tell the user to open the file in Excel, save it, and ask again before trusting figures from them."] if empty > 0 else [
+        f"WARNING: all {-empty} formulas of sheet '{name}' hold 0, so the program that made the file may never have worked them out. Tell the user to open the file in Excel, save it, and ask again before trusting figures from them."] if empty else []) + (
+        [f"CHECK: {len(dark)} rows of sheet '{name}' are hidden in the file (by a filter or by hand) and are counted here like the others: rows {few(map(str, dark), 8)}. Tell the user"] if dark else [])
 
 
 def targets(z, parts, rels):
@@ -125,7 +187,7 @@ def plain(z, parts):
     """The sheets of an .xlsx or .xlsm file."""
     xml = lambda n: ET.fromstring(z.read(parts[n.lower()]))
     book, rels = xml("xl/workbook.xml"), targets(z, parts, "xl/_rels/workbook.xml.rels")
-    strings, dates = [], set()
+    strings, dates, units = [], set(), {}
     if "xl/sharedstrings.xml" in parts:
         for si in xml("xl/sharedStrings.xml"):
             strings.append("".join(t.text or "" for k in si if tag(k) != "rPh" for t in k.iter() if tag(t) == "t"))
@@ -134,8 +196,9 @@ def plain(z, parts):
         codes = {int(attr(f, "numFmtId")): attr(f, "formatCode") or "" for f in st.iter() if tag(f) == "numFmt"}
         xfs = next((x for x in st if tag(x) == "cellXfs"), [])
         dates = {i for i, x in enumerate(xfs) if date_style(int(attr(x, "numFmtId") or 0), codes)}
+        units = {i: u for i, x in enumerate(xfs) for u in [unit_of(codes.get(int(attr(x, "numFmtId") or 0), ""))] if u and i not in dates}
     old = any(attr(p, "date1904") in ("1", "true") for p in book if tag(p) == "workbookPr")
-    base = datetime.datetime(1904, 1, 1) if old else datetime.datetime(1899, 12, 30)
+    base = BASES[old]
 
     def value(c):
         kind, v = c.get("t"), next((k for k in c if tag(k) == "v"), None)
@@ -158,7 +221,7 @@ def plain(z, parts):
         name = rels.get(attr(s, "id")) or ""
         if name not in parts or "chartsheet" in name:
             continue
-        grid, empty, merges = {}, 0, []
+        grid, empty, merges, held, dark = {}, 0, [], {}, set()
         r = -1
         with z.open(parts[name]) as f:
             for _, e in ET.iterparse(f):
@@ -170,14 +233,18 @@ def plain(z, parts):
                             i = col(c.get("r")) if c.get("r") else i + 1
                             line[i], blank = value(c)
                             empty += blank
+                            if units and line[i] and c.get("t", "n") == "n" and int(c.get("s") or 0) in units:
+                                held[r, i] = units[int(c.get("s"))]
                     grid[r] = line
+                    if e.get("hidden") in ("1", "true"):
+                        dark.add(r)
                     e.clear()
                 elif tag(e) == "mergeCell":
                     a, _, b = (e.get("ref") or "").partition(":")
                     if b:
                         top, end = (int(re.sub(r"\D", "", x)) - 1 for x in (a, b))
                         merges.append((top, end, col(a), col(b)))
-        out.append((attr(s, "name"), (attr(s, "state") or "visible") != "visible", grid, merges, empty))
+        out.append((attr(s, "name"), (attr(s, "state") or "visible") != "visible", grid, merges, empty, held, dark))
     return out
 
 
@@ -222,7 +289,7 @@ def rk(b, i):
 
 def binary(z, parts):
     """The sheets of an .xlsb file."""
-    rels, strings, codes, dates = targets(z, parts, "xl/_rels/workbook.bin.rels"), [], {}, set()
+    rels, strings, codes, dates, units = targets(z, parts, "xl/_rels/workbook.bin.rels"), [], {}, set(), {}
     if "xl/sharedstrings.bin" in parts:
         strings = [wide(b, 1)[0] for k, b in bits(z.read(parts["xl/sharedstrings.bin"])) if k == 19]
     if "xl/styles.bin" in parts:
@@ -235,6 +302,8 @@ def binary(z, parts):
             elif k == 47 and inside:
                 if date_style(struct.unpack_from("<H", b, 2)[0], codes):
                     dates.add(i)
+                elif unit_of(codes.get(struct.unpack_from("<H", b, 2)[0], "")):
+                    units[i] = unit_of(codes[struct.unpack_from("<H", b, 2)[0]])
                 i += 1
     base, sheets = datetime.datetime(1899, 12, 30), []
     for k, b in bits(z.read(parts["xl/workbook.bin"])):
@@ -249,10 +318,13 @@ def binary(z, parts):
     for name, hidden, part in sheets:
         if part not in parts or "chartsheet" in part:
             continue
-        grid, merges, line, c = {}, [], {}, -1
+        grid, merges, held, dark, line, c = {}, [], {}, set(), {}, -1
         for k, b in bits(z.read(parts[part])):
             if k == 0:
-                line, c = grid.setdefault(struct.unpack_from("<I", b)[0], {}), -1
+                r, c = struct.unpack_from("<I", b)[0], -1
+                line = grid.setdefault(r, {})
+                if len(b) > 11 and b[11] & 0x10:
+                    dark.add(r)
             elif 1 <= k <= 18 or k == 62:
                 if 12 <= k <= 18:  # short cells leave out the column: it is the next one
                     c, i, k = c + 1, 4, k - 11
@@ -276,9 +348,11 @@ def binary(z, parts):
                 else:
                     v = wide(b, i + 1)[0]
                 line[c] = v
+                if style in units and k in (2, 5, 9):
+                    held[r, c] = units[style]
             elif k == 176:
                 merges.append(struct.unpack_from("<4I", b))
-        out.append((name, hidden, grid, merges, 0))
+        out.append((name, hidden, grid, merges, 0, held, dark))
     return out
 
 
@@ -479,10 +553,9 @@ def tables(path, sheet=None):
         else:
             pick = [x for x in found if not x[1]] or found
         out = []
-        for name, _, rows, empty in pick:
+        for name, _, rows, warn in pick:
             for n, s in enumerate(sheets_in(rows, name)):
-                if empty and not n:
-                    s.warn.append(f"WARNING: sheet '{name}' has {empty} formula cells with no saved result; those figures are missing here. Tell the user to open the file in Excel, save it, and ask again before trusting figures from them.")
+                s.warn += warn if not n else []
                 out.append(s)
         hidden = [x[0] for x in found if x not in pick and x[1] and any(map(any, x[2]))]
         if out and hidden and not sheet:
@@ -564,7 +637,7 @@ def summed(rows, width):
                 if apart and (empty or len(above) > 2):
                     sure.add(k)
                     start, since = k + 1, fresh()
-                elif empty or len(above) > 2 and len(hit) > 1:
+                elif empty or len(above) > 2 and (len(hit) > 1 or len(cols) == 1 and abs(v[hit[0]]) >= 10):  # a smaller sum is often chance
                     maybe.add(k)
                 break
         if k not in sure:

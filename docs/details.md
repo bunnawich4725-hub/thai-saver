@@ -15,7 +15,7 @@
 - **สรุปหรือแปลทั้งไฟล์:** ให้โมเดลที่ถูกกว่าทำ แล้วเก็บเป็นไฟล์ใหม่ให้
 - **แยกหมวดทีละแถว:** เช่น แยกรีวิวเป็น สินค้า ราคา จัดส่ง แล้วเก็บเป็น result.csv
 - **ถามยอดเดียวจากหลายไฟล์ (ทดลอง):** เช่น ยอดขายที่แยกไฟล์ตามเดือน ใช้กับตารางที่หัวคอลัมน์ชุดเดียวกัน ไฟล์ที่ซ้ำ เหลื่อมกัน หรือใช้คนละหน่วย จะไม่ให้ยอดรวมและบอกเหตุผล
-- **ไฟล์ที่อ่านได้:** .xlsx .xlsm .xlsb .csv .tsv .docx .pdf .txt .md .json .jsonl
+- **ไฟล์ที่อ่านได้:** .xlsx .xlsm .xlsb .xls .ods .csv .tsv .docx .pptx .pdf .txt .md .json .jsonl
 
 ## ทำงานอย่างไร
 
@@ -88,9 +88,11 @@ AI เขียนต่อท้ายคำถามได้ว่าเข�
 - **ข้อสอบ:** ถามว่า "มีกี่ข้อ" ต้องให้ AI อ่านทั้งไฟล์ และเฉลยที่เป็นตารางแยกไม่ถูกส่งมาพร้อมข้อ
 - **หัวตารางบรรทัดเดียวใน .txt:** เช่น `[ไตรมาส 1: เป้า | จริง]` ชื่อคอลัมน์อาจเพี้ยน
 - **งานทีละแถว สรุป และแปล:** แยกหมวด 160 แถวถูก 97.5 ถึง 99.4% ส่วนสรุปและแปล ระบบตรวจแค่ว่าตัวเลขครบ ไม่ได้ตรวจสำนวน
-- **ไฟล์ที่อ่านไม่ได้:** PDF ที่สแกนหรือล็อก รูปภาพ .doc .xls รุ่นเก่า และไฟล์ใส่รหัส ระบบจะบอกและไม่เดา
+- **ไฟล์ที่อ่านไม่ได้:** PDF ที่สแกนหรือล็อก รูปภาพ .doc .ppt รุ่นเก่า .xls ก่อน Excel 5 และไฟล์ใส่รหัส ระบบจะบอกและไม่เดา
 - **ไฟล์ที่แจกแจงของชุดเดียวกันหลายแบบ** เช่น ทั้งหมด ชาย และหญิงในคอลัมน์เดียว โค้ดให้ยอดแยกแต่ละแบบและไม่ให้ยอดรวม เมื่อแบบหนึ่งเท่ากับแบบอื่นรวมกันพอดีและมีอย่างน้อย 6 กลุ่ม เช่น 6 เดือน นอกจากนี้ยังนับซ้ำโดยไม่เตือน
-- **ตัวเลขที่เขียนไม่เหมือนปกติ:** ราคา `12,50` ถูกอ่านเป็น 1,250 โดยไม่เตือน
+- **ตัวเลขที่เขียนไม่เหมือนปกติ:** ราคา `12,50` หรือ `12 500` อ่านได้สองแบบ โค้ดจึงไม่คำนวณคอลัมน์นั้นและบอกเหตุผล ส่วน `12.500` ยังอ่านเป็นสิบสองจุดห้า
+- **แถวยอดย่อยที่ไม่มีคำว่า "รวม" นำหน้า:** โค้ดดูจากผลบวกของแถวข้างบน ถ้าตรงตั้งแต่สองคอลัมน์จะไม่นับซ้ำ ถ้ามีหลักฐานแค่คอลัมน์เดียว โค้ดยังนับและขึ้น CHECK
+- **ไฟล์ .txt ยาว:** ค้นแบบเดียวกับ Word พลาดน้อยลงมาก แต่ใช้ราว 5,100 โทเคนต่อคำถาม จากเดิมราว 850
 - **ถามหลายไฟล์:** ใช้ได้เฉพาะตาราง ยังใช้ผ่าน `wrap.py` ไม่ได้ และยังจับฉบับร่างกับฉบับแก้ไม่ได้ถ้ายอดต่างกันและไม่มีเลขที่บิล
 - **เงื่อนไขว่าตัวเลข "เป็น" เท่าไร:** เช่น "จำนวนเป็น 12 รวมราคาเท่าไหร่" ถ้าไม่มีคำใบ้ โค้ดอาจไม่กรองและไม่เตือน
 - **ช่วงปีในคำถาม:** อาจถูกใช้กับคอลัมน์ผิดแล้วได้ 0 แถว
@@ -264,7 +266,7 @@ thai saver Demo by **Bunnawich** is a skill for Claude Code. Code on your comput
 - **Reads Word and PDF text:** and names the page or heading of the answer.
 - **Handles whole files:** a cheaper Claude model summarises, translates, or labels every row.
 - **One total from several files (trial):** tables with the same headings. Files that overlap or use other units get no total, and the reason is told.
-- **File types:** .xlsx .xlsm .xlsb .csv .tsv .docx .pdf .txt .md .json .jsonl
+- **File types:** .xlsx .xlsm .xlsb .xls .ods .csv .tsv .docx .pptx .pdf .txt .md .json .jsonl
 
 ### How it works
 
@@ -319,7 +321,9 @@ With an AI other than Claude, where code also checks the answer. Two live models
 - **Exams:** "how many questions" needs the whole file, and an answer key laid out as its own table is not sent along.
 - **A heading on one line of a .txt file,** such as `[ไตรมาส 1: เป้า | จริง]`, can get broken column names.
 - **The same things broken down in several ways in one column,** such as all, men and women: code gives each a figure and no total when one is exactly the sum of others and there are at least 6 groups, such as 6 months. Otherwise they are still counted twice with no warning.
-- **Figures written in an unusual way:** `12,50` is read as 1,250, with no warning.
+- **Figures written in an unusual way:** `12,50` and `12 500` can be read in two ways, so code leaves that column uncalculated and says why. `12.500` is still twelve and a half.
+- **Subtotal rows without the word for total in front:** code goes by the sums of the rows above. With two columns that agree the row is not counted twice; with only one it is still counted, with a CHECK line.
+- **Long .txt files** are searched the way of Word: far fewer misses, for about 5,100 tokens a question instead of about 850.
 - **One question over several files** works on tables only, not through `wrap.py`, and misses a draft beside its final version when the totals differ and there is no bill number.
 - **A figure that "is" some number,** such as the total price where จำนวน is 12: without a hint, code may not apply the condition and does not say so.
 - **A range of years in the question** may be applied to the wrong column and give 0 rows.

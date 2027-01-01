@@ -85,7 +85,7 @@ t('xlsb: dates, formulas, errors, merged cells, hidden sheet',all(x in o for x i
 t('xlsb: 1904 dates','2025-12-24' in run(box('y1904.xlsb'),args=['y1904.xlsb','table']))
 b=box('parts.xlsb');o=run(b,args=['rows','parts.xlsb','x','--labels','ดี,แย่']);t('xlsb: one job on every row',len(list(csv.reader(open(b+'/result.csv',encoding='utf-8-sig'))))==129 and 'ดี 128' in o)
 W('bad.xlsb',b'PK\x03\x04junk');t('xlsb: damaged file says so',run(d,'bad.xlsb ราคา').startswith('NO DATA'))
-t('xls: old file says what to do','cannot read .xls' in run(d,'old.xls ราคา'))
+t('doc: old file says what to do','cannot read .doc' in run(d,'old.doc ราคา'));W('old.xls',b'junk');t('xls: what is no Excel file says so','not a readable Excel file' in run(d,'old.xls ราคา'))
 t("quotes in the question",ROW in run(box('parts.csv'),"parts.csv it's \"ผ้าเบรก วีออส ของเทียบ\" $HOME `x` %PATH% เหลือกี่ชุด"))
 t('absolute path',ROW in run(d,'"'+box('parts.xlsb')+os.sep+'parts.xlsb" '+Q))
 t('expression with spaces',"ต้นทุน" in run(box('parts.csv'),args=['parts.csv','top','(ราคาขาย - ต้นทุน) * ขายต่อเดือน','-n','3']) )

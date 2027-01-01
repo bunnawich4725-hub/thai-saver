@@ -1,6 +1,6 @@
 ---
 name: thai-saver
-description: thai saver Demo - answers questions and works out figures (รวมยอด แยกตามกลุ่ม มูลค่า กำไร) from a data file or long document (price list, stock, menu, contacts, manual, contract, chat log; .csv .tsv .xlsx .xlsb .docx .pdf .txt .md .jsonl) without reading the whole file. Use this first, before opening, listing, searching or measuring the file, whenever the user asks in Thai about a file, even for one figure or one rule in it. It finds the file itself. Not for code or scripts, even ones that read a data file, nor Thai chat or writing with no data file.
+description: thai saver Demo - answers questions and works out figures (รวมยอด แยกตามกลุ่ม มูลค่า กำไร) from a data file or long document (price list, stock, menu, contacts, manual, contract, chat log; .csv .tsv .xlsx .xls .ods .docx .pptx .pdf .txt .md .jsonl) without reading the whole file. Use this first, before opening, listing, searching or measuring the file, whenever the user asks in Thai about a file, even for one figure or one rule in it. It finds the file itself. Not for code or scripts, even ones that read a data file, nor Thai chat or writing with no data file.
 license: PolyForm-Noncommercial-1.0.0, see LICENSE.md and NOTICE.md
 compatibility: Any agent that can run a shell command, with Python 3.8+ on Windows, Mac or Linux
 metadata:

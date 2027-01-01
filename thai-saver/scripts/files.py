@@ -6,7 +6,7 @@ from reader import FILES
 from table import Table, load
 
 
-OTHER = (".xls", ".doc", ".rtf", ".odt", ".pptx", ".numbers", ".ods")  # known, but not readable here
+OTHER = (".doc", ".rtf", ".odt", ".ppt", ".numbers")  # known, but not readable here
 
 
 def files_here(top="."):
@@ -59,7 +59,7 @@ def find(words):
         if len(same) == 1:
             return same[0], [w for w in drop(same[0]) if w not in typed], ""
         if typed[0].lower().endswith(OTHER):
-            raise ValueError(f"cannot read {os.path.splitext(typed[0])[1]} files. Readable: {' '.join(FILES)}. An old .xls, .doc or .ppt: save it as .xlsx, .docx or .pdf first")
+            raise ValueError(f"cannot read {os.path.splitext(typed[0])[1]} files. Readable: {' '.join(FILES)}. An old .doc or .ppt: save it as .docx, .pptx or .pdf first")
         if not same and not os.path.dirname(typed[0]):
             for d in ("Downloads", "Desktop", "Documents"):
                 p = os.path.join(os.path.expanduser("~"), d, typed[0])

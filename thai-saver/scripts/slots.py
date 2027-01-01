@@ -429,6 +429,9 @@ def wanted(t, text, q):
         if not got:
             raise lost(t, "ขอ", w, f"can't be told from the columns{': ' + why if why else ''}")
         sums, says = sums + got, says + more
+    odd = [] if base else [f for f in t.odd if len(norm(tidy(f))) > 1 and norm(tidy(f)) in norm(text)]
+    if odd:
+        raise lost(t, "ขอ", text, f"can't be worked out: {odd[0]} can't be used because {t.why[odd[0]]}")
     if not base:  # only เฉลี่ย or สัดส่วน: of what the question itself is about
         base = next((w for p in (IN_MONEY, r"กี่\s*(?:ชิ้น|อัน|ลัง|กล่อง|ขวด|แก้ว)") for w in re.findall(p, q.lower())), "")
         named = [f for f in t.calc if len(norm(tidy(f))) > 2 and norm(tidy(f)) in norm(q)]

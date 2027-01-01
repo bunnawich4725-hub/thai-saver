@@ -12,7 +12,7 @@ import gzip, hashlib, json, os, sys, tempfile, time
 from build import Paper, Part
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-READERS = ("build.py", "figures.py", "words.py", "thai.py", "pdf.py", "word.py", "kept.py")  # when one of these changes, what it read before is worth nothing
+READERS = ("build.py", "figures.py", "words.py", "thai.py", "pdf.py", "word.py", "office.py", "kept.py")  # when one of these changes, what it read before is worth nothing
 SLOW, DAYS, ROOM = 1.0, 14, 100_000_000  # seconds a file must take to be worth keeping; days without use; bytes for all of them
 END = ".thai-saver.gz"
 

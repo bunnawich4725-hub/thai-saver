@@ -7,7 +7,7 @@ import ast, os, re, sys
 for x in (sys.stdout, sys.stderr): x.reconfigure(encoding="utf-8")
 S = os.path.join(sys.argv[1], "scripts")
 LAYERS = [("words and numbers", "words figures sums"),
-          ("reading files", "heads thai reader pdf word marks build kept"),
+          ("reading files", "heads thai office reader pdf word marks build kept"),
           ("the words of a question", "dates spell query refs items"),
           ("calculating", "worth again units table"),
           ("what a question wants", "files joins said slots heard guard lookup paper"),

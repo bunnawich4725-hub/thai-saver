@@ -1,7 +1,7 @@
 name: check
 on:
   push:
-    branches: [main, windows-mac, claude/v2-phase1-correct-totals, claude/v2-step2-thai, claude/v2-step3-any-ai, claude/v2-step4-documents, claude/v2-step5-long, claude/v2-stock-value, claude/v2-tidy, claude/v2-slots, claude/v2-slots-fix, claude/v2-part1-selector, claude/v2-part1b-find, claude/v2-part2-translation, claude/v2-part3-answers, claude/v2-fix-four, claude/v2-structure, claude/v2-structure-2, claude/v2-units]
+    branches: [main, windows-mac, claude/v2-phase1-correct-totals, claude/v2-step2-thai, claude/v2-step3-any-ai, claude/v2-step4-documents, claude/v2-step5-long, claude/v2-stock-value, claude/v2-tidy, claude/v2-slots, claude/v2-slots-fix, claude/v2-part1-selector, claude/v2-part1b-find, claude/v2-part2-translation, claude/v2-part3-answers, claude/v2-fix-four, claude/v2-structure, claude/v2-structure-2, claude/v2-units, claude/v2-units-check]
   workflow_dispatch:
 permissions:
   contents: read

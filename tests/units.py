@@ -157,6 +157,18 @@ with tempfile.TemporaryDirectory() as box:
         # a column called หน่วย that holds parts of an organisation is no unit of measure
         write("งาน.csv", [["ลำดับ", "หน่วย", "จำนวนเครื่อง"], ["1", "บัญชี", 5], ["2", "บุคคล", 7], ["3", "ช่างกล", 2]])
         out = ask.answer(["งาน.csv", "จำนวนเครื่องรวม // ขอ=จำนวนเครื่อง"]); t("departments are no units", "จำนวนเครื่อง: count 3, total 14," in out, out)
+        # the same column under a longer heading, and a column that only says what a price or a pack is
+        for head in ("หน่วยขาย", "หน่วย/Unit", "หน่วยนับสินค้า", "Sales Unit"):
+            for how, rows in shapes([["สินค้า", "คงเหลือ", head]] + A[1:]):
+                for end in ("csv", "tsv", "xlsx"):
+                    write(f"หัว.{end}", rows)
+                    for q in ("คงเหลือรวมเท่าไร", "คงเหลือรวม // ขอ=คงเหลือ"):
+                        out = ask.answer([f"หัว.{end}", q]); t(f"a longer heading: {head}, {end}, {how}: {q}", total(out, "ชิ้น", 12) and total(out, "ลิตร", 5) and not given(out, 17), out)
+        write("สอง.csv", [["สินค้า", "คงเหลือ", "หน่วยนับ", "ราคา", "หน่วย"], ["ก", 12, "ชิ้น", 4, "บาท"], ["ข", 5, "ลิตร", 6, "บาท"]])
+        out = ask.answer(["สอง.csv", "คงเหลือรวม // ขอ=คงเหลือ"]); t("the unit of a price beside the unit of a quantity", total(out, "ชิ้น", 12) and total(out, "ลิตร", 5) and not given(out, 17), out)
+        for name, rows in (("a pack size", [["สินค้า", "คงเหลือ", "ขนาดบรรจุ", "หน่วยบรรจุ"], ["ก", 12, 500, "ml"], ["ข", 5, 1, "กก."]]), ("departments", [["รหัส", "หน่วยงาน", "คงเหลือ"], ["a", "บัญชี", 12], ["b", "ช่าง", 5]])):
+            write("ไม่ใช่.csv", rows)
+            out = ask.answer(["ไม่ใช่.csv", "คงเหลือรวม // ขอ=คงเหลือ"]); t(f"no unit of the quantity: {name}", "คงเหลือ: count 2, total 17," in out, out)
         # months side by side, and their sum
         write("เดือน.csv", [["ของ", "ม.ค.", "ก.พ.", "รวม", "หน่วย"], ["ก", 5, 6, 11, "ลัง"], ["ข", 7, 1, 8, "ถุง"]])
         for col, x, y in (("ม.ค.", 5, 7), ("รวม", 11, 8)):

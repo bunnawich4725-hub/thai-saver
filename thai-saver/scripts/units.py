@@ -13,6 +13,7 @@ from worth import ANY, MEASURE, PER, TIME, bare, unit
 
 SURE = r"(?:ชื่อ)?หน่วย\s*(?:นับ|วัด|เรียก)|ลักษณนาม|uoms?|u/m|u\.o\.m\.?|unit of measure(?:ment)?|measure(?:ment)? unit"  # nothing but a unit of measure
 MAYBE = r"หน่วย(?:\s*สินค้า)?|units?"  # may also be a part of an organisation: one of its words has to be a known unit
+LOOSE = r"(?:ชื่อ)?หน่วย.*|(?:.*[^a-z])?(?:units?|uom)(?:[^a-z].*)?"  # หน่วยขาย, หน่วย/Unit, sales unit: only when every cell is a known unit and no column above is there
 KNOWN = re.compile("|".join([ANY, *map(re.escape, PIECES), "บาท|ชิ้น|pcs?|pieces?|ea|each|sets?|rolls?|cans?|pairs?|ml|มล|cm|ซม|รีม|มัด"]), re.I)
 ONE_UNIT = {**{k: MEASURE[k] for k in ("kg", "g", "ton", "l", "m")}, "ชิ้น": "ชิ้น|pcs?|pieces?", "แพ็ค": "แพ็?[คก]|packs?"}  # spellings of one unit
 CASH = re.compile(r"ราคา|ทุน|บาท|เงิน|มูลค่า|งบ|กำไร|^ค่า.|ภาษี|ส่วนลด|ลดราคา|หนี้|ชำระ|มัดจำ|รายได้|รายรับ|รายจ่าย|ค่าใช้จ่าย|฿|\b(?:price|cost|baht|thb|usd|discount|tax|vat|profit|revenue|income|expenses?|budget|fees?|paid|debt)\b", re.I)
@@ -30,7 +31,10 @@ def told(t, f):
 def column(t):
     """(the column of units or None, the columns counted in them)."""
     if t.measured is None:
-        some = [f for f in [*filter(None, [t.first]), *t.raw] if f not in t.calc and (re.fullmatch(SURE, bare(f)) or re.fullmatch(MAYBE, bare(f)) and any(KNOWN.fullmatch(v.strip(" .")) for v in set(told(t, f).values())))]
+        cells = {f: {v.strip(" .") for v in set(told(t, f).values())} - {"", *DASH} for f in [*filter(None, [t.first]), *t.raw] if f not in t.calc}
+        cells = {f: c for f, c in cells.items() if not c or not c <= {"บาท", "฿", "THB", "baht"}}  # the unit of a price counts nothing
+        some = [f for f, c in cells.items() if re.fullmatch(SURE, bare(f)) or re.fullmatch(MAYBE, bare(f)) and any(map(KNOWN.fullmatch, c))]
+        some = some or [f for f, c in cells.items() if c and re.fullmatch(LOOSE, bare(f), re.I) and not SIZE.search(f) and not CASH.search(f) and all(map(KNOWN.fullmatch, c))]
         t.measured = (some[0], quantities(t)) if len(some) == 1 else (None, set())
     return t.measured
 

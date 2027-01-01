@@ -6,7 +6,7 @@ Long files go in pieces, side by side. The other model is the signed-in `claude`
 """
 import concurrent.futures as cf, os, re, threading, time
 
-import book
+import book, slips
 from build import Paper
 from claude import call as call_claude, chat_model, claude
 from figures import log, quiet, tokens
@@ -108,7 +108,8 @@ def translate(path, text, task, ask_big):
     else:
         model, limit = "haiku", PIECE[True]
         claude()
-    t = book.Text(text, book.target(task, text), limit)
+    to = book.target(task, text)
+    t = book.Text(text, to, limit)
     memory, name = book.Memory(path, task, text), os.path.basename(path)
     got = {l: memory.lines[l] for l in t.todo if l in memory.lines}
     names, had = dict(memory.names), len(got)
@@ -157,12 +158,30 @@ def translate(path, text, task, ask_big):
             if not lines:
                 return
 
+    capital = slips.capitals(t.todo) if len(book.pieces(t.todo, limit)) > 1 and to == "th" else {}
+    if set(capital) - set(names) and not had and time.time() < end - 25:  # one small request, so that a name has one spelling in all pieces
+        try:
+            said, used, cost, _ = call(model, slips.NAMING.format(task=task), slips.naming(capital), end - time.time())
+            names.update(slips.named(capital, said))
+            state["used"], state["cost"] = used, cost
+        except ValueError:  # without it the names come from the pieces, as they are translated
+            pass
     if len(parts) > 3:  # the first alone: its names hold for all the others
         one(parts[0])
     with cf.ThreadPoolExecutor(4 if API else 8) as ex:
         list(ex.map(one, parts[1:] if len(parts) > 3 else parts))
     if todo and not any(l in got for l in todo):
         raise ValueError(state["why"] or f"{model} did not answer line by line")
+    fixed = {a: names[a] for a in capital if a in names}
+    look = lambda lines: slips.risky({l: got[l] for l in lines if l in got}, fixed, names.values(), slips.usual(got.items())) if to == "th" else {}
+    first = look(todo)  # what code can see to be wrong is asked for once more, all of it together; what is then still odd is told
+    for p in book.pieces(list(first), limit):
+        before = {l: got[l] for l in p}
+        try:
+            ask(p)
+        except ValueError as e:
+            state["why"] = state["why"] or str(e)
+        got.update({l: before[l] for l in p if book.doubts([l], got, names) and not book.doubts([l], before, names)})  # the first answer was the better one
     missing = [l for l in t.todo if l not in got]
     state["kept"] = memory.save(got, names, not missing)
     result, out = t.put(got), new_path(beside(path, f"{os.path.splitext(name)[0]}-แปล.md"))
@@ -179,8 +198,9 @@ def translate(path, text, task, ask_big):
         told = f"The translation covers the whole file and is saved{' in the same folder as it' if os.path.dirname(os.path.abspath(out)) == os.path.dirname(os.path.abspath(path)) else ''}; the original is unchanged. " + told
     lines.append(told)
     odd = book.doubts(t.todo, got, names)
+    odd += [(l, got[l], why) for l, why in look(t.todo).items() if l not in {x[0] for x in odd}]
     if odd:
-        lines.append(f"CHECK: {len(odd)} lines lack a number or link of the source, are much shorter, came back as they were or hold letters of another language; they may be right in another form. Tell the user which to look at:")
+        lines.append(f"CHECK: {len(odd)} lines lack a number or link of the source, are much shorter, came back as they were, hold letters of another language or a word that is in no Thai dictionary (it may be a borrowed one), or lack a fixed name, also after a second try; they may be right in another form. Tell the user which to look at:")
         lines += [f"- {why}: {quiet(a[:90])} › {quiet(b[:90])}" for a, b, why in odd[:6]]
     elif not missing:
         lines.append("Every number above 20 and every link stands in the line it belongs to. Style and meaning were not checked.")

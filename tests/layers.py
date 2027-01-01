@@ -12,7 +12,7 @@ LAYERS = [("words and numbers", "words figures sums"),
           ("calculating", "worth again units table"),
           ("what a question wants", "files joins said slots heard guard lookup paper"),
           ("checking an answer", "origin proof placed translated turned"),
-          ("jobs over a whole file", "book job rows"),
+          ("jobs over a whole file", "book slips job rows"),
           ("the way in", "ask wrap agent")]
 SERVICES = {"api", "claude"}  # beside the layers: they know nothing of the rest, and only jobs and the way in may call them
 CALLERS = {"job", "ask", "wrap", "agent"}

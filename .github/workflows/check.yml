@@ -40,6 +40,9 @@ jobs:
       - name: whole texts translated
         if: always()
         run: python tests/book.py thai-saver
+      - name: what goes wrong in a translated book
+        if: always()
+        run: python tests/slips.py thai-saver
       - name: the page that translates piece by piece reads PDF with the same files
         if: always()
         run: python tests/page_reader.py thai-saver

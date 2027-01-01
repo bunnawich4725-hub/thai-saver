@@ -31,7 +31,7 @@ Windows พิมพ์ `python` แทน `python3` ปิดแล้วเป
 
 ## ควรรู้ก่อนโหลด
 
-- **ยังมียอดผิดที่ไม่เตือน** เช่น ราคา `12,50` อ่านเป็น 1,250 หรือไฟล์สรุปที่แจกแจงของเดียวกันหลายแบบถูกนับซ้ำ ตัวเลขสำคัญต้องเทียบกับไฟล์เสมอ
+- **ยังมียอดผิดที่ไม่เตือน** เช่น ราคา `12,50` อ่านเป็น 1,250 หรือช่องหน่วยชื่อ บรรจุภัณฑ์ ทำให้กล่องกับขวดถูกรวมเป็นเลขเดียว ตัวเลขสำคัญต้องเทียบกับไฟล์เสมอ
 - **คุ้มกับไฟล์ยาว** ไฟล์สั้นใช้โทเคนมากกว่าส่งทั้งไฟล์ และ 2.0 ใช้มากกว่า 1.7 อยู่ 22 ถึง 36%
 - **ยังสรุปไม่ได้ว่าตอบถูกกว่า 1.7** ได้ 58 เทียบกับ 55 จาก 72 คำตอบ ที่เห็นชัดกว่าคือเตือนคำตอบที่ถูกอยู่แล้วน้อยลง จาก 17 เหลือ 7
 - **ตัวเลขข้างบนวัดก่อนการแก้ล่าสุด** โดยใช้ AI สองตัวที่ไม่ใช่ Claude กับไฟล์ที่แต่งขึ้น
@@ -85,7 +85,7 @@ The example asks which items are running low. On Windows type `python` instead o
 
 ### Know before you download
 
-- **Some wrong totals still come without a warning.** For example, `12,50` is read as 1,250, and a summary file that breaks the same things down in several ways is counted more than once. Always check important figures against the file.
+- **Some wrong totals still come without a warning.** For example, `12,50` is read as 1,250, and boxes and bottles are added into one figure when the unit column has a heading it does not know, such as บรรจุภัณฑ์. Always check important figures against the file.
 - **It pays off on long files.** Short files cost more tokens than sending the whole file, and 2.0 uses 22 to 36% more than 1.7.
 - **It is not shown to be right more often than 1.7:** 58 against 55 of 72 answers. The clearer gain is fewer warnings on answers that were right, 7 instead of 17.
 - **These figures were measured before the latest changes,** with two AIs other than Claude and made-up files.

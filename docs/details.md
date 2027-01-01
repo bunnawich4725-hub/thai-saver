@@ -89,7 +89,7 @@ AI เขียนต่อท้ายคำถามได้ว่าเข�
 - **หัวตารางบรรทัดเดียวใน .txt:** เช่น `[ไตรมาส 1: เป้า | จริง]` ชื่อคอลัมน์อาจเพี้ยน
 - **งานทีละแถว สรุป และแปล:** แยกหมวด 160 แถวถูก 97.5 ถึง 99.4% ส่วนสรุปและแปล ระบบตรวจแค่ว่าตัวเลขครบ ไม่ได้ตรวจสำนวน
 - **ไฟล์ที่อ่านไม่ได้:** PDF ที่สแกนหรือล็อก รูปภาพ .doc .xls รุ่นเก่า และไฟล์ใส่รหัส ระบบจะบอกและไม่เดา
-- **นับซ้ำในไฟล์สรุป:** ถ้าไฟล์เดียวแจกแจงของชุดเดียวกันไว้หลายแบบ ยอดจะนับซ้ำโดยไม่เตือน ไฟล์จดทะเบียนรถไฟล์หนึ่งได้ 574,650 คัน ที่จริงคือ 143,717 ให้ระบุแบบที่ต้องการในคำถาม
+- **ไฟล์ที่แจกแจงของชุดเดียวกันหลายแบบ** เช่น ทั้งหมด ชาย และหญิงในคอลัมน์เดียว โค้ดให้ยอดแยกแต่ละแบบและไม่ให้ยอดรวม เมื่อแบบหนึ่งเท่ากับแบบอื่นรวมกันพอดีและมีอย่างน้อย 6 กลุ่ม เช่น 6 เดือน นอกจากนี้ยังนับซ้ำโดยไม่เตือน
 - **ตัวเลขที่เขียนไม่เหมือนปกติ:** ราคา `12,50` ถูกอ่านเป็น 1,250 โดยไม่เตือน
 - **ถามหลายไฟล์:** ใช้ได้เฉพาะตาราง ยังใช้ผ่าน `wrap.py` ไม่ได้ และยังจับฉบับร่างกับฉบับแก้ไม่ได้ถ้ายอดต่างกันและไม่มีเลขที่บิล
 - **เงื่อนไขว่าตัวเลข "เป็น" เท่าไร:** เช่น "จำนวนเป็น 12 รวมราคาเท่าไหร่" ถ้าไม่มีคำใบ้ โค้ดอาจไม่กรองและไม่เตือน
@@ -291,7 +291,7 @@ With an AI other than Claude, where code also checks the answer. Two live models
 - **"เอาแต่ ก กับ ข" (only A and B)** may count only A without a warning.
 - **Exams:** "how many questions" needs the whole file, and an answer key laid out as its own table is not sent along.
 - **A heading on one line of a .txt file,** such as `[ไตรมาส 1: เป้า | จริง]`, can get broken column names.
-- **Summary files can be counted twice:** when one file breaks the same things down in several ways, the total counts them again with no warning. One file of car registrations gave 574,650 instead of 143,717. Name the breakdown you want in the question.
+- **The same things broken down in several ways in one column,** such as all, men and women: code gives each a figure and no total when one is exactly the sum of others and there are at least 6 groups, such as 6 months. Otherwise they are still counted twice with no warning.
 - **Figures written in an unusual way:** `12,50` is read as 1,250, with no warning.
 - **One question over several files** works on tables only, not through `wrap.py`, and misses a draft beside its final version when the totals differ and there is no bill number.
 - **A figure that "is" some number,** such as the total price where จำนวน is 12: without a hint, code may not apply the condition and does not say so.
@@ -352,6 +352,7 @@ The examples on this page use shop files only to show what it does. The White Pa
 - ถามยอดเดียวจากหลายไฟล์ได้ (ทดลอง)
 - ตารางราว 30,000 แถวที่ AI ใส่คำใบ้มา เคยค้างเกินหนึ่งนาที ตอนนี้ราว 2 วินาที
 - ตารางที่คอลัมน์แรกเป็นตัวเลข เช่น อันดับ เลขบิล หรือห้อง ถาม "จำนวนมากกว่า 10" เคยนับแค่แถวที่ชื่อ 10 โดยไม่เตือน แก้แล้ว
+- ไฟล์ที่แจกแจงของชุดเดียวกันหลายแบบในคอลัมน์เดียว ได้ยอดแยกแต่ละแบบแทนยอดรวมที่นับซ้ำ เมื่อโค้ดพิสูจน์จากตัวเลขได้
 
 **ชุดแรก (1 ม.ค. 2027)**
 

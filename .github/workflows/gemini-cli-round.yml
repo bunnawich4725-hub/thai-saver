@@ -1,0 +1,27 @@
+name: gemini cli round
+# Asks the real Gemini CLI five questions about made-up files, once. It runs only when someone pushes to the branch gemini-cli-round, and never a second time by a re-run.
+on:
+  push:
+    branches: [gemini-cli-round]
+permissions:
+  contents: read
+jobs:
+  ask:
+    if: github.repository == 'bunnawich4725-hub/thai-saver' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13"}
+      - uses: actions/setup-node@v4
+        with: {node-version: "22"}
+      - run: npm i -g --silent --no-audit --no-fund @google/gemini-cli@0.74.1
+      - name: the same against a stand-in first
+        run: python tests/gemini_cli/round.py thai-saver fake --fake | tee /dev/stderr | grep -q 'words looked for: True'
+      - run: python tests/gemini_cli/round.py thai-saver out
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      - if: always()
+        run: for f in out/*.jsonl; do [ -f "$f" ] || continue; echo "$f"; base64 -w 180 "$f"; done

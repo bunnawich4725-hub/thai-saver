@@ -1,0 +1,29 @@
+name: spectrum round
+# Asks the real Gemini CLI five questions over several made-up files, once. It runs only on a push to the branch spectrum-round, and never again by a re-run.
+on:
+  push:
+    branches: [spectrum-round]
+permissions:
+  contents: read
+jobs:
+  ask:
+    if: github.repository == 'bunnawich4725-hub/thai-saver' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13"}
+      - uses: actions/setup-node@v4
+        with: {node-version: "22"}
+      - run: npm i -g --silent --no-audit --no-fund @google/gemini-cli@0.74.1
+      - name: the same against a stand-in first
+        run: |
+          set -o pipefail
+          python tests/spectrum/round.py thai-saver fake --fake > fake.txt; grep -c 'SAW SPECTRUM' fake.txt | grep -qx 5
+      - run: python tests/spectrum/round.py thai-saver out
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      - if: always()
+        run: for f in out/*.jsonl; do [ -f "$f" ] || continue; echo "$f"; base64 -w 180 "$f"; done

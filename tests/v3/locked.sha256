@@ -1,0 +1,16 @@
+02a5447292cc500663fbe90ec89a5bc6ca62e951884f6ccc04d71b9c27ed76ab  locked/files/ตรวจรับ.csv
+8e9d8d013d429144a7ad942e09f2bed38c8203034fe14c739583769bbf6c0580  locked/files/ตรวจรับ_เล็ก.csv
+53a31ffd81880dc9f6d4106d9d1dde9f84ae52ed289117da0efb58edcdb25786  locked/files/ร้องเรียน.csv
+b397a6387287467d35c7796fa21935d47f93aa1ca613e5d26de39b8d19622923  locked/files/ร้องเรียน_เล็ก.csv
+f3b8a79b7376ce6f9a84824a25fa9ba0d7cd7b856bd47c06995620104272751d  locked/files/ส่งพัสดุ.csv
+6f840cf6320def6ffbcb90d8c7c837c46a5cb541013b4ac9eb22a1dbed544b11  locked/files/ส่งพัสดุ_เล็ก.csv
+68dca0f59b4eab730ad22371b10af75d0160e1f285daf461bbe6b15049cfcba2  locked/files/เช่าเครื่องมือ.csv
+7e075a4a6d48cf567273ce7e1986af9f8bfe0c7127673d8873cac9df01f7e98d  locked/files/เช่าเครื่องมือ_เล็ก.csv
+ba44ab5cb2b33aa1b15c2cb5d4d6ed3fa8033bdf3e3deb8afafe903f732ee4e3  locked/files/ใบสั่งผลิต.csv
+fbec27b804e3d81ce2f5a28804c19cc4debdc94092fc2a5c1237e37dede2a11d  locked/files/ใบสั่งผลิต_เล็ก.csv
+cf131bc6389d0b986675f5ae14d909ecf502e8cb53eb9e9513f46a5cbb2b0590  locked/files/ใบแจ้งหนี้.csv
+4d0ef296edf1be3084fbf7fe30bb2b4f09e45dbabc0a937cffb87b67db1030df  locked/files/ใบแจ้งหนี้_เล็ก.csv
+bbf89ac8e1e42a380aa0386287390d4217ebfe07c19297a8c485a821c9904adb  locked/questions.json
+fcf3aa83d4d267c0a8737b8d792b73d76c1cb990228dfe1b14e835e28533c17e  small_locked.json
+66067ab5f2b0721c88564019a19642f615300a86cdf7ec4e94a0a4af40b56ab3  make.py
+81145847cbe146a1509b3e83fd0e13682ada91711e157df2bcedad19280320b7  grade.py

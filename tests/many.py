@@ -50,7 +50,7 @@ for s in range(24):
     o = say("ยอดขายทุกไฟล์ // ขอ=ยอดขาย แยก=สาขา"); t("by branch", all(f"|{fmt(sum(x[6] for x in every if x[2] == b))}" in o for b in B if any(x[2] == b for x in every)), o)
     o = say("ยอดขายทุกไฟล์ // ขอ=ยอดขาย แยก=ไฟล์ เฉพาะ=ตรัง"); t("by file, one branch", all(f"{a}|" in o and f"|{fmt(sum(x[6] for x in v if x[2] == 'ตรัง'))}" in o for a, v in g.items() if any(x[2] == "ตรัง" for x in v)), o)
 
-# broken groups: never a total without a word. The last two kinds are known limits, told in the README
+# broken groups: never a total without a word. The last two kinds are known limits, told in thai-saver/README.md
 for s in range(6):
     r = random.Random(100 + s); a, b, c = (rows(r, m) for m in (1, 2, 3)); k = lambda x, by=1000: [[*y[:6], y[6] / by] for y in x]
     up = lambda x, i: [["", "28/2/2569", v if i == 2 else "ทุกสาขา", v if i == 3 else "รวมสินค้า", sum(y[4] for y in x if y[i] == v), "", sum(y[6] for y in x if y[i] == v)] for v in sorted({y[i] for y in x})]

@@ -6,7 +6,8 @@ compatibility: Claude Code with Python 3.8+ on Windows, Mac or Linux
 allowed-tools: Bash(sh "${CLAUDE_SKILL_DIR}/scripts/ts.sh" *)
 metadata:
   author: "Bunnawich"
-  version: "2.1-dev"
+  version: "2.0"
+  build: "2"
 ---
 
 Code has already handled the request. The result:

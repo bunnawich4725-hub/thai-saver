@@ -3,7 +3,7 @@
 
     python tests/wrap.py thai-saver
 """
-import http.server, json, os, re, subprocess, sys, tempfile, threading, time
+import http.server, json, os, re, shutil, subprocess, sys, tempfile, threading, time
 
 S = os.path.join(os.path.abspath(sys.argv[1]), "scripts")
 HERE = os.path.dirname(os.path.abspath(__file__)); ROUND = os.path.join(HERE, "typhoon", "round.py")
@@ -287,5 +287,22 @@ for q in (["sub.txt", "สรุปทั้งไฟล์"], ["long.txt", "แ
 code, out, err = cli("--paste", DOC, "ก่อไฟได้ไหม"); t("--paste of a document: the words that answer are in it, and a quote is asked for", code == 0 and "ถังเหล็ก" in out and "QUOTE:" in out, out[:500])
 code, out, err = cli("--paste", "none.csv", "ยอดรวม"); t("--paste without a file is told", code == 1 and "ยังตอบไม่ได้" in out, out + err)
 code, out, err = cli("--paste"); t("--paste without a question is told", code == 1 and "--paste needs a question" in out and not err, out + err)
+# the folders of a file often hold the user's own name: an AI or a chat gets the file's name only
+import files
+away = os.path.join(os.path.realpath(tempfile.mkdtemp()), "สมชาย ใจดี", "งาน (ใหม่)"); os.makedirs(away); shutil.copy(DOC, away)
+with open(os.path.join(away, "stock.csv"), "w", encoding="utf-8") as f: f.write(STOCK)
+T_, D_ = os.path.join(away, "stock.csv"), os.path.join(away, "camp.pdf"); ASK_ = "คงเหลือรวมของหมวดน้ำเท่าไหร่"; rel = os.path.relpath(T_)
+hides = lambda x: not any(y in x for y in ("สมชาย", "ใจดี", "งาน (ใหม่)", away.split(os.sep)[-3]))
+for how, some in (("full path", [T_, ASK_]), ("full path, split at its spaces", T_.split(" ") + [ASK_]), ("all in one text", [f'"{T_}" {ASK_}']), ("said twice", [T_, f"ดูไฟล์ {T_} {ASK_}"]), ("relative path", [rel, ASK_])):
+    found = subprocess.run([sys.executable, S + "/ask.py", *some], capture_output=True, encoding="utf-8", env={**os.environ, "PYTHONUTF8": "1"}).stdout
+    if "22,500" not in found: print("   (ask.py does not find the file so:", how + ")"); continue
+    new(); code, out, err = cli("--paste", *some); t(f"--paste, {how}: no folder in it, and the same figure", code == 0 and hides(out) and "total 22,500" in out and "QUESTION: " in out and "stock.csv" in out.split("RESULT:")[0] and "FILE stock.csv" in out, out)
+    new([("ยอดรวม 22,600 ชิ้น", "stop"), ("ยอดรวม 22,500 ชิ้น", "stop")]); code, out, err = cli(*some, *to, **env); t(f"--api, {how}: nor in any request, the second try too", len(LOG) == 2 and all(hides(json.dumps(x[2], ensure_ascii=False)) for x in LOG) and "ยอดรวม 22,500" in out, (LOG, out, err))
+new([("ไม่พบข้อมูลเรื่องนี้ในเอกสาร", "stop"), ("7", "stop"), ("ก่อไฟได้เฉพาะในถังเหล็ก\nQUOTE: ก่อไฟได้เฉพาะในถังเหล็กของค่าย", "stop"), ("YES", "stop")]); paper.SMALL = paper.ROOM = wrap.AGAIN = 0; a = api.Api(URL, "typhoon-test", 8192, KEY, sleep=lambda s: None); wrap.respond([D_, "เผาเศษกระดาษได้ไหม"], a)
+t("a document, with the request for headings: no folder in any of them", len(LOG) >= 3 and "HEADINGS" in LOG[1][2]["messages"][1]["content"] and all(hides(json.dumps(x[2], ensure_ascii=False)) for x in LOG), [x[2]["messages"][1]["content"][:300] for x in LOG])
+job.API = a = new(); wrap.respond([os.path.join(away, "stock.csv"), "แปลทั้งไฟล์เป็นอังกฤษ"], a); job.API = None; t("a job over the whole file: no folder either", all(hides(json.dumps(x[2], ensure_ascii=False)) for x in LOG), LOG)
+for some, path in ((["C:\\Users\\สมชาย ใจดี\\My Files\\stock.csv", ASK_], "C:\\Users\\สมชาย ใจดี\\My Files\\stock.csv"), (["C:\\Users\\สมชาย", "ใจดี\\My", "Files\\stock.csv", ASK_], "C:\\Users\\สมชาย ใจดี\\My Files\\stock.csv"), (["D:/งาน/stock.csv", ASK_], "D:/งาน/stock.csv"), (["\\\\server\\somchai\\stock.csv", ASK_], "\\\\server\\somchai\\stock.csv")):
+    t(f"a Windows path: {path}", files.folders_off(some, path) == ["stock.csv", ASK_], files.folders_off(some, path))
+t("a file named without folders: the words stay as they are", files.folders_off(["stock.csv", "ราคา/หน่วย เท่าไหร่"], "stock.csv") == ["stock.csv", "ราคา/หน่วย เท่าไหร่"] == wrap.nameless(["stock.csv", "ราคา/หน่วย เท่าไหร่"]))
 service.shutdown()
 print("wrap", good, "ok", bad, "bad"); sys.exit(bad > 0)

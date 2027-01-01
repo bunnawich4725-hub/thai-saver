@@ -86,6 +86,25 @@ def find(words):
     raise ValueError("several data files here and the request does not say which. Ask the user to pick one: " + listing(part or pool))
 
 
+def last(path):
+    """The name of a file without its folders, with the slashes of any system."""
+    return re.split(r"[\\/]", path)[-1]
+
+
+def folders_off(words, path):
+    """The words with the folders of this file left out, however often it is named: folders often hold the user's own name, and an AI needs only the file's."""
+    name, typed, out = last(path), lambda some: os.path.expanduser(" ".join(some).strip("\"'“”,").lstrip("@")), list(words)
+    for i in range(len(out)):  # as find() reads it: a path with spaces may come as several words
+        j = next((j for j in range(len(out), i, -1) if typed(out[i:j]) == path), None)
+        if j:
+            out[i:j] = [name]
+            break
+    full = {path, os.path.abspath(path), path.replace(os.path.expanduser("~"), "~", 1)} - {name}
+    for x in sorted(full, key=len, reverse=True):
+        out = [w.replace(x, name) for w in out]
+    return [re.sub(rf"(?<![A-Za-z0-9_-])(?:(?:[A-Za-z]:|[A-Za-z0-9_.~-]+)?[\\/](?:[^\s\"'“”()]*[\\/])?){re.escape(name)}(?![A-Za-z0-9])", lambda m: name, w, flags=re.I) for w in out]
+
+
 def unnamed(q, path):
     """The question without the name of its own file, however often it is said: Claude writes "a.csv ดูไฟล์ a.csv ...". Other files stay in."""
     q = q.replace(os.path.abspath(path), " ").replace(path, " ") if os.path.dirname(path) else q

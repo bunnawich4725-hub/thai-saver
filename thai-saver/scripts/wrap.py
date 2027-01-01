@@ -112,6 +112,17 @@ def free(api):
     return api.room - sizes(api)(RULES + NOTES + SUM + proof.ASK) - ANSWER - api.think - 100
 
 
+def file_line(words, line):
+    """The first line of ask.py with the file's name only, for the same reason as nameless()."""
+    if not (line.startswith("FILE ") and re.search(r"[\\/]", line)):
+        return line
+    path = files.find(list(words))[0]  # ask.py has just found it, so it is there
+    for x in (os.path.relpath(path) if os.path.splitdrive(os.path.abspath(path))[0] == os.path.splitdrive(os.getcwd())[0] else path, path):
+        if line.startswith(f"FILE {x}"):
+            return f"FILE {files.last(path)}" + line[5 + len(x):]
+    return line
+
+
 def prepare(words, api):
     """What the code found: (lines for the AI, None), or (None, what to tell the user without asking any AI)."""
     lookup.WHOLE = min(WHOLE, round(api.room * 0.3))
@@ -119,6 +130,7 @@ def prepare(words, api):
     for wide in WIDER if getattr(api, "each", None) else (1,):  # paper.py counts Thai as Claude does, near twice what these services take: it is given more, and less again when that proves too much
         paper.LEFT = round((room - 200) * wide)  # a document is cut to the room by what is closest, not from its end
         lines = ask.answer(words).split("\n")
+        lines[0] = file_line(words, lines[0])
         if not proof.document(lines) or sum(size(l) + 1 for l in lines) <= room - 60:
             break
     first = next((l for l in lines if l.startswith(("NO DATA", "BIG FILE", "JOB DONE", "ROW JOB", "HELP", "NO TIME"))), "")
@@ -182,6 +194,16 @@ def question(words):
     return " ".join(words)
 
 
+def nameless(words):
+    """The words as an AI or a chat gets them: the file by its name alone, for its folders are nobody else's business."""
+    if not re.search(r"[\\/]", question(words)):
+        return words
+    try:
+        return files.folders_off(words, files.find(list(words))[0])
+    except (ValueError, OSError):
+        return words
+
+
 def loaded(words):
     """(the document, the question) when the request is for a Word or PDF file, else (None, ""). Read once for all that one question needs."""
     try:
@@ -212,8 +234,8 @@ def again(words, talk, lines):
     """A document that did not answer in the words of the question: in one request the AI picks the headings that may, and words the document may use; code sends what it finds by them."""
     if not lines[1:2] or not lines[1].startswith("The parts closest to"):
         return []
+    words, doc = nameless(words), loaded(words)[0]
     try:
-        doc = loaded(words)[0]
         heads = [t for _, t, _ in doc.outline]
     except (AttributeError, IndexError, OSError, ValueError):
         return []
@@ -314,14 +336,14 @@ def respond(words, api, backup=None, talk=None):
     lines, told = prepare(list(words) + likely(words, talk), api)
     if lines is None:
         return told, []
-    first = api
-    ask_for = lambda: tidy(talk.say(rules(lines), f"QUESTION: {question(words)}\n\nRESULT:\n" + "\n".join(lines)), lines)
+    first, sent = api, nameless(words)
+    ask_for = lambda: tidy(talk.say(rules(lines), f"QUESTION: {question(sent)}\n\nRESULT:\n" + "\n".join(lines)), lines)
     try:
         text = ask_for()
     except Silent:
         return f"{first.model}{' และ ' + backup.model if backup else ''} ยังไม่ตอบ จึงแสดงสิ่งที่โค้ดหาได้จากไฟล์โดยไม่มี AI เรียบเรียง:\n\n" + bare(lines), lines
     try:
-        more = again(words, talk, lines) if proof.MISSED.search(text.split("\n")[0]) or proof.document(lines) and proof.unproved(text, lines, question(words)) else []
+        more = again(words, talk, lines) if proof.MISSED.search(text.split("\n")[0]) or proof.document(lines) and proof.unproved(text, lines, question(sent)) else []
     except Silent:
         more = []
     if more:
@@ -331,7 +353,7 @@ def respond(words, api, backup=None, talk=None):
             text = ask_for() if both else text
         except Silent:
             text += "\n\nส่วนที่ AI เลือกให้ดูเพิ่ม แต่ยังไม่ได้เรียบเรียง:\n" + bare(lines[2:])
-    text = put_right(text, looked_over(text, lines, words, talk), lines, words, talk)
+    text = put_right(text, looked_over(text, lines, sent, talk), lines, sent, talk)
     if not proof.document(lines):
         place = came_from(words, text, lines)
         text += f"\n\n{place}" if place else ""
@@ -378,7 +400,7 @@ def paste(words):
     lines, told = prepare(words, api)
     if lines is None or api.whole:
         raise ValueError(told if told and not api.whole else "งานนี้ต้องใช้เนื้อหาทั้งไฟล์ จึงย่อให้ไม่ได้ ถ้าไฟล์ไม่เป็นความลับ ให้แนบไฟล์ในแชทนั้นเอง หรือถามเฉพาะเรื่อง")
-    text = whole(lines, words)
+    text = whole(lines, nameless(words))
     print(f"ข้อความนี้มีข้อมูลจากไฟล์ของคุณ {len(lines) - 1} บรรทัด ราว {api.size(text):,} โทเคน ยังไม่ได้ส่งไปไหน อ่านก่อนวาง เพราะแชทที่คุณวางจะเห็นทั้งหมด\n"
           "คำตอบที่ได้ในแชทไม่ผ่านการตรวจของ thai saver ให้เทียบตัวเลขกับข้อความนี้\n", file=sys.stderr, flush=True)
     if save:
@@ -420,7 +442,7 @@ def main(words):
             note = next((one["note"] for one in KNOWN.values() if one["url"] == api.url), "")
             if note:
                 print(f"ข้อควรรู้: {note}")
-            print(told if lines is None else f"จะส่งให้ {api.model} ที่ {api.url} ราว {sizes(api)(rules(lines) + question(words) + chr(10).join(lines)):,} โทเคน:\n\n" + whole(lines, words))
+            print(told if lines is None else f"จะส่งให้ {api.model} ที่ {api.url} ราว {sizes(api)(rules(lines) + question(nameless(words)) + chr(10).join(lines)):,} โทเคน:\n\n" + whole(lines, nameless(words)))
             return 0
         if not api._key and api.url.startswith("https://"):
             others = "" if name == "THAI_SAVER_KEY" else " Or choose another AI with --api: " + ", ".join(f"{a} ({one['key']})" for a, one in KNOWN.items() if one["key"] not in ("", name))

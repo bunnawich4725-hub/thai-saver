@@ -8,9 +8,9 @@ for name, url in AT.items():
     try:
         with urllib.request.urlopen(urllib.request.Request(url, headers={**head, "User-Agent": "thai-saver-check"}), timeout=60) as f: x = json.load(f)
         if name == "OPENROUTER": print(name, "KEY WORKS"); continue
-        got = x.get("models") or x.get("data") or []; print(name, "KEY WORKS", len(got), "models")
+        got = x if isinstance(x, list) else x.get("models") or x.get("data") or []; print(name, "KEY WORKS", len(got), "models")
         for m in got:
-            i = m.get("name") or m.get("id")
+            m = m if isinstance(m, dict) else {"id": str(m)}; i = m.get("name") or m.get("id")
             if name not in ("GEMINI", "OPENAI") or re.search(r"(gemini-3.*(flash|pro))|gpt-6", i): print("   ", i, {k: m[k] for k in ("inputTokenLimit", "max_model_len", "context_length", "max_input_tokens") if k in m})
-    except urllib.error.HTTPError as e: print(name, "KEY THERE, REFUSED: HTTP", e.code)
+    except urllib.error.HTTPError as e: print(name, "KEY THERE, REFUSED: HTTP", e.code, e.read(300).decode("utf-8", "replace").replace(key, "***"))
     except Exception as e: print(name, "KEY THERE, no answer:", type(e).__name__)

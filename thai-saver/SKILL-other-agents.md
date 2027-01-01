@@ -5,7 +5,7 @@ license: PolyForm-Noncommercial-1.0.0, see LICENSE.md and NOTICE.md
 compatibility: Any agent that can run a shell command, with Python 3.8+ on Windows, Mac or Linux
 metadata:
   author: "Bunnawich"
-  version: "2.0-beta"
+  version: "2.0"
 ---
 
 Do not open the file. Run this one command in the user's folder, then answer from what it prints:
@@ -20,6 +20,7 @@ In Windows PowerShell:
 & "{SKILL_WINDOWS}\scripts\ts.ps1" --agent --asked 'FILE QUESTION // HINT'
 ```
 
+- Script not found: it stands in `scripts` beside this SKILL.md. Use its full path, and do not open the file instead.
 - FILE: its path, in quotes when it holds a space. Leave it out when the user named none: the code finds it.
 - QUESTION: the user's own words, unchanged, in Thai, without any single quote.
 - HINT: for figures from a table, only what applies of `ขอ=` the figure, `เฉพาะ=` keep only, `ไม่นับ=` leave out, `แยก=` group by, `เทียบ=` compare, such as `ขอ=จำนวน เฉพาะ=ตรัง ไม่นับ=ยกเลิก แยก=เดือน`. For .docx and .pdf: 2-3 formal words the document may use for each everyday word asked about. Leave out ` // HINT` when there is none.

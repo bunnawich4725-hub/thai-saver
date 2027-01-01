@@ -3,6 +3,7 @@
 import difflib, json, math, re
 from collections import Counter
 import kept
+import units as measures
 from build import DOCS, read as read_paper
 from dates import cell_date, column, today
 from figures import DIGITS, NUM, ONE, SCALE, cell, few, fmt, norm, num, quiet, tokens
@@ -45,6 +46,7 @@ class Table:
         self.shared, self.fields, self.label, self.rows = [], [], {}, {n: {} for n, _ in rows}
         self.num = {n: {} for n, _ in rows}
         self.raw, self.zero, self.units, self.why, self.mixed = {}, {}, {}, {}, {}
+        self.measured = None  # the column of units and the columns counted in them, see units.py
         self.counts = []  # fields that answer "how many glasses", also when every row says 1
         self.dates, self.part = None, False  # is the first column a date; were rows cut away for a period or a range
         self.marked = {}  # by field: rows whose mark the question explains as sold out
@@ -261,23 +263,33 @@ class Table:
             out.setdefault(said.setdefault(v.lower(), v), []).append(n)
         return out
 
-    def grouped(self, by, exprs, names, mean=False, most=60):
+    def grouped(self, by, exprs, names, mean=False, most=60, among=None):
         """Count and totals for every value of a field, largest first. Exact: every group is worked out here."""
         of = money(self)
         exprs = [y for x in exprs for y in ([of[x]] if of.get(x) and of[x] not in exprs else []) + [x]]  # money beside a bare price
         got = [self.value(x) for x in exprs]
         val = {n: [get(n) for get, _ in got] for n in names}
+        units = [measures.kinds(self, x, among or names) for x in exprs]  # by column: {unit: rows} when they differ
+        own = by == measures.column(self)[0]  # the groups are the units
 
-        def cells(rows):
+        def cells(rows, last=False):
             out = [str(len(rows))]
             for i in range(len(exprs)):
                 v = [val[n][i] for n in rows if val[n][i] is not None]
+                if units[i] and own and last:
+                    out += ["not added, units differ"] * (1 + mean)
+                    continue
+                if units[i] and not (own and len({u for u, r in units[i].items() for n in rows if n in set(r)}) < 2):
+                    v = [(u, [val[n][i] for n in r if n in of and val[n][i] is not None]) for of in [set(rows)] for u, r in units[i].items()]
+                    say = lambda y: "; ".join(f"{fmt(y(w))} {u or '(no unit)'}" for u, w in v if w) or "no number"
+                    out += [say(sum)] + ([say(lambda w: sum(w) / len(w))] if mean else [])
+                    continue
                 some = f" ({len(v)} of {len(rows)} rows)" if v and len(v) < len(rows) else ""
                 out += [(fmt(sum(v)) if v else "no number") + some] + ([fmt(sum(v) / len(v)) if v else "-"] if mean else [])
             return "|".join(out)
-        size = lambda rows: sum(val[n][0] or 0 for n in rows) if exprs else len(rows)
+        size = lambda rows: sum(val[n][0] or 0 for n in rows) if exprs and (own or not units[0]) else len(rows)
         kinds = sorted(self.kinds(by, names).items(), key=lambda x: -size(x[1]))
-        out = [f"GROUPS by {by}: {len(kinds)}, over {len(names)} rows, largest first",
+        out = [f"GROUPS by {by}: {len(kinds)}, over {len(names)} rows, {'most rows' if exprs and units[0] and not own else 'largest'} first",
                f"{by}|rows" + "".join(f"|total {x}" + (f"|average {x}" if mean else "") for x in exprs)]
         out += [f"{k}|{cells(rows)}" for k, rows in kinds[:most]]
         if len(kinds) > most:
@@ -285,10 +297,13 @@ class Table:
         if self.two and len(kinds) == 2 and len(exprs) == 1:
             when = lambda rows: min(filter(None, (cell_date(self.base.get(n, n) if f == self.first else self.raw[f].get(n, ""), today()) for n in rows for f in [self.first, *self.raw] if f)), default=None)
             order = sorted(kinds, key=lambda x: when(x[1])) if by in ("ช่วง", "เดือน") else kinds
-            out += difference([k for k, _ in order], [size(rows) for _, rows in order], order is not kinds)
+            for u, r in (units[0] or {"": names}).items():
+                every = set(r)
+                out += difference([k + f" ({u})" * bool(units[0]) for k, _ in order], [sum(val[n][0] or 0 for n in rows if n in every) for _, rows in order], order is not kinds)
         bare = [x for x in exprs if x in of]
         note = [f"CHECK: total {', '.join(bare)} adds up prices of one, not money" + ("" if of[bare[0]] else ". It is not certain which column tells how many")] if bare else []
-        return out + ["(all)|" + cells(names)] + note + self.unsaid([f for _, used in got for f in used], names, 12)
+        note += [measures.note(self, x, u) for x, u in zip(exprs, units) if u]
+        return out + ["(all)|" + cells(names, True)] + note + self.unsaid([f for _, used in got for f in used], names, 12)
 
     def by(self, name):
         """The field a person means by this name."""

@@ -48,6 +48,12 @@ def ours(folder):
         return False
 
 
+def twin(target):
+    """What to tell when the copy for Claude Code stands beside this one: Cursor reads .claude/skills as well, and Copilot that of a project, but that copy is written for Claude Code alone."""
+    other = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(target))), ".claude", "skills", "thai-saver")
+    return f"\nข้อควรรู้: มีชุดสำหรับ Claude Code อยู่ที่ {other} ด้วย Cursor และบางโปรแกรมอ่านโฟลเดอร์นั้นเช่นกัน ถ้าเห็น thai-saver สองตัว ให้เลือกตัวที่อยู่ใน .agents" if ours(other) else ""
+
+
 def install(words):
     """Puts a copy of the skill where the other programs look. Nothing is deleted, and a folder that is not a thai saver is left alone."""
     here, to = "--project" in words, ask.flag(words, "--to")
@@ -80,7 +86,8 @@ if __name__ == "__main__":
     words = sys.argv[1:]
     if words[:1] == ["install"]:
         try:
-            print(f"ติดตั้งแล้วที่ {install(words[1:])}\nปิดแล้วเปิดโปรแกรม AI ใหม่ จากนั้นพิมพ์ว่า ใช้ thai-saver ตามด้วยสิ่งที่อยากรู้ (ใน Codex พิมพ์ $thai-saver)")
+            at = install(words[1:])
+            print(f"ติดตั้งแล้วที่ {at}\nปิดแล้วเปิดโปรแกรม AI ใหม่ จากนั้นพิมพ์ว่า ใช้ thai-saver ตามด้วยสิ่งที่อยากรู้ (ใน Codex พิมพ์ $thai-saver){twin(at)}")
         except (ValueError, OSError) as e:
             print(f"ติดตั้งไม่สำเร็จ: {e}")
             sys.exit(1)

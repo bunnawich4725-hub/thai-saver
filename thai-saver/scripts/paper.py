@@ -8,6 +8,7 @@ from figures import norm
 from items import asked, how_many
 from refs import first_place
 from words import COUNTED_THINGS, MILLIONS, MONTHS, PACKED, SMALL_NUMBERS, SPANS
+from units import kinds as unit_rows, of_row
 from worth import worth
 
 FIGURE = re.compile("สุด|กี่|รวม|ทั้งหมด|เฉลี่ย|total|average|how many|most|least")
@@ -451,6 +452,11 @@ def card(paper, p, kit):
                 same = [n for n, y in r if y == x]
                 return (", ".join(same) if len(same) <= 8 else f"{', '.join(same[:3])} and {len(same) - 3} more rows, {len(same)} in all, with the same value:") + " " + show(x) + (f" ({len(same)} rows share it)" if 1 < len(same) <= 8 else "")
             add = not re.search(r"ปี|พ\.ศ|ค\.ศ|อายุ|ร้อยละ|%|อัตรา|เวลา|วันที่|year|age|rate|per |/|(?:บาท|ราคา|ค่า|จำนวน)[ก-๙]*\s*ต่อ|ต่อ(?:หน่วย|ชิ้น|คืน|วัน|เดือน|ปี|ชั่วโมง|คน|ครั้ง|ตัว|กิโล|ตาราง|ไร่)|(?:หน่วย|ชิ้น|คืน|วัน|เดือน|ชั่วโมง|คน|ครั้ง|ตัว)ละ|เฉลี่ย", f.lower())
+            by, got, of = unit_rows(t, f, list(t.rows)), dict(r), of_row(t, f, list(t.rows))
+            if by:  # 12 ชิ้น and 5 ลิตร: a total for each, none of both
+                r = [(n + of.get(n, "").replace(" ", " in ", 1), x) for n, x in r]
+                out.append(f"- {f}: units differ and can't be added together: " + "; ".join(f"total {show(sum(got[n] for n in some if n in got))} {u or '(no unit)'}" for u, some in by.items() if any(n in got for n in some)) + f"; most {ends(v[0])}, least {ends(v[-1])}")
+                continue
             out.append(f"- {f}: " + (f"total {show(sum(v))}{' (one price for each row, not times how many)' if f in goods.hide else ''}, " if add and not (f in goods.hide and goods.sums) else "") + f"most {ends(v[0])}, least {ends(v[-1])}")
         else:
             said = [x.strip() for x in map(str, t.raw[f].values()) if x.strip()]

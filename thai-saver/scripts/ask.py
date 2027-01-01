@@ -29,6 +29,7 @@ from table import Parts, Raw, Table, joined, load, size_of, text_of
 import kept
 import guard
 import slots
+import units
 from words import TRANSLATE
 
 ALL = r"สรุป|ไหนบ้าง|ทั้งไฟล์|ทั้งหมด|ทุก(?:ข้อ|ชุด|หัวข้อ|เรื่อง|บท|ส่วน|หน้า)|กี่(?:ข้อ|ครั้ง|คน|เรื่อง)|เรียบเรียง|summar"
@@ -94,11 +95,11 @@ def command(t, cmd, rest):
     if not v:
         raise ValueError("no numbers there. " + " ".join(more))
     if cmd == "sum":
-        out = [f"{expr}: count {len(v)}, total {fmt(sum(v))}, average {fmt(sum(v) / len(v))}"]
+        out = units.totals(t, expr, r)
         return out + guard.prices(t, "", out, names, fmt) + more
     cut = v[min(n, len(v)) - 1]
     hit = [x for x in r if (x[1] <= cut if low else x[1] >= cut)]
-    return [f"{expr}, {'lowest' if low else 'highest'} of {len(names)}:"] + [f"{x}: {fmt(y)}" for x, y in hit] + more + t.notes([x for x, _ in hit])
+    return [f"{expr}, {'lowest' if low else 'highest'} of {len(names)}:"] + [f"{x}: {fmt(y)}{of.get(x, '')}" for of in [units.of_row(t, expr, [x for x, _ in r])] for x, y in hit] + more + t.notes([x for x, _ in hit])
 
 
 def hinted(words):

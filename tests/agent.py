@@ -2,7 +2,7 @@
 
     python tests/agent.py thai-saver
 """
-import os, re, subprocess, sys, tempfile
+import os, re, shutil, subprocess, sys, tempfile
 
 SKILL = os.path.abspath(sys.argv[1]); S = os.path.join(SKILL, "scripts"); WIN = os.name == "nt"
 for x in (sys.stdout, sys.stderr): x.reconfigure(encoding="utf-8")
@@ -69,6 +69,11 @@ if WIN and (command := re.search(r"```powershell\n(.+)\n```", body)):
     code, out = run("powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", line); t("the PowerShell command in it, run as it stands", code == 0 and "22,500" in out, (line, out))
 mine = os.path.join(at, "ของฉัน.txt"); open(mine, "w").close(); code, out = agent("install"); t("installed again over itself: a file of the user stays", code == 0 and os.path.exists(mine), out)
 code, out = agent("install", "--project"); text = read(os.path.join(work, ".agents", "skills", "thai-saver", "SKILL.md")); t("for one project: paths from the project, no name of the user's folder", code == 0 and 'sh ".agents/skills/thai-saver/scripts/ts.sh"' in text and top not in text, text[:2500])
+deep = os.path.join(work, "ย่อย"); os.makedirs(deep); t("started in a folder below the project: it is told where the script stands when the path is not found (Codex looks for skills upwards)", "beside this SKILL.md" in text and os.path.isfile(os.path.join(work, ".agents", "skills", "thai-saver", "scripts", "ts.sh")), text[:1500])
+t("no copy for Claude Code there: nothing said of one", "Cursor" not in out, out)
+for base, more in ((home, ()), (work, ("--project",))):  # Cursor reads .claude/skills too, and Copilot that of a project (their documents, read 1 Jan 2027)
+    os.makedirs(os.path.join(base, ".claude", "skills", "thai-saver")); shutil.copy(os.path.join(SKILL, "SKILL.md"), os.path.join(base, ".claude", "skills", "thai-saver"))
+    code, out = agent("install", *more); t(f"the copy for Claude Code is there too: told which one to choose {' '.join(more)}", code == 0 and "Cursor" in out and os.path.join(base, ".claude", "skills", "thai-saver") in out and os.path.isfile(os.path.join(base, ".claude", "skills", "thai-saver", "SKILL.md")), out)
 other = os.path.join(top, "อื่น"); code, out = agent("install", "--to", other); t("in another skills folder", code == 0 and os.path.isfile(os.path.join(other, "thai-saver", "SKILL.md")), out)
 foreign = os.path.join(top, "x", "thai-saver"); os.makedirs(foreign)
 with open(os.path.join(foreign, "SKILL.md"), "w") as f: f.write("---\nname: another\n---\n")

@@ -7,7 +7,7 @@ Every word is matched with the headings and values of the file, and only what fi
 nearest ones, nothing is guessed, and what the question says beside its slots is told too. Without slots nothing here is used."""
 import difflib, re
 
-import dates, guard, query, worth
+import dates, guard, query, units, worth
 from collections import Counter
 from figures import DIGITS, few, fmt, norm
 from heard import MADE, cells, headings, left_away, listen, sorts, tidy, values_said
@@ -574,13 +574,24 @@ def figure(t, want, rows):
     return (sum(v) / len(v) if want.mean else sum(v)) if v else None
 
 
-def line(t, want, rows):
+def by_unit(t, want, rows):
+    """[(unit, its rows)] of the first figure when these rows hold several, else None for the one there is: then nothing is said of it."""
+    return list((units.kinds(t, want.formulas[0], rows) if want.formulas else {}).items()) or [(None, rows)]
+
+
+def both_in(rows, some):
+    some = set(some)
+    return [n for n in rows if n in some]
+
+
+def line(t, want, rows, among=None):
+    """among: every row of the answer, when these are one side of it."""
     if not want.formulas:
         return (f"different {want.each}: {figure(t, want, rows):,}; " if want.each else "") + f"rows: {len(rows):,}"
     out = []
     for x in want.formulas:
-        v = [y for _, y in t.ranked(x, rows)[0]]
-        out.append(f"{x}: count {len(v):,}, total {fmt(sum(v))}, average {fmt(sum(v) / len(v))}" if v else f"{x}: no row has a number")
+        v = t.ranked(x, rows)[0]
+        out += units.totals(t, x, v, "{:,}".format, among) if v else [f"{x}: no row has a number"]
     return "\n".join(out)
 
 
@@ -592,6 +603,11 @@ def ends(pairs, how):
     best = (min if how == "least" else max)(y for _, y in pairs)
     same = [n for n, y in pairs if y == best]
     return f"{'lowest' if how == 'least' else 'highest'}: {few(same, 20)}, {fmt(best)}" + (f" ({len(same)} share it)" if len(same) > 1 else "")
+
+
+def of_unit(u, l):
+    """A line about one unit: "highest (ชิ้น): ตรัง, 40"."""
+    return l if u is None or not l else re.sub(":", f" ({u or 'no unit'}):", l, count=1)
 
 
 def joined(t, groups, rows):
@@ -693,8 +709,7 @@ def of_table(t, q, given):
     if want.how == "share" and not (groups or both or by_key):
         raise Unclear("ขอ=สัดส่วน needs what it is the share of: name it in เฉพาะ= or แยก=")
     if columns:
-        sums = [(f, sum(t.num[n][f] for n in left if f in t.num[n])) for f in columns]
-        lines += [line(t, Want([f], "total"), left) for f in columns] + (difference([f for f, _ in sums], [y for _, y in sums], False) if len(sums) == 2 else [ends(sums, "most")])
+        lines += [line(t, Want([f], "total"), left) for f in columns] + [l for u, some in by_unit(t, Want(columns, "total"), left) for s in [[(f if u is None else units.named(f, u), sum(t.num[n][f] for n in some if f in t.num[n])) for f in columns]] for l in (difference([f for f, _ in s], [y for _, y in s], False) if len(s) == 2 else [ends(s, "most")])]
         used = columns
     elif both:
         pairs = [(w.strip(), [n for n in left if n in p.rows]) for w, p in both]
@@ -703,19 +718,25 @@ def of_table(t, q, given):
             raise Unclear(f"เทียบ='{w}' has no row left after the question and the other slots")
         twice = set(pairs[0][1]) & set(pairs[1][1])
         got = [(w, figure(t, want, r)) for w, r in pairs]
-        lines += [f"{w}: {line(t, want, r)}" for w, r in pairs]
+        sides = [n for _, r in pairs for n in r]
+        cut = by_unit(t, want, sides)
+        lines += [f"{w}: {l}" for w, r in pairs for l in line(t, want, r, sides).split("\n")] if cut[0][0] is not None else [f"{w}: {line(t, want, r)}" for w, r in pairs]
         if any(y is None for _, y in got):
             small.append("NOT CALCULATED: one side has no number, so there is no difference")
         elif len(got) == 2:
             when = [p.spans[0] if p.spans else month(p.values[0]) if len(p.values) == 1 else None for _, p in both]
             dated = all(when) and type(when[0]) is type(when[1])
             order = [x for _, x in sorted(zip(when, got))] if dated else got
-            lines += difference([w for w, _ in order], [y for _, y in order], dated)
+            for u, some in cut:  # one unit at a time: pieces are not more than litres
+                here = order if u is None else [(units.named(w, u), figure(t, want, both_in(dict(pairs)[w], some))) for w, _ in order]
+                lines += difference([w for w, _ in here], [y for _, y in here], dated)
         else:
-            lines.append(ends(got, want.how if want.how in ("most", "least") else "most"))
+            how = want.how if want.how in ("most", "least") else "most"
+            lines += [ends(got, how)] if cut[0][0] is None else [of_unit(u, ends([(w, figure(t, want, both_in(r, some))) for w, r in pairs], how)) for u, some in cut]
+        lines += [units.note(t, want.formulas[0], dict(cut))] if cut[0][0] is not None else []
         if groups and set(groups) != {p.key for _, p in both}:
             for w, r in pairs:
-                lines += [f"{w}:"] + [l for l in t.grouped(joined(t, groups, left), want.formulas, r, mean=want.mean) if "|" in l]
+                lines += [f"{w}:"] + [l for l in t.grouped(joined(t, groups, left), want.formulas, r, mean=want.mean, among=sides) if "|" in l]
         small += [f"CHECK: {len(twice)} rows are on both sides"] if twice else []
         left = [n for n in left if any(n in r for _, r in pairs)]
     elif groups:
@@ -723,22 +744,31 @@ def of_table(t, q, given):
         table = t.grouped(by, want.formulas, left, mean=want.mean)
         if want.each:
             table = [f"different {want.each} for each {by}:"] + [f"{k}|{figure(t, want, rows)}" for k, rows in t.kinds(by, left).items()]
-        table = [l for l in table if not re.match("COUNTED AS 0|LEFT OUT|UNIT", l)]
-        kinds = {k: figure(t, want, rows) for k, rows in t.kinds(by, left).items()}
-        if want.how == "share":
-            total = sum(y or 0 for y in kinds.values())
-            table += ["share of the total: " + few((f"{k} {(y or 0) * 100 / total:.1f}%" for k, y in kinds.items()), 60)] if total > 0 else []
-        lines += table + ([ends(kinds.items(), want.how)] if want.how in ("most", "least") else [])
+        table = [l for l in table if not re.match("COUNTED AS 0|LEFT OUT|UNIT:", l)]
+        lines += table
+        for u, some in by_unit(t, want, left):
+            kinds = {k: figure(t, want, rows) for k, all_ in t.kinds(by, left).items() for rows in [all_ if u is None else both_in(all_, some)] if u is None or rows}
+            if want.how == "share":
+                total = sum(y or 0 for y in kinds.values())
+                lines += [of_unit(u, "share of the total: " + few((f"{k} {(y or 0) * 100 / total:.1f}%" for k, y in kinds.items()), 60))] if total > 0 else []
+            lines += [of_unit(u, ends(kinds.items(), want.how))] if want.how in ("most", "least") else []
     elif want.how == "share":
-        a, b = figure(t, want, left), figure(t, want, whole)
-        lines.append(line(t, want, left))
-        if a is None or not b or b < 0:
-            raise Unclear("the share can't be told: the whole is 0 or has no number")
-        lines.append(f"share: {fmt(a)} of {fmt(b)} = {a * 100 / b:.1f}%" + (" (the whole is without what was left out)" if out else ""))
+        cut = by_unit(t, want, whole)
+        lines.append(line(t, want, left, None if cut[0][0] is None else whole))
+        for u, some in cut:
+            rows = left if u is None else both_in(left, some)
+            a, b = figure(t, want, rows), figure(t, want, some)
+            if u is not None and not rows:
+                continue
+            if a is None or not b or b < 0:
+                raise Unclear("the share can't be told: the whole is 0 or has no number")
+            lines.append(of_unit(u, f"share: {fmt(a)} of {fmt(b)} = {a * 100 / b:.1f}%" + (" (the whole is without what was left out)" if out else "")))
+        lines += [units.note(t, want.formulas[0], dict(cut))] if cut[0][0] is not None else []
     else:
         lines.append(line(t, want, left))
         if want.how in ("most", "least") and want.formulas:
-            lines.append(ends([(t.base.get(n, n) if t.base else n, y) for n, y in t.ranked(want.formulas[0], left)[0]], want.how) + ", each row by itself")
+            of = {n: f" ({u.strip()})" for n, u in units.of_row(t, want.formulas[0], left).items()}
+            lines.append(ends([((t.base.get(n, n) if t.base else n) + of.get(n, ""), y) for n, y in t.ranked(want.formulas[0], left)[0]], want.how) + ", each row by itself")
         if want.how == "list":
             lines += t.table(left[:40]) + ([f"({len(left) - 40} more rows are not shown: say so)"] if len(left) > 40 else [])
         elif not want.formulas and not want.each:

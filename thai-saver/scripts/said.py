@@ -4,7 +4,7 @@
 Every function here returns nothing when the file does not make the meaning certain; the question then goes on as it was asked."""
 import re
 
-import dates
+import dates, units
 from worth import ANY, MEASURE, NOT_QTY, NOUNS, PER, QTY, STOCK, bare, counts_in, unit, worth
 
 COMPARED = r"เทียบ|(?:ต่าง|ห่าง)(?:กัน|จาก)|กว่ากัน|(?:ใคร|ไหน).*กว่า(?!\s*\d)|กว่า(?!\s*\d).*(?:กี่บาท|เท่าไ|เท่าใด)|(?:โต|เพิ่ม|ลด)(?:ขึ้น|ลง|จาก).*(?:กี่|เท่าไ|เท่าใด)"
@@ -114,6 +114,10 @@ def share(t, q, sums, rows, every):
     if not re.search(r"กี่\s*(?:เปอร์เซ็นต์|เปอร์เซนต์|%)|ร้อยละเท่า", q) or len(sums) != 1 or not rows or len(rows) == len(every):
         return []
     get, _ = t.value(sums[0])
+    by, mine = units.kinds(t, sums[0], every), set(rows)
+    if by:
+        pairs = [(u, sum(get(n) or 0 for n in some if n in mine), sum(get(n) or 0 for n in some), any(n in mine for n in some)) for u, some in by.items()]
+        return [f"of all {len(every)} rows: {units.named(sums[0], u)}: total {b:,.15g}; the rows asked about are {a / b * 100:.2f}% of it" for u, a, b, has in pairs if has and b > 0 and a >= 0]
     part, whole = (sum(get(n) or 0 for n in some) for some in (rows, every))
     return [f"of all {len(every)} rows: {sums[0]}: total {whole:,.15g}; the rows asked about are {part / whole * 100:.2f}% of it"] if whole > 0 and part >= 0 else []
 

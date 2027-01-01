@@ -92,6 +92,9 @@ AI เขียนต่อท้ายคำถามได้ว่าเข�
 - **นับซ้ำในไฟล์สรุป:** ถ้าไฟล์เดียวแจกแจงของชุดเดียวกันไว้หลายแบบ ยอดจะนับซ้ำโดยไม่เตือน ไฟล์จดทะเบียนรถไฟล์หนึ่งได้ 574,650 คัน ที่จริงคือ 143,717 ให้ระบุแบบที่ต้องการในคำถาม
 - **ตัวเลขที่เขียนไม่เหมือนปกติ:** ราคา `12,50` ถูกอ่านเป็น 1,250 โดยไม่เตือน
 - **ถามหลายไฟล์:** ใช้ได้เฉพาะตาราง ยังใช้ผ่าน `wrap.py` ไม่ได้ และยังจับฉบับร่างกับฉบับแก้ไม่ได้ถ้ายอดต่างกันและไม่มีเลขที่บิล
+- **ช่วงปีในคำถาม:** อาจถูกใช้กับคอลัมน์ผิดแล้วได้ 0 แถว
+- **ค่าที่ต่างกันแค่เครื่องหมาย:** เช่น @MIN กับ MIN ถูกนับรวมกัน
+- **คำว่า "แปล" ในคำถาม:** เช่น "ใครเป็นผู้แปล" ถูกอ่านเป็นคำสั่งแปลทั้งไฟล์ ระบบจะถามก่อนทำ
 - **ไฟล์ใหญ่ช้า:** ตาราง 3 ไฟล์รวม 61,867 แถว ใช้ 51 วินาที
 - **ใช้ในแชทธรรมดาไม่ได้:** ต้องใช้ใน Claude Code, ในโปรแกรม AI ที่รันคำสั่งได้ หรือผ่านคำสั่งในเครื่องที่ใช้ key ของบริการ AI นั้น
 - **ไม่ช่วยลดโทเคนในงานเขียนโค้ด**
@@ -151,6 +154,23 @@ AI เขียนต่อท้ายคำถามได้ว่าเข�
 | ตารางหัวสองแถว | ไม่รวมยอดให้ | ไม่รวมยอดให้ | ไม่รวมยอดให้ | รวมยอดให้บางคอลัมน์ |
 | ช่องหน่วยมีหลายหน่วย | ไม่รวมยอดให้ | รวมปนกัน | รวมปนกัน | แยกยอดตามหน่วย |
 | ใช้กับ AI ตัวอื่น ผ่านคำสั่งในเครื่อง | ไม่ได้ | ไม่ได้ | ได้ | ได้ พร้อมบอกแถวที่ใช้ |
+
+### ชุดทดสอบสากล (1 ม.ค. 2027)
+
+วัดสิ่งที่โค้ดส่งให้ AI ไม่ได้ให้ AI ตอบ จึงไม่ใช่คะแนนของคำตอบสุดท้าย และเทียบกับคะแนนของโมเดลในงานอื่นไม่ได้
+
+| ชุด | สิ่งที่วัด | ผล |
+|---|---|---|
+| XQuAD ไทย และ iapp-wiki-qa | คำตอบอยู่ในส่วนที่ส่ง: Word | 4,811 จาก 4,823 |
+| | PDF (สุ่ม) | 642 จาก 646 |
+| | .txt | 5,331 จาก 5,787 โดย 245 ข้อขาดและไม่เตือน |
+| SQUALL บน WikiTableQuestions | คำนวณถูก เมื่อคำใบ้ถูกต้องทุกข้อ | 2,202 จาก 3,088 |
+| | ตัวเลขผิดและไม่เตือน | 9 จาก 3,088 และ 24 เมื่อไม่มีคำใบ้ |
+
+- ประโยคไทยของชุดตารางมาจากแม่แบบ และตารางเป็นภาษาอังกฤษ ผลจากคำถามที่คนพิมพ์จริงน่าจะต่ำกว่านี้
+- ข้อที่คำนวณไม่ถูกส่วนใหญ่ไม่ให้ตัวเลขและบอกเหตุผล (552) หรือบอกค่าสูงสุดต่ำสุดโดยไม่บอกชื่อ (306)
+- เมื่อเอกสารไม่มีคำตอบ โค้ดเตือนไม่เกิน 13% ของ 238 ข้อ ที่เหลือต้องให้ AI บอกเองว่าไม่พบ
+- ที่มา: [XQuAD](https://github.com/google-deepmind/xquad), [iapp-wiki-qa-dataset](https://github.com/iapp-technology/iapp-wiki-qa-dataset), [WikiTableQuestions](https://github.com/ppasupat/WikiTableQuestions), [SQUALL](https://github.com/tzshi/squall)
 
 ### กับ Claude จริง (วัดก่อนรุ่น 2.0)
 
@@ -273,6 +293,8 @@ With an AI other than Claude, where code also checks the answer. Two live models
 - **Summary files can be counted twice:** when one file breaks the same things down in several ways, the total counts them again with no warning. One file of car registrations gave 574,650 instead of 143,717. Name the breakdown you want in the question.
 - **Figures written in an unusual way:** `12,50` is read as 1,250, with no warning.
 - **One question over several files** works on tables only, not through `wrap.py`, and misses a draft beside its final version when the totals differ and there is no bill number.
+- **A range of years in the question** may be applied to the wrong column and give 0 rows.
+- **Values that differ only by a sign,** such as @MIN and MIN, are counted together.
 - **Large files are slow:** 3 tables with 61,867 rows took 51 seconds.
 - **Not for an ordinary chat:** it needs Claude Code, an AI program that can run commands, or the command on your computer with a key of an AI service.
 - **Scanned or locked PDFs** can't be read, and coding tasks are not helped.
@@ -292,6 +314,11 @@ With an AI other than Claude, where code also checks the answer. Two live models
 - **Whole files** would take about 213,000 tokens for the 36 questions, by our own count.
 - **The letters** are those of the White Paper. This table compares versions of thai saver and does not rank the models. Model B is missing because the test key no longer works.
 - **Table totals worked out by code,** 43 questions, no AI, right / silently wrong: 1.3 5 / 16, 1.4 23 / 4, 1.7 41 / 0, 2.0 41 / 0.
+
+**Public test sets, 1 Jan 2027.** This measures what code sends to the AI, not the AI's final answers.
+
+- **Thai documents** (XQuAD and iapp-wiki-qa): the answer was in what was sent for 4,811 of 4,823 questions with Word, 642 of 646 with PDF and 5,331 of 5,787 with .txt, where 245 were missing without a warning.
+- **Tables** (SQUALL on WikiTableQuestions, Thai sentences from templates, correct hints for every question): 2,202 of 3,088 worked out right, 9 wrong without a warning, 24 when there were no hints.
 
 The charts are in the [Thai part](#เทียบรุ่น).
 

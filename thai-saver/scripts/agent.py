@@ -17,6 +17,7 @@ import ask, job
 from api import Nobody
 
 SKILL = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+COMMAND = "COMMAND-gemini.toml"  # becomes /thai of Gemini CLI, where the code runs before the AI is asked: one request instead of three
 FORM = "SKILL-other-agents.md"  # becomes SKILL.md where it is installed; under that name here, two skills would be found in one folder
 ALONE = "thai saver asks no second AI from this program"
 HELP = """HELP: show this to the user as it is.
@@ -48,6 +49,25 @@ def ours(folder):
         return False
 
 
+def command(target):
+    """Gives Gemini CLI its command when the user has that program, for the copy in the user's own folder only. What to tell about it, or nothing.
+    Not under the name thai-saver: Gemini CLI makes a command of that name for the skill, and would rename this one (0.74.1, 1 Jan 2027)."""
+    home = os.path.expanduser("~"); at = os.path.join(home, ".gemini", "commands", "thai.toml")
+    if target != os.path.join(home, ".agents", "skills", "thai-saver") or not os.path.isdir(os.path.join(home, ".gemini")):
+        return ""
+    if os.path.lexists(at):
+        with open(at, encoding="utf-8", errors="replace") as f:
+            if not f.readline().startswith("# thai saver in Gemini CLI"):
+                return f"\nข้อควรรู้: มี {at} ของคุณอยู่แล้ว จึงไม่ได้แตะ"
+    with open(os.path.join(SKILL, COMMAND), encoding="utf-8") as f:
+        text = f.read()
+    run = f'& "{target}\\scripts\\ts.ps1" --agent --asked {{{{args}}}}' if os.name == "nt" else f'sh "{target}/scripts/ts.sh" --agent --asked {{{{args}}}}'
+    os.makedirs(os.path.dirname(at), exist_ok=True)
+    with open(at, "w", encoding="utf-8", newline="\n") as f:
+        f.write(text.replace("{{RUN}}", "{" + run + "}"))
+    return "\nใน Gemini CLI พิมพ์ /thai ตามด้วยสิ่งที่อยากรู้ จะใช้โทเคนน้อยกว่า เพราะโค้ดทำงานก่อนถาม AI"
+
+
 def twin(target):
     """What to tell when the copy for Claude Code stands beside this one: Cursor reads .claude/skills as well, and Copilot that of a project, but that copy is written for Claude Code alone."""
     other = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(target))), ".claude", "skills", "thai-saver")
@@ -71,7 +91,7 @@ def install(words):
     for f in sorted(os.listdir(os.path.join(SKILL, "scripts"))):
         if os.path.isfile(os.path.join(SKILL, "scripts", f)):
             shutil.copyfile(os.path.join(SKILL, "scripts", f), os.path.join(target, "scripts", f))
-    for f in ("LICENSE.md", "NOTICE.md", FORM):
+    for f in ("LICENSE.md", "NOTICE.md", FORM, COMMAND):
         shutil.copyfile(os.path.join(SKILL, f), os.path.join(target, f))
     # a project's folder moves with the project, so its path is written from the project; any other is written in full, as the program may start anywhere
     place = ".agents/skills/thai-saver" if here else target
@@ -87,9 +107,13 @@ if __name__ == "__main__":
     if words[:1] == ["install"]:
         try:
             at = install(words[1:])
-            print(f"ติดตั้งแล้วที่ {at}\nปิดแล้วเปิดโปรแกรม AI ใหม่ จากนั้นพิมพ์ว่า ใช้ thai-saver ตามด้วยสิ่งที่อยากรู้ (ใน Codex พิมพ์ $thai-saver){twin(at)}")
+            print(f"ติดตั้งแล้วที่ {at}\nปิดแล้วเปิดโปรแกรม AI ใหม่ จากนั้นพิมพ์ว่า ใช้ thai-saver ตามด้วยสิ่งที่อยากรู้ (ใน Codex พิมพ์ $thai-saver){command(at)}{twin(at)}")
         except (ValueError, OSError) as e:
             print(f"ติดตั้งไม่สำเร็จ: {e}")
             sys.exit(1)
     else:
-        print(answer(words or ask.typed()))
+        if words[:1] == ["--asked"]:  # one text, from ts.sh; ts.ps1 takes it out itself
+            words = ask.split_words(" ".join(words[1:]).strip())
+            print(answer(words))
+        else:
+            print(answer(words or ask.typed()))

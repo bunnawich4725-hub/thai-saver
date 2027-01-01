@@ -74,6 +74,21 @@ t("no copy for Claude Code there: nothing said of one", "Cursor" not in out, out
 for base, more in ((home, ()), (work, ("--project",))):  # Cursor reads .claude/skills too, and Copilot that of a project (their documents, read 1 Jan 2027)
     os.makedirs(os.path.join(base, ".claude", "skills", "thai-saver")); shutil.copy(os.path.join(SKILL, "SKILL.md"), os.path.join(base, ".claude", "skills", "thai-saver"))
     code, out = agent("install", *more); t(f"the copy for Claude Code is there too: told which one to choose {' '.join(more)}", code == 0 and "Cursor" in out and os.path.join(base, ".claude", "skills", "thai-saver") in out and os.path.isfile(os.path.join(base, ".claude", "skills", "thai-saver", "SKILL.md")), out)
+# Gemini CLI: its command runs the code before the AI is asked
+made = os.path.join(home, ".gemini", "commands", "thai.toml"); t("a user without Gemini CLI gets nothing of it", not os.path.exists(os.path.join(home, ".gemini")))
+os.makedirs(os.path.join(home, ".gemini")); code, out = agent("install", "--project"); t("a project's copy leaves the user's own Gemini folder alone", code == 0 and not os.path.exists(made), out)
+code, out = agent("install"); text = read(made) if os.path.exists(made) else ""; t("with Gemini CLI: its command is made, and told", code == 0 and "/thai ตาม" in out and text.count("'" * 3) == 2 and "Claude" not in text and "{{RUN}}" not in text, out + text)
+t("not under the name of the skill, which Gemini CLI takes for itself", os.listdir(os.path.dirname(made)) == ["thai.toml"] and name[1] != "thai")
+line = re.search(r"(?m)^!\{(.+)\}$", text); line = line[1] if line else ""
+def gemini(asked):  # as Gemini CLI fills it in: the request as one quoted word
+    if WIN: return run("powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", line.replace("{{args}}", "'" + asked.replace("'", "''") + "'"))
+    return run("sh", "-c", line.replace("{{args}}", "'" + asked.replace("'", "'\\''") + "'"))
+code, out = gemini("stock.csv คงเหลือรวมของเจริญยนต์เท่าไหร่"); t("its line, run as it stands", code == 0 and "total 22,500" in out and out == ask(text="stock.csv คงเหลือรวมของเจริญยนต์เท่าไหร่")[1], (line, out))
+shutil.copy(os.path.join(work, "stock.csv"), os.path.join(work, "ของ ฉัน.csv")); code, out = gemini('"ของ ฉัน.csv" คงเหลือรวม // ขอ=คงเหลือ เฉพาะ=เจริญยนต์'); t("a file with a space in its name, and a hint", "FILE ของ ฉัน.csv" in out and "22,500" in out, out); os.remove(os.path.join(work, "ของ ฉัน.csv"))
+code, out = gemini("$(touch x1) `touch x2` ; touch x3 it's stock.csv"); t("an order to the shell inside the request is only text", not [x for x in os.listdir(work) if x.startswith("x")], out)
+code, out = gemini(""); t("nothing asked: help", out.startswith("HELP"), out)
+with open(made, "w", encoding="utf-8") as f: f.write('prompt = "mine"\n')
+code, out = agent("install"); t("a command of the user's own with that name stays, and it is told", code == 0 and read(made) == 'prompt = "mine"\n' and "ไม่ได้แตะ" in out, out)
 other = os.path.join(top, "อื่น"); code, out = agent("install", "--to", other); t("in another skills folder", code == 0 and os.path.isfile(os.path.join(other, "thai-saver", "SKILL.md")), out)
 foreign = os.path.join(top, "x", "thai-saver"); os.makedirs(foreign)
 with open(os.path.join(foreign, "SKILL.md"), "w") as f: f.write("---\nname: another\n---\n")

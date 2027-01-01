@@ -23,7 +23,7 @@ A question goes down the layers and its answer comes back up. A file may use the
 - **Checking a translation**: a file of its own in layer 6, called by `job.py` only when switched on.
 - **A new kind of file, or scans**: a reader in layer 2 that gives the same rows or passages as the others.
 - **A new AI service**: a line in the list in `api.py`.
-- **Another agent program**: nothing, when it reads `.agents/skills`. What it is told stands in `SKILL-other-agents.md`; `SKILL.md` is for Claude Code only.
+- **Another agent program**: nothing, when it reads `.agents/skills`. Gemini CLI also gets a command, `COMMAND-gemini.toml`, by which the code runs before the AI is asked. What it is told stands in `SKILL-other-agents.md`; `SKILL.md` is for Claude Code only.
 
 ## What does not belong
 

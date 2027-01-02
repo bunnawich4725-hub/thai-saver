@@ -1,0 +1,21 @@
+# The service on Supabase (round 1: the owner alone, made-up files)
+
+The same paths, names and refusals as `server/README.md`, without Python: `functions/thai-saver/` (the function), `migrations/` (its tables). The function on the net is one line that imports `index.ts` of one fixed commit of this repository.
+
+    SAVER_TEST_DB=postgres://... deno test -A tests/hosted.ts      # an empty Postgres that may be thrown away
+
+Base address: `https://fuayroibmxgjgkpwofvb.supabase.co/functions/v1/thai-saver`, then `/v1/...`. No `apikey` is needed: the service checks its own tokens.
+
+| | here | in `server/` |
+|---|---|---|
+| `GET /v1/health` | `{ok, trial, ways: {email, google}, ai}`, no token | none |
+| who may use an AI | members, and only an invited address becomes one (`why: invite`) | guests too |
+| requests to the AI | 50 a day in all, counted before they are sent (`why: full`) | 450 |
+| summary | one request, at most two minutes; there is no `stopped`, so `/again` says `state` | pieces, by `job.py` |
+| translation | off (`why: off`) | on |
+
+- The AI key is the secret `GEMINI_API_KEY` of the function. Without it `/v1/health` says `ai: false`.
+- Codes are sent by the mailer that comes with Supabase: in English, about two an hour for the whole project, only to people of the project. It makes the code itself (its reauthentication letter); the entry it needs is deleted at once. Anyone else needs a mailer of our own.
+- To invite: put `'m' || hmac('mail:' + address)` into `saver.invited` (the key is in `saver.secret`; for gmail.com without dots and without what follows a +).
+- The tables stand in the schema `saver`, which the public API does not show, with no rights for its roles and row level security without a rule.
+- What is over its time is deleted when the service is next used.

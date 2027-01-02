@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="name">Thai Saver</string>
+    <string name="name">ไทยเซฟเวอร์</string>
     <string name="ask">ถามยอดจากไฟล์นี้</string>
     <color name="ground">#fafaf6</color>
+    <color name="tile">#f1f7ee</color>
     <color name="main">#1b4332</color>
     <style name="Page" parent="@android:style/Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/ground</item>

@@ -188,6 +188,13 @@ def places(q):
     return {"found": out, "more": max(0, len(some) - MOST) if pool else 0, "named": named if pool else "", "notes": list(dict.fromkeys(notes))}
 
 
+def whole():
+    """All the words of the document, in their order, with the rows of its tables."""
+    if "paper" not in DOC:
+        raise Refused("ยังไม่ได้เปิดเอกสาร")
+    return "\n".join(p.text if p.rows is None else "\n".join([p.title or ""] + [" | ".join(str(c) for c in r) for r in p.rows]).strip() for p in DOC["paper"].parts)
+
+
 def around(i, beside=3):
     """The page a passage stands on, or what stands before and after it in a file without pages: {where, parts: [{text | rows, place, on}]}."""
     if "paper" not in DOC:

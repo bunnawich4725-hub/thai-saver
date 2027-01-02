@@ -42,7 +42,7 @@ if __name__ == "__main__":
             if not re.fullmatch(r"https://[a-z0-9.-]+(?:/[A-Za-z0-9_-]+)*", url) or "service_role" in service["public"] or service["public"].startswith("sb_secret"):
                 sys.exit("service.json: an https address, and a key that anyone may see")
             manifest = manifest.replace("    <application ", '    <uses-permission android:name="android.permission.INTERNET" />\n    <application android:usesCleartextTraffic="false" ', 1)
-            head = f"<meta http-equiv=\"Content-Security-Policy\" content=\"connect-src 'self' blob: data: {url}/\"><script>self.thaiSaverService={json.dumps(url)};self.thaiSaverPublic={json.dumps(service['public'])}</script>"
+            head = f"<meta http-equiv=\"Content-Security-Policy\" content=\"connect-src 'self' blob: data: {url}/\"><script>self.thaiSaverService={json.dumps(url)};self.thaiSaverPublic={json.dumps(service['public'])};self.thaiSaverVersion={re.search(chr(34).join(("versionCode=", "([0-9]+)", "")), manifest)[1]}</script>"
         with open(rights, "w", encoding="utf-8") as f:
             f.write(manifest)
         with open(os.path.join(web, "service.txt"), "w", encoding="utf-8") as f:

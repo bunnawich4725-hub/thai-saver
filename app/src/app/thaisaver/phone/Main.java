@@ -205,6 +205,18 @@ public class Main extends Activity {
             runOnUiThread(new Runnable() { @Override public void run() { up = true; tell(); } });
         }
 
+        /** A page of our own repository, in the browser of the phone: where a newer app is. */
+        @JavascriptInterface public void out(final String url) {
+            if (!url.startsWith("https://github.com/bunnawich4725-hub/thai-saver/") || url.contains("..")) return;
+            runOnUiThread(new Runnable() { @Override public void run() {
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+                } catch (ActivityNotFoundException e) {
+                    // no browser on this phone
+                }
+            } });
+        }
+
         @JavascriptInterface public void copy(final String text) {
             runOnUiThread(new Runnable() { @Override public void run() { ((ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("", text)); } });
         }

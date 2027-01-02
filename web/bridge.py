@@ -544,7 +544,7 @@ def lost(q, plain):
 def call(what, given):
     """One request of the page, both ways as JSON. A failure is told, never raised."""
     try:
-        return json.dumps({"ok": {"open": open_file, "ask": ask, "values": values, "rows": rows, "near": near, "workbook": workbook, "places": papers.places, "around": papers.around, "read": read, "lost": lost}[what](*json.loads(given))}, ensure_ascii=False)
+        return json.dumps({"ok": {"open": open_file, "ask": ask, "values": values, "rows": rows, "near": near, "workbook": workbook, "places": papers.places, "around": papers.around, "read": read, "lost": lost, "whole": papers.whole}[what](*json.loads(given))}, ensure_ascii=False)
     except (No, papers.Refused) as e:
         return json.dumps({"no": str(e)}, ensure_ascii=False)
     except MemoryError:

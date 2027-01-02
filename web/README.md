@@ -8,7 +8,7 @@ The look (colours, size of letters, words, what is shown) stands in one place, `
 
 A figure may be of two columns (`plus`), stand with others (`more`), be split by two groupings (`by2`) or come from two linked tables; a question whose figures have conditions of their own is answered as several. Under each answer stands what it cost in tokens (none) and about what the whole file would be for an AI to read, kept low on purpose (`weigh()` in `papers.py`). In the app the last three files are kept as copies on the phone and always said to be copies; on the web nothing is kept.
 
-`app/` is the same page as an Android app without the right to use the internet: `python3 app/build.py thai-saver PYODIDE_FOLDER FONTS_FOLDER OUT.apk`, signed with the key named in THAI_SAVER_KEY (never in the repository). A push to the branch `app-trial` tries it on an emulator (`tests/app_phone.js`) and puts the result on `app-trial-result`.
+`app/` is the same page as an Android app. `app/service.json` names the one address outside that it may reach (quotas, words and news from the owner, members, an AI after a yes each time); figures are always worked out on the phone. Every function is tried by `tests/page_all.js`, and what the service does by `tests/page_service.js` with a service played there. Logo: `app/logo/draw.py`. To build: `python3 app/build.py thai-saver PYODIDE_FOLDER FONTS_FOLDER OUT.apk`, signed with the key named in THAI_SAVER_KEY (never in the repository). A push to the branch `app-trial` tries it on an emulator (`tests/app_phone.js`) and puts the result on `app-trial-result`.
 
     python3 web/pack.py thai-saver PYODIDE_FOLDER OUT    # the page, ready to serve
     python3 tests/all.py "web page"

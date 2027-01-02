@@ -23,7 +23,7 @@ def right(want, got):
     return not names and any(p and abs(float(p.replace(",", "")) - want) < 0.006 for p in parts)
 if __name__ == "__main__":
     given = json.load(open(sys.argv[1], encoding="utf-8")) if len(sys.argv) > 1 else None
-    count, ASK = {}, made.ASK2 if 'second' in sys.argv else made.ASK
+    count, ASK = {}, made.ASK3 if 'third' in sys.argv else made.ASK2 if 'second' in sys.argv else made.ASK
     for i, (q, want) in enumerate(ASK):
         x = given[i].get("as") if given else q
         if x is None: kind, got, notes = "AI gave none", given[i].get("no"), ""

@@ -17,3 +17,4 @@ jobs:
           openssl cms -encrypt -aes256 -binary -in /tmp/all.txt -outform PEM tests/live/seal.pem
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          THAI_SAVER_AI_KEY: ${{ secrets.APEXIE_API_KEY }}

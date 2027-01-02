@@ -1,0 +1,42 @@
+{
+  "levels": {
+    "guest": {
+      "files_kept": 0,
+      "read": {"times": 5, "each": "day"},
+      "summary": {"times": 0, "each": "month", "letters": 0},
+      "translate": {"times": 0, "each": "month", "letters": 0}
+    },
+    "member": {
+      "files_kept": 3,
+      "read": {"times": 20, "each": "day"},
+      "summary": {"times": 5, "each": "month", "letters": 60000},
+      "translate": {"times": 2, "each": "month", "letters": 30000}
+    }
+  },
+  "ais": [
+    {
+      "id": "standard",
+      "name": "AI มาตรฐาน",
+      "on": true,
+      "service": "pretend",
+      "model": "",
+      "requests_a_day": 450,
+      "kept_for_questions": 200,
+      "day_of": "America/Los_Angeles",
+      "note": "ระบบทดลอง ใช้ AI จำลองในเครื่องนี้ ไม่มีข้อมูลออกไปข้างนอก"
+    }
+  ],
+  "guard": {
+    "tries_for_each_time": 3,
+    "new_guests_from_one_place_a_day": 20,
+    "reads_of_guests_from_one_place_a_day": 60,
+    "codes_for_one_address_an_hour": 3,
+    "codes_from_one_place_an_hour": 10,
+    "jobs_started_a_day": 10,
+    "jobs_gone_on_with": 5,
+    "seconds_a_run": 560,
+    "minutes_a_job": 30,
+    "hours_a_result_is_kept": 24,
+    "behind_a_proxy": false
+  }
+}

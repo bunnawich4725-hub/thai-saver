@@ -6,7 +6,7 @@ import kept
 import units as measures
 from build import DOCS, read as read_paper
 from dates import cell_date, column, today
-from figures import DIGITS, NUM, ONE, SCALE, UNSURE, cell, few, fmt, norm, num, quiet, tokens
+from figures import BEHIND, DIGITS, NUM, ONE, SCALE, UNSURE, cell, few, fmt, norm, num, quiet, tokens
 from marks import DASH
 from query import of_columns
 from reader import EXCEL, Sheet, broken_json, json_of, read_text, readable, split_totals, tables
@@ -57,6 +57,8 @@ class Table:
         self.num = {n: {} for n, _ in rows}
         self.raw, self.zero, self.units, self.why, self.mixed = {}, {}, {}, {}, {}
         self.odd = set()  # fields of figures that can't be read for certain, or that words stand among: no other field answers for them
+        self.coins, self.apart, self.cause = None, False, {}  # columns of currencies, see coins.py; do sheets hold the same rows, see copies.py; why a column is not added up, see units.kinds
+        self.minus = {}  # by column: how figures with a - behind them were read
         self.again = {}  # by column: kinds of rows that tell the same things twice, see again.py
         self.measured = None  # the column of units and the columns counted in them, see units.py
         self.counts = []  # fields that answer "how many glasses", also when every row says 1
@@ -107,10 +109,24 @@ class Table:
             else:
                 self.note[n][-1] = "NOT YET APPLIED TO THE NUMBER: " + self.note[n][-1]
 
+    def behind(self, f, vals, got):
+        """Settles what 200- is: baht where every figure or another one of the column is written as a price; else 1,250.00- is minus, as programs write it, and 200- is not read."""
+        some = [n for n, x in got.items() if x[0] == "number" and x[2] == BEHIND]
+        nums = [x for x in got.values() if x[0] == "number"]
+        minus = [n for n in some if re.search(r"\.\d\d\s*-$", vals[n].translate(DIGITS))]
+        if not some or len(some) == len(nums) or any(x[2] not in ("", BEHIND) for x in nums):
+            if len(minus) == len(some) > 0:
+                self.minus[f] = f"READ AS: every figure of {f} has a - behind it ({vals[some[0]]}), read as baht and not as minus. Say so"
+            return {**got, **{n: ("number", got[n][1], "บาท") for n in some}}
+        if minus:
+            self.minus[f] = f"READ AS: {len(minus)} figures of {f} with a - behind them ({vals[minus[0]]}) as minus. Say so"
+        return {**got, **{n: ("words",) for n in some}, **{n: ("number", -got[n][1], "") for n in minus}}
+
     def figures(self, f, vals):
         """Reads the numbers of one field, or notes why it has none to calculate with."""
         stock = bool(re.search(STOCK, f.lower()))
         got = {n: cell(v, stock) for n, v in vals.items()}
+        got = self.behind(f, vals, got)
         nums, words = {n: x for n, x in got.items() if x[0] == "number"}, [n for n, x in got.items() if x[0] == "words"]
         zero, units = {n for n, x in got.items() if x[0] == "zero"}, Counter(x[2] for x in nums.values())
         if not nums or len(words) >= len(nums) + len(zero):
@@ -150,6 +166,14 @@ class Table:
         self.mixed = {f: {u: some(v) for u, v in by.items()} for f, by in self.mixed.items()}
         self.note = some(self.note)
 
+    def drop_sheets(self, gone):
+        """Leaves out whole sheets, as if the file did not have them."""
+        self.cells = [r for r in self.cells if r[-1] not in gone]
+        self.cut({n for n in self.rows if self.raw[self.sheetcol].get(n) not in gone})
+        self.part, self.parts = False, [p for p in self.parts if p not in gone]
+        self.totals = [x for x in self.totals if not any(x.endswith(f"{self.sheetcol} {p}") for p in gone)]
+        self.titles = [x for x in self.titles if not any(x.startswith(f"[{p}]") for p in gone)]
+
     def dated(self, f, n):
         return cell_date(self.base.get(n, n) if f == self.first else self.raw[f].get(n, ""), today()) is not None
 
@@ -177,6 +201,8 @@ class Table:
             units = self.units.get(f, {})
             with_ = [x for x in names if units.get(x)]
             named = Counter(units[x] for x in with_)
+            if f in self.minus:
+                out.append(self.minus[f])
             if gone:
                 out.append(self.gone(f, gone, names, n))
             told = [x for x in names if x in self.marked.get(f, ())]
@@ -196,7 +222,8 @@ class Table:
 
     def gone(self, f, gone, names, n):
         kinds = Counter(self.raw[f].get(x) or "blank" for x in gone)
-        return f"LEFT OUT: {len(gone)} of {len(names)} rows have no number in {f} ({few((f'{k}: {c}' for k, c in kinds.most_common()), 5)}). They are not in the figures and were not taken as 0. Tell the user this and which: {few(gone, n)}"
+        odd = next((k for k in kinds if re.fullmatch(r"[\d,.]+\s*-", k)), "")
+        return f"LEFT OUT: {len(gone)} of {len(names)} rows have no number in {f} ({few((f'{k}: {c}' for k, c in kinds.most_common()), 5)}){f'. {odd} may be minus or a price' if odd else ''}. They are not in the figures and were not taken as 0. Tell the user this and which: {few(gone, n)}"
 
     def head(self):
         return "ชื่อ|" + "|".join(self.label[f] for f in self.fields)
@@ -297,14 +324,14 @@ class Table:
         got = [self.value(x) for x in exprs]
         val = {n: [get(n) for get, _ in got] for n in names}
         units = [measures.kinds(self, x, among or names) for x in exprs]  # by column: {unit: rows} when they differ
-        own = by == (measures.twice(self, exprs[0]) or measures.column(self))[0] if exprs else False  # the groups are the units
+        own = bool(exprs and units[0]) and by == self.cause[exprs[0]][1]  # the groups are the units
 
         def cells(rows, last=False):
             out = [str(len(rows))]
             for i in range(len(exprs)):
                 v = [val[n][i] for n in rows if val[n][i] is not None]
                 if units[i] and own and last:
-                    out += ["not added, " + ("counted twice" if measures.twice(self, exprs[i]) else "units differ")] * (1 + mean)
+                    out += ["not added, " + ({"coins": "currencies differ", "units": "units differ"}.get(self.cause[exprs[i]][0], "counted twice"))] * (1 + mean)
                     continue
                 if units[i] and not (own and len({u for u, r in units[i].items() for n in rows if n in set(r)}) < 2):
                     v = [(u, [val[n][i] for n in r if n in of and val[n][i] is not None]) for of in [set(rows)] for u, r in units[i].items()]

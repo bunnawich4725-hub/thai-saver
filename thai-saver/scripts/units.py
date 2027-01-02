@@ -7,9 +7,11 @@ import re
 from collections import Counter
 
 import again
+import coins
+import copies
 from figures import fmt
 from marks import DASH
-from words import PIECES
+from words import COUNTED_BY, PIECES
 from worth import ANY, MEASURE, PER, TIME, bare, unit
 
 SURE = r"(?:ชื่อ)?หน่วย\s*(?:นับ|วัด|เรียก)|ลักษณนาม|uoms?|u/m|u\.o\.m\.?|unit of measure(?:ment)?|measure(?:ment)? unit"  # nothing but a unit of measure
@@ -19,7 +21,7 @@ KNOWN = re.compile("|".join([ANY, *map(re.escape, PIECES), "บาท|ชิ้�
 ONE_UNIT = {**{k: MEASURE[k] for k in ("kg", "g", "ton", "l", "m")}, "ชิ้น": "ชิ้น|pcs?|pieces?", "แพ็ค": "แพ็?[คก]|packs?"}  # spellings of one unit
 CASH = re.compile(r"ราคา|ทุน|บาท|เงิน|มูลค่า|งบ|กำไร|^ค่า.|ภาษี|ส่วนลด|ลดราคา|หนี้|ชำระ|มัดจำ|รายได้|รายรับ|รายจ่าย|ค่าใช้จ่าย|฿|\b(?:price|cost|baht|thb|usd|discount|tax|vat|profit|revenue|income|expenses?|budget|fees?|paid|debt)\b", re.I)
 EITHER = re.compile(r"(?:ยอด|ผล)?รวม(?:ทั้งหมด|ทั้งสิ้น|สุทธิ)?|ยอด(?:ขาย|ซื้อ|สุทธิ)?(?:รวม)?|สุทธิ|(?:grand |sub.?|net )?total|amount|value|(?:net |total )?sales", re.I)  # money, or a quantity where nothing else can be one
-OTHER = re.compile(r"^(?:จำนวน|กี่)?\s*(?:คน|วัน|ครั้ง|บิล|ปี|เดือน|สาขา|ราย(?!การ)|ลูกค้า|ใบเสร็จ|ออเดอร์|คำสั่งซื้อ|ชั่วโมง|พนักงาน)|คะแนน|อายุ|%|ร้อยละ|เปอร์เซ็?น|อัตรา|สัดส่วน|รหัส|ลำดับ|^ที่$|เลขที่|เบอร์|โทร|บาร์โค้ด|เวลา|ปีที่|"
+OTHER = re.compile(r"^(?:จำนวน|กี่)?\s*(?:" + COUNTED_BY + r"|สาขา|ราย(?!การ)|ลูกค้า|ใบเสร็จ|ออเดอร์|คำสั่งซื้อ|ชั่วโมง|พนักงาน)|คะแนน|อายุ|%|ร้อยละ|เปอร์เซ็?น|อัตรา|สัดส่วน|รหัส|ลำดับ|^ที่$|เลขที่|เบอร์|โทร|บาร์โค้ด|เวลา|ปีที่|"
                    r"\b(?:score|rating|rate|percent|year|age|days?|hours?|time|orders?|customers?|people|code|barcode|id|no|lat|lon|rank)\b", re.I)
 SIZE = re.compile(r"น้ำหนัก|ความ(?:ยาว|กว้าง|สูง|หนา|จุ)|^(?:กว้าง|ยาว|สูง|หนา)|ระยะ|พื้นที่|ปริมาตร|ขนาด|อุณหภูมิ|บรรจุ|\b(?:weight|length|width|height|size|volume|area|distance|capacity)\b", re.I)
 
@@ -59,10 +61,24 @@ def quantities(t):
 
 
 def kinds(t, x, names):
+    """{kind: its rows} when a total over these rows would be wrong: they are in several currencies or units, or count something twice; else {}. t.cause keeps (why, the column that says it)."""
+    ways = [("coins", lambda: coins.kinds(t, x, names), lambda: coins.columns(t)[0]),
+            ("copies", lambda: copies.kinds(t, names), lambda: t.sheetcol),
+            ("units", lambda: of_units(t, x, names), lambda: column(t)[0]),
+            ("again", lambda: again.kinds(t, x, names) if x in t.calc else {}, lambda: t.again[x, len(t.rows)][0])]
+    for why, some, where in ways:
+        by = some()
+        if by:
+            t.cause[x] = why, where()
+            return by
+    return {}
+
+
+def of_units(t, x, names):
     """{unit: its rows} when the rows hold quantities of more than one unit that the formula would add up, else {}. Rows with no unit stand under ""."""
     f, some = column(t)
     if not f or not set(x and t.value(x)[1]) <= some or re.search(r"[/÷]", x) or re.search(r"[*×]", x) and len(t.value(x)[1]) > 1:
-        return again.kinds(t, x, names) if x in t.calc else {}
+        return {}
     said, by, spelled = told(t, f), {}, {}
     for n in names:
         w = " ".join(said.get(n, "").split())
@@ -72,19 +88,15 @@ def kinds(t, x, names):
         by.setdefault(k, []).append(n)
         spelled.setdefault(k, Counter())[w] += 1
     if sum(map(bool, by)) < 2:
-        return again.kinds(t, x, names) if x in t.calc else {}
+        return {}
     name = {k: min(c, key=lambda w: (-c[w], w)) for k, c in spelled.items()}
     return {name[k]: by[k] for k in sorted(by, key=lambda k: (not k, -len(by[k]), name[k]))}
 
 
 def of_row(t, x, names):
     """{row: " ชิ้น"}, to stand behind the figure of one row; empty when one unit holds for all of them."""
-    return {} if twice(t, x) else {n: f" {u}" for u, rows in kinds(t, x, names).items() for n in rows if u}
-
-
-def twice(t, x):
-    """Is x cut by kinds that count things twice, and not by units?"""
-    return t.again.get((x, len(t.rows)))
+    by = kinds(t, x, names)
+    return {} if by and t.cause[x][0] in ("again", "copies") else {n: f" {u}" for u, rows in by.items() for n in rows if u}
 
 
 def named(x, u):
@@ -92,8 +104,9 @@ def named(x, u):
 
 
 def note(t, x, by):
-    if twice(t, x):
-        return again.note(t, x)
+    why = t.cause[x][0]
+    if why != "units":
+        return again.note(t, x) if why == "again" else coins.note(t, x, by) if why == "coins" else copies.note(x)
     return f"UNITS DIFFER: {x} is in {len(by)} units, see {column(t)[0]}; they can't be added together, so give each with its unit and no total of all"
 
 

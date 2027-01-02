@@ -26,6 +26,7 @@ from items import asked as asked_for, how_many
 from lookup import ask_many, ask_one, ask_text, kit, titled
 from paper import WHOLE as WHOLE_PAPER, answer as ask_paper, table_of
 from table import Parts, Raw, Table, joined, load, size_of, text_of
+import copies
 import kept
 import guard
 import slots
@@ -191,6 +192,7 @@ def run(words, given=None, several=True):
     for _, d in data:
         if isinstance(d, Table):
             d.file = os.path.splitext(os.path.basename(path))[0]
+            copies.once(d, " ".join([*words, *(v for some in (given or {}).values() for v in some)]))
     paper = data[0][1] if isinstance(data[0][1], Paper) else None
     if paper:
         first += f", {paper.count} pages" if paper.count > 0 else ""

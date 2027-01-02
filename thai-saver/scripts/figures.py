@@ -6,7 +6,7 @@ from words import HUNDREDS
 
 NUM = r"-?\d[\d,]*(?:\.\d+)?"
 # the skill's own lines start with these; a line of the file that does gets a mark in front
-OURS = re.compile(r"(?m)^(?=[ \t]*(?:FILES?|HELP|REQUEST|CHECK|UNIT|WARNING|INCOMPLETE|BIG FILE|NO DATA|NO FIGURE|READ AS|ROW JOB|JOB DONE|LEFT OUT|COUNTED AS 0|SHEETS NOT|NOT [A-Z]{2,})\b)")
+OURS = re.compile(r"(?m)^(?=[ \t]*(?:FILES?|HELP|REQUEST|CHECK|UNIT|WARNING|INCOMPLETE|BIG FILE|NO DATA|NO FIGURE|READ AS|ROW JOB|JOB DONE|LEFT OUT|COUNTED AS 0|SHEETS NOT|SAME SHEET|CURRENCIES DIFFER|UNITS DIFFER|NOT [A-Z]{2,})\b)")
 
 
 def tokens(s):  # fitted to measured counts; Thai letters cost about three times Latin ones
@@ -29,7 +29,8 @@ UNSURE = re.compile(r"[฿$€£¥(\s-]*(?:\d[\d,]*,\d[\d,]*(?:\.\d+)?|\d{1,3}(?
 
 GONE = {"หมด", "ของหมด", "สินค้าหมด", "หมดแล้ว", "หมดสต็อก", "หมดสต๊อก", "soldout", "outofstock"}
 NONE = {"", "na", "nan", "null", "none", "nil", "ไม่มี", "ไม่มีข้อมูล", "ไม่ระบุ", "ไม่ทราบ", "ยังไม่ระบุ"}  # norm() turns - and ? into ""
-BAHT, MONEY = {"฿", "บาท", "บ.", "บ", "thb", "baht", ".-", "-"}, "฿$€£¥"
+BEHIND = "-"  # 200- is 200 baht in a shop and minus 200 in many programs: the whole column tells, see table.figures
+BAHT, MONEY = {"฿", "บาท", "บ.", "บ", "thb", "baht", ".-", BEHIND}, "฿$€£¥"
 # next to a bare number these change what it means, so "24" and "2 โหล" are never added up
 SCALE = r"โหล|คู่|กุรุส|ลัง|กล่อง|แพ็?[คก]|ห่อ|มัด|พาเลท|กระสอบ|" + HUNDREDS + r"|%|เปอร์เซ็นต์|^k$|^m$|dozen|pair|box|pack|case|carton|percent|thousand|million"
 ONE = {"ชิ้น", "อัน", "ตัว", "pcs", "pcs.", "pc", "pc.", "piece", "pieces"}  # words for one single piece: these count alike
@@ -37,7 +38,7 @@ ONE = {"ชิ้น", "อัน", "ตัว", "pcs", "pcs.", "pc", "pc.", "pi
 
 @functools.lru_cache(1 << 16)  # the same few texts stand in most cells of a large file
 def cell(text, sold_out=False):
-    """What one cell holds: ("number", value, unit), ("zero",), ("none",) when nothing was filled in, or ("words",)."""
+    """What one cell holds: ("number", value, unit; BEHIND for a bare 200-), ("zero",), ("none",) when nothing was filled in, or ("words",)."""
     k = norm(text)
     if k in GONE:
         return ("zero",) if sold_out else ("none",)
@@ -51,8 +52,10 @@ def cell(text, sold_out=False):
     unit = m[3].strip().lower()
     if unit and unit not in BAHT and not re.search(r"[^\W\d_]|%", unit):
         return ("words",)  # a range, a + or a bracket
-    unit = "บาท" if unit in BAHT else unit
     front = "บาท" if m[1].lower() in ("฿", "thb") else m[1]
+    if unit == BEHIND and not front:
+        return "number", num(m[2]), BEHIND
+    unit = "บาท" if unit in BAHT else unit
     return "number", num(m[2]), front if unit in ("", front) else f"{front} {unit}".strip()
 
 

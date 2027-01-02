@@ -9,9 +9,10 @@ import difflib, re
 
 import dates, guard, query, units, worth
 from collections import Counter
-from figures import DIGITS, few, fmt, norm
+from figures import DIGITS, few, fmt, norm, quiet
 from lookup import unused_line
 from heard import MADE, cells, headings, left_away, listen, sorts, tidy, values_said
+from marks import DASH
 from reader import FILES
 from table import KINDS, Table, difference
 from words import EARNED, MONTHS
@@ -28,12 +29,16 @@ MOST, LEAST = r"(?:ที่)?(?:ขายดี|มาก|สูง|เยอ�
 LIST = r"(?:ราย)?ชื่อ|รายการ(?:ไหน|อะไร)?(?:บ้าง)?|อะไรบ้าง|ตัวไหน(?:บ้าง)?|names?|list|which"
 LEFT = r"(?:จำนวน)?(?:ที่|คง)*เหลือ(?:อยู่)?|(?:จำนวน)?สต[๊็]*อ?[กค]|stock|left"
 MEAN, SHARE = r"(?:ค่า|โดย)?เฉลี่ย(?:ต่อ(?:บิล|รายการ|แถว|ครั้ง))?|average|\bavg\b|\bmean\b", r"(?:คิดเป็น)?(?:สัดส่วน|(?:กี่)?เปอร์เซ็น(?:ต์|ต)?|ร้อยละ|(?:กี่\s*)?%|share|percent(?:age)?)(?:\s*ของ)?"
+DIFFERENT = r"(?:ที่|แบบ|โดย)?\s*ไม่\s*(?:นับ)?\s*(?:ตัว|คน|ราย)?ซ้ำ(?:\s*กัน)?|\b(?:unique|distinct|different)\b"  # every one counted once
 ROWS = r"(?:มี)?(?:กี่|จำนวน|นับ)\s*(?:จำนวน)?\s*(รายการ|บิล|แถว|ใบเสร็จ|ออเดอร์|ครั้ง|คน|ราย|อย่าง|โครงการ|เรื่อง|แห่ง|ที่|ชนิด|ประเภท|รุ่น|งาน|ร้าน|สาขา)|count|rows?|number of rows|นับ"
 VALUE, SALES, BAHT = "มูลค่า|value|worth", r"ยอดขาย|รายได้|sales|revenue|ขายได้", r"เงิน|ราคารวม|ยอดเงิน|จำนวนเงิน|บาท|กี่บาท|ยอด|ยอดรวม|amount|money|baht"
 QUANTITY = r"จำนวน|ปริมาณ|จำนวนชิ้น|จำนวนที่ขาย(?:ได้)?|qty|quantity|units?|pieces"
 PERIOD = r"(?:ราย|ตาม|แต่ละ|ทุก|ต่อ)*\s*(วัน|สัปดาห์|เดือน|ไตรมาส|ปี)(?:ที่)?"
 IN_MONEY = r"กี่บาท|เท่าไห?ร่?บาท|" + EARNED + r"|\bbaht\b|revenue|sales"
 MONEY = re.compile(worth.MONEY.pattern + "|งบ|จ่าย|กำไร|ค่า|ยอดขาย|ยอดเงิน|รายได้|sales|revenue|total", re.I)
+
+
+SHOWN = 3  # the highest or lowest rows, whole
 
 
 class Unclear(ValueError):
@@ -341,6 +346,10 @@ def measure(t, base, q=""):
     m = re.match(r"กี่\s*(\S+)$|จำนวน\s*(\S+)$", base)
     if m or word(QUANTITY):
         unit = m and (m[1] or m[2]) or "ชิ้น"
+        name = lambda g: re.sub("^ชื่อ|ที่$", "", tidy(g))
+        who = next((name(g) for g in headings(t) if g not in t.calc and len(name(g)) > 1 and unit.startswith(name(g)) and not re.match("สินค้า|รายการ|เมนู|ของ|ชนิด|ประเภท", name(g))), None) if m else None
+        if who:  # จำนวนวันที่มีการขาย counts days, and no column of quantities holds that
+            return [], [], f"it asks how many {who} there are, not for a quantity. Ask again with ขอ=จำนวน{who}ที่ไม่ซ้ำ for the different ones, or ขอ=กี่รายการ for the rows"
         formula, why = pieces(t, f"มีของรวมกี่{unit}")
         if formula or why:
             return [formula] if formula else [], [], why or ""
@@ -390,6 +399,17 @@ def counting(t, base, q=""):
     return None
 
 
+def told_apart(t, text):
+    """The column whose different values ขอ asks for: วันที่ of จำนวนวันที่ไม่ซ้ำ. Refused when it is not certain, never another figure."""
+    base = " ".join(re.sub(DIFFERENT, " ", text, flags=re.I).split())
+    base = re.sub(r"^(?:มี)?(?:จำนวน|กี่|นับ|number of|count(?: of)?)*\s*|\s*(?:ทั้งหมด|กี่\S*)$", "", base, flags=re.I).strip()
+    some = [f for f in headings(t) if len(norm(base)) > 1 and norm(base) in norm(tidy(f))]
+    f = heading(t, base) or heading(t, "ชื่อ" + base) or heading(t, base + "ที่") or (some[0] if len(some) == 1 else None)
+    if not f:
+        raise lost(t, "ขอ", text, "asks for the different ones of something, and no single column is called that")
+    return f
+
+
 def wanted(t, text, q):
     """The Want of the slot ขอ, or of the question itself when the slot is left out."""
     text = text.strip()
@@ -399,6 +419,8 @@ def wanted(t, text, q):
         raise Unclear(f"ขอ='{text}' holds a condition. Write the condition in เฉพาะ=, and in ขอ= only the figure")
     if re.fullmatch(LIST, text, re.I):
         return Want([], "list")
+    if re.search(DIFFERENT, text, re.I):
+        return Want([], "rows", each=told_apart(t, text))
     names = values_said(t, text)
     if names:
         raise Unclear(f"ขอ='{text}' holds the name '{names[0][0]}'. Write it in เฉพาะ=, and in ขอ= only the figure")
@@ -571,11 +593,17 @@ def beside(t, q, given, only, out, both, want, groups, left, ask):
 
 # ---------------------------------------------------------------- the figures
 
+def different(t, f, rows):
+    """The different values of a column in these rows, a day written in two ways or with a time being one day; an empty cell is none."""
+    said = {n: v for n in rows for v in [cells(t, f).get(n, "")] if v.strip() and v.strip() not in DASH}
+    days = dates.column(said, dates.today()) or {} if said else {}
+    return {days.get(n) or norm(v) for n, v in said.items()}, len(rows) - len(said)
+
+
 def figure(t, want, rows):
     """The first figure for some rows; None when none has a number."""
     if not want.formulas:
-        said = cells(t, want.each) if want.each else {}
-        return len({norm(said.get(n, "")) for n in rows}) if want.each else len(rows)
+        return len(different(t, want.each, rows)[0]) if want.each else len(rows)
     get, _ = t.value(want.formulas[0])
     v = [x for x in map(get, rows) if x is not None]
     return (sum(v) / len(v) if want.mean else sum(v)) if v else None
@@ -594,7 +622,8 @@ def both_in(rows, some):
 def line(t, want, rows, among=None):
     """among: every row of the answer, when these are one side of it."""
     if not want.formulas:
-        return (f"different {want.each}: {figure(t, want, rows):,}; " if want.each else "") + f"rows: {len(rows):,}"
+        some, empty = different(t, want.each, rows) if want.each else ((), 0)
+        return (f"different {want.each}: {len(some):,}; " if want.each else "") + f"rows: {len(rows):,}" + (f"\nLEFT OUT: {empty} rows with no {want.each}, not counted as one. Tell the user" if empty else "")
     out = []
     for x in want.formulas:
         v = t.ranked(x, rows)[0]
@@ -610,6 +639,12 @@ def ends(pairs, how):
     best = (min if how == "least" else max)(y for _, y in pairs)
     same = [n for n, y in pairs if y == best]
     return f"{'lowest' if how == 'least' else 'highest'}: {few(same, 20)}, {fmt(best)}" + (f" ({len(same)} share it)" if len(same) > 1 else "")
+
+
+def whole_rows(t, rows):
+    """All that the file says of the highest or lowest rows, when they are few: who and when is asked with how much."""
+    fields = [f for f in t.raw if t.why.get(f) != MADE]
+    return ["its row: " + quiet("; ".join(f"{f} {v if len(v) <= 120 else v[:120] + '…'}" for f, v in [(t.first or "ชื่อ", t.base.get(n, n)), *((f, t.raw[f].get(n, "")) for f in fields)] if v and v != "(no name)")) for n in rows] if len(rows) <= SHOWN else []
 
 
 def of_unit(u, l):
@@ -779,8 +814,13 @@ def of_table(t, q, given):
     else:
         lines.append(line(t, want, left))
         if want.how in ("most", "least") and want.formulas:
-            of = {n: f" ({u.strip()})" for n, u in units.of_row(t, want.formulas[0], left).items()}
-            lines.append(ends([((t.base.get(n, n) if t.base else n) + of.get(n, ""), y) for n, y in t.ranked(want.formulas[0], left)[0]], want.how) + ", each row by itself")
+            x, cut = want.formulas[0], by_unit(t, want, left)
+            of = {n: f" ({u.strip()})" for n, u in units.of_row(t, x, left).items()}
+            apart = cut if cut[0][0] is not None and t.cause[x][0] == "coins" else [(None, left)]  # 900 USD is not less than 1,000 JPY
+            for some in [t.ranked(x, r)[0] for _, r in apart]:
+                if some:
+                    lines.append(ends([((t.base.get(n, n) if t.base else n) + of.get(n, ""), y) for n, y in some], want.how) + ", each row by itself")
+                    lines += whole_rows(t, [n for n, y in some if y == (min if want.how == "least" else max)(y for _, y in some)])
         if want.how == "list":
             lines += t.table(left[:40]) + ([f"({len(left) - 40} more rows are not shown: say so)"] if len(left) > 40 else [])
         elif not want.formulas and not want.each:

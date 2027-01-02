@@ -14,6 +14,8 @@ def load(path=os.path.join(os.path.dirname(os.path.abspath(__file__)), "limits.j
 
 def span(each, now):
     """(name of the hour, day or month in Thailand, the second it ends)."""
+    if each == "once":  # for each phone one time and never again
+        return "once", 4102444800
     d = dt.datetime.fromtimestamp(now, THAI).replace(minute=0, second=0, microsecond=0)
     if each == "hour":
         return d.strftime("%Y-%m-%d %H"), int((d + dt.timedelta(hours=1)).timestamp())

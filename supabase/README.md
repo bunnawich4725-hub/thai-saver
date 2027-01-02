@@ -14,11 +14,12 @@ Base address: `https://fuayroibmxgjgkpwofvb.supabase.co/functions/v1/thai-saver`
 | summary | one request, at most two minutes; there is no `stopped`, so `/again` says `state` | pieces, by `job.py` |
 | translation | off (`why: off`) | on |
 
-- `GET /v1/settings`, no token: `{app: {latest, least, name, url, news}, message, look, levels: {guest, member}, ai: {on, name, note}}`. `latest` and `least` are versionCodes, 0 says nothing.
+- `GET /v1/settings`, no token: `{app: {latest, least, name, url, news}, message, look, open, levels: {guest, member}, plan: {guest, member}, ai: {on, name, note}}`. `latest` and `least` are versionCodes, 0 says nothing.
 - The owner changes quotas, the model, the words and the newest app in the table `saver.settings` (table editor of Supabase, schema `saver`); it holds within half a minute. A value that makes no sense is passed over. When the model changes, `agree` does too, so the app asks the person again. What is said about the AI (`note`) changes only with the function.
 - The AI key is the secret `GEMINI_API_KEY` of the function. Without it `/v1/health` says `ai: false`.
 - Codes are sent by the mailer that comes with Supabase: in English, about two an hour for the whole project, only to people of the project. It makes the code itself (its reauthentication letter); the entry it needs is deleted at once, but the logs of Supabase name the address for as long as the plan keeps them. Its words and sender can't be changed on the free plan. Anyone else needs a mailer of our own.
 - To invite: put `'m' || hmac('mail:' + address)` into `saver.invited` (the key is in `saver.secret`; for gmail.com without dots and without what follows a +).
 - The tables stand in the schema `saver`, which the public API does not show, with no rights for its roles and row level security without a rule.
-- `guest_files_kept` is 0 until signing up is opened: the app reads 0 as "guests and members are not yet told apart". It becomes 1 that day, as in `server/limits.json`.
+- `open` is no until the service is opened: then `levels` (what holds now) gives guests nothing from an AI and `files_kept` 0, which the app reads as "not yet told apart". `plan` is what they get when `open` becomes yes; it is the same as in `server/limits.json`. Translation is 0 in `levels` and stands only in `plan`.
+- Guests together: 5 summaries a day from one place and 15 in all, for a new installation is a new guest.
 - What is over its time is deleted when the service is next used.

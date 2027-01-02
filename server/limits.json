@@ -2,12 +2,14 @@
   "levels": {
     "guest": {
       "files_kept": 1,
+      "file_mb": 2,
       "read": {"times": 5, "each": "day"},
-      "summary": {"times": 0, "each": "month", "letters": 0},
-      "translate": {"times": 0, "each": "month", "letters": 0}
+      "summary": {"times": 1, "each": "once", "letters": 20000},
+      "translate": {"times": 1, "each": "once", "letters": 20000}
     },
     "member": {
       "files_kept": 3,
+      "file_mb": 10,
       "read": {"times": 20, "each": "day"},
       "summary": {"times": 5, "each": "month", "letters": 60000},
       "translate": {"times": 2, "each": "month", "letters": 30000}
@@ -33,6 +35,8 @@
     "codes_for_one_address_an_hour": 3,
     "codes_from_one_place_an_hour": 10,
     "jobs_started_a_day": 10,
+    "guest_jobs_from_one_place_a_day": 5,
+    "guest_jobs_a_day": 15,
     "jobs_gone_on_with": 5,
     "seconds_a_run": 560,
     "minutes_a_job": 30,

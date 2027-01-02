@@ -7,7 +7,7 @@ import { agree_to, make, span } from "../supabase/functions/thai-saver/core.ts";
 import { settings } from "../supabase/functions/thai-saver/limits.ts";
 import { bounds, differs, first_part, JOB, READ, unknown_figures } from "../supabase/functions/thai-saver/words.ts";
 
-const { ai: AI, levels: LEVELS } = settings(), agree = agree_to(AI);
+const { ai: AI, plan: PLAN } = settings(), agree = agree_to(AI);
 const sql = postgres(Deno.env.get("SAVER_TEST_DB")!, { max: 8, onnotice: () => {} });
 const here = new URL("..", import.meta.url).pathname;
 const COLUMNS = [{ name: "สาขา", kind: "text" }, { name: "ยอดขาย", kind: "number" }];
@@ -86,6 +86,37 @@ test("a guest cannot reach the AI in any way", async (b) => {
   eq((await b.job(g))[1].why, "member");
   eq((await b.ask("POST", "/v1/quote", g, { kind: "summary", letters: 5 }))[1].why, "member");
   eq(b.asked.length, 0);
+});
+
+test("once it is opened, a phone without a member has one summary, and no more the next month", async (b) => {
+  await sql`update saver.settings set value = 'yes' where name = 'open'`;
+  const g = await b.guest(), [, m] = await b.ask("GET", "/v1/me", g);
+  eq([m.files_kept, m.file_mb, m.left.read.of, m.left.summary.of, m.left.summary.each, m.left.translate.of], [1, 2, 5, 1, "once", 0]);
+  b.down = 2;
+  await b.job(g);
+  await Promise.all(b.work);
+  eq((await b.ask("GET", "/v1/me", g))[1].left.summary.left, 1, "a job that failed is not counted");
+  eq((await b.job(g))[0], 202);
+  await Promise.all(b.work);
+  b.now += 40 * 86400;
+  const [, no] = await b.job(g);
+  eq(no.why, "limit");
+  if (!no.no.includes("สมัครสมาชิกฟรีได้ 5 ไฟล์ต่อเดือน")) throw new Error(no.no);
+  eq((await b.job(g, "คำ ".repeat(11000)))[1].most, 20000);
+  eq((await b.job(g, "x", "t", { kind: "translate" }))[1].why, "off");
+  await sql`update saver.settings set value = 'month' where name = 'guest_documents_each'`;
+  b.now += 31;
+  eq((await b.job(g))[0], 202, "each month, when the owner says so");
+});
+
+test("installing again and again does not empty the day of the others", async (b) => {
+  await sql`update saver.settings set value = 'yes' where name = 'open'`;
+  let ok = 0;
+  for (let i = 0; i < 8; i++) ok += Number((await b.job(await b.guest()))[0] === 202);
+  eq(ok, 5, "from one place");
+  for (let i = 0; i < 20; i++) ok += Number((await b.ask("POST", "/v1/jobs", await b.guest({ "x-forwarded-for": "8.8.8." + i }), { kind: "summary", text: "ก", key: "k", agreed: agree }, { "x-forwarded-for": "8.8.8." + i }))[0] === 202);
+  eq(ok, 15, "from all guests");
+  eq((await b.job(await b.member()))[0], 202, "a member still can");
 });
 
 test("only an invited address gets a code, and nobody else's letter goes out", async (b) => {
@@ -306,12 +337,12 @@ sys.path[:0] = ["server", "thai-saver/scripts"]
 import ais, job, limits, service
 x = json.load(sys.stdin)
 L = limits.load()["levels"]
-print(json.dumps([ais.READ, job.SYSTEM, [ais.differs(*p) for p in x["pairs"]], [sorted(ais.bounds(p[0])) for p in x["pairs"]], [limits.span(*e) for e in x["ends"]], [service.first_part(x["text"], n) for n in range(5, 120, 9)], ais.unknown_figures(x["text"], "1. มี 1200 กับ 34 และ 77\\n2) 5"), L["member"]["read"], L["member"]["summary"], L["member"]["files_kept"]]))`;
+print(json.dumps([ais.READ, job.SYSTEM, [ais.differs(*p) for p in x["pairs"]], [sorted(ais.bounds(p[0])) for p in x["pairs"]], [limits.span(*e) for e in x["ends"]], [service.first_part(x["text"], n) for n in range(5, 120, 9)], ais.unknown_figures(x["text"], "1. มี 1200 กับ 34 และ 77\\n2) 5"), L]))`;
   const p = new Deno.Command("python3", { args: ["-c", py], cwd: here, stdin: "piped", stdout: "piped" }).spawn(), to = p.stdin.getWriter();
   await to.write(new TextEncoder().encode(JSON.stringify({ pairs, ends, text })));
   await to.close();
   const want = JSON.parse(new TextDecoder().decode((await p.output()).stdout));
   const got = [READ, JOB, pairs.map(([a, c]) => differs(a, c)), pairs.map(([a]) => bounds(a).split(",").filter(Boolean).sort()), ends.map(([e, t]) => span(e as string, t as number)),
-    Array.from({ length: 13 }, (_, i) => first_part(text, 5 + 9 * i)), unknown_figures(text, "1. มี 1200 กับ 34 และ 77\n2) 5"), LEVELS.member.read, LEVELS.member.summary, LEVELS.member.files_kept];
+    Array.from({ length: 13 }, (_, i) => first_part(text, 5 + 9 * i)), unknown_figures(text, "1. มี 1200 กับ 34 และ 77\n2) 5"), PLAN];
   got.forEach((x, i) => eq(x, want[i], "part " + i));
 });

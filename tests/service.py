@@ -112,7 +112,7 @@ def test(f):
 def a_guest_begins_without_signing_up(b):
     m = b.me(b.guest())
     assert m["level"] == "guest" and m["left"]["read"]["left"] == 5, m
-    assert m["files_kept"] == 1 and m["left"]["translate"]["of"] == 0, m
+    assert m["files_kept"] == 1 and m["file_mb"] == 2 and m["left"]["translate"]["of"] == 1, m
 
 
 @test
@@ -285,9 +285,21 @@ def a_header_cannot_pretend_another_address(b):
 
 
 @test
-def a_guest_is_told_to_sign_up_for_long_work(b):
-    s, a = b.job(b.guest())
-    assert s == 403 and a["why"] == "member" and "สมัคร" in a["no"], a
+def a_guest_has_one_job_of_each_kind_and_then_is_told_to_sign_up(b):
+    g = b.guest()
+    for kind in ("summary", "translate"):
+        s, a = b.job(g, kind)
+        assert s == 202, (s, a)
+        b.wait(g, a["id"])
+        b.now += 40 * 86400  # not each month
+        s, a = b.job(g, kind)
+        assert s == 429 and a["why"] == "limit" and "สมัคร" in a["no"], a
+
+
+@test
+def new_guests_from_one_place_have_no_endless_jobs(b):
+    got = [b.job(b.guest(), "summary")[0] for _ in range(7)]
+    assert got == [202] * 5 + [429] * 2, got
 
 
 # ---------------------------------------------------------------- reading a question

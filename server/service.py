@@ -24,7 +24,7 @@ create table if not exists jobs (id text primary key, who text, tap text, kind t
 """
 NAMES = {"read": "ให้ AI ช่วยอ่านคำถาม", "summary": "สรุปเอกสาร", "translate": "แปลเอกสาร"}
 COUNT = {"read": "ครั้ง", "summary": "ไฟล์", "translate": "ไฟล์"}
-AFTER = {"day": "เริ่มใหม่พรุ่งนี้", "month": "เริ่มใหม่ต้นเดือนหน้า"}
+AFTER = {"day": "เริ่มใหม่พรุ่งนี้", "month": "เริ่มใหม่ต้นเดือนหน้า", "once": "เป็นสิทธิ์ลองครั้งเดียว"}
 AI_MADE = "AI เขียนผลนี้ อาจผิดได้ เรื่องสำคัญให้เทียบกับต้นฉบับ"
 OPEN = "('waiting', 'working')"
 
@@ -195,7 +195,7 @@ class Service:
 
     def me(self, me):
         level = self.set["levels"][me["level"]]
-        return {"level": me["level"], "files_kept": level["files_kept"], "left": {k: self.left(me, k) for k in limits.KINDS},
+        return {"level": me["level"], "files_kept": level["files_kept"], "file_mb": level["file_mb"], "left": {k: self.left(me, k) for k in limits.KINDS},
                 "ais": [{"id": a["id"], "name": a["name"], "note": a["note"], "agree": ais.note_id(a)} for a in self.set["ais"] if a["on"]]}
 
     def code(self, me, body, place):
@@ -294,7 +294,7 @@ class Service:
         need = limits.expected(kind, min(n, most))
         return {"whole": n <= most, "most": most, "part": min(100, max(1, most * 100 // n)), "left": self.left(me, kind)["left"], "minutes": max(1, -(-need // 8))}
 
-    def job(self, me, body):
+    def job(self, me, body, place):
         kind, most = self.long(me, body)
         text, tap = words(body, "text", LARGEST, "ข้อความในไฟล์").strip(), words(body, "key", 64, "รหัสของงาน")
         to = body.get("to", "th")
@@ -317,6 +317,10 @@ class Service:
                         raise No(409, "busy", "มีงานที่กำลังทำอยู่ รอให้เสร็จก่อนแล้วค่อยเริ่มงานใหม่")
                     span = self.turn(me, kind)
                     self.guard(me["who"], "jobs", "day", g["jobs_started_a_day"], "วันนี้เริ่มงานหลายครั้งแล้ว ลองใหม่พรุ่งนี้")
+                    if me["level"] == "guest":  # a new installation is a new guest
+                        no = "วันนี้มีคนลองสรุปหรือแปลครบแล้ว ลองใหม่พรุ่งนี้ ครั้งนี้ไม่นับสิทธิ์ของคุณ"
+                        self.guard(place, "guest jobs", "day", g["guest_jobs_from_one_place_a_day"], no)
+                        self.guard("all", "guest jobs", "day", g["guest_jobs_a_day"], no)
                     self.room(ai, need, ai["kept_for_questions"])
                     os.mkdir(folder, 0o700)
                     with open(os.path.join(folder, "text.txt"), "w", encoding="utf-8", errors="replace", newline="\n") as f:
@@ -486,7 +490,7 @@ class Service:
         if plain:
             return 200, plain()
         if (method, path) == ("POST", "/v1/jobs"):
-            return 202, self.job(me, body)
+            return 202, self.job(me, body, place)
         m = re.fullmatch(r"/v1/jobs/([0-9a-f]{24})(/again)?", path)
         if m and m[2] and method == "POST":
             return 202, self.again(me, m[1])

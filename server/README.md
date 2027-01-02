@@ -21,7 +21,7 @@ JSON both ways. Every path but `/v1/start` needs `Authorization: Bearer TOKEN`. 
 | path | send | get |
 |---|---|---|
 | POST /v1/start | `{}` | `token` of a guest; keep it on the phone |
-| GET /v1/me | | `level`, `files_kept`, `left: {read, summary, translate: {left, of, each, full_at}}`, `ais: [{id, name, note, agree}]` |
+| GET /v1/me | | `level`, `files_kept`, `file_mb` (the app looks at it before a summary or translation), `left: {read, summary, translate: {left, of, each, full_at}}` (`each`: day, month or once), `ais: [{id, name, note, agree}]` |
 | POST /v1/code | `email` | a code of 6 digits goes to the address |
 | POST /v1/enter | `email, code, agreed: true` | the `token` of a member; the old one ends |
 | POST /v1/leave, /v1/forget | `{}` | signs out; deletes the account |

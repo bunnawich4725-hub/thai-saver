@@ -21,7 +21,7 @@ const LARGEST = 2_000_000; // bytes of one request
 const KINDS = ["read", "summary", "translate"];
 const NAMES: Record<string, string> = { read: "ให้ AI ช่วยอ่านคำถาม", summary: "สรุปเอกสาร", translate: "แปลเอกสาร" };
 const COUNT: Record<string, string> = { read: "ครั้ง", summary: "ไฟล์", translate: "ไฟล์" };
-const AFTER: Record<string, string> = { day: "เริ่มใหม่พรุ่งนี้", month: "เริ่มใหม่ต้นเดือนหน้า" };
+const AFTER: Record<string, string> = { day: "เริ่มใหม่พรุ่งนี้", month: "เริ่มใหม่ต้นเดือนหน้า", once: "เป็นสิทธิ์ลองครั้งเดียว" };
 const AI_MADE = "AI เขียนผลนี้ อาจผิดได้ เรื่องสำคัญให้เทียบกับต้นฉบับ";
 const HEAD = {
   "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Access-Control-Allow-Origin": "*",
@@ -45,6 +45,7 @@ export const agree_to = (ai: Settings["ai"]) => sha([ai.id, ai.service, ai.model
 export function span(each: string, now: number): [string, number] {
   const thai = new Date((now + 7 * 3600) * 1000), iso = thai.toISOString();
   const [y, m, d, h] = [thai.getUTCFullYear(), thai.getUTCMonth(), thai.getUTCDate(), thai.getUTCHours()];
+  if (each === "once") return ["once", 4102444800]; // 2100
   if (each === "hour") return [iso.slice(0, 13).replace("T", " "), Date.UTC(y, m, d, h + 1) / 1000 - 7 * 3600];
   if (each === "day") return [iso.slice(0, 10), Date.UTC(y, m, d + 1) / 1000 - 7 * 3600];
   return [iso.slice(0, 7), Date.UTC(y, m + 1, 1) / 1000 - 7 * 3600];
@@ -108,21 +109,22 @@ export function make(w: World) {
   }
 
   async function left(q: any, me: Me, kind: string) {
-    const rule = set.levels[me.level][kind], [name, until] = span(rule.each, w.clock());
+    const rule = (set.levels[me.level] as any)[kind], [name, until] = span(rule.each, w.clock());
     const r = await q`select n from saver.uses where who = ${me.who} and what = ${kind} and span = ${name}`;
     return { left: Math.max(0, rule.times - (r[0]?.n ?? 0)), of: rule.times, each: rule.each, full_at: until };
   }
 
   async function turn(q: any, me: Me, kind: string): Promise<string> {
-    const rule = set.levels[me.level][kind];
+    const rule = (set.levels[me.level] as any)[kind];
     if (!rule.times) closed(me, kind);
     const name = await take(q, me.who, kind, rule.each, rule.times);
-    if (!name) throw new No(429, "limit", `${NAMES[kind]}ครบ ${rule.times} ${COUNT[kind]}แล้ว ${AFTER[rule.each]}`, { full_at: span(rule.each, w.clock())[1] });
+    const plus = (set.levels.member as any)[kind], more = me.level === "guest" ? ` สมัครสมาชิกฟรีได้ ${plus.times} ${COUNT[kind]}ต่อ${plus.each === "day" ? "วัน" : "เดือน"}` : "";
+    if (!name) throw new No(429, "limit", `${NAMES[kind]}ครบ ${rule.times} ${COUNT[kind]}แล้ว ${AFTER[rule.each]}${more}`, { full_at: span(rule.each, w.clock())[1] });
     return name;
   }
 
   function closed(me: Me, kind: string): never {
-    if (!set.levels.member[kind].times) throw new No(403, "off", `รอบทดลองนี้ยังไม่เปิด${NAMES[kind]}`);
+    if (!(set.levels.member as any)[kind].times) throw new No(403, "off", `รอบทดลองนี้ยังไม่เปิด${NAMES[kind]}`);
     throw new No(403, "member", `${NAMES[kind]}ใช้ได้เมื่อเข้าสู่ระบบสมาชิกฟรี`);
   }
 
@@ -202,7 +204,7 @@ export function make(w: World) {
   async function about(me: Me) {
     const some: Record<string, unknown> = {};
     for (const k of KINDS) some[k] = await left(w.sql, me, k);
-    return { level: me.level, files_kept: set.levels[me.level].files_kept, left: some, ais: [{ id: set.ai.id, name: set.ai.name, note: set.ai.note, agree: agree_to(set.ai) }] };
+    return { level: me.level, files_kept: set.levels[me.level].files_kept, file_mb: set.levels[me.level].file_mb, left: some, ais: [{ id: set.ai.id, name: set.ai.name, note: set.ai.note, agree: agree_to(set.ai) }] };
   }
 
   async function code(body: any, place: string) {
@@ -306,7 +308,7 @@ export function make(w: World) {
 
   function long(me: Me, body: any): [string, number] {
     if (body.kind !== "summary" && body.kind !== "translate") throw new No(400, "kind", "ไม่รู้จักงานนี้");
-    const rule = set.levels[me.level][body.kind];
+    const rule = (set.levels[me.level] as any)[body.kind];
     if (!rule.times) closed(me, body.kind);
     return [body.kind, rule.letters];
   }
@@ -317,7 +319,7 @@ export function make(w: World) {
     return { whole: n <= most, most, part: Math.min(100, Math.max(1, Math.floor(most * 100 / n))), left: (await left(w.sql, me, kind)).left, minutes: 1 };
   }
 
-  async function job(me: Me, body: any) {
+  async function job(me: Me, body: any, place: string) {
     const [kind, most] = long(me, body);
     let text = words(body, "text", LARGEST, "ข้อความในไฟล์").trim(), part = 100;
     const tap = words(body, "key", 64, "รหัสของงาน");
@@ -336,6 +338,11 @@ export function make(w: World) {
       if ((await q`select 1 from saver.jobs where who = ${me.who} and state = 'working'`).length) throw new No(409, "busy", "มีงานที่กำลังทำอยู่ รอให้เสร็จก่อนแล้วค่อยเริ่มงานใหม่");
       const name = await turn(q, me, kind);
       await guard(q, me.who, "jobs", "day", GUARD.jobs_started_a_day, "วันนี้เริ่มงานหลายครั้งแล้ว ลองใหม่พรุ่งนี้");
+      if (me.level === "guest") {
+        const no = "วันนี้มีคนลองสรุปเอกสารครบแล้ว ลองใหม่พรุ่งนี้ ครั้งนี้ไม่นับสิทธิ์ของคุณ";
+        await guard(q, place, "guest jobs", "day", GUARD.guest_jobs_from_one_place_a_day, no);
+        await guard(q, "all", "guest jobs", "day", GUARD.guest_jobs_a_day, no);
+      }
       if (!await spend(q, kind, set.ai.kept_for_questions)) throw full();
       await q`insert into saver.jobs (id, who, tap, kind, state, ai, span, made, part) values (${id}, ${me.who}, ${tap}, ${kind}, 'working', ${set.ai.id}, ${name}, ${w.clock()}, ${part})`;
       return null;
@@ -410,8 +417,7 @@ export function make(w: World) {
     await fresh();
     if (at === "GET /v1/health") return [200, { ok: true, trial: true, ways: { email: true, google: false }, ai: ready() }];
     if (at === "GET /v1/settings") {
-      const level = (x: any) => ({ files_kept: x.files_kept, read: x.read, summary: x.summary, translate: x.translate });
-      return [200, { app: set.app, message: set.message, look: set.look, levels: { guest: level(set.levels.guest), member: level(set.levels.member) }, ai: { on: ready(), name: set.ai.name, note: set.ai.note } }];
+      return [200, { app: set.app, message: set.message, look: set.look, open: set.open, levels: set.levels, plan: set.plan, ai: { on: ready(), name: set.ai.name, note: set.ai.note } }];
     }
     const place = "p" + await mark("place", r.headers.get("cf-connecting-ip") ?? r.headers.get("x-forwarded-for")?.split(",")[0].trim() ?? "");
     const given = await body(r);
@@ -425,7 +431,7 @@ export function make(w: World) {
       case "POST /v1/forget": return [200, await forget(me)];
       case "POST /v1/read": return [200, await read(me, given)];
       case "POST /v1/quote": return [200, await quote(me, given)];
-      case "POST /v1/jobs": return [202, await job(me, given)];
+      case "POST /v1/jobs": return [202, await job(me, given, place)];
     }
     const m = /^\/v1\/jobs\/([0-9a-f]{24})(\/again)?$/.exec(path);
     if (m && m[2] && r.method === "POST") throw new No(409, "state", "งานนี้ทำต่อไม่ได้"); // a summary is one request: it is whole or it failed

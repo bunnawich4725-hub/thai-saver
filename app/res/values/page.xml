@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="name">Thai Saver</string>
+    <string name="ask">ถามยอดจากไฟล์นี้</string>
+    <color name="ground">#fafaf6</color>
+    <color name="main">#1b4332</color>
+    <style name="Page" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/ground</item>
+        <item name="android:statusBarColor">@color/ground</item>
+        <item name="android:navigationBarColor">#000000</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:colorAccent">@color/main</item>
+    </style>
+</resources>

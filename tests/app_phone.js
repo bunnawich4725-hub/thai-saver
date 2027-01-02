@@ -1,0 +1,70 @@
+// The Android app on a phone or an emulator, by touch. node app_phone.js OUT_FOLDER: needs adb, one device with the app (built with --debuggable) on it, and npm playwright-core.
+// What it opens is made here. It writes one line for each check and a picture of each step.
+const { _android } = require("playwright-core"), { execFileSync } = require("child_process"), fs = require("fs"), path = require("path");
+const OUT = process.argv[2], APP = "app.thaisaver.phone", lines = []; let bad = 0, shot = 0;
+const adb = (...a) => execFileSync("adb", a, { encoding: "utf8", maxBuffer: 1 << 28, timeout: 120000 }), sh = s => adb("shell", s), wait = ms => new Promise(f => setTimeout(f, ms));
+const say = x => { console.log(x); lines.push(x); fs.writeFileSync(path.join(OUT, "result.txt"), lines.join("\n") + "\n"); };
+const check = (name, ok, seen = "") => { if (!ok) bad++; say(`${ok ? "right" : "WRONG"} | ${name}${ok && !seen ? "" : " | " + String(seen).slice(0, 300)}`); return ok; };
+const snap = name => { try { fs.writeFileSync(path.join(OUT, `${String(++shot).padStart(2, "0")}-${name}.png`), execFileSync("adb", ["exec-out", "screencap", "-p"], { maxBuffer: 1 << 28 })); } catch (e) { say("no picture: " + e.message); } };
+const tree = () => { for (let i = 0; i < 4; i++) try { sh("uiautomator dump /sdcard/ui.xml"); return adb("exec-out", "cat", "/sdcard/ui.xml"); } catch (e) { } return ""; };
+const spot = (xml, test) => { for (const m of xml.matchAll(/<node [^>]*>/g)) { const at = k => (m[0].match(new RegExp(` ${k}="([^"]*)"`)) || [])[1] || ""; if (test(at)) { const b = at("bounds").match(/\d+/g).map(Number); return [(b[0] + b[2]) >> 1, (b[1] + b[3]) >> 1]; } } };
+async function tap(test, tries = 15) { for (let i = 0; i < tries; i++) { const p = spot(tree(), test); if (p) { sh(`input tap ${p[0]} ${p[1]}`); await wait(900); return true; } await wait(800); } return false; }
+const named = x => at => at("text").includes(x) || at("content-desc").includes(x);
+
+(async () => {
+  fs.mkdirSync(OUT, { recursive: true });
+  const [device] = await _android.devices(); let page;
+  const attach = async () => { const v = await device.webView({ pkg: APP }); page = await v.page(); page.on("pageerror", e => check("no error in the page", false, e.message)); return page; };
+  // a point of the page, in points of the screen: touched as a finger would
+  const touch = async sel => { const p = await page.evaluate(s => { const e = document.querySelector(s); e.scrollIntoView({ block: "nearest" }); const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2, devicePixelRatio]; }, sel); const m = tree().match(/class="android\.webkit\.WebView"[^>]*bounds="\[(\d+),(\d+)\]/) || [0, 0, 0]; sh(`input tap ${Math.round(p[0] * p[2] + +m[1])} ${Math.round(p[1] * p[2] + +m[2])}`); await wait(900); };
+  const ready = () => page.waitForFunction(() => document.getElementById("state").hidden, null, { timeout: 180000 });
+  const ask = async q => { const k = await page.locator(".slip").count(), t = Date.now(); await page.fill("#q", q); await touch("#send"); await page.waitForFunction(k => { const s = document.querySelectorAll(".slip"); return s.length > k && !s[k].querySelector(".wait") && s[k].children.length > 1; }, k, { timeout: 120000 }); return [await page.locator(".slip").nth(k).innerText(), Date.now() - t]; };
+  const pick = async (name, rows) => { const t0 = Date.now(); await touch(await page.locator("#drop").isVisible() ? "#drop" : "#clip"); await wait(1500); snap("picker"); if (!await tap(named(name))) { await tap(named("Show roots"), 2); await tap(named("Downloads"), 3); await tap(named(name), 5); } const t = Date.now(); await page.waitForFunction(r => document.getElementById("size").textContent.includes(r), rows, { timeout: 180000 }); return Date.now() - t; };
+
+  const asked = sh(`dumpsys package ${APP}`); check("the app has no permission for the internet", !/android\.permission\.INTERNET/.test(asked));
+  sh("cmd connectivity airplane-mode enable"); await wait(1500);
+  sh(`am start -W -n ${APP}/.Main`); let t = Date.now(); await wait(2500); snap("first");
+  await attach(); say("WebView " + await page.evaluate(() => navigator.userAgent.match(/Chrome\/[\d.]+/)[0]) + ", " + await page.evaluate(() => innerWidth + "x" + innerHeight + " at " + devicePixelRatio));
+  await ready(); check("opens with the phone offline", true, `${Math.round((Date.now() - t) / 100) / 10} s from the start`); snap("ready");
+  check("the font is the one inside the app", await page.evaluate(async () => { await document.fonts.load('400 17px "IBM Plex Sans Thai"', "ยอด"); return [...document.fonts].some(f => f.status === "loaded"); }));
+
+  const want = JSON.parse(fs.readFileSync(path.join(OUT, "..", "phone-files", "want.json"), "utf8"));
+  let ms = await pick("sales-small.csv", "300 แถว"); check("a .csv picked by touch is opened", true, ms + " ms"); snap("opened");
+  // the keyboard
+  await touch("#q"); await wait(2500); snap("keyboard");
+  const up = /mInputShown=true|mImeShowing=true|isInputViewShown=true/.test(sh("dumpsys input_method")), box = await page.evaluate(() => { const r = document.getElementById("form").getBoundingClientRect(); return [Math.round(r.bottom), Math.round(visualViewport.height), innerHeight, document.documentElement.clientHeight]; });
+  check("the keyboard is up and the line to type in stands over it", up && box[0] <= box[1] + 1, `up ${up}, ${box}`);
+  let [a] = await ask("ยอดขายรวมแยกตามสาขา"); check("a sum", a.includes(want.small), a); snap("answer");
+  await touch(".slip .sum"); await wait(2500); snap("rows"); check("the rows it was made of", await page.locator(".near td.v").count() > 3);
+
+  // Excel by the phone's own window for saving
+  const open = () => page.evaluate(() => [...document.querySelectorAll(".slip")].at(-1).querySelector('[data-say="takeText"]').click());
+  const opt = async x => { await page.evaluate(x => [...document.querySelectorAll("#sheet .opt")].find(b => b.textContent === x).id = "go_", x); await touch("#go_"); };
+  await open(); await wait(600); snap("take"); await opt("บันทึก Excel"); await wait(3500); snap("save");
+  const saved = await tap(at => /^save$/i.test(at("text")) || at("text") === "บันทึก", 8); await wait(2500); snap("saved");
+  const list = sh("ls /sdcard/Download"); check("the Excel file is in the folder", saved && /\.xlsx/.test(list.replace(/sales-large\.xlsx/g, "")), list.replace(/\n/g, " ")); check("the page says so", /บันทึก Excel แล้ว/.test(await page.evaluate(() => document.body.innerText)));
+  const file = list.split("\n").map(x => x.trim()).find(x => x.endsWith(".xlsx") && x !== "sales-large.xlsx"); if (file) adb("pull", "/sdcard/Download/" + file, path.join(OUT, "saved.xlsx"));
+  await open(); await wait(600); await opt("บันทึกเป็นรูป"); await wait(3500); await tap(at => /^save$/i.test(at("text")), 8); await wait(2500);
+  check("the picture is in the folder", /\.png/.test(sh("ls /sdcard/Download")));
+  await open(); await wait(600); await opt("แชร์เป็นรูป เช่น ส่งทาง LINE"); await wait(4000); snap("share"); check("the window for sharing is there", /chooser|resolver|intentresolver/i.test(sh("dumpsys activity activities | grep -i resumed"))); sh("input keyevent BACK"); await wait(1500);
+  await open(); await wait(600); await opt("คัดลอกยอด"); await wait(800); check("copied", /คัดลอกแล้ว/.test(await page.evaluate(() => document.body.innerText)));
+
+  // the back key shuts a sheet first, then leaves without losing the answers; so does turning the phone
+  await open(); await wait(600); sh("input keyevent BACK"); await wait(900); check("back shuts the sheet", !await page.evaluate(() => document.getElementById("sheet").open));
+  sh("input keyevent BACK"); await wait(1500); sh(`am start -n ${APP}/.Main`); await wait(1500); check("the answers are still there after back and return", await page.locator(".slip").count() === 1);
+  sh("settings put system accelerometer_rotation 0; settings put system user_rotation 1"); await wait(2500); snap("turned"); check("and after the phone is turned", await page.locator(".slip").count() === 1); sh("settings put system user_rotation 0"); await wait(1500);
+
+  // 10,000 rows
+  ms = await pick("sales-large.xlsx", "10,000 แถว"); check("10,000 rows of .xlsx", true, `${ms} ms to open`);
+  const [b, ms2] = await ask("ยอดขายรวมแยกตามสาขา"); check("its sum", b.includes(want.large), `${ms2} ms, ${b}`); snap("large");
+  const [d] = await ask("มีกี่รายการของตรัง"); check("a count after it", d.includes(want.count), d);
+  say("memory of the page: " + (sh("dumpsys meminfo | grep -i 'sandboxed\\|thaisaver' | head -4").trim().replace(/\s*\n\s*/g, "; ")));
+  // a PDF or Word is not made here; a file that another app opens with this one
+  sh("am force-stop com.google.android.documentsui"); let id = (sh(`content query --uri content://media/external/file --projection _id:_display_name | grep sales-small.csv | head -1`).match(/_id=(\d+)/) || [])[1];
+  if (id) { sh(`am start -a android.intent.action.VIEW -t text/csv -d content://media/external/file/${id} --grant-read-uri-permission ${APP}/.Main`); try { await page.waitForFunction(() => document.getElementById("size").textContent.includes("300 แถว"), null, { timeout: 30000 }); check("a file opened from another app", true); } catch (e) { check("a file opened from another app", false, await page.evaluate(() => document.body.innerText.slice(0, 200))); } snap("from-outside"); } else say("not tried: a file from another app, its number was not found");
+  // dark
+  sh("am force-stop " + APP); sh("cmd uimode night yes"); sh(`am start -W -n ${APP}/.Main`); await wait(3000); await attach(); await ready(); check("dark when the phone is dark", await page.evaluate(() => matchMedia("(prefers-color-scheme:dark)").matches)); snap("dark"); sh("cmd uimode night no");
+})().catch(e => { check("ran to the end", false, e.stack); snap("stopped"); }).finally(() => {
+  try { const log = adb("logcat", "-d"); fs.writeFileSync(path.join(OUT, "log.txt"), log.split("\n").filter(x => /thaisaver|chromium|AndroidRuntime|FATAL/i.test(x)).slice(-300).join("\n")); check("no crash", !/FATAL EXCEPTION[\s\S]{0,300}thaisaver/.test(log)); } catch (e) { }
+  say(`app ${lines.filter(x => x.startsWith("right")).length} right, ${bad} wrong`); process.exit(bad ? 1 : 0);
+});

@@ -225,6 +225,7 @@ function inWorker() {
     } catch (e) { postMessage({ id, no: /memory/i.test(e) ? "หน่วยความจำของเครื่องนี้ไม่พอสำหรับไฟล์นี้ ลองแบ่งไฟล์ หรือเปิดบนคอม" : "ทำไม่สำเร็จ: " + String(e).slice(0, 200), gone: !!base }); }
   };
 }
+const again_ = self.phone ? "ปิดแอปแล้วเปิดใหม่" : "ตรวจอินเทอร์เน็ตแล้วเปิดหน้านี้ใหม่";
 const ALL = 8647684 + 8556878;  // bytes of the two large files, for the progress line
 let worker, ready, next = 1; const waiting = new Map();
 const today = () => { const d = new Date(); return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-"); };
@@ -238,7 +239,7 @@ function begin() {
   };
   worker.onerror = e => { for (const f of waiting.values()) f({ no: "ตัวคำนวณหยุดทำงาน ลองเปิดหน้านี้ใหม่" }); waiting.clear(); };
   ready = send({ base: new URL(".", document.baseURI).href }).then(a => {
-    if (a.no) { $("state").hidden = false; $("got").hidden = true; $("say").textContent = "โหลดตัวคำนวณไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วเปิดหน้านี้ใหม่ (" + a.no.slice(0, 120) + ")"; return false; }
+    if (a.no) { $("state").hidden = false; $("got").hidden = true; $("say").textContent = `เปิดตัวคำนวณไม่สำเร็จ ${again_} (` + a.no.slice(0, 120) + ")"; return false; }
     $("state").hidden = true; return true;
   });
 }
@@ -266,7 +267,7 @@ async function open(name, buffer) {
   home(false); $("out").replaceChildren(); one(); docked = null; wear(); $("cols").textContent = ""; $("tips").replaceChildren(); $("about").hidden = true; if ($("got").hidden) $("state").hidden = true;
   $("name").textContent = name; $("size").textContent = "กำลังอ่าน"; $("size").className = "wait";
   const me = ++run;
-  if (!await ready) { held = null; return bad("ตัวคำนวณยังไม่พร้อม", "ไฟล์ของคุณไม่มีปัญหา ตรวจอินเทอร์เน็ตแล้วเปิดหน้านี้ใหม่"); }
+  if (!await ready) { held = null; return bad("ตัวคำนวณยังไม่พร้อม", "ไฟล์ของคุณไม่มีปัญหา " + again_); }
   const a = await send({ file: buffer.slice(0), name });
   if (me !== run) return;
   $("size").className = "";
@@ -443,21 +444,27 @@ function words(slip, r, notes) {
 }
 async function copy(box, text) {
   let ok = false;
-  try { await navigator.clipboard.writeText(text); ok = true; } catch (e) {
+  if (phone) { phone.copy(text); ok = true; } else try { await navigator.clipboard.writeText(text); ok = true; } catch (e) {
     const t = el("textarea", "copy", text); t.readOnly = true; document.body.append(t); t.select(); try { ok = document.execCommand("copy"); } catch (e) { } t.remove();
   }
   if (ok) return box.replaceChildren(el("p", "from", "คัดลอกแล้ว พร้อมที่มาและคำเตือน"));
   const t = el("textarea", "copy", text); t.readOnly = true; t.setAttribute("aria-label", "ข้อความให้คัดลอก"); box.replaceChildren(el("p", "from", "เบราว์เซอร์นี้ไม่ให้คัดลอกเอง กดค้างที่ข้อความแล้วเลือกคัดลอก"), t); t.focus(); t.select();
 }
 // In a claude.ai page a file is saved by the viewer's own app, elsewhere by a plain link. null: this view can't.
+// phone: the Android app around this page (app/), which has its own way to save, share and copy.
+const phone = self.phone; let saved_ = null; self.phoneSaved = why => { const f = saved_; saved_ = null; if (f) f(why); };
+const give = async (way, name, blob) => { const u = await new Promise(f => { const r = new FileReader(); r.onload = () => f(r.result); r.readAsDataURL(blob); }); phoneSaved("ยังไม่ได้บันทึก"); return new Promise(f => { saved_ = f; phone[way](name, blob.type, u.slice(u.indexOf(",") + 1)); }); };
+self.phoneBack = () => { if ($("sheet").open) $("sheet").close(); else if (!$("panel").hidden) { $("panel").hidden = true; document.body.classList.remove("tuning"); } else return false; return true; };
+self.phoneFile = async name => { const r = await fetch("incoming"); if (!r.ok) return bad("อ่านไฟล์จากแอปอื่นไม่ได้", "ให้ดาวน์โหลดไฟล์ลงเครื่องก่อน แล้วเลือกจากในแอปนี้", name); take(new File([await r.blob()], name)); };
 const inside = self.claude && claude.use, saver = inside ? claude.use("downloads").catch(() => null) : null;
 async function save(name, blob) {  // "" when it is saved, else why not
+  if (phone) return give("save", name, blob);
   if (!inside) { const a = el("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 6e4); return ""; }
   const d = await Promise.race([saver, new Promise(f => setTimeout(f, 8000, null))]);
   if (!d) return "หน้านี้บันทึกไฟล์ให้ไม่ได้ ลองเปิดลิงก์ในเบราว์เซอร์ Chrome";
   try { await d.save({ filename: name, data: blob }); return ""; } catch (e) { return e.code === "declined" ? "ยังไม่ได้บันทึก" : e.code === "host_unavailable" ? "แอปนี้บันทึกไฟล์ไม่ได้ ให้เปิดลิงก์ใน Chrome แล้วลองใหม่" : e.code === "rate_limited" ? "มีหน้าต่างบันทึกเปิดอยู่ รอสักครู่แล้วลองใหม่" : "บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง"; }
 }
-const ICON = { copy: "M9 9h10v11H9zM15 9V4H5v11h4", picture: "M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.500 9h.01", excel: "M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M12 11v6M9.500 14.700 12 17.200l2.500-2.500" };
+const ICON = { share: "M12 15V4M8 8l4-4 4 4M5 12v7h14v-7", copy: "M9 9h10v11H9zM15 9V4H5v11h4", picture: "M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.500 9h.01", excel: "M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M12 11v6M9.500 14.700 12 17.200l2.500-2.500" };
 function take_(slip, r, notes, box) {
   const d = $("sheet"), f = el("form"), h = el("h2", "", look.takeText), stem = (held ? held.name : "ไฟล์").replace(/\.[a-z]+$/i, "").slice(0, 60); h.id = "ask"; f.append(h); f.onsubmit = e => e.preventDefault();
   const row = (icon, label, run) => { const b = button("", "opt", async () => { d.close(); box.replaceChildren(el("p", "wait", "กำลังเตรียม")); box.scrollIntoView({ block: "nearest" }); try { await run(); } catch (e) { box.replaceChildren(el("p", "note", "ทำไม่สำเร็จ ลองใหม่อีกครั้ง")); } box.scrollIntoView({ block: "nearest" }); }); const v = document.createElementNS("http://www.w3.org/2000/svg", "svg"), p = document.createElementNS("http://www.w3.org/2000/svg", "path"); v.setAttribute("viewBox", "0 0 24 24"); v.setAttribute("aria-hidden", "true"); p.setAttribute("d", ICON[icon]); v.append(p); b.append(v, el("span", "", label)); f.append(b); };
@@ -468,11 +475,15 @@ function take_(slip, r, notes, box) {
     const c = await picture(slip, r, notes), blob = await new Promise(f => c.toBlob(f, "image/png")), why = await save(`ยอด-${stem}.png`, blob), i = el("img", "shot"); i.src = c.toDataURL("image/png"); i.alt = words(slip, r, notes);
     done("บันทึกรูปแล้ว พร้อมที่มาและคำเตือน", why && why + " หรือกดค้างที่รูปข้างล่างเพื่อบันทึก", i);
   });
-  if (look.excel && r.used) row("excel", "ดาวน์โหลด Excel", async () => {
+  const excel = async to => {
     await call("ask", slip.c); const a = await call("workbook", slip.q, held ? held.name : "", slip.heard || []); if (a.no) return done("", a.no);
-    const bytes = Uint8Array.from(atob(a.ok.file), x => x.charCodeAt(0));
-    done(`บันทึก Excel แล้ว มีแถวที่ใช้ครบ ${n(a.ok.rows)} แถว สูตรตรวจยอด และคำเตือน`, await save(`ยอด-${stem}.xlsx`, new Blob([bytes], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" })));
-  });
+    const file = new Blob([Uint8Array.from(atob(a.ok.file), x => x.charCodeAt(0))], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+    if (to) return done("ส่งต่อให้แอปที่เลือกแล้ว พร้อมที่มาและคำเตือน", await give("share", `ยอด-${stem}.xlsx`, file));
+    done(`บันทึก Excel แล้ว มีแถวที่ใช้ครบ ${n(a.ok.rows)} แถว สูตรตรวจยอด และคำเตือน`, await save(`ยอด-${stem}.xlsx`, file));
+  };
+  if (look.excel && r.used) row("excel", phone ? "บันทึก Excel" : "ดาวน์โหลด Excel", () => excel());
+  if (phone && look.picture) row("share", "แชร์เป็นรูป เช่น ส่งทาง LINE", async () => { const c = await picture(slip, r, notes), blob = await new Promise(f => c.toBlob(f, "image/png")); done("ส่งต่อให้แอปที่เลือกแล้ว พร้อมที่มาและคำเตือน", await give("share", `ยอด-${stem}.png`, blob)); });
+  if (phone && look.excel && r.used) row("share", "แชร์ไฟล์ Excel", () => excel(true));
   f.append(el("p", "from", "แนบที่มาและคำเตือนไปด้วยทุกแบบ"), button("ปิด", "text", () => d.close()));
   d.replaceChildren(f); d.onclick = e => { if (e.target === d) d.close(); }; d.showModal(); d.scrollTop = 0;
 }
@@ -591,6 +602,7 @@ $("sample").onclick = () => {  // a made-up food stall, the same each time
   open("ตัวอย่างร้านอาหาร.csv", new TextEncoder().encode(rows.join("\n")).buffer);
 };
 begin();
+if (phone) phone.ready();
 }</script>
 </body>
 </html>

@@ -1,0 +1,49 @@
+# The Android app on an emulator: built here with a key that is thrown away, and not kept. Only the pictures and lines of the check are, in branch app-trial-result.
+name: app
+on:
+  push:
+    branches: [app-trial]
+permissions:
+  contents: write
+concurrency: app
+jobs:
+  phone:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Build
+        run: |
+          sudo apt-get update -qq; sudo apt-get install -y -qq --no-install-recommends aapt apksigner zipalign dalvik-exchange libandroid-23-java android-sdk-platform-23 >/dev/null
+          mkdir -p /tmp/n && cd /tmp/n && npm i --silent pyodide@0.29.5 @fontsource/ibm-plex-sans-thai playwright-core && cd - >/dev/null
+          export THAI_SAVER_KEY=/tmp/k.p12 THAI_SAVER_KEY_PASS=$(openssl rand -hex 16)
+          keytool -genkeypair -keystore $THAI_SAVER_KEY -storetype PKCS12 -storepass:env THAI_SAVER_KEY_PASS -alias app -keyalg RSA -validity 30 -dname CN=test
+          python3 app/build.py thai-saver /tmp/n/node_modules/pyodide /tmp/n/node_modules/@fontsource/ibm-plex-sans-thai/files /tmp/app.apk --debuggable
+          python3 tests/app_files.py /tmp/phone/phone-files
+      - run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+      - name: Emulator
+        id: run
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          ram-size: 4096M
+          disable-animations: true
+          script: |
+            adb install -r /tmp/app.apk
+            adb push /tmp/phone/phone-files/sales-small.csv /tmp/phone/phone-files/sales-large.xlsx /sdcard/Download/
+            adb shell content call --method scan_volume --uri content://media --arg external_primary
+            NODE_PATH=/tmp/n/node_modules node tests/app_phone.js /tmp/phone/out
+      - name: Keep the result
+        if: always()
+        run: |
+          mkdir -p /tmp/phone/out; cd /tmp/phone/out; ls
+          git init -q; git config user.name app; git config user.email app@users.noreply.github.com; git add -A; git commit -qm "app check of ${{ github.sha }}: ${{ steps.run.outcome }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:app-trial-result
+      - if: steps.run.outcome != 'success'
+        run: exit 1

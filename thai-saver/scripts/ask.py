@@ -192,7 +192,8 @@ def run(words, given=None, several=True):
     for _, d in data:
         if isinstance(d, Table):
             d.file = os.path.splitext(os.path.basename(path))[0]
-            copies.once(d, " ".join([*words, *(v for some in (given or {}).values() for v in some)]))
+            if not big:  # a job over the whole file leaves no sheet out
+                copies.once(d, " ".join([*words, *(v for some in (given or {}).values() for v in some)]))
     paper = data[0][1] if isinstance(data[0][1], Paper) else None
     if paper:
         first += f", {paper.count} pages" if paper.count > 0 else ""

@@ -131,4 +131,10 @@ for cond in ("ยอดเงิน>30000,จำนวน<5", "ยอดเง�
     o = table(("มีกี่รายการ", "//", f"ขอ=กี่รายการ เฉพาะ={cond}"), [HEAD] + rows); t(f"เฉพาะ={cond}", f"rows: {both}\n" in o + "\n" and both < 60, o)
 o = table(("where", "ยอดเงิน>30000,จำนวน<5"), [HEAD] + rows); t("where with a comma is refused", o.startswith("NO DATA") or "60 of 60" not in o, o)
 
+# a translation of the whole file leaves no sheet out
+import job
+real, job.job = job.job, lambda path, data, *_, **__: [f"rows {sum(len(d.rows) for _, d in data)}"]
+book("ข้อมูล.xlsx", {"กรกฎา": [HEAD] + rows, "กรกฎา (2)": [HEAD] + rows}); o = ask.answer(["big", "ข้อมูล.xlsx", "แปลทั้งไฟล์เป็นอังกฤษ"]); job.job = real
+t("a copied sheet is translated too", f"rows {2 * len(rows)}" in o, o)
+
 print(f"silent {good} ok {bad} bad"); sys.exit(bool(bad))

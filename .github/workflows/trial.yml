@@ -14,7 +14,7 @@ jobs:
         with: {persist-credentials: false}
       - run: python3 -m pip install -q openpyxl
       - run: |
-          timeout 110m python3 tests/trial/run.py tests/trial/old/thai-saver thai-saver > /tmp/all.txt 2>&1 || true
+          timeout 110m python3 tests/trial/hints.py tests/trial/old/thai-saver thai-saver > /tmp/all.txt 2>&1 || true
           openssl cms -encrypt -aes256 -binary -in /tmp/all.txt -outform PEM tests/trial/seal.pem
         env:
           PYTHONUTF8: "1"

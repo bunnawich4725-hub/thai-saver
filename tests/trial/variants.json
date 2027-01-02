@@ -1,0 +1,3 @@
+{"A":"Hint for figures, as in ยอดขายแต่ละสาขา ไม่เอาที่ยกเลิก // ขอ=ยอดขาย แยก=สาขา ไม่นับ=ยกเลิก (also เฉพาะ= only, เทียบ=ก,ข); ",
+"B":"Hint for figures, filled from the request: ขอ=[figure] เฉพาะ=[only] ไม่นับ=[not] แยก=[each] เทียบ=[a],[b]; ",
+"C":"Hint for figures, what applies, in words of the request: ขอ=ยอดขาย เฉพาะ=ตรัง ไม่นับ=ยกเลิก แยก=เดือน เทียบ=ก,ข; "}

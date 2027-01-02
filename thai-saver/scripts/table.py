@@ -324,14 +324,14 @@ class Table:
         got = [self.value(x) for x in exprs]
         val = {n: [get(n) for get, _ in got] for n in names}
         units = [measures.kinds(self, x, among or names) for x in exprs]  # by column: {unit: rows} when they differ
-        own = bool(exprs and units[0]) and by == self.cause[exprs[0]][1]  # the groups are the units
+        own = bool(exprs and units[0]) and [by] == [f for _, f, _ in self.cause[exprs[0]]]  # the groups are the units
 
         def cells(rows, last=False):
             out = [str(len(rows))]
             for i in range(len(exprs)):
                 v = [val[n][i] for n in rows if val[n][i] is not None]
                 if units[i] and own and last:
-                    out += ["not added, " + ({"coins": "currencies differ", "units": "units differ"}.get(self.cause[exprs[i]][0], "counted twice"))] * (1 + mean)
+                    out += ["not added, " + ({"coins": "currencies differ", "units": "units differ"}.get(self.cause[exprs[i]][0][0], "counted twice"))] * (1 + mean)
                     continue
                 if units[i] and not (own and len({u for u, r in units[i].items() for n in rows if n in set(r)}) < 2):
                     v = [(u, [val[n][i] for n in r if n in of and val[n][i] is not None]) for of in [set(rows)] for u, r in units[i].items()]
@@ -356,7 +356,7 @@ class Table:
                 out += difference([k + f" ({u})" * bool(units[0]) for k, _ in order], [sum(val[n][0] or 0 for n in rows if n in every) for _, rows in order], order is not kinds)
         bare = [x for x in exprs if x in of]
         note = [f"CHECK: total {', '.join(bare)} adds up prices of one, not money" + ("" if of[bare[0]] else ". It is not certain which column tells how many")] if bare else []
-        note += [measures.note(self, x, u) for x, u in zip(exprs, units) if u]
+        note += [measures.note(self, x) for x, u in zip(exprs, units) if u]
         return out + ["(all)|" + cells(names, True)] + note + self.unsaid([f for _, used in got for f in used], names, 12)
 
     def by(self, name):

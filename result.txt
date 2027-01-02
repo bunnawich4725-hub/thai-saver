@@ -1,0 +1,204 @@
+right | the app asks for the internet and nothing else | android.permission.INTERNET
+WebView Chrome/133.0.6943.137, 412x842 at 2.625
+right | opens with the phone offline | 13.9 s from the start
+right | the font is the one inside the app
+right | offline, the page for members says so, and takes no address
+right | a .csv picked by touch is opened | 8 ms
+right | the keyboard is up and the line to type in stands over it | up true, 520,530,530,530
+right | a sum | ยอดขายรวมแยกตามสาขา
+
+เข้าใจว่า:
+ผลรวม ยอดขาย
+แยกตาม สาขา
+130,759
+
+คิดจากทั้งหมด 300 แถว
+
+สาขา
+ผลรวม ยอดขาย
+กระบี่
+56,260
+ภูเก็ต
+39,324
+ตรัง
+35,175
+ดูแถวที่ใช้คิด
+นำไปใช้ต่อ
+ไม่ใช่แบบนี้ ขอแก้
+ใช้ AI 0 โทเคน ส่งทั้งไฟล์ให้ AI ราว 4,200 โทเคน
+right | the rows it was made of
+right | the Excel file is in the folder | handbook.docx handbook.pdf sales-large.xlsx sales-small.csv sales.ods sales.tsv sales.xls ยอด-sales-small.xlsx 
+right | the page says so
+right | the picture is in the folder
+right | the window for sharing is there
+right | copied
+right | back shuts the sheet
+right | back goes to the first page
+right | and from there to the answers again
+right | the bar at the top goes to the first page
+right | the answers are still there after back and return
+right | and after the phone is turned
+right | 10,000 rows of .xlsx | 5798 ms to open
+right | its sum | 3770 ms, ยอดขายรวมแยกตามสาขา
+
+เข้าใจว่า:
+ผลรวม ยอดขาย
+แยกตาม สาขา
+4,586,792
+
+คิดจากทั้งหมด 10,000 แถว
+
+สาขา
+ผลรวม ยอดขาย
+ตรัง
+1,531,823
+ภูเก็ต
+1,528,279
+กระบี่
+1,526,690
+ดูแถวที่ใช้คิด
+นำไปใช้ต่อ
+ไม่ใช่แบบนี้ ขอแก้
+ใช้ AI 0 โทเคน ส่งทั้งไฟล์ให้ AI ราว 140,000 โทเคน
+right | a count after it | มีกี่รายการของตรัง
+
+เข้าใจว่า:
+จำนวนแถว
+เฉพาะ สาขา เป็น ตรัง
+3,326
+
+คิดจาก 3,326 แถว จากทั้งหมด 10,000 แถว
+
+ดูแถวที่ใช้คิด
+ดูแถวที่ไม่ได้ใช้
+นำไปใช้ต่อ
+ไม่ใช่แบบนี้ ขอแก้
+ใช้ AI 0 โทเคน ส่งทั้งไฟล์ให้ AI ราว 140,000 โทเคน
+right | two figures in one question | ยอดขายรวมและจำนวนรวม แยกตามสาขา
+
+เข้าใจว่า:
+ผลรวม ยอดขาย
+ผลรวม จำนวน
+แยกตาม สาขา
+
+ผลรวม ยอดขาย
+
+4,586,792
+
+คิดจากทั้งหมด 10,000 แถว
+
+สาขา
+ผลรวม ยอดขาย
+ตรัง
+1,531,823
+ภูเก็ต
+1,528,279
+กระบี่
+1,526,690
+
+ผลรวม จำนวน
+
+105,835
+
+คิดจากทั้งหมด 10,000 แถว
+
+สาขา
+ผลรวม จำนวน
+กระบี่
+35,791
+ภูเก็ต
+35,344
+ตรัง
+3
+right | the line on tokens
+memory of the page: 
+right | a file opened from another app
+right | stays light in a dark phone, as the owner drew it
+right | goes dark with the phone, and the answer stays | rgb(17, 22, 19)
+right | dark when the phone is dark
+right | the files used last are remembered | ไฟล์ล่าสุด เก็บไว้ในเครื่องนี้เท่านั้น
+
+sales-small.csv
+sales-large.xlsx
+จัดการ
+right | a remembered file says that it is a copy
+right | and gives the same sum | ยอดขายรวม
+
+เข้าใจว่า:
+ผลรวม ยอดขาย
+4,586,792
+
+คิดจากทั้งหมด 10,000 แถว
+
+ดูแถวที่ใช้คิด
+นำไปใช้ต่อ
+ไม่ใช่แบบนี้ ขอแก้
+ใช้ AI 0 โทเคน ส่งทั้งไฟล์ให้ AI ราว 140,000 โทเคน
+right | taken away, they do not come back
+right | handbook.pdf: opens, and offers its headings | 125 ms, หมวด 1 การเข้าทำงาน
+right | handbook.pdf: a heading by touch gives its part | หมวด 1 การเข้าทำงาน
+
+ส่วนของ หมวด 1 การเข้าทำงาน
+
+ข้อความจากเอกสาร ไม่ใช่คำตอบสรุป
+
+พนักงานสำนักงานทำงานวันจันทร์ถึงวันศุกร์ เวลา 08.30 น. ถึง 17.30 น. พักกลางวันหนึ่งชั่วโมงระหว่าง 12.00 น. ถึง 13.00 น. พนักงานคลังสินค้าทำงานหกวันต่อสัปดาห์ เวลา 08.00 น. ถึง 17.00 น. และหยุดวันอาทิตย์…
+หน้า 1 · 1.1
+right | handbook.pdf: a question finds its words | 3255 ms
+right | handbook.pdf: the page it stands on
+right | handbook.docx: opens, and offers its headings | 138 ms, หมวด 1 การเข้าทำงาน
+right | handbook.docx: a heading by touch gives its part | หมวด 1 การเข้าทำงาน
+
+ส่วนของ หมวด 1 การเข้าทำงาน
+
+ข้อความจากเอกสาร ไม่ใช่คำตอบสรุป
+
+พนักงานสำนักงานทำงานวันจันทร์ถึงวันศุกร์ เวลา 08.30 น. ถึง 17.30 น. พักกลางวันหนึ่งชั่วโมงระหว่าง 12.00 น. ถึง 13.00 น. พนักงานคลังสินค้าทำงานหกวันต่อสัปดาห์ เวลา 08.00 น. ถึง 17.00 น. และหยุดวันอาทิตย์…
+หมวด 1 การเข
+right | handbook.docx: a question finds its words | 3291 ms
+right | handbook.docx: the page it stands on
+right | sales.xls: the sum | จำนวนรวม
+
+เข้าใจว่า:
+ผลรวม จำนวน
+3,145
+
+คิดจากทั้งหมด 300 แถว
+
+ดูแถวที่ใช้คิด
+นำไปใช้ต่อ
+ไม่ใช่แบบนี้ ขอแก้
+ใช้ AI 0 โทเคน ส่งทั้งไฟล์ให้ AI ราว 4,200 โทเคน
+right | sales.ods: the sum | จำนวนรวม
+
+เข้าใจว่า:
+ผลรวม จำนวน
+3,145
+
+คิดจากทั้งหมด 300 แถว
+
+ดูแถวที่ใช้คิด
+นำไปใช้ต่อ
+ไม่ใช่แบบนี้ ขอแก้
+ใช้ AI 0 โทเคน ส่งทั้งไฟล์ให้ AI ราว 4,200 โทเคน
+right | sales.tsv: the sum | จำนวนรวม
+
+เข้าใจว่า:
+ผลรวม จำนวน
+3,145
+
+คิดจากทั้งหมด 300 แถว
+
+ดูแถวที่ใช้คิด
+นำไปใช้ต่อ
+ไม่ใช่แบบนี้ ขอแก้
+ใช้ AI 0 โทเคน ส่งทั้งไฟล์ให้ AI ราว 4,200 โทเคน
+network true
+right | the settings come from the service
+right | the page for members: connected
+right | the button stands over the keyboard | 501,530
+right | an address that is not invited is told so | รอบทดลองนี้เปิดเฉพาะอีเมลที่ได้รับเชิญ
+right | no other address can be reached
+right | the name under the icon
+right | no crash
+app 50 right, 0 wrong

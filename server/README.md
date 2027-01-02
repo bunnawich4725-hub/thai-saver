@@ -33,8 +33,8 @@ JSON both ways. Every path but `/v1/start` needs `Authorization: Bearer TOKEN`. 
 | DELETE /v1/jobs/ID | | deletes it; free only while it is `waiting` |
 
 - `agreed` is the `agree` of that AI from `/v1/me`, sent only after the person has read its `note` and said yes. It changes when the note, the service or the model does.
-- `/v1/read`: only after the phone's own reader asked back. `as` is the question in plainer words: show it, with every line of `told`, and give it to `wish.read`. The phone still works the figure out. **The service does not have the file, so it can't see that the AI dropped a name: the phone must check that every value of the file named in the question is also in `as`.**
-- `key`: made once for each tap on start, the same when the request is sent again. `states`: waiting, working, done, stopped (a part is missing and `told` says so), failed (given back).
+- `/v1/read`: only after the phone's own reader asked back. `as` is the question in plainer words; the phone gives it to `wish.read` and still works the figure out. **Show `as` and wait for a tap on "yes" before any figure: an AI can turn "the worst" into "the most" or an average into a sum, and no code sees that.** Beside it stand the lines of `told`, and those of `web/plainer.py` (`lost(tables, typed, as)`), which sees a name of the file that the AI dropped; the service has no file, so only the phone can.
+- `key`: made once for each tap on start, the same when the request is sent again. `state`: waiting, working, done, stopped (a part is missing and `told` says so), failed (given back).
 - `why`: who, limit, often, member, agree, long, busy, full, ai, unread, email, code, mail, and the name of a field that is wrong.
 
 ## Kept, and not

@@ -304,6 +304,8 @@ class Table:
         odd = [x.strip() for x in re.sub(known, "\n", code).split("\n") if x.strip()]
         if re.search(r"\*\s*\*|/\s*/", code):
             raise ValueError(f"cannot calculate '{expr}': only + - * / and comparisons are worked out")
+        if "," in odd:  # a pair in Python, which is true for every row
+            raise ValueError(f"cannot calculate '{expr}': write 'and' or 'or' between two conditions, not a comma. Nothing was calculated")
         if odd or not used:
             near = [f for x in odd for f in self.raw if len(norm(x)) > 1 and (norm(x) in norm(f) or difflib.SequenceMatcher(None, norm(x), norm(f)).ratio() > 0.6)]
             raise ValueError(f"cannot calculate '{expr}': " + (f"no field is called {', '.join(repr(x) for x in odd)}" if odd else "it names no field") + ". Nothing was calculated. "

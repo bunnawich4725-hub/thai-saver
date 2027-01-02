@@ -541,7 +541,7 @@ class Shape:
 
     def put(self, got):
         """The translation as plain lines, to be shown."""
-        return "\n".join(bare("".join(got.get(p) or LACKS + p for p in self.parts.get(id(s), [s.line]))) for s in self.slots)
+        return "\n".join(bare("".join(got.get(p) or LACKS + p for p in self.parts[id(s)]) if id(s) in self.parts else s.line) for s in self.slots)
 
     def fill(self, got):
         for s in self.slots:

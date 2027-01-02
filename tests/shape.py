@@ -96,6 +96,8 @@ t("the look of most of a line is no mark, as converted books wrap every word", "
 t("spaces inside a mark stand outside, two marks around the same words are one", any(re.match("see <a>Big Lake</a> now", l) for l in sent) and "<i><b>คำ คำ</b></i>" in b, (sent, b))
 t("code that stays is told", "code" in out.split("Result")[0].split("shape of the original")[1], out)
 
+epub("mixed.epub", "<p>ไทยอยู่แล้ว</p><p>Not yet.</p>"); out, made, sent, _ = run("mixed.epub"); t("a line that is in the language already is not called untranslated", "ยังไม่ได้แปล" not in out and "ไทยอยู่แล้ว" in body(made) and "ไทยอยู่แล้ว" not in sent, out)
+
 def forget(s): return re.sub(r"</?[a-z]/?>", "", turn(s))
 out, made, sent, ai = run("a.epub", AI(forget)); b = body(made)
 t("marks left out: asked for again", any(p.count("|") < 5 for p in ai.sent[1:]), len(ai.sent))

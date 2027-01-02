@@ -112,7 +112,7 @@ def test(f):
 def a_guest_begins_without_signing_up(b):
     m = b.me(b.guest())
     assert m["level"] == "guest" and m["left"]["read"]["left"] == 5, m
-    assert m["files_kept"] == 0 and m["left"]["translate"]["of"] == 0, m
+    assert m["files_kept"] == 1 and m["left"]["translate"]["of"] == 0, m
 
 
 @test

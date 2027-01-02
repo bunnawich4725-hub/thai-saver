@@ -1,7 +1,7 @@
 {
   "levels": {
     "guest": {
-      "files_kept": 0,
+      "files_kept": 1,
       "read": {"times": 5, "each": "day"},
       "summary": {"times": 0, "each": "month", "letters": 0},
       "translate": {"times": 0, "each": "month", "letters": 0}

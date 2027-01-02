@@ -5,7 +5,7 @@
 
 // deno-lint-ignore no-explicit-any
 const LEVELS: Record<string, any> = {
-  guest: { files_kept: 0, read: { times: 0, each: "day" }, summary: { times: 0, each: "month", letters: 0 }, translate: { times: 0, each: "month", letters: 0 } },
+  guest: { files_kept: 1, read: { times: 0, each: "day" }, summary: { times: 0, each: "month", letters: 0 }, translate: { times: 0, each: "month", letters: 0 } },
   member: { files_kept: 3, read: { times: 20, each: "day" }, summary: { times: 5, each: "month", letters: 60000 }, translate: { times: 0, each: "month", letters: 0 } },
 };
 
@@ -58,7 +58,7 @@ export function settings(rows: { name: string; value: string }[] = []): Settings
   const g = LEVELS.guest, m = LEVELS.member;
   return {
     levels: {
-      guest: { ...g, read: { ...g.read, times: number("guest_reads_a_day", 50, g.read.times) } },
+      guest: { ...g, files_kept: number("guest_files_kept", 50, g.files_kept), read: { ...g.read, times: number("guest_reads_a_day", 50, g.read.times) } },
       member: {
         ...m, files_kept: number("member_files_kept", 50, m.files_kept), read: { ...m.read, times: number("member_reads_a_day", 400, m.read.times) },
         summary: { ...m.summary, times: number("member_summaries_a_month", 100, m.summary.times), letters: Math.max(1000, number("member_summary_letters", 100000, m.summary.letters)) },

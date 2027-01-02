@@ -195,7 +195,7 @@ def translate(path, text, task, ask_big):
             ask(p)
         except ValueError as e:
             state["why"] = state["why"] or str(e)
-        got.update({l: before[l] for l in p if book.doubts([l], got, names) and not book.doubts([l], before, names)})  # the first answer was the better one
+        got.update({l: before[l] for l in p if book.doubts([l], got, names) and not book.doubts([l], before, names) or book.left(l, got[l]) and not book.left(l, before[l])})  # the first answer was the better one
     reads, better, done = slips.readings([(l, got[l]) for l in t.todo if book.mark(l) not in memory.read], slips.ROOM if API else slips.WIDE) if again and not [l for l in t.todo if l not in got] else [], {}, set(memory.read)
 
     def read(pairs):
@@ -244,7 +244,7 @@ def translate(path, text, task, ask_big):
     odd = book.doubts(t.todo, got, names)
     odd += [(l, got[l], why) for l, why in look(t.todo).items() if l not in {x[0] for x in odd}]
     if odd:
-        lines.append(f"CHECK: {len(odd)} lines lack a number or link of the source, are much shorter, came back as they were, hold letters of another language or a word that is in no Thai dictionary (it may be a borrowed one), or lack a fixed name, also after a second try; they may be right in another form. Tell the user which to look at:")
+        lines.append(f"CHECK: {len(odd)} lines lack a number or link of the source, are much shorter, came back as they were or partly so, hold letters of another language or a word that is in no Thai dictionary (it may be a borrowed one), or lack a fixed name, also after a second try; they may be right in another form. Tell the user which to look at:")
         lines += [f"- {why}: {quiet(a[:90])} › {quiet(b[:90])}" for a, b, why in odd[:6]]
     elif not missing:
         lines.append("Every number above 20 and every link stands in the line it belongs to. Style and meaning were not checked.")

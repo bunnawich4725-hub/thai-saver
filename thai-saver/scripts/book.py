@@ -177,21 +177,43 @@ def answer(piece, said, asked=()):
     return out, names
 
 
-def numbers(s):
-    return [x.replace(",", "") for x in re.findall(r"\d[\d,]*(?:\.\d+)?", s.translate(DIGITS).replace("\u200b", ""))]
+SCALED = re.compile(r"(\d[\d,]*(?:\.\d+)?)(?:\s*((?:พัน(?!ธ)|หมื่น|แสน|ล้าน)+|(?:thousand|million|mn|billion|bn|trillion)\b))?", re.I)
+WORTH = {"พัน": 1e3, "หมื่น": 1e4, "แสน": 1e5, "ล้าน": 1e6, "thousand": 1e3, "million": 1e6, "mn": 1e6, "billion": 1e9, "bn": 1e9, "trillion": 1e12}
+
+
+def scaled(s):
+    """[(a number as it stands, what the word behind it makes of it: 1.4 แสนล้าน is 140 billion; 1 without such a word)]"""
+    out = []
+    for n, word in SCALED.findall(s.translate(DIGITS).replace("\u200b", "")):
+        by = 1
+        for w in re.findall("|".join(WORTH), word.lower()):
+            by *= WORTH[w]
+        out.append((n.replace(",", ""), by))
+    return out
 
 
 def lost(line, turned):
-    """Numbers of a line that its translation lacks. A year may change between พ.ศ. and ค.ศ.; a small number may be a word, so those are not told."""
-    has, out = [x.rstrip(",") for x in numbers(turned)], []
-    for n in numbers(line):
+    """Numbers of a line that its translation lacks. A year may change between พ.ศ. and ค.ศ., and 144.137 billion may be 1.44137 แสนล้าน, but not 144.137 ล้าน; a small number may be a word, so those are not told."""
+    has, out = scaled(turned), []
+    for n, by in scaled(line):
         also = [n] + ([str(int(n) + d) for d in (543, -543)] if re.fullmatch(r"\d{4}", n) else [])
-        found = next((x for x in also if x in has), None)
-        if found:
-            has.remove(found)
-        elif not re.fullmatch(r"1?\d|20", n):
+        fits = [x for x in has if x[1] == by and x[0] in also] or [x for x in has if (by > 1 or x[1] > 1) and abs(float(x[0]) * x[1] - float(n) * by) <= 1e-9 * float(n) * by]
+        fits = fits or [x for x in has if x[0] in also and 1 in (by, x[1])]
+        if fits:
+            has.remove(fits[0])
+        elif not re.fullmatch(r"1?\d|20", n) or any(x[0] == n for x in has):
             out.append(n)
     return out
+
+
+def left(line, turned):
+    """Words of the source that stand in its Thai translation as they were, three or more in a row: "Real GDP (purchasing power parity) 2024: 144 พันล้านดอลลาร์"."""
+    if not re.search(r"[\u0E00-\u0E7F]", turned) or re.search(r"[\u0E00-\u0E7F]", line):
+        return ""
+    for run in re.findall(r"[A-Za-z][A-Za-z'’-]*(?:[ ,]+[A-Za-z][A-Za-z'’-]*){2,}", re.sub(r"(?<=[\u0E00-\u0E7F]) ?\([^()]*\)|https?://\S+|`[^`]*`|<[^>]*>|\{\{.*?\}\}|\{#[^}]*\}|\[[^\]]*\]\[|[\"“][^\"“”]*[\"”]", "|", turned)):
+        if run in line and len(re.findall(r"\b[a-z]{4,}\b", run)) > 1:
+            return run
+    return ""
 
 
 def doubts(todo, got, names):
@@ -211,6 +233,8 @@ def doubts(todo, got, names):
             out.append((l, t, "came back as it was"))
         elif len(l) > 80 and len(t) < len(l) * 0.25:
             out.append((l, t, "much shorter"))
+        elif left(l, t):
+            out.append((l, t, "partly not translated"))
     return out
 
 

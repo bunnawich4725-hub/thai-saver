@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Puts the web page together. pack.py SKILL_FOLDER PYODIDE_FOLDER OUT: index.html, the scripts as scripts.json, and Pyodide (npm pyodide@0.29.5) with its library as text, so that the page asks no other host for anything."""
+"""Puts the web page together. pack.py SKILL_FOLDER PYODIDE_FOLDER OUT: index.html, the scripts as scripts.json, and Pyodide (npm pyodide@0.29.5) with its library as text, so that the page asks no other host for anything.
+With --net: the page for a host of our own, joined to the same service as the app (app/service.json) and allowed to reach no other address; kept out of search engines while it is on trial."""
 import json, os, re, shutil, sys, zipfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 OFF = re.compile(r"^(?:test|tkinter|turtledemo|idlelib|lib2to3|ensurepip|distutils|unittest|pydoc_data|venv|wsgiref|curses|dbm|sqlite3|msilib|xmlrpc|_pyrepl|asyncio/windows)|^(?:turtle|pydoc|doctest|pdb|antigravity|this)\.py|/tests?/")
@@ -21,9 +22,25 @@ def need(folder):
 
 
 if __name__ == "__main__":
-    skill, pyodide, out = map(os.path.abspath, sys.argv[1:4])
+    net = "--net" in sys.argv
+    skill, pyodide, out = map(os.path.abspath, [x for x in sys.argv[1:] if x != "--net"][:3])
     os.makedirs(os.path.join(out, "pyodide"), exist_ok=True)
     shutil.copy(os.path.join(HERE, "index.html"), out)
+    if net:
+        with open(os.path.join(HERE, "..", "app", "service.json"), encoding="utf-8") as f:
+            service = json.load(f)
+        url = service["url"].rstrip("/")
+        if not re.fullmatch(r"https://[a-z0-9.-]+(?:/[A-Za-z0-9_-]+)*", url) or "service_role" in service["public"] or service["public"].startswith("sb_secret"):
+            sys.exit("service.json: an https address, and a key that anyone may see")
+        rule = f"connect-src 'self' blob: data: {url}/"
+        with open(os.path.join(out, "index.html"), encoding="utf-8") as f:
+            page = f.read()
+        if page.count("<style>") < 1:
+            sys.exit("index.html: no place for the service")
+        with open(os.path.join(out, "index.html"), "w", encoding="utf-8") as f:
+            f.write(page.replace("<style>", f'<meta http-equiv="Content-Security-Policy" content="{rule}"><meta name="robots" content="noindex"><script>self.thaiSaverService={json.dumps(url)};self.thaiSaverPublic={json.dumps(service["public"])}</script><style>', 1))
+        with open(os.path.join(out, "_headers"), "w", encoding="utf-8") as f:
+            f.write(f"/*\n  Content-Security-Policy: {rule}; frame-ancestors 'none'\n  X-Content-Type-Options: nosniff\n  X-Robots-Tag: noindex\n  Referrer-Policy: no-referrer\n")
     with open(os.path.join(out, "scripts.json"), "w", encoding="utf-8") as f:
         json.dump(need(os.path.join(skill, "scripts")), f, ensure_ascii=False)
     for n in ("pyodide.js", "pyodide.asm.js", "pyodide.asm.wasm", "pyodide-lock.json"):

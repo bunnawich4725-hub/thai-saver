@@ -11,4 +11,5 @@ A figure may be of two columns (`plus`), stand with others (`more`), be split by
 `app/` is the same page as an Android app. `app/service.json` names the one address outside that it may reach (quotas, words and news from the owner, members, an AI after a yes each time); figures are always worked out on the phone. Every function is tried by `tests/page_all.js`, and what the service does by `tests/page_service.js` with a service played there. Logo: `app/logo/draw.py`. To build: `python3 app/build.py thai-saver PYODIDE_FOLDER FONTS_FOLDER OUT.apk`, signed with the key named in THAI_SAVER_KEY (never in the repository). A push to the branch `app-trial` tries it on an emulator (`tests/app_phone.js`) and puts the result on `app-trial-result`.
 
     python3 web/pack.py thai-saver PYODIDE_FOLDER OUT    # the page, ready to serve
+    python3 web/pack.py thai-saver PYODIDE_FOLDER OUT --net    # joined to the service of the app, for a host of our own; tried by tests/page_web.js
     python3 tests/all.py "web page"

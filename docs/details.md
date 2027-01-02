@@ -13,6 +13,7 @@
 - **ถามเป็นช่วง:** เช่น "ราคา 100 ถึง 700" "ไม่เกิน 2 พัน" หรือ "แพงกว่าหมื่นห้า"
 - **ถามจาก Word และ PDF:** เช่น "ลาป่วยกี่วันต้องมีใบรับรองแพทย์" "ข้อ 12 ว่าอย่างไร" หรือ "งบรวมทุกสาขา" คำตอบบอกหน้าหรือหัวข้อที่มา
 - **สรุปหรือแปลทั้งไฟล์:** ให้โมเดลที่ถูกกว่าทำ แล้วเก็บเป็นไฟล์ใหม่ให้
+- **แปลแล้วคงรูปแบบ:** .epub .docx .srt .vtt ได้ไฟล์ชนิดเดิม และ .pdf ได้ PDF ที่รูป เส้น สี และสูตรอยู่ตามเดิม ใช้ได้เมื่อแปลเป็นไทยหรือภาษาอักษรละติน เพิ่มคำว่า สองภาษา จะได้ต้นฉบับคู่กับคำแปล จุดที่วางไม่ได้คงต้นฉบับไว้ บอกเลขหน้า และมีคำแปลครบในไฟล์ .md ข้างๆ PDF ที่เป็นภาพสแกนหรือสร้างมาแปลกๆ จะได้เป็น .md
 - **แยกหมวดทีละแถว:** เช่น แยกรีวิวเป็น สินค้า ราคา จัดส่ง แล้วเก็บเป็น result.csv
 - **ถามยอดเดียวจากหลายไฟล์ (ทดลอง):** เช่น ยอดขายที่แยกไฟล์ตามเดือน ใช้กับตารางที่หัวคอลัมน์ชุดเดียวกัน ไฟล์ที่ซ้ำ เหลื่อมกัน หรือใช้คนละหน่วย จะไม่ให้ยอดรวมและบอกเหตุผล
 - **ไฟล์ที่อ่านได้:** .xlsx .xlsm .xlsb .xls .ods .csv .tsv .docx .pptx .pdf .epub .srt .vtt .txt .md .json .jsonl
@@ -299,7 +300,7 @@ thai saver Demo by **Bunnawich** is a skill for Claude Code. Code on your comput
 - **Answers from files:** prices, stock, contacts, or rules in a manual or contract.
 - **Works out figures:** totals, stock value, profit, by supplier, by month or within a range.
 - **Reads Word and PDF text:** and names the page or heading of the answer.
-- **Handles whole files:** a cheaper Claude model summarises, translates, or labels every row.
+- **Handles whole files:** a cheaper Claude model summarises, translates, or labels every row. A translated .epub, .docx, .srt or .vtt comes back as the same kind of file; a .pdf comes back with its own pages (into Thai or a language in Latin letters). What can't be set there stays in the original, is told with its page, and is in the .md file next to it.
 - **One total from several files (trial):** tables with the same headings. Files that overlap or use other units get no total, and the reason is told.
 - **File types:** .xlsx .xlsm .xlsb .xls .ods .csv .tsv .docx .pptx .pdf .epub .srt .vtt .txt .md .json .jsonl
 

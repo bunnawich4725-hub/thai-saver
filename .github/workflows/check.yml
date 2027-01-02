@@ -46,6 +46,9 @@ jobs:
       - name: translated files keep their shape
         if: always()
         run: python tests/shape.py thai-saver
+      - name: a translated PDF keeps its pages
+        if: always()
+        run: python tests/paged.py thai-saver
       - name: the page that translates piece by piece reads PDF with the same files
         if: always()
         run: python tests/page_reader.py thai-saver

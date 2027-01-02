@@ -6,7 +6,7 @@ Long files go in pieces, side by side. The other model is the signed-in `claude`
 """
 import concurrent.futures as cf, os, re, threading, time
 
-import book, shaped, slips
+import book, paged, shaped, slips
 from build import Paper
 from claude import call as call_claude, chat_model, claude
 from figures import log, quiet, tokens
@@ -96,7 +96,7 @@ def running(path, data, task):
     """The file as running text for book.py, or as a Shape when the result is to be the same kind of file; nothing when it is a table, records, or only a part of it is wanted."""
     if len(data) != 1 or not book.whole(task):
         return ""
-    shape = shaped.of(path)
+    shape = shaped.of(path) or paged.of(path, task)
     if shape and shape.text.strip():
         return shape
     if isinstance(data[0][1], (Table, Raw)):  # a page of text with a table in it may have been read as that table alone
@@ -229,7 +229,7 @@ def translate(path, text, task, ask_big):
     state["kept"] = memory.save(got, names, not missing and not unread, done)
     result, out = t.put(got), new_path(beside(path, f"{os.path.splitext(name)[0]}-แปล{shape.end if shape else '.md'}"))
     if shape:
-        shape.save(got, out)
+        out = shape.save(got, out) or out
     else:
         with open(out, "x", encoding="utf-8") as f:
             f.write(result.rstrip("\n") + "\n")
@@ -244,7 +244,7 @@ def translate(path, text, task, ask_big):
         told = f"The translation covers the whole file and is saved{' in the same folder as it' if os.path.dirname(os.path.abspath(out)) == os.path.dirname(os.path.abspath(path)) else ''}; the original is unchanged. " + told
     lines.append(told)
     if shape:
-        lines += [f"The result is a {shape.end} file with the shape of the original: formatting, links and pictures stand where they were{', and each translation under its source' if shape.both else ''}."] + shape.said(got)
+        lines += ([] if shape.end == ".md" else [f"The result is a {shape.end} file with the shape of the original: formatting, links and pictures stand where they were{', and each translation under its source' if shape.both else ''}."]) + shape.said(got)
     if reads and unread < len(reads):
         lines.append(f"The AI read its translation again beside the source ({state['reading']:,} of the tokens): words were mended in {len(better)} lines. It does not find every mistake.")
     if unread:

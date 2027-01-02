@@ -1,6 +1,6 @@
 # Required Notice: Copyright 2026 Bunnawich (https://github.com/bunnawich4725-hub/thai-saver). Noncommercial use only, see LICENSE.md
 """Reads the text of a PDF with the standard library only: every letter with its place on the page, then lines, tables and paragraphs."""
-import base64, binascii, math, os, re, statistics, struct, zlib
+import base64, binascii, math, os, re, statistics, struct, unicodedata, zlib
 from collections import Counter
 
 SPACE = b"\0\t\n\f\r "
@@ -277,7 +277,9 @@ class File:
                     if isinstance(at, tuple):
                         s = self.get(Ref(at[0]))
                         b, first = self.unpack(s), self.get(s.info["First"])
-                        nums = [int(v) for v in b[:first].split()]
+                        if not hasattr(s, "nums"):
+                            s.nums = [int(v) for v in b[:first].split()]
+                        nums = s.nums
                         k = at[1] if nums[2 * at[1]] == n else nums[::2].index(n)
                         self.kept[n] = value(b, first + nums[2 * k + 1])[0]
                     elif at is not None:
@@ -365,6 +367,11 @@ SIGNS = dict(space=" ", exclam="!", quotedbl='"', numbersign="#", dollar="$", pe
 SIGNS.update({f"{n}thai": chr(0xE01 + i) for i, n in enumerate(THAI)})
 SIGNS.update({f"{n}thai": chr(0xE40 + i) for i, n in enumerate("sarae saraae sarao saraaimaimuan saraaimaimalai lakkhangyao maiyamok maitaikhu maiek maitho maitri maichattawa thanthakhat nikhahit yamakkan".split())})
 SIGNS.update({f"{n}thai": chr(0xE50 + i) for i, n in enumerate("zero one two three four five six seven eight nine".split())})
+SIGNS.update(asteriskmath="\u2217", braceleft="{", braceright="}", copyright="©", registered="®", trademark="™", section="§", paragraph="¶", dagger="†", daggerdbl="‡", periodcentered="·", asciitilde="~", asciicircum="^", quotesinglbase="‚", quotedblbase="„", guillemotleft="«", guillemotright="»", guilsinglleft="‹", guilsinglright="›", exclamdown="¡", questiondown="¿", sterling="£", yen="¥", Euro="€", cent="¢", mu="µ", onesuperior="¹", twosuperior="²", threesuperior="³", onehalf="½", onequarter="¼", threequarters="¾", perthousand="‰", ffl="ffl", dotlessi="ı", germandbls="ß", ae="æ", AE="Æ", oe="œ", OE="Œ", oslash="ø", Oslash="Ø", lslash="ł", Lslash="Ł", eth="ð", Eth="Ð", thorn="þ", Thorn="Þ", arrowright="→", arrowleft="←", lessequal="≤", greaterequal="≥", notequal="≠", approxequal="≈", infinity="∞", element="∈", summation="∑", radical="√", partialdiff="∂", minus="-")
+ACCENTS = dict(grave="\u0300", acute="\u0301", circumflex="\u0302", tilde="\u0303", macron="\u0304", dieresis="\u0308", ring="\u030a", caron="\u030c", cedilla="\u0327", ogonek="\u0328")
+GREEK = "alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho sigma1 sigma tau upsilon phi chi psi omega".split()
+SIGNS.update({n: chr(0x3B1 + i) for i, n in enumerate(GREEK) if n != "mu"})
+SIGNS.update({n.capitalize(): chr(0x391 + i) for i, n in enumerate(GREEK) if n != "sigma1"})
 # places Microsoft's Thai fonts keep for letters moved aside
 SYMBOL = {0xF000 + k: "•" for k in range(0x20, 0x100)}  # Symbol and Wingdings: a mark in front of a line
 MOVED = str.maketrans({**SYMBOL, **{0xF700 + i: c for i, c in enumerate("ฐิีึื่้๊๋์่้๊๋์ญัํ็่้๊๋์ฺุู")}})
@@ -373,6 +380,8 @@ MOVED = str.maketrans({**SYMBOL, **{0xF700 + i: c for i, c in enumerate("ฐิ�
 def sign(name):
     if name in SIGNS or len(name) == 1:
         return SIGNS.get(name, name)
+    if name[1:] in ACCENTS and name[0].isalpha():
+        return unicodedata.normalize("NFC", name[0] + ACCENTS[name[1:]])
     m = re.match(r"(?:uni([0-9A-F]{4})|u([0-9A-F]{4,6}))", name)
     return chr(int(m[1] or m[2], 16)) if m and int(m[1] or m[2], 16) < 0x110000 else sign(name.split(".")[0]) if "." in name[1:] else ""
 
@@ -417,7 +426,7 @@ def cmap(b):
 class Font:
     def __init__(self, f, info):
         self.map, self.width, self.other, self.size, self.wide16 = {}, {}, 500, 1, False
-        base = str(f.get(info.get("BaseFont"), ""))
+        self.name = base = str(f.get(info.get("BaseFont"), ""))
         kind = f.get(info.get("Subtype"))
         self.scale = 0.001
         tu = f.get(info.get("ToUnicode"))
@@ -458,6 +467,7 @@ class Font:
             enc = f.get(info.get("Encoding"))
             how, diff = (enc.get("BaseEncoding"), f.get(enc.get("Differences"), [])) if isinstance(enc, dict) else (enc, [])
             codec = "mac_roman" if how == "MacRomanEncoding" else "cp1252"
+            named = []
             plain = {k: bytes([k]).decode(codec, "replace").replace("\ufffd", "") for k in range(32, 256)}
             at = 0
             for x in diff:
@@ -466,13 +476,17 @@ class Font:
                     at = int(x)
                 else:
                     plain[at] = sign(str(x))
+                    named += [at] if x != ".notdef" else []
                     at += 1
+            if len(named) > 9 and sum(not plain[k] for k in named) > 0.9 * len(named):  # names that only the maker knows
+                plain = {k: t for k, t in plain.items() if t or k not in named}
             old = not self.map and not diff and re.search(r"UPC|DSE|PSL|TH|Thai|Sarabun|Cordia|Angsana|Browallia", base)
             if old:  # Thai fonts from before Unicode keep the letters at their places in the Thai Windows set
                 plain.update({k: bytes([k]).decode("cp874", "ignore") for k in range(0xA1, 0xFC)})
             self.map = {**plain, **self.map}
         flags = f.get(desc.get("Flags"), 0) if isinstance(desc, dict) else 0
         self.bold = bool(re.search(r"bold|black|heavy|semibold", base, re.I) or isinstance(flags, int) and flags & 1 << 18)
+        self.slant = bool(re.search(r"ital|obli|CMTI|slant", base, re.I) or isinstance(flags, int) and flags & 1 << 6)
 
     def codes(self, s):
         return s if self.size == 1 else [s[i] << 8 | s[i + 1] for i in range(0, len(s) - 1, 2)]
@@ -490,14 +504,45 @@ def times(a, b):
 
 class Letter:
     """One letter with the marks on it: left, right, foot, height, text."""
-    __slots__ = "x", "end", "y", "size", "text", "bold", "turn", "ghost"
+    __slots__ = "x", "end", "y", "size", "text", "bold", "turn", "ghost", "drawn"  # drawn: how the file draws it, for paged.py
 
     def __init__(self, x, end, y, size, text, bold, turn, ghost):
+        self.drawn = ()
         self.x, self.end, self.y, self.size, self.text, self.bold, self.turn, self.ghost = x, end, y, size, text, bold, turn, ghost
 
 
+class Glyph:
+    """One letter as the file draws it: which command, font, code, place and colour. paged.py takes it out or draws it elsewhere."""
+    __slots__ = "show", "font", "ref", "code", "size", "m", "ink", "mode"
+
+    def __init__(self, *all_):
+        self.show, self.font, self.ref, self.code, self.size, self.m, self.ink, self.mode = all_
+
+
+def ink(f, space, n, deep=0):
+    """A colour as the command that sets it, b"0 0 1 rg"; None for a pattern or a space this does not know."""
+    space, line = f.get(space), lambda v, op: b" ".join(b"%.4f" % x for x in v) + b" " + op
+    kind = f.get(space[0]) if isinstance(space, list) and space else space
+    if deep > 3 or not all(isinstance(x, (int, float)) for x in n):
+        return None
+    if kind in ("DeviceGray", "CalGray", "G", "DeviceRGB", "CalRGB", "RGB", "DeviceCMYK", "CMYK", "ICCBased"):
+        return line(n, {1: b"g", 3: b"rg", 4: b"k"}[len(n)]) if len(n) in (1, 3, 4) else None
+    if kind == "Separation" and len(n) == 1:
+        how = f.get(space[3])
+        how = how.info if isinstance(how, Stream) else how
+        if f.get(how.get("FunctionType")) == 2:
+            a, z = (list(map(f.get, f.get(how.get(k), [0 if k == "C0" else 1]))) for k in ("C0", "C1"))
+            return ink(f, space[2], [x + n[0] ** f.get(how.get("N"), 1) * (y - x) for x, y in zip(a, z)], deep + 1)
+        if f.get(space[1]) in ("Black", "All"):
+            return line([1 - n[0]], b"g")
+    return None
+
+
 class Page:
-    def __init__(self, f, page, up):
+    def __init__(self, f, page, up, keep=False):
+        """keep: also how every letter and line is drawn, so that paged.py can change the page."""
+        self.keep, self.shows, self.raw, self.shapes, self.grids, self.streams, self.spare = keep, [], [], [], [], {}, []
+        self.open = 0  # states that the page leaves open
         self.f, self.letters, self.lines, self.pictures, self.fonts, self.steps = f, [], [], 0, {}, 0
         box = [f.get(x) for x in f.get(up.get("CropBox"), None) or f.get(up.get("MediaBox"), None) or []]
         if len(box) != 4 or not all(isinstance(x, (int, float)) for x in box):
@@ -510,14 +555,17 @@ class Page:
         c = f.get(page.get("Contents"))
         data = b"\n".join(f.unpack(s) for s in map(f.get, c if isinstance(c, list) else [c]) if isinstance(s, Stream))
         self.cut = any(getattr(f.get(s), "cut", False) for s in (c if isinstance(c, list) else [c]))
+        self.base = start
         self.draw(data, f.get(up.get("Resources"), {}), start, 0)
         self.straighten()
 
-    def draw(self, b, res, base, deep):
+    def draw(self, b, res, base, deep, key=None):
         f, stack, args, i = self.f, [], [], 0
-        g = dict(m=base, font=None, size=1.0, tc=0.0, tw=0.0, th=1.0, tl=0.0, rise=0.0, mode=0)
+        g = dict(m=base, font=None, size=1.0, tc=0.0, tw=0.0, th=1.0, tl=0.0, rise=0.0, mode=0, ink=b"0 g", space="DeviceGray")
         tm = lm = (1, 0, 0, 1, 0, 0)
-        path, at, spans = [], (0, 0), []
+        path, at, spans, here, past, begun, clip = [], (0, 0), [], None, 0, 0, False
+        if self.keep:
+            self.streams.setdefault(key, []).append(b)
         part = lambda k: f.get(res.get(k), {}) if isinstance(res, dict) else {}
         point = lambda x, y: (x * g["m"][0] + y * g["m"][2] + g["m"][4], x * g["m"][1] + y * g["m"][3] + g["m"][5])
 
@@ -531,9 +579,28 @@ class Page:
                 w = (w if isinstance(w, (int, float)) else font.other) * font.scale * g["size"]
                 m = times((1, 0, 0, 1, 0, g["rise"]), times(tm, g["m"]))
                 self.letter(font.text(code), m, w * g["th"], g["size"], font.bold, g["mode"] == 3)
+                if self.keep:
+                    one = Glyph(len(self.shows), font, g["ref"], bytes([code]) if font.size == 1 else code.to_bytes(2, "big"), g["size"], times((g["th"], 0, 0, 1, 0, 0), m), g["ink"], g["mode"])
+                    last = self.letters[-1] if self.letters else None
+                    if self.fresh or last and last.drawn and last.drawn[-1].font is font and len(last.drawn) < 5 and abs(last.y - m[5]) < last.size and abs(last.end - m[4]) < last.size:
+                        last.drawn += (one,)  # a sign without a letter of its own belongs to the one before it
+                    elif code != 32 and not font.text(code):  # one of another font that no one can name
+                        self.letter("\ufffd", m, w * g["th"], g["size"], font.bold, g["mode"] == 3)
+                        if self.fresh:
+                            self.letters[-1].drawn = (one,)
+                    self.fresh = False
                 go = (w + g["tc"] + (g["tw"] if code == 32 and font.size == 1 else 0)) * g["th"]
                 tm = (tm[0], tm[1], tm[2], tm[3], tm[4] + go * tm[0], tm[5] + go * tm[1])
+                if here:
+                    here[0] += go
+
+        def shape():
+            """What was just painted: where it stands, and the bytes that draw it."""
+            if self.keep and path and len(self.shapes) < 20000:
+                xs, ys = [x for l in path for x in l[::2]], [y for l in path for y in l[1::2]]
+                self.shapes.append((min(xs), min(ys), max(xs), max(ys), key, begun, i, clip))
         while True:
+            past = i if not args else past
             try:
                 x, i = value(b, i)
             except EOFError:
@@ -541,12 +608,15 @@ class Page:
             except (ValueError, binascii.Error):
                 i += 1
                 continue
+            if not deep:
+                self.open = len(stack)
             if not isinstance(x, Op):
                 args.append(x)
                 if len(args) > 200:
                     del args[:100]
                 continue
             a, args, self.steps = args, [], self.steps + 1
+            here = [0.0] if self.keep else None
             if self.steps > 3_000_000:
                 self.cut = True
                 return
@@ -554,14 +624,16 @@ class Page:
                 if x == "q":
                     stack.append(dict(g))
                 elif x == "Q":
+                    if not stack and self.keep and not deep:
+                        self.spare.append((past, i))  # it closes what was never opened
                     g = stack.pop() if stack else g
                 elif x == "cm":
                     g["m"] = times(a[-6:], g["m"])
                 elif x == "BT":
                     tm = lm = (1, 0, 0, 1, 0, 0)
                 elif x == "Tf":
-                    key = (id(res), a[0])
-                    if key not in self.fonts:
+                    name = (id(res), a[0])
+                    if name not in self.fonts:
                         d = part("Font").get(a[0])
                         k = ("font", int(d)) if isinstance(d, Ref) else None
                         got = f.kept.get(k) if k else None
@@ -569,8 +641,8 @@ class Page:
                             got = Font(f, f.get(d))
                             if k:
                                 f.kept[k] = got
-                        self.fonts[key] = got
-                    g["font"], g["size"] = self.fonts[key], a[1]
+                        self.fonts[name] = got
+                    g["font"], g["size"], g["ref"] = self.fonts[name], a[1], part("Font").get(a[0])
                 elif x in ("Td", "TD"):
                     if x == "TD":
                         g["tl"] = -a[1]
@@ -588,6 +660,8 @@ class Page:
                         else:
                             go = -s / 1000 * g["size"] * g["th"]
                             tm = (tm[0], tm[1], tm[2], tm[3], tm[4] + go * tm[0], tm[5] + go * tm[1])
+                            if here:
+                                here[0] += go
                 elif x in ("'", '"'):
                     if x == '"':
                         g["tw"], g["tc"] = a[0], a[1]
@@ -601,7 +675,16 @@ class Page:
                     d = f.get(part("ExtGState").get(a[0]), {})
                     if isinstance(f.get(d.get("Font")), list):
                         r, s = f.get(d["Font"])
-                        g["font"], g["size"] = Font(f, f.get(r)), s
+                        g["font"], g["size"], g["ref"] = Font(f, f.get(r)), s, d["Font"][0]
+                elif x in ("g", "rg", "k"):
+                    g["ink"] = ink(f, "DeviceGray", a[-{"g": 1, "rg": 3, "k": 4}[x]:])
+                elif x == "cs":
+                    d = part("ColorSpace").get(a[0], a[0])
+                    g["space"], g["ink"] = d, b"0 g"
+                elif x in ("sc", "scn"):
+                    g["ink"] = ink(f, g["space"], a)
+                elif x == "sh":
+                    self.shapes.append((0, 0, 0, 0, key, past, i, True))
                 elif x == "BDC" or x == "BMC":
                     p = a[-1] if x == "BDC" and a else {}
                     p = f.get(part("Properties").get(p), {}) if isinstance(p, Name) else p
@@ -616,32 +699,49 @@ class Page:
                     o = f.get(part("XObject").get(a[0]))
                     if isinstance(o, Stream) and o.info.get("Subtype") == "Form" and deep < 8:
                         m = [f.get(v) for v in f.get(o.info.get("Matrix"), [1, 0, 0, 1, 0, 0])]
-                        self.draw(f.unpack(o), f.get(o.info.get("Resources"), None) or res, times(m, g["m"]), deep + 1)
+                        d = part("XObject").get(a[0])
+                        self.draw(f.unpack(o), f.get(o.info.get("Resources"), None) or res, times(m, g["m"]), deep + 1, int(d) if isinstance(d, Ref) else -1)
                     elif isinstance(o, Stream):
                         m = g["m"]
                         w, h = abs(m[0]) + abs(m[2]), abs(m[1]) + abs(m[3])
                         self.pictures = max(self.pictures, w * h / (self.wide * self.high or 1))
+                        if self.keep:
+                            some = [point(*p) for p in ((0, 0), (1, 0), (0, 1), (1, 1))]
+                            self.shapes.append((min(p[0] for p in some), min(p[1] for p in some), max(p[0] for p in some), max(p[1] for p in some), key, past, i, True))
                 elif x == "BI":  # a picture inside the page
                     m = re.compile(rb"[\s]EI(?=[\s]|$)").search(b, i)
                     i = m.end() if m else len(b)
                 elif x == "m":
+                    begun = begun if path else past
                     at = point(*a[-2:])
                 elif x == "l":
                     to = point(*a[-2:])
                     path.append((*at, *to))
                     at = to
                 elif x in ("c", "v", "y"):
-                    at = point(*a[-2:])
+                    to = point(*a[-2:])
+                    if self.keep:
+                        clip = True  # a curve: no underline
+                        path.append((*at, *to))
+                    at = to
+                elif x in ("W", "W*"):
+                    clip = True
                 elif x == "re":
+                    begun = begun if path else past
                     (x0, y0), (x1, y1) = point(a[0], a[1]), point(a[0] + a[2], a[1] + a[3])
                     path += [(x0, y0, x1, y0), (x0, y1, x1, y1), (x0, y0, x0, y1), (x1, y0, x1, y1)]
                 elif x in ("S", "s", "f", "F", "f*", "B", "B*", "b", "b*"):
-                    self.lines += path[:20000 - len(self.lines)]
-                    path = []
+                    shape()
+                    self.lines += [l for l in path[:20000 - len(self.lines)] if not (self.keep and clip)]
+                    path, clip = [], False
                 elif x == "n":
-                    path = []
+                    path, clip = [], False
+                if here and x in ("Tj", "TJ", "'", '"'):
+                    self.shows.append((key, past, i, str(x), here[0] / (g["size"] * g["th"] or 1), a))
             except (IndexError, TypeError, KeyError, AttributeError, ValueError, OverflowError):
                 continue  # one odd step: the rest of the page still counts
+
+    fresh = False  # a letter was just added
 
     def letter(self, t, m, w, size, bold, ghost):
         high = math.hypot(m[2], m[3]) * abs(size)
@@ -649,6 +749,7 @@ class Page:
             return
         turn = round(math.degrees(math.atan2(m[1], m[0])) / 90) * 90 % 360 if abs((math.degrees(math.atan2(m[1], m[0])) + 45) % 90 - 45) < 8 else -1
         self.letters.append(Letter(m[4], m[4] + w * m[0], m[5], high, t, bold, turn, ghost) if turn != 90 and turn != 270 else Letter(m[4], m[5] + w * m[1], m[5], high, t, bold, turn, ghost))
+        self.fresh = True
 
     def said(self, n, t):
         """The maker of the file wrote down what these letters say."""
@@ -659,6 +760,7 @@ class Page:
         if max(l.y for l in got) - min(l.y for l in got) > one.size:
             return  # it covers more than one line: the letters themselves are clearer
         one.y = statistics.median(l.y for l in got)
+        one.drawn = sum((l.drawn for l in got), ())
         one.text, one.end = t.replace("\xad", "").translate(MOVED), max(l.end for l in got)
         self.letters[n:] = [one] if one.text else []
 
@@ -667,6 +769,9 @@ class Page:
         n = Counter(l.turn for l in self.letters)
         self.slanted = n.get(-1, 0)
         most = max((t for t in n if t >= 0), key=n.get, default=0)
+        self.turned = {90: (0, -1, 1, 0, 0, 0), 180: (-1, 0, 0, -1, 0, 0), 270: (0, 1, -1, 0, 0, 0)}.get(most, (1, 0, 0, 1, 0, 0))
+        if self.keep:
+            self.raw = [(l, l.x, l.y) for l in self.letters]
         out = []
         for l in self.letters:
             if l.turn != most:
@@ -693,11 +798,13 @@ def joined_marks(letters):
     for l in letters:
         p = out[-1] if out else None
         if l.text == "\ufffd" and p and len(p.text) > 1 and p.text[-1] in MARKS and l.x < p.end + 0.1 * l.size and abs(l.y - p.y) < p.size:
+            p.drawn += l.drawn
             continue  # the letter before it already says this mark
         if len(l.text) == 1 and l.text in MARKS:
             if p and abs(l.y - p.y) < p.size and p.x - 0.1 * p.size < l.x < p.end + 0.6 * p.size and not p.text.isspace():
                 if l.text not in p.text[1:]:
                     p.text += l.text
+                p.drawn += l.drawn
             else:
                 loose.append(l)
             continue
@@ -712,6 +819,7 @@ def joined_marks(letters):
             p = min(near, key=lambda p: abs(p.end - l.x))
             if l.text not in p.text:
                 p.text += l.text
+            p.drawn += l.drawn
     return out
 
 
@@ -762,10 +870,10 @@ def rows_of(letters):
     return rows
 
 
-def bits_of(letters, wide=0.75):
+def bits_of(letters, wide=0.75, rows=None, make=Bit):
     """[[Bit, ...] of one line]: a wide gap ends a bit."""
     out = []
-    for _, _, row in rows_of(letters):
+    for _, _, row in rows or rows_of(letters):
         group, all_ = [row[0]], []
         for l in row[1:]:
             solid = next((g for g in reversed(group) if g.text.strip()), group[-1])
@@ -777,7 +885,7 @@ def bits_of(letters, wide=0.75):
             else:
                 group.append(l)
         all_.append(group)
-        got = [Bit(g) for g in all_ if any(l.text.strip() for l in g)]
+        got = [make(g) for g in all_ if any(l.text.strip() for l in g)]
         if got:
             out.append(got)
     return out
@@ -853,6 +961,8 @@ def ruled(page):
         if len(full) < 2 or len(rows) < 2 and len(full) < 3:
             continue
         out.append((xs[0], ys[-1], xs[-1], ys[0], rows))
+        if page.keep:
+            page.grids.append((home, held, xs, ys))
         gone = set(map(id, inside))
         letters = [l for l in letters if id(l) not in gone]
     return out, letters
@@ -880,7 +990,7 @@ def spaced(lines):
         block = lines[i:j]
         rows = columns(block) if j - i >= 3 else None
         if rows:
-            out.append(("table", rows, block[0][0].y + block[0][0].size, block[-1][0].y, min(b.x for r in block for b in r)))
+            out.append(("table", rows, block[0][0].y + block[0][0].size, block[-1][0].y, min(b.x for r in block for b in r), block))
             i = j
         else:
             out.append(("line", lines[i]))

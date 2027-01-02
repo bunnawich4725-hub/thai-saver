@@ -24,3 +24,11 @@ Base address: `https://fuayroibmxgjgkpwofvb.supabase.co/functions/v1/thai-saver`
 - `select * from saver.report`: for each day the people who asked an AI, requests, tokens, and how often and how many were turned away because the day was full. A paid AI is never switched on by the service.
 - Guests together: 5 summaries a day from one place and 15 in all, for a new installation is a new guest.
 - What is over its time is deleted when the service is next used.
+
+## The owner's dashboard
+
+`dashboard/index.html`, a private page in Claude. It holds no key: it asks the viewer's own Supabase connector for two things only, `select saver.board()` (counts, settings, last changes) and `saver.change(name, value)` (one setting, within the bounds of `limits.ts`). So who gets in is decided by Supabase: only an account of this project. The roles of the public API have no right to either.
+
+- No address, question, file name or text is told; a member is the last five signs of the mark.
+- `saver.days` counts new guests, sign-ins and jobs done or failed by triggers; `saver.changes` keeps every change of a setting. Counting of totals worked out on the phone is not built: it needs the owner's yes and a word to the users.
+- Tests: `tests/board.ts` (Deno, an empty Postgres), then `tests/dashboard.js` (the page, in a browser, against that Postgres).

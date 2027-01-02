@@ -15,7 +15,7 @@ With no arguments, the same words are read from stdin. FILE may be left out when
 EXPR and COND use field names: (ราคาขาย - ต้นทุน) * ขายต่อเดือน, คงเหลือ < จุดสั่งซื้อ
 --in keeps only rows that contain TEXT, such as a kind of item, a group or a supplier. --sheet NAME reads one Excel sheet. --haiku summarises with the cheapest model.
 """
-import os, re, shlex, subprocess, sys
+import copy, os, re, shlex, subprocess, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import joins, lookup
@@ -129,6 +129,21 @@ def in_raw(data, q, given):
     return [f"CHECK: the words after // were not used to work anything out: {', '.join(words)} stands in a table whose headings could not be read. Answer from its rows below"] + out
 
 
+def linked_files(paths, q, given):
+    """The answer from files that hold different things of the same codes, such as sales and a price list; None when one of them answers alone or they can't be linked."""
+    data = [(n, d) for n, p in zip(joins.names(paths), paths) for name, d in load(p) if isinstance(d, Table)]
+    if len(data) != len(paths):
+        return None
+    for _, d in data:
+        try:
+            if not slots.of_table(copy.deepcopy(d), q, given)[0].startswith("NO DATA"):
+                return None
+        except (ValueError, SyntaxError):
+            pass
+    out = slots.over_two(data, q, given)[0]
+    return out if out and not out[0].startswith("NOT CALCULATED") else None
+
+
 def together(paths, words, hint, given, add):
     """One question over several files, see joins.py; None when they are not several tables."""
     found = joins.joined(paths)
@@ -136,6 +151,9 @@ def together(paths, words, hint, given, add):
         return None
     first, table, why, tell = found
     if table is None or why and not add:
+        linked = linked_files(paths, " ".join(words), given) if table is None and given else None
+        if linked:
+            return [first] + linked
         out = [first, f"NOT ADDED UP over the files: {'; '.join(why)}. Tell the user this, and give no total over the files." + (" When the user says that the files are right as they are, ask again with --add-up" if table else "")] + tell
         if len(paths) > joins.SHOWN:
             return out + [f"Each file by itself is not shown, there are more than {joins.SHOWN}. Ask again with the names of the files"]

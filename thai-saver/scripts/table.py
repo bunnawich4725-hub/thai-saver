@@ -59,6 +59,7 @@ class Table:
         self.raw, self.zero, self.units, self.why, self.mixed = {}, {}, {}, {}, {}
         self.odd = set()  # fields of figures that can't be read for certain, or that words stand among: no other field answers for them
         self.coins, self.apart, self.cause = None, False, {}  # columns of currencies, see coins.py; do sheets hold the same rows, see copies.py; why a column is not added up, see units.kinds
+        self.linked = {}  # columns that came from another table and stand on many rows: {column: that table}, see links.py
         self.minus = {}  # by column: how figures with a - behind them were read
         self.again = {}  # by column: kinds of rows that tell the same things twice, see again.py
         self.measured = None  # the column of units and the columns counted in them, see units.py
@@ -539,8 +540,8 @@ def split_md(text):
     return [(n, [x for x in b if x]) for n, b in out]
 
 
-def grid(s):
-    """A Sheet as a Table, or as text parts when it is one column of writing."""
+def grid(s, move=True):
+    """A Sheet as a Table, or as text parts when it is one column of writing. move: may the column of names go first?"""
     if s.unread:
         return Raw(s)
     cells = [s.head, *s.rows]
@@ -555,7 +556,7 @@ def grid(s):
     if not named and re.match(r"(?:ลำดับ|ที่|no\.?|#)$", head[0].lower()):  # only a running number in front: the first column of words that tells the rows apart
         named = next((k for k in range(1, len(head)) if len({r[k] for r in rows}) > len(rows) * 0.9 and sum(bool(re.search(r"[^\W\d_]", r[k])) for r in rows) > len(rows) * 0.9
                       and not re.search(r"วัน|เดือน|เวลา|date|time", head[k].lower())), None)
-    if re.match(r"(?:ลำดับ|ที่$|no\.?$|#$|รหัส|sku|code|barcode|บาร์โค้ด|(?:item |product )?(?:id|code)$)", head[0].lower()) and named or named and len({r[0] for r in rows}) < len(rows) * 0.6:
+    if move and (re.match(r"(?:ลำดับ|ที่$|no\.?$|#$|รหัส|sku|code|barcode|บาร์โค้ด|(?:item |product )?(?:id|code)$)", head[0].lower()) and named or named and len({r[0] for r in rows}) < len(rows) * 0.6):
         order = [named] + [i for i in range(len(head)) if i != named]
         head, rows = [head[i] for i in order], [[r[i] for i in order] for r in rows]
     seen, out, base = Counter(), [], {}

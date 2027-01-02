@@ -29,24 +29,24 @@ body.over{background:color-mix(in srgb,var(--bar) 45%,var(--bg))}
 .mouse{display:none}@media(hover:hover) and (pointer:fine){.mouse{display:inline}.touch{display:none}}
 #work{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:14px max(22px,env(safe-area-inset-right,0px)) 36px max(22px,env(safe-area-inset-left,0px))}
 .col{max-width:720px;margin:auto}
-.card{border-radius:var(--r)}.card[open]{background:var(--card);margin:0 -12px;padding:0 12px 4px}
+.card{border:1px solid var(--line);border-radius:var(--r);background:var(--card);padding:0 14px}
 .card summary{display:flex;align-items:center;gap:12px;min-height:44px;padding:4px 0;cursor:pointer;list-style:none}.card summary::-webkit-details-marker{display:none}
-.card summary svg{width:20px;height:20px;flex:none;stroke:var(--hot);stroke-width:1.5}.card summary b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.card summary span{color:var(--soft);font-size:calc(13.5px*var(--k));white-space:nowrap}
+.card summary svg{width:20px;height:20px;flex:none;stroke:var(--hot);stroke-width:1.5}.card summary b{flex:1;font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.card summary span{color:var(--soft);font-size:calc(13.5px*var(--k));white-space:nowrap}
 .card summary::after{content:"";width:8px;height:8px;border:solid var(--soft);border-width:0 2px 2px 0;transform:rotate(45deg);margin:-4px 2px 0 0}.card[open] summary::after{transform:rotate(225deg);margin-top:4px}
 .card p{color:var(--soft);font-size:calc(13.5px*var(--k));padding:0 0 10px;overflow-wrap:anywhere}
-.note{position:relative;background:color-mix(in srgb,var(--warn) 50%,var(--bg));color:var(--onwarn);border-radius:var(--r);padding:10px 14px 10px 38px;line-height:1.6;font-size:calc(13.5px*var(--k));overflow-wrap:anywhere}
-.note::before{content:"";position:absolute;left:13px;top:13px;width:16px;height:16px;background:light-dark(#b56a00,#ffc14d);-webkit-mask:var(--tri) center/contain no-repeat;mask:var(--tri) center/contain no-repeat;--tri:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill-rule='evenodd' d='M10.300 3.700a2 2 0 0 1 3.400 0l8.300 14.300a2 2 0 0 1-1.700 3H3.700a2 2 0 0 1-1.700-3zM11 9v5h2V9zm0 7v2h2v-2z'/%3E%3C/svg%3E")}
+.note{position:relative;background:color-mix(in srgb,var(--warn) 78%,var(--bg));border:1px solid light-dark(#f0cf94,#6b5220);color:var(--onwarn);border-radius:var(--r);padding:11px 14px 11px 42px;line-height:1.65;font-size:calc(14px*var(--k));overflow-wrap:anywhere}
+.note::before{content:"";position:absolute;left:14px;top:14px;width:17px;height:16px;background:light-dark(#b56a00,#ffc14d);-webkit-mask:var(--tri) center/contain no-repeat;mask:var(--tri) center/contain no-repeat;--tri:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill-rule='evenodd' d='M10.300 3.700a2 2 0 0 1 3.400 0l8.300 14.300a2 2 0 0 1-1.700 3H3.700a2 2 0 0 1-1.700-3zM11 9v5h2V9zm0 7v2h2v-2z'/%3E%3C/svg%3E")}
 .note p+p{margin-top:8px}
 #about{margin-top:10px}
-#brand{padding:4px max(22px,env(safe-area-inset-right,0px)) 4px max(10px,env(safe-area-inset-left,0px));border-bottom:1px solid var(--line);color:var(--hot);font-size:calc(14px*var(--k));line-height:1.4}#brand div{max-width:732px;margin:auto;display:flex;align-items:center;justify-content:space-between}#brand b{font-weight:600}#home{display:flex;align-items:center;gap:6px;padding:0 12px 0 6px}#home svg{width:20px;height:20px;stroke:currentColor;stroke-width:1.9}
+#brand{padding:4px max(22px,env(safe-area-inset-right,0px)) 4px max(10px,env(safe-area-inset-left,0px));border-bottom:1px solid var(--line);color:var(--hot);font-size:calc(14px*var(--k));line-height:1.4}#brand div{max-width:732px;margin:auto;display:flex;align-items:center;gap:4px}#brand b{font-weight:600;font-size:calc(20px*var(--k))}#home{display:grid;place-items:center;width:44px;padding:0}#home svg{width:23px;height:23px;stroke:currentColor;stroke-width:1.7}
 h2.near2{font-weight:600;font-size:calc(16px*var(--k));line-height:1.4;color:var(--hot);margin:20px 0 0}h2.near2+.from{margin-top:2px}
-.bit{display:block;width:100%;text-align:left;padding:14px 0;border-radius:0;border-top:1px solid var(--line);line-height:1.75;font-size:calc(14.5px*var(--k));overflow-wrap:anywhere}.bit:first-child{border-top:0}.bit:not(.now) .w{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.bit.now{background:var(--pale);border-radius:var(--r);border-top:0;padding:14px 16px}.bit.now+.bit{border-top:0}.bit span{display:block}.bit .at{color:var(--soft);font-size:calc(13.5px*var(--k));margin-top:4px}.bit .at::after{content:" ↗"}.bit.now .at{color:var(--hot)}.bit .but{font-size:calc(13.5px*var(--k));font-weight:600}
+.bit{display:block;width:100%;text-align:left;padding:13px 14px;background:var(--card);border:1px solid var(--line);line-height:1.7;font-size:calc(14.5px*var(--k));overflow-wrap:anywhere}.bit+.bit{margin-top:12px}.bit .w{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}.bit.now{background:var(--pale);border-color:color-mix(in srgb,var(--hot) 35%,var(--bg))}.bit span{display:block}.bit .at{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--soft);font-size:calc(13.5px*var(--k));margin-top:4px}.bit .at::after{content:" ↗"}.bit.now .at{color:var(--hot)}.bit .but{font-size:calc(13.5px*var(--k));font-weight:600}
 .bit .scroll{margin-top:6px}.bit td,.bit th{white-space:normal}
 .sheet{position:relative;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:12px 16px 16px;max-height:340px;overflow:hidden}.sheet.all{max-height:none}.sheet .no{position:sticky;top:-12px;margin:-12px -16px 0;padding:10px 16px 6px;text-align:right;color:var(--soft);font-size:calc(13px*var(--k));background:var(--card)}.sheet h3{font-size:calc(14.5px*var(--k));margin:12px 0 4px;line-height:1.5}.sheet p{white-space:pre-line;overflow-wrap:anywhere;color:var(--soft);font-size:calc(14.5px*var(--k))}.sheet p+p{margin-top:8px}.sheet mark{background:var(--lit);color:var(--ink);border-radius:3px;box-decoration-break:clone;-webkit-box-decoration-break:clone;padding:1px 0}.sheet .lit{outline:2px solid var(--hot);outline-offset:2px}.sheet .scroll{max-height:none}
 .tips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .tips button{background:var(--card);border:1px solid var(--line);border-radius:22px;text-align:left;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-height:40px;font-size:calc(14px*var(--k))}
 .slip{margin-top:28px;scroll-margin-top:0;padding-top:4px}.slip+.slip{margin-top:40px;padding-top:28px;border-top:1px solid var(--line)}.slip>*+*{margin-top:16px}
-.you{font-size:calc(16.5px*var(--k));line-height:1.45;overflow-wrap:anywhere}
+.you{font-size:calc(19px*var(--k));font-weight:600;line-height:1.5;overflow-wrap:anywhere}
 .say{font-weight:600}
 .got{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:calc(13.5px*var(--k));color:var(--soft)}
 .got button{min-height:36px;padding:4px 11px;text-align:left;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:calc(13.5px*var(--k));border-radius:8px;overflow-wrap:anywhere}
@@ -100,7 +100,7 @@ table{border-collapse:collapse;font-size:calc(13px*var(--k))}th,td{padding:6px 1
 .wait::after{content:"";display:inline-block;width:.9em;height:.9em;margin-left:.5em;border:3px solid var(--line);border-top-color:var(--hot);border-radius:50%;animation:r 1s linear infinite;vertical-align:-.1em}
 @keyframes r{to{transform:rotate(1turn)}}
 @media(prefers-reduced-motion:reduce){.wait::after{animation:none}}
-#foot{padding:8px max(16px,env(safe-area-inset-right,0px)) max(10px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+#panes:not([hidden])~#foot{border-top:1px solid var(--line)}#foot{padding:8px max(16px,env(safe-area-inset-right,0px)) max(10px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
 #state{font-size:calc(13px*var(--k));color:var(--soft);padding:0 6px 8px}
 progress{width:100%;height:4px;accent-color:var(--hot);display:block}
 form{display:flex;align-items:flex-end;gap:2px;background:var(--card);border:1px solid var(--line);border-radius:26px;padding:4px}
@@ -133,7 +133,7 @@ body.tuning{height:calc(100dvh - min(52dvh,460px))}
 {
   "main": "#1b4332", "ground": "#fafaf6", "size": 1, "round": 10,
   "touch": "แตะเพื่อวางไฟล์", "mouse": "วางไฟล์ตรงนี้ หรือคลิกเพื่อเลือก", "hint": "อยากรู้อะไรจากไฟล์นี้", "next": "ถามต่อได้เลย", "sampleText": "ลองกับไฟล์ตัวอย่าง", "rowsText": "ดูแถวที่ใช้คิด", "takeText": "นำไปใช้ต่อ",
-  "tips": true, "sample": true, "lines": true, "bars": true, "picture": true, "excel": true, "tune": true
+  "tips": true, "sample": true, "lines": true, "bars": true, "picture": true, "excel": true, "dark": false, "tune": true
 }
 </script>
 <input type="file" id="file" aria-label="เลือกไฟล์" accept=".xlsx,.xlsm,.xls,.xlsb,.ods,.csv,.tsv,.pdf,.docx,text/csv,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
@@ -147,7 +147,7 @@ body.tuning{height:calc(100dvh - min(52dvh,460px))}
   <h1 id="badly"></h1><p id="why"></p>
   <button type="button" class="rows" id="other">เลือกไฟล์อื่น</button><button type="button" class="text" id="stay">กลับไปไฟล์เดิม</button>
 </section>
-<header id="brand" hidden><div><button type="button" id="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>หน้าแรก</button><b>thai saver</b></div></header>
+<header id="brand" hidden><div><button type="button" id="home" aria-label="กลับหน้าแรก"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button><b>thai saver</b></div></header>
 <div id="panes" hidden><main id="work"><div class="col">
   <details class="card"><summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 16.500h6"/></svg><b id="name"></b><span id="size"></span></summary><p id="cols"></p><div id="others" hidden></div></details>
   <div class="note" id="about" hidden></div>
@@ -175,7 +175,8 @@ const LOOK = JSON.parse($("look").textContent), LOOKS = "thai-saver-look", lum =
 const fair = x => Object.fromEntries(Object.entries(LOOK).map(([k, v]) => { const y = x[k]; return [k, typeof y !== typeof v ? v : /^(main|ground)$/.test(k) && !/^#[0-9a-f]{6}$/i.test(y) ? v : k === "size" ? Math.min(1.25, Math.max(.95, y)) : k === "round" ? Math.min(22, Math.max(0, y)) : typeof y === "string" && !y.trim() ? v : typeof y === "string" ? y.slice(0, 60) : y]; }));
 let look = { ...LOOK };
 function wear() {
-  const e = document.documentElement, set = (k, v) => e.style.setProperty(k, v);
+  const e = document.documentElement; if (self.phone) { if (self.phone.follow) self.phone.follow(look.dark); } else if (look.dark) delete e.dataset.theme; else e.dataset.theme = "light";
+  const set = (k, v) => e.style.setProperty(k, v);
   set("--main", look.main); set("--onbtn", contrast(look.main, "#ffffff") >= contrast(look.main, "#111111") ? "#fff" : "#111"); set("--k", look.size); set("--r", look.round + "px"); set("--bg", `light-dark(${look.ground},#111613)`);
   const [a, b, c] = [1, 3, 5].map(i => parseInt(look.main.slice(i, i + 2), 16)), hi = Math.max(a, b, c), lo = Math.min(a, b, c), w = hi - lo, hue = !w ? 0 : Math.round(60 * (hi === a ? (b - c) / w + 6 : hi === b ? (c - a) / w + 2 : (a - b) / w + 4)) % 360, sat = w < 12 ? 0 : 1;
   set("--pale", `light-dark(hsl(${hue} ${30 * sat}% 92%),hsl(${hue} ${26 * sat}% 19%))`); set("--lit", `light-dark(hsl(${hue} ${34 * sat}% 87%),hsl(${hue} ${30 * sat}% 25%))`);
@@ -366,7 +367,7 @@ async function places(slip) {  // a document: the passages closest to the questi
     const b = button("", "bit", () => turn(x, b, true)); b.append(el("span", "w", x.words));
     if (x.rows) { b.append(grid(x.rows, 1)); if (x.cut) b.append(el("span", "from", `แสดง ${n(x.rows.length - 1)} จาก ${n(x.all)} แถว`)); }
     if (x.but) b.append(el("span", "but", "ส่วนที่ไม่ได้แสดงมีข้อยกเว้นหรือเงื่อนไขเพิ่ม แตะเพื่ออ่านให้ครบ"));
-    b.append(el("span", "at", x.place)); bits.push(b); box.append(b);
+    b.append(el("span", "at", x.place.replace(/( · ).* > /, "$1"))); bits.push(b); box.append(b);
   }
   async function turn(x, b, far) {
     if (far && docked !== paper) dock(paper, slip);
@@ -649,7 +650,7 @@ function tuning() {
   box.append(el("h2", "", "ปรับหน้าตา"), el("p", "from", "เห็นผลทันทีบนหน้าจอนี้ และเก็บไว้ในเครื่องนี้เท่านั้น"), button("เปิดหน้าผลตัวอย่าง", "line", () => { $("sample").click(); later = "ยอดขายตรังแยกตามเดือน"; }),
     el("h3", "", "สี"), sw, field("main", "สีหลัก", "color"), field("ground", "สีพื้น (โหมดสว่าง)", "color"), why, el("h3", "", "ขนาดและรูปทรง"), field("size", "ขนาดตัวหนังสือ", "range", { min: .95, max: 1.25, step: .05 }), field("round", "มุมโค้ง", "range", { min: 0, max: 22, step: 2 }),
     el("h3", "", "ข้อความ"), field("touch", "กลางจอ บนมือถือ", "text"), field("mouse", "กลางจอ บนคอม", "text"), field("hint", "ในช่องแชท", "text"), field("next", "ในช่องแชท หลังได้คำตอบ", "text"), field("sampleText", "ลิงก์ไฟล์ตัวอย่าง", "text"), field("rowsText", "ปุ่มดูแถว", "text"), field("takeText", "ปุ่มนำไปใช้", "text"),
-    el("h3", "", "เปิดหรือปิด"), field("tips", "คำถามตัวอย่าง", "checkbox"), field("sample", "ลิงก์ไฟล์ตัวอย่าง", "checkbox"), field("lines", "เส้นโยงแถวกับยอด", "checkbox"), field("bars", "แถบสีใต้แต่ละกลุ่ม", "checkbox"), field("picture", "บันทึกเป็นรูป", "checkbox"), field("excel", "ดาวน์โหลด Excel", "checkbox"),
+    el("h3", "", "เปิดหรือปิด"), field("tips", "คำถามตัวอย่าง", "checkbox"), field("sample", "ลิงก์ไฟล์ตัวอย่าง", "checkbox"), field("lines", "เส้นโยงแถวกับยอด", "checkbox"), field("bars", "แถบสีใต้แต่ละกลุ่ม", "checkbox"), field("picture", "บันทึกเป็นรูป", "checkbox"), field("excel", "ดาวน์โหลด Excel", "checkbox"), field("dark", "มืดตามเครื่อง", "checkbox"),
     el("p", "from", "คำเตือน ป้าย เข้าใจว่า และประโยค ไฟล์ไม่ออกจากเครื่องคุณ ปิดหรือแก้ไม่ได้ เพราะใช้กันการเข้าใจยอดผิด"));
   const out = el("div");
   foot.append(button("คัดลอกค่า", "rows", () => { const d = Object.fromEntries(Object.entries(look).filter(([k, v]) => v !== LOOK[k])); box.prepend(out); box.scrollTop = 0; copy(out, Object.keys(d).length ? "ค่าหน้าตาเว็บที่เลือก: " + JSON.stringify(d) : "ใช้ค่าหน้าตาเดิม ไม่ได้เปลี่ยน").then(() => { if (!out.querySelector("textarea")) out.firstChild.textContent = "คัดลอกค่าแล้ว วางส่งในแชทของโปรเจกต์ได้เลย"; }); }),

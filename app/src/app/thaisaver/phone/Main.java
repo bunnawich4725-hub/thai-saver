@@ -58,7 +58,7 @@ public class Main extends Activity {
     private void begin() {
         up = false;
         web = new WebView(this);
-        web.setBackgroundColor(getResources().getColor(R.color.ground));
+        paint();
         setContentView(web);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -158,16 +158,23 @@ public class Main extends Activity {
         });
     }
 
-    private boolean dark() {
-        return (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+    private android.content.SharedPreferences kept() { return getSharedPreferences("look", 0); }
+
+    private boolean dark() {  // light, unless the person wants it as the phone is
+        return kept().getBoolean("follow", false) && (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+    }
+
+    private void paint() {
+        int ground = dark() ? 0xff111613 : 0xfffafaf6;
+        getWindow().getDecorView().setBackgroundColor(ground);
+        getWindow().setStatusBarColor(ground);
+        getWindow().getDecorView().setSystemUiVisibility(dark() ? 0 : View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
+        web.setBackgroundColor(ground);
     }
 
     @Override public void onConfigurationChanged(Configuration c) {  // the phone goes dark in the evening: the answers stay
         super.onConfigurationChanged(c);
-        int ground = getResources().getColor(R.color.ground);
-        getWindow().setStatusBarColor(ground);
-        getWindow().getDecorView().setSystemUiVisibility(dark() ? 0 : View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
-        web.setBackgroundColor(ground);
+        paint();
         js("phoneDark(" + dark() + ")");
     }
 
@@ -179,6 +186,12 @@ public class Main extends Activity {
     /** What the page may ask of the phone. */
     private class Phone {
         @JavascriptInterface public boolean dark() { return Main.this.dark(); }
+
+        @JavascriptInterface public void follow(final boolean on) {
+            if (kept().getBoolean("follow", false) == on) return;
+            kept().edit().putBoolean("follow", on).apply();
+            runOnUiThread(new Runnable() { @Override public void run() { paint(); js("phoneDark(" + dark() + ")"); } });
+        }
 
         @JavascriptInterface public void ready() {
             runOnUiThread(new Runnable() { @Override public void run() { up = true; tell(); } });

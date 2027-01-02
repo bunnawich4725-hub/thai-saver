@@ -2,7 +2,7 @@
 """What tables could not do: a first column of years or ranks, the median, and a figure that needs two tables. gaps.py SKILL_FOLDER
 
 Every figure is worked out here a second time, the long way. Beside what now works stands what must still be refused."""
-import csv, os, random, statistics, sys, tempfile
+import csv, os, random, re, statistics, sys, tempfile
 
 for x in (sys.stdout, sys.stderr): x.reconfigure(encoding="utf-8")
 sys.path.insert(0, os.path.join(os.path.abspath(sys.argv[1]), "scripts")); sys.dont_write_bytecode = True
@@ -74,5 +74,28 @@ o = slots([put("ใบขาย.csv", [SOLD] + sold), put("สองราคา
 o = slots([f[0], put("สินค้า.csv", [GOODS] + goods + [goods[0]])], "ขอ=จำนวน * ราคาขาย"); t("the same price written twice counts once", f"total {fmt(sum(r[4] * price[r[3]] for r in sold))}" in o, o)
 o = slots([f[0], put("อื่น.csv", [GOODS] + [["Z" + g[0]] + g[1:] for g in goods])], "ขอ=จำนวน * ราคาขาย"); t("codes that do not meet are not linked", "LINKED" not in o, o)
 o = slots([f[0], put("สินค้า.csv", [GOODS] + goods)], "ขอ=จำนวน"); t("one table is enough: nothing is linked", "LINKED" not in o and fmt(sum(r[4] for r in sold)) in o, o)
+
+# without slots: what used to be a figure of something else, without a word
+R = random.Random(3)
+days = [[f"{d:02}/{m}/2569", R.choice(("ตรัง", "พังงา", "ระนอง")), R.choice(("ผัก", "เนื้อ")), R.randint(1, 9), R.randint(10, 90), R.randint(100, 999)] for m in (10, 11, 12) for d in range(1, 31)]
+f = [put("รายวัน.csv", [["วันที่", "สาขา", "หมวด", "จำนวน", "ราคา", "ยอดเงิน"]] + days)]
+ask_ = lambda q: ask.answer([*f, q])
+money = lambda keep: fmt(sum(r[5] for r in days if keep(r)))
+some = money(lambda r: r[0][3:5] == "11" and 5 <= int(r[0][:2]) <= 20)
+for q in ("ตั้งแต่วันที่ 5 ถึง 20 พ.ย.", "วันที่ 5 ถึง 20 พ.ย.", "จากวันที่ 5-20 พ.ย. 2569", "ระหว่างวันที่ 5 ถึง 20 พ.ย."):
+    o = ask_(f"ยอดเงินรวม{q}"); t(q, f"total {some}," in o, o)
+o = ask_("ยอดเงินรวมตั้งแต่วันที่ 5 พ.ย."); t("from the 5th on has no end", f"total {money(lambda r: r[0][3:5] == '12' or r[0][3:5] == '11' and int(r[0][:2]) >= 5)}," in o, o)
+o = ask_("ตั้งแต่เดือน 10 ถึง 11 ยอดเงินรวมเท่าไร"); t("months by their numbers", f"total {money(lambda r: r[0][3:5] != '12')}," in o, o)
+pairs = {(b, k): money(lambda r: r[1:3] == [b, k]) for b in ("ตรัง", "พังงา", "ระนอง") for k in ("ผัก", "เนื้อ")}
+for q in ("แยกตามสาขาและหมวด", "แต่ละสาขาแต่ละหมวด", "แยกตามสาขา, หมวด"):
+    o = ask_(f"ยอดเงินรวม{q}"); t(q, all(re.search(rf"^{b}, {k}\|\d+\|{v}$", o, re.M) for (b, k), v in pairs.items()), o)
+o = ask_("ยอดเงินรวมทุกสาขาแต่ละหมวด"); t("all branches together", "GROUPS by หมวด:" in o and money(lambda r: r[2] == "ผัก") in o, o)
+o = ask_("ยอดเงินรวมแยกตามสาขาและสี"); t("a second column that is not there is told", says(o, "GROUPS by สาขา:", "NOT APPLIED: 'สี'"), o)
+o = ask_("ยอดเงินรวมแยกตามสาขา"); t("one column: as before", "GROUPS by สาขา:" in o and "NOT APPLIED" not in o, o)
+times = fmt(sum(r[3] * r[4] for r in days))
+for q in ("ราคาคูณจำนวนรวมทั้งหมด", "ราคา x จำนวน รวมเท่าไร", "(ราคา คูณ จำนวน) รวมเท่าไร"):
+    o = ask_(q); t(q, f"total {times}," in o, o)
+o = ask_("ราคาคูณจำนวนรวมแยกตามสาขา"); t("a product of each branch", all(fmt(sum(r[3] * r[4] for r in days if r[1] == b)) in o for b in ("ตรัง", "พังงา", "ระนอง")), o)
+o = ask_("ยอดเงินหารจำนวนรวมเท่าไร"); t("no total of quotients", fmt(sum(r[5] / r[3] for r in days)) not in o and says(o, "ยอดเงิน:", "จำนวน:"), o)
 
 print(f"gaps {good} ok {bad} bad"); sys.exit(bool(bad))

@@ -353,11 +353,13 @@ def answer_table(t, q):
         check.append(unused_line(s.unused))
     top = [] if small else ([] if t.part else [f"{len(t.rows)} rows in the file; only what matches the question is below."]) + t.common + t.about() + [f"every row: {x}" for x in t.shared]
     if by and not stop:
-        groups = ask_groups(t, q, by)
+        groups, other = ask_groups(t, q, by), t.other_group(q, words)
+        if other:
+            check.append(f"NOT APPLIED: '{other}' in the question is no column of the file, so the groups are by {by} only. Tell the user")
         bare = small and tokens("\n".join(t.pack())) > 200 and not wanted(t, q)[1]  # the figures answer it: the rows stay out
         if bare:
             return t.common + t.about() + groups + check + t.notes(list(t.note)[:20]) + t.warn
-        return (t.pack() if small else top) + ask_groups(t, q, by) + check + ([] if small else t.notes(list(t.note)[:20]) + t.warn)
+        return (t.pack() if small else top) + groups + check + ([] if small else t.notes(list(t.note)[:20]) + t.warn)
     rank = re.search(RANK, q.lower()) or t.part and re.search("สรุป|ภาพรวม|summar", q.lower())
     want, cannot = wanted(t, q)
     asked = t.worth(q)

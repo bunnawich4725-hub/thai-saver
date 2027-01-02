@@ -42,6 +42,12 @@ def around(v):
     return m and (m[0], *m.groups())
 
 
+EACH = r"(?:แยก|แบ่ง|จัดกลุ่ม|แต่ละ|ทุก|ราย|\bper|\bby|\beach)\s*(?:ออก)?\s*(?:ตาม|เป็น)?\s*(?:ราย|แต่ละ|กลุ่ม)?\s*(?:ชื่อ)?{}"  # what figures are wanted for
+AND = r"และ|กับ|,|\band\b"
+SIGNS = [(r"คูณ(?:ด้วย|กับ)?|[x×*]", "*"), (r"ลบ(?:ด้วย|ออกด้วย)?|−|(?<=\s)-(?=\s)", "-")]  # not หาร: a total of quotients, row by row, is not what is asked; both totals are shown
+TIMES = "|".join(words for words, _ in SIGNS)
+
+
 class Table:
     def __init__(self, fields, rows, common, changes):
         self.common, self.changes, self.warn = common, changes, []
@@ -397,14 +403,42 @@ class Table:
         """The field whose values the question wants figures for: แยกตามผู้ขาย, แต่ละผู้ขาย, ผู้ขายไหน...มากสุด. Returns it and the words that say so."""
         if not re.search(FIGURE + "|(?:ไหน|ใด).*ขาย(?:ดี|ได้)", q.lower()) or re.search(PICKED, re.sub(SELL, " ", q.lower()) if self.sell(q) else q.lower()) or self.match(q)[0] or "เฉพาะ" in q and not self.group(q)[1]:
             return None, ""
-        for f in sorted(filter(None, [self.first, *self.raw]), key=len, reverse=True):
-            k = re.escape(re.sub(r"\s*\(.*?\)", "", f).strip().lower())
-            if f in self.numeric or len(k) < 2:
-                continue
-            m = re.search(rf"(?:แยก|แบ่ง|จัดกลุ่ม|แต่ละ|ทุก|ราย|\bper|\bby|\beach)\s*(?:ออก)?\s*(?:ตาม|เป็น)?\s*(?:ราย|แต่ละ|กลุ่ม)?\s*(?:ชื่อ)?{k}|{k}(?:เจ้า|ราย|คน)?(?:ไหน|ใด|แต่ละ).*(?:สุด|รวม)", q.lower())
+        low, plain = q.lower(), lambda f: re.escape(re.sub(r"\s*\(.*?\)", "", f).strip().lower())
+        every = [f for f in sorted(filter(None, [self.first, *self.raw]), key=len, reverse=True) if len(plain(f)) > 1]
+        for f in every:
+            m = None if f in self.numeric else re.search(EACH.format(plain(f)) + rf"|{plain(f)}(?:เจ้า|ราย|คน)?(?:ไหน|ใด|แต่ละ).*(?:สุด|รวม)", low)
             if m and 1 < len(self.kinds(f, self.rows)) <= len(self.rows) * 0.6:
-                return f, m[0]
-        return None, ""
+                break
+        else:
+            return None, ""
+        a, b, by = *m.span(), [(m.start(), f)]
+        if not re.match(EACH.format(plain(f)), m[0]):
+            return f, m[0]
+        for g in every:  # แยกตามสาขาและหมวด, แต่ละสาขาแต่ละหมวด: every pair by itself
+            if g == f or g in self.numeric and g not in self.places() or any(norm(g) in norm(h) for _, h in by):
+                continue
+            n = re.match(rf"\s*(?:(?:{AND})\s*(?:แยก|แบ่ง)?\s*(?:ตาม)?\s*(?:แต่ละ|ราย)?|แต่ละ|ราย(?!การ)|แยกตาม|ตาม)\s*{plain(g)}", low[b:])
+            if n:
+                b += n.end()
+                by.append((b, g))
+                continue
+            n = re.search(EACH.format(plain(g)) + rf"|{plain(g)}(?:ไหน|ใด)", low)
+            if n and not n[0].startswith("ทุก") and not (a < n.end() and n.start() < b):
+                a, b = min(a, n.start()), max(b, n.end())
+                by.append((n.start(), g))
+        if len(by) == 2 and m[0].startswith("ทุก"):  # ยอดรวมทุกสาขาแต่ละหมวด: all branches together
+            by = [(0, g) for _, g in by if g != f]
+        if len(by) == 1:
+            return by[0][1], q[a:b]
+        by = [g for _, g in sorted(by)]
+        name = ", ".join(by)
+        self.raw[name] = {n: ", ".join((self.base.get(n, n) if g == self.first else self.raw[g].get(n)) or "(blank)" for g in by) for n in self.rows}
+        return name, q[a:b]
+
+    def other_group(self, q, words):
+        """The word beside the column grouped by, when the file has no such column: แยกตามสาขาและสี."""
+        m = re.search(re.escape(words) + rf"\s*(?:{AND})\s*(?:แยก|แบ่ง)?\s*(?:ตาม)?\s*(?:แต่ละ)?\s*([^\s\d]{{2,15}})\s*$", q, re.I)
+        return m[1] if m and not re.search(r"รวม|ไหน|ใด|สุด|เท่า|กี่|ไร|บอก|ขอ|สรุป|ดู|ยอด|เฉลี่ย|เงิน|บาท|ด้วย|ให้|มี|เรียง|เทียบ", m[1]) and not any(norm(f) in norm(m[1]) for f in self.fields) else ""
 
     def money(self):
         """The fields for cost, selling price and what is left, each None when it is missing or not clear."""
@@ -434,6 +468,7 @@ class Table:
                     out.append(" ".join(x.split()))
                 except (ValueError, SyntaxError):
                     pass
+        out = out or self.written(q)
         if out:
             return out
         if self.sell(q):
@@ -447,6 +482,21 @@ class Table:
             if sold and re.search("รวม|เดือน|ทั้งหมด|month|total", q.lower()):
                 out.append(f"({sale} - {cost}) * {sold}")
         return out
+
+    def written(self, q):
+        """ยอดเงินคูณจำนวน without brackets: a formula when a column stands on both sides of the word."""
+        plain = {re.sub(r"\s*\(.*?\)", "", f).strip().lower(): f for f in self.calc if f not in self.places()}
+        some = "|".join(re.escape(k) for k in sorted(plain, key=len, reverse=True) if len(k) > 1)
+        m = re.search(rf"({some})((?:\s*(?:{TIMES})\s*(?:{some}))+)", q.lower()) if some else None
+        if not m:
+            return []
+        parts = re.findall(rf"({TIMES})\s*({some})", m[2])
+        x = plain[m[1]] + "".join(f" {next(sign for words, sign in SIGNS if re.fullmatch(words, w))} {plain[k]}" for w, k in parts)
+        try:
+            self.value(x)
+        except (ValueError, SyntaxError):
+            return []
+        return [x]
 
     def worth(self, q):
         if self.valued[0] != q:

@@ -3,8 +3,9 @@
 """The Android app, with the whole web page inside. build.py SKILL PYODIDE FONTS OUT.apk [--debuggable]
 
 FONTS: the folder files/ of npm @fontsource/noto-sans-thai-looped. Tools, all of Ubuntu: aapt dalvik-exchange zipalign apksigner libandroid-23-java, and a JDK.
+service.json names the service behind the members' page: {"url": "https://…", "public": "the key that anyone may see"}. Without an address the app has no right to use the internet; with one it may reach that address and nothing else.
 The key that signs it is never in the repository: THAI_SAVER_KEY is the path of a keystore and THAI_SAVER_KEY_PASS its password, both in the environment."""
-import glob, os, shutil, subprocess, sys, tempfile
+import glob, json, os, re, shutil, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 JAR = "/usr/lib/android-sdk/platforms/android-23/android.jar"
 FONT = "".join(f'@font-face{{font-family:"Noto Sans Thai Looped";font-weight:{w};font-display:swap;src:url(fonts/{s}-{w}.woff2)format("woff2");unicode-range:{r}}}' for w in (400, 600, 700) for s, r in (("latin", "U+0-2FF,U+2000-206F,U+20AC,U+2122,U+2190-21FF,U+2212"), ("thai", "U+0E00-0E7F,U+200C-200D,U+25CC")))
@@ -32,12 +33,26 @@ if __name__ == "__main__":
         kept = [x for x in lines if "fonts.googleapis.com" not in x]
         if len(lines) - len(kept) != 2:
             sys.exit("the two lines of the font were not found in index.html")
+        with open(os.path.join(HERE, "service.json"), encoding="utf-8") as f:
+            service = json.load(f)
+        url, rights, head = service["url"].rstrip("/"), os.path.join(tmp, "AndroidManifest.xml"), ""
+        with open(os.path.join(HERE, "AndroidManifest.xml"), encoding="utf-8") as f:
+            manifest = f.read()
+        if url:
+            if not re.fullmatch(r"https://[a-z0-9.-]+(?:/[A-Za-z0-9_-]+)*", url) or "service_role" in service["public"] or service["public"].startswith("sb_secret"):
+                sys.exit("service.json: an https address, and a key that anyone may see")
+            manifest = manifest.replace("    <application ", '    <uses-permission android:name="android.permission.INTERNET" />\n    <application android:usesCleartextTraffic="false" ', 1)
+            head = f"<meta http-equiv=\"Content-Security-Policy\" content=\"connect-src 'self' blob: data: {url}/\"><script>self.thaiSaverService={json.dumps(url)};self.thaiSaverPublic={json.dumps(service['public'])}</script>"
+        with open(rights, "w", encoding="utf-8") as f:
+            f.write(manifest)
+        with open(os.path.join(web, "service.txt"), "w", encoding="utf-8") as f:
+            f.write(url)
         with open(page, "w", encoding="utf-8") as f:
-            f.write("\n".join(kept).replace("<style>", "<style>" + FONT, 1))
+            f.write("\n".join(kept).replace("<style>", head + "<style>" + FONT, 1))
         for src, to in ((os.path.join(HERE, "licenses.txt"), "licenses.txt"), (os.path.join(HERE, "..", "LICENSE.md"), "LICENSE.md"), (os.path.join(HERE, "..", "NOTICE.md"), "NOTICE.md")):
             shutil.copy(src, os.path.join(web, to))
         raw, flat = os.path.join(tmp, "raw.apk"), os.path.join(tmp, "flat.apk")
-        run("aapt", "package", "-f", "-m", "-J", gen, "-M", os.path.join(HERE, "AndroidManifest.xml"), "-S", os.path.join(HERE, "res"), "-A", os.path.join(tmp, "assets"), "-I", JAR, "-F", raw, *["--debug-mode"] * ("--debuggable" in sys.argv))
+        run("aapt", "package", "-f", "-m", "-J", gen, "-M", rights, "-S", os.path.join(HERE, "res"), "-A", os.path.join(tmp, "assets"), "-I", JAR, "-F", raw, *["--debug-mode"] * ("--debuggable" in sys.argv))
         java = lambda d: glob.glob(os.path.join(d, "**", "*.java"), recursive=True)
         run("javac", "-nowarn", "-source", "8", "-target", "8", "-encoding", "utf-8", "-classpath", JAR, "-d", stub, *java(os.path.join(HERE, "stub")))
         run("javac", "-nowarn", "-source", "8", "-target", "8", "-encoding", "utf-8", "-classpath", JAR + ":" + stub, "-d", dex, *java(os.path.join(HERE, "src")), *java(gen))

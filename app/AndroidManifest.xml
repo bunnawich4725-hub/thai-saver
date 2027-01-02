@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- No permission is asked for, not even the internet: a file that is opened here can't be sent anywhere by this app. -->
+<!-- No permission is asked for here. build.py adds the internet where service.json names a service, and the app reaches no other address (Inside in Main.java). -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.thaisaver.phone" android:versionCode="4" android:versionName="3.0-trial4">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34" />
     <application android:label="@string/name" android:icon="@mipmap/icon" android:theme="@style/Page" android:allowBackup="false" android:largeHeap="true" android:supportsRtl="false">

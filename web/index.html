@@ -39,7 +39,10 @@ body.over{background:color-mix(in srgb,var(--bar) 45%,var(--bg))}
 .note p+p{margin-top:8px}
 #about{margin-top:10px}
 #brand{padding:4px max(22px,env(safe-area-inset-right,0px)) 4px max(10px,env(safe-area-inset-left,0px));border-bottom:1px solid var(--line);color:var(--hot);font-size:calc(14px*var(--k));line-height:1.4}#brand div{max-width:732px;margin:auto;display:flex;align-items:center;gap:4px}#brand b{font-weight:600;font-size:calc(20px*var(--k))}#home,#who{display:grid;place-items:center;width:44px;padding:0}#who{margin:0 -11px 0 auto}#who svg{width:26px;height:26px;stroke:currentColor;stroke-width:1.5}#brand.bare{border:0;position:fixed;top:0;right:0;z-index:2}.bare #home,.bare b{display:none}
-.field{width:100%;min-height:48px;border:1px solid var(--line);border-radius:var(--r);background:var(--card);color:inherit;font:inherit;font-size:calc(16px*var(--k));padding:8px 14px}.field:focus{outline:2px solid var(--hot);outline-offset:-1px}.field:disabled{opacity:.6}.rows:disabled{opacity:.45;cursor:default}.agree{display:flex;gap:10px;align-items:flex-start;font-size:calc(14px*var(--k));min-height:44px}.agree input{width:22px;height:22px;flex:none;accent-color:var(--hot);margin:1px 0 0}dialog form.who{gap:14px}.who label.l{display:grid;gap:4px}.who .groups{margin:2px 0}
+.field{width:100%;min-height:48px;border:1px solid var(--line);border-radius:var(--r);background:var(--card);color:inherit;font:inherit;font-size:calc(16px*var(--k));padding:8px 14px}.field:focus{outline:2px solid var(--hot);outline-offset:-1px}.field:disabled{opacity:.6}.rows:disabled{opacity:.45;cursor:default}.agree{display:flex;gap:10px;align-items:flex-start;font-size:calc(14px*var(--k));min-height:44px}.agree input{width:22px;height:22px;flex:none;accent-color:var(--hot);margin:1px 0 0}dialog form.who{gap:12px}.top{display:flex;align-items:flex-start;gap:8px}.top h2{flex:1;font-size:calc(19px*var(--k));color:var(--ink);margin:0}.shut{width:44px;height:44px;margin:-8px -10px -8px 0;border:0;background:none;color:var(--soft);font-size:26px;line-height:1;padding:0;cursor:pointer}
+.pill{justify-self:start;display:flex;align-items:center;gap:8px;font-size:calc(13px*var(--k));padding:4px 12px;border-radius:99px;background:var(--card);border:1px solid var(--line);color:var(--soft)}.pill::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}.pill.on{color:light-dark(#14663f,#7fd6a8);background:light-dark(#e3f3ea,#163325);border-color:transparent}.pill.off{color:light-dark(#8a4b00,#ffc14d)}
+.or{display:flex;align-items:center;gap:12px;color:var(--soft);font-size:calc(13.5px*var(--k))}.or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}.google{display:flex;align-items:center;justify-content:center;gap:10px;min-height:48px;border:1px solid var(--line);border-radius:var(--r);background:var(--card);color:inherit;font:inherit;font-weight:600;font-size:calc(15px*var(--k));cursor:pointer}.google svg{width:20px;height:20px}.google:disabled{cursor:default;opacity:.6}.google small{font-weight:400;color:var(--soft)}
+.has{display:flex;flex-wrap:wrap;gap:8px}.has span{font-size:calc(13px*var(--k));border:1px solid var(--line);border-radius:8px;padding:4px 10px;background:var(--card)}.sent{display:grid;gap:10px;border:1px solid var(--line);border-radius:var(--r);background:var(--card);padding:12px 14px}.sent p{margin:0}.as{font-weight:700;font-size:calc(17px*var(--k));line-height:1.6;margin:0}.who label.l{display:grid;gap:4px}.who .groups{margin:2px 0}
 #home svg{width:23px;height:23px;stroke:currentColor;stroke-width:1.7}
 h2.near2{font-weight:600;font-size:calc(16px*var(--k));line-height:1.4;color:var(--hot);margin:20px 0 0}h2.near2+.from{margin-top:2px}
 .bit{display:block;width:100%;text-align:left;padding:13px 14px;background:var(--card);border:1px solid var(--line);line-height:1.7;font-size:calc(14.5px*var(--k));overflow-wrap:anywhere}.bit+.bit{margin-top:12px}.bit .w{display:-webkit-box;white-space:pre-line;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}.bit.now{background:var(--pale);border-color:color-mix(in srgb,var(--hot) 35%,var(--bg))}.bit span{display:block}.bit .at{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--soft);font-size:calc(13.5px*var(--k));margin-top:4px}.bit .at::after{content:" ↗"}.bit.now .at{color:var(--hot)}.bit .but{font-size:calc(13.5px*var(--k));font-weight:600}
@@ -354,8 +357,8 @@ function asked(q) {
   if (!viewing()) home(false);
   put(q); $("q").value = ""; grow(); $("q").placeholder = look.next;
 }
-function put(q) {
-  const slip = el("article", "slip"); slip.q = q; slip.given = {}; slip.you = el("p", "you", q);
+function put(q, ai) {
+  const slip = el("article", "slip"); slip.q = q; slip.given = {}; slip.ai = ai; slip.you = el("p", "you", q);
   $("out").append(slip); show(slip); return (doc ? places : reading)(slip).then(() => { if (slip.c || !slip.nextSibling) show(slip); });
 }
 // How a passage is laid out, its words untouched: each line for itself, and choices that stand on one line (1. … 2. … 3. …) one under the other.
@@ -409,22 +412,42 @@ async function places(slip) {  // a document: the passages closest to the questi
 }
 function grid(rows, head) { const t = el("table"), w = el("div", "scroll"); rows.forEach((r, i) => { const l = t.insertRow(); for (const x of r) l.append(el(i < head ? "th" : "td", "", x)); }); w.append(t); return w; }
 async function reading(slip) {
-  const a = await busy(slip, understand(slip.q, slip.given));
-  if (a.no) return slip.replaceChildren(slip.you, el("div", "note", a.no));
+  const a = await busy(slip, understand(slip.ai && !slip.ai.part ? slip.ai.as : slip.q, slip.given)), by = slip.ai ? [`AI ช่วยอ่านคำถามนี้ว่า '${slip.ai.as}' และคุณกดยืนยันแล้ว`] : [];
+  if (a.no) return slip.replaceChildren(slip.you, el("div", "note", a.no), ...helper(slip));
   if (a.ok.split) {  // each figure has its own condition: a question of its own, and an answer of its own
     slip.replaceChildren(slip.you, el("p", "from", `แต่ละยอดมีเงื่อนไขของตัวเอง จึงแยกตอบเป็น ${a.ok.split.length} ข้อข้างล่าง`));
-    for (const q of a.ok.split) await put(q);
+    for (const [i, q] of a.ok.split.entries()) await put(q, slip.ai && { as: slip.ai.as, part: q, tokens: i ? 0 : slip.ai.tokens });
     return;
   }
   if (a.ok.table) tables[a.ok.c.table] = a.ok.table;  // two tables of the file, put together for this question
-  if (a.ok.c) { slip.heard = [...(a.ok.told || []), ...(a.ok.unused || []).map(w => `ไม่ได้ใช้คำว่า '${w}' ในการคำนวณ`)]; return figure(slip, a.ok.c); }
+  if (a.ok.c) { slip.heard = [...by, ...(a.ok.told || []), ...(a.ok.unused || []).map(w => `ไม่ได้ใช้คำว่า '${w}' ในการคำนวณ`)]; return figure(slip, a.ok.c); }
   const box = el("div", "opts");
   for (const o of a.ok.options) {
     const b = button(o.label, "line", () => { slip.given = { ...slip.given, [a.ok.ask]: o.mean }; reading(slip); });
     if (o.rows) b.append(el("small", "", n(o.rows) + " แถว")); box.append(b);
   }
-  slip.replaceChildren(slip.you, el("p", "say", a.ok.say), box);
+  slip.replaceChildren(slip.you, el("p", "say", a.ok.say), box, ...helper(slip));
   if (Object.keys(slip.given).length) slip.append(button("เริ่มคำถามนี้ใหม่", "text", () => { slip.given = {}; reading(slip); }));
+}
+// A question that the code can't read alone may go to an AI, which only puts it into plainer words: the person sees what will be sent and says yes each time, and says yes again to the words that come back, before the code works out any figure.
+const helper = slip => SERVICE && !slip.ai && tables.length ? [button("ให้ AI ช่วยอ่านคำถามนี้", "line", () => helped(slip))] : [];
+async function helped(slip) {
+  const d = $("sheet"), f = el("form", "who"), body = el("div", "sent"), note = el("div", "note"), no = x => { note.replaceChildren(el("p", "", x)); note.hidden = false; }; f.onsubmit = e => e.preventDefault(); note.hidden = true;
+  const load = el("p", "wait", "กำลังต่อระบบ"), seen = new Map(); f.append(topped(d, "ให้ AI ช่วยอ่านคำถาม"), note, load); sheetUp(d, f);
+  for (const t of tables) for (const c of t.columns) if (c.name.trim() && !seen.has(c.name)) seen.set(c.name, { name: c.name.replace(/\s+/g, " ").trim().slice(0, 120), kind: c.kind });
+  const columns = [...seen.values()].slice(0, 60), me = await member(); load.remove(); if (me.no) return no(me.no);
+  const ai = (me.ais || [])[0], left = (me.left || {}).read; if (!ai) return no("ตอนนี้ยังไม่มี AI ให้ใช้");
+  if (left && left.left < 1) return no(me.level === "member" ? "วันนี้ใช้ AI ช่วยอ่านครบแล้ว เริ่มใหม่พรุ่งนี้ คิดยอดเองยังใช้ได้ไม่จำกัด" : "วันนี้ใช้ AI ช่วยอ่านครบแล้ว สมัครสมาชิกฟรีที่มุมขวาบนเพื่อใช้ได้มากขึ้น");
+  const line = (a, b) => { const x = el("div"); x.append(el("p", "from", a), el("p", "", b)); return x; }; body.append(line("คำถาม", slip.q), line("ชื่อคอลัมน์", columns.map(c => c.name).join(", ")));
+  const go = button("ยอมให้ส่ง", "rows", async () => {
+    d.close(); const stop = new AbortController(), box = slip, wait = el("p", "wait", "AI กำลังอ่านคำถาม"), end = button("หยุด", "text", () => { stop.abort(); reading(slip); }); box.replaceChildren(slip.you, wait, end);
+    const a = await serve("POST", "/v1/read", { question: slip.q, columns, agreed: ai.agree, ai: ai.id }, keyOf(), stop.signal); if (stop.signal.aborted) return;
+    if (a.no || !a.as) return slip.replaceChildren(slip.you, el("div", "note", a.no || "AI อ่านคำถามนี้ไม่ออก"), button("กลับไปที่คำถาม", "line", () => reading(slip)));
+    const l = await call("lost", slip.q, a.as), told = [...new Set([...(a.told || []), ...(l.ok || [])])], box2 = el("div", "opts"), warn = el("div", "note"); warn.append(...told.map(x => el("p", "", x)));
+    box2.append(button("ใช่ คิดยอดเลย", "rows", () => { slip.ai = { as: a.as, tokens: a.tokens ? (a.tokens.sent || 0) + (a.tokens.got || 0) : null }; slip.given = {}; reading(slip); }), button("ไม่ใช่", "line", () => { $("q").value = slip.q; grow(); $("q").focus(); reading(slip); }));
+    slip.replaceChildren(slip.you, el("p", "say", "AI อ่านว่า"), el("p", "as", a.as), ...(told.length ? [warn] : []), el("p", "from", "ตรงกับที่ตั้งใจถามไหม AI อาจอ่านผิดได้ ยอดจะคิดในเครื่องหลังจากคุณกดใช่"), box2);
+  });
+  f.append(el("p", "", "ข้อความที่จะส่งออกจากเครื่องมีแค่นี้ ไม่มีข้อมูลในแถวและไม่มีตัวไฟล์"), body, el("div", "note", ai.note), go, el("p", "from", left ? `วันนี้ใช้ได้อีก ${n(left.left)} จาก ${n(left.of)} ครั้ง` : ""));
 }
 async function figure(slip, c) {
   slip.c = c;
@@ -460,20 +483,20 @@ async function figure(slip, c) {
   if (r.of > r.used && !r.none) acts.append(button("ดูแถวที่ไม่ได้ใช้", "text", () => see(0, "out")));
   if (!r.none) acts.append(said("takeText", "text", () => take_(slip, r, notes, rows)));
   acts.append(button("ไม่ใช่แบบนี้ ขอแก้", "text", () => { turn(); show(slip); }));
-  slip.replaceChildren(...out, acts, spent()); dock(rows, slip); if (broad.matches && r.used) see(0);
+  slip.replaceChildren(...out, acts, spent(slip.ai)); dock(rows, slip); if (broad.matches && r.used) see(0);
 }
 // ---- what was spent on AI, beside what it would take to have the whole file read by one
 let weight = 0;
 const about = x => { const k = 10 ** Math.max(0, Math.floor(Math.log10(x || 1)) - 1); return n(Math.floor(x / k) * k); };
-function spent() {
+function spent(ai) {
   const b = button("", "spent", () => {
     const d = $("sheet"), f = el("form"), h = el("h2", "", "โทเคนที่ใช้กับไฟล์นี้"), k = document.querySelectorAll(".spent").length, line = (a, b) => { const x = el("div", "g"); x.append(el("span", "", a), el("b", "", b)); return x; }, box = el("div", "groups"); h.id = "ask"; f.method = "dialog";
-    box.append(line("แอปนี้ คำนวณในเครื่อง", "0"), line("ส่งทั้งไฟล์ให้ AI อ่าน ต่อหนึ่งข้อ", "ราว " + about(weight)), line(`ที่ถามไปแล้ว ${n(k)} ข้อ ถ้าส่งไฟล์ทุกข้อ`, "ราว " + about(weight * k)));
+    box.append(ai ? line("ให้ AI ช่วยอ่านคำถามข้อนี้", ai.tokens === null ? "ไม่ทราบ" : n(ai.tokens)) : line("แอปนี้ คำนวณในเครื่อง", "0"), line("ส่งทั้งไฟล์ให้ AI อ่าน ต่อหนึ่งข้อ", "ราว " + about(weight)), line(`ที่ถามไปแล้ว ${n(k)} ข้อ ถ้าส่งไฟล์ทุกข้อ`, "ราว " + about(weight * k)));
     f.append(h, box, el("p", "from", "ค่าของ AI เป็นค่าประมาณจากตัวอักษรในไฟล์ ตั้งสูตรไว้ไม่ให้สูงกว่าที่ AI นับจริงกับไฟล์ไทยที่ใช้ทดสอบ จึงมักต่ำกว่าของจริง ยังไม่รวมคำตอบที่ AI เขียน"),
       el("p", "from", "AI บางตัวเขียนโปรแกรมอ่านไฟล์แทนการอ่านทั้งไฟล์ หรือจำไฟล์จากข้อก่อนไว้ แบบนั้นใช้น้อยกว่านี้" + (doc ? " และที่นี่หาส่วนที่ใกล้คำถามมาให้อ่านเอง ยังไม่ได้สรุปคำตอบแบบ AI" : "")), button("ปิด", "text", () => d.close()));
     d.replaceChildren(f); d.onclick = e => { if (e.target === d) d.close(); }; d.showModal(); d.scrollTop = 0;
   });
-  b.append(...["ใช้ AI 0 โทเคน", ` ส่งทั้งไฟล์ให้ AI`, ` ราว ${about(weight)} โทเคน`].map(x => { const w = el("span", "", x); w.style.whiteSpace = "nowrap"; return w; }));  // a phone may cut โทเคน in two
+  b.append(...[ai ? ai.tokens === null ? "ใช้ AI ช่วยอ่าน" : `ใช้ AI ${n(ai.tokens)} โทเคน` : "ใช้ AI 0 โทเคน", ` ส่งทั้งไฟล์ให้ AI`, ` ราว ${about(weight)} โทเคน`].map(x => { const w = el("span", "", x); w.style.whiteSpace = "nowrap"; return w; }));  // a phone may cut โทเคน in two
   return b;
 }
 const said = (k, cls, run) => { const b = button(look[k], cls, run); b.dataset.say = k; return b; };  // a button whose words are in the look
@@ -665,43 +688,55 @@ function fix(slip) {  // the same question, changed by hand
   return box;
 }
 // ---- members: an address and a code that is sent to it, no password (server/README.md). Empty: the service is not open yet, so nothing can be sent, and the page says so.
-const SERVICE = self.thaiSaverService || "", KEY = "thai-saver-member";
-async function serve(way, path, send, key) {
-  try { const r = await fetch(SERVICE + path, { method: way, headers: { "Content-Type": "application/json", ...(key ? { Authorization: "Bearer " + key } : {}) }, body: send ? JSON.stringify(send) : undefined }); return await r.json(); } catch (e) { return { no: "ต่อระบบสมาชิกไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่" }; }
+const SERVICE = self.thaiSaverService || "", PUBLIC = self.thaiSaverPublic || "", KEY = "thai-saver-member";  // PUBLIC: the key that names the service, which may be seen by anyone
+async function serve(way, path, send, key, stop) {
+  const late = new AbortController(), t = setTimeout(() => late.abort(), 60000); if (stop) stop.addEventListener("abort", () => late.abort());
+  try { const r = await fetch(SERVICE + path, { method: way, signal: late.signal, headers: { ...(send ? { "Content-Type": "application/json" } : {}), ...(PUBLIC ? { apikey: PUBLIC } : {}), ...(key ? { Authorization: "Bearer " + key } : {}) }, body: send ? JSON.stringify(send) : undefined }), a = await r.json(); return r.ok || a.no ? a : { no: "ระบบสมาชิกขัดข้อง ลองใหม่อีกครั้ง" }; } catch (e) { return { no: "ต่อระบบสมาชิกไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่" }; } finally { clearTimeout(t); }
 }
+async function member() {  // who this phone is to the service: a guest at first. A key that is no longer good is given up once.
+  for (let i = 0; i < 2; i++) { if (!keyOf()) { const a = await serve("POST", "/v1/start", {}); if (a.no) return a; hold(a.token); } const a = await serve("GET", "/v1/me", null, keyOf()); if (a.why !== "who") return a; hold(""); }
+  return { no: "ต่อระบบสมาชิกไม่ได้ ลองใหม่อีกครั้ง" };
+}
+const topped = (d, title) => { const t = el("div", "top"), h = el("h2", "", title), x = button("×", "shut", () => d.close()); h.id = "ask"; x.setAttribute("aria-label", "ปิด"); t.append(h, x); return t; };
+const sheetUp = (d, f) => { d.replaceChildren(f); d.onclick = e => { if (e.target === d) d.close(); }; if (!d.open) d.showModal(); d.scrollTop = 0; };
 const keyOf = () => { try { return localStorage.getItem(KEY) || ""; } catch (e) { return ""; } }, hold = k => { try { if (k) localStorage.setItem(KEY, k); else localStorage.removeItem(KEY); } catch (e) { } };
-function person(why) {  // one sheet: to sign up or in, the code, what a member has
-  const d = $("sheet"), f = el("form", "who"), h = el("h2"); h.id = "ask"; f.onsubmit = e => e.preventDefault(); f.append(h);
-  const row = (a, b) => { const x = el("div", "g"); x.append(el("span", "", a), el("b", "", b)); return x; }, note = el("div", "note"); note.hidden = !why; note.append(el("p", "", why || "")); note.setAttribute("role", "alert");
-  const no = x => { note.firstChild.textContent = x; note.hidden = false; }, wait = async (b, run) => { b.disabled = true; note.hidden = true; await run(); b.disabled = false; };
-  const input = (name, more) => { const l = el("label", "l"), i = el("input", "field"); Object.assign(i, more); l.append(el("span", "", name), i); return [l, i]; }, shut = button("ปิด", "text", () => d.close());
+const GOOGLE = '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.700 1.200 9.200 3.600l6.900-6.900C35.900 2.400 30.500 0 24 0 14.600 0 6.500 5.400 2.600 13.200l8 6.200C12.400 13.700 17.700 9.500 24 9.500z"/><path fill="#4285F4" d="M47 24.600c0-1.600-.2-3.100-.4-4.600H24v9h12.900c-.6 3-2.300 5.500-4.800 7.200l7.700 6C44.400 38 47 31.800 47 24.600z"/><path fill="#FBBC05" d="M10.500 28.600A14.500 14.500 0 0 1 9.800 24c0-1.600.3-3.100.8-4.600l-8-6.200A24 24 0 0 0 0 24c0 3.900.9 7.500 2.600 10.800l7.900-6.200z"/><path fill="#34A853" d="M24 48c6.500 0 11.900-2.100 15.900-5.800l-7.700-6c-2.200 1.500-4.900 2.300-8.200 2.300-6.300 0-11.600-4.200-13.500-9.900l-7.900 6.200C6.500 42.600 14.600 48 24 48z"/></svg>';
+function person(why) {  // one sheet from below: to sign up or in, the code, what a member has
+  const d = $("sheet"), f = el("form", "who"), note = el("div", "note"), pill = el("p", "pill", "กำลังตรวจระบบ"); f.onsubmit = e => e.preventDefault(); pill.setAttribute("role", "status");
+  const no = x => { note.replaceChildren(el("p", "", x)); note.hidden = false; note.scrollIntoView({ block: "nearest" }); }, wait = async (b, run) => { b.disabled = true; note.hidden = true; await run(); b.disabled = false; }; note.setAttribute("role", "alert"); note.hidden = true; if (why) no(why);
+  const input = (name, more) => { const l = el("label", "l"), i = el("input", "field"); Object.assign(i, more); l.append(el("span", "", name), i); return [l, i]; };
+  const above = (i, b) => { i.onfocus = () => setTimeout(() => b.scrollIntoView({ block: "end", behavior: "smooth" }), 350); };  // the keyboard takes half of the screen: the button stays over it
+  const row = (a, b) => { const x = el("div", "g"); x.append(el("span", "", a), el("b", "", b)); return x; };
   const table = l => { const b = el("div", "groups"), unit = { day: "วัน", month: "เดือน" }, say = x => `${n(x.left)} จาก ${n(x.of)} ครั้งต่อ${unit[x.each] || x.each}`; b.append(row("ให้ AI ช่วยอ่านคำถาม", say(l.read)), row("สรุปเอกสาร", say(l.summary)), row("แปลเอกสาร", say(l.translate))); return b; };
   function enter() {
-    h.textContent = "ลงทะเบียนหรือเข้าสู่ระบบ";
-    const [l, mail] = input("อีเมล", { type: "email", autocomplete: "email", inputMode: "email", placeholder: "name@example.com", disabled: !SERVICE }), ok = el("label", "agree"), tick = el("input"); tick.type = "checkbox"; tick.disabled = !SERVICE; ok.append(tick, el("span", "", "ยอมให้ระบบใช้อีเมลนี้เพื่อส่งรหัสและจำจำนวนครั้งที่ใช้"));
+    const [l, mail] = input("อีเมล", { type: "email", autocomplete: "email", inputMode: "email", placeholder: "name@example.com", disabled: true }), ok = el("label", "agree"), tick = el("input"); tick.type = "checkbox"; tick.disabled = true; ok.append(tick, el("span", "", "ยอมรับการใช้อีเมลเพื่อส่งรหัสและนับจำนวนครั้งที่ใช้"));
+    const google = el("button", "google"), or = el("p", "or", "หรือใช้อีเมล"); google.type = "button"; google.disabled = true; google.innerHTML = GOOGLE; google.append(el("span", "", "เข้าสู่ระบบด้วย Google"), el("small", "", "ยังไม่เปิด"));
     const go = button("ส่งรหัสไปที่อีเมล", "rows", () => tick.checked ? wait(go, async () => {
-      let k = keyOf(); if (!k) { const a = await serve("POST", "/v1/start", {}); if (a.no) return no(a.no); hold(k = a.token); }
-      const address = mail.value.trim(), a = await serve("POST", "/v1/code", { email: address }, k); if (a.no) { if (a.why === "who") hold(""); return no(a.no); } code(address);
-    }) : no("แตะยอมรับก่อน จึงจะส่งรหัสได้")); go.disabled = !SERVICE;
-    if (!SERVICE) no("ระบบสมาชิกยังไม่เปิด หน้านี้เป็นตัวอย่าง ยังลงทะเบียนไม่ได้ และไม่มีการเก็บหรือส่งอีเมล");
-    const plan = el("div", "groups"); plan.append(row("จำไฟล์ล่าสุด", "3 ไฟล์"), row("ให้ AI ช่วยอ่านคำถาม", "20 ครั้งต่อวัน"), row("สรุปเอกสาร", "5 ไฟล์ต่อเดือน"), row("แปลเอกสาร", "2 ไฟล์ต่อเดือน"));
-    f.append(note, l, ok, go, el("p", "from", "ไม่ต้องตั้งรหัสผ่าน ระบบจะส่งรหัส 6 หลักไปที่อีเมล"), el("p", "say", "สมาชิกฟรีจะได้ (ตามแผน)"), plan, el("p", "from", "คิดยอดจากตารางใช้ได้ไม่จำกัดโดยไม่ต้องสมัคร"), shut);
+      if (!keyOf()) { const a = await serve("POST", "/v1/start", {}); if (a.no) return no(a.no); hold(a.token); }
+      const address = mail.value.trim(), a = await serve("POST", "/v1/code", { email: address }, keyOf()); if (a.no) { if (a.why === "who") hold(""); return no(a.no); } code(address);
+    }) : no("แตะยอมรับก่อน จึงจะส่งรหัสได้")); go.disabled = true; above(mail, go);
+    const has = el("div", "has"); for (const x of ["จำ 3 ไฟล์ล่าสุด", "AI ช่วยอ่าน 20 ครั้ง/วัน", "สรุป 5 ไฟล์/เดือน", "แปล 2 ไฟล์/เดือน"]) has.append(el("span", "", x));
+    f.replaceChildren(topped(d, "ลงทะเบียนหรือเข้าสู่ระบบ"), pill, note, google, or, l, ok, go, el("p", "from", "ระบบจะส่งรหัส 6 หลักไปที่อีเมล ไม่ต้องตั้งรหัสผ่าน"), el("p", "say", "สมาชิกฟรีจะได้ (ตามแผน)"), has, el("p", "from", "คิดยอดจากตารางใช้ได้ไม่จำกัดโดยไม่ต้องสมัคร"));
+    if (!SERVICE) { pill.textContent = "ระบบสมาชิกยังไม่เปิด"; return no("หน้านี้เป็นตัวอย่าง ยังลงทะเบียนไม่ได้ และไม่มีการเก็บหรือส่งอีเมล"); }
+    serve("GET", "/v1/health").then(a => {  // what is said of the service is what it answers now
+      const mails = a.ok && (a.ways || {}).email; pill.className = "pill " + (a.ok ? "on" : "off"); pill.textContent = a.ok ? "เชื่อมต่อระบบแล้ว" : "ต่อระบบไม่ได้";
+      if (!a.ok) return no(a.no || "ระบบสมาชิกขัดข้อง ลองใหม่อีกครั้ง"); mail.disabled = tick.disabled = go.disabled = !mails; if (!mails) no("ตอนนี้ระบบยังส่งรหัสทางอีเมลไม่ได้");
+    });
   }
   function code(address) {
-    f.replaceChildren(h, note); h.textContent = "ใส่รหัส 6 หลัก"; note.hidden = true;
-    const [l, i] = input("ส่งไปที่ " + address, { type: "text", inputMode: "numeric", autocomplete: "one-time-code", maxLength: 6 }), go = button("เข้าสู่ระบบ", "rows", () => wait(go, async () => { const a = await serve("POST", "/v1/enter", { email: address, code: i.value.trim(), agreed: true }, keyOf()); if (a.no) return no(a.no); hold(a.token); d.close(); person(); }));
-    f.append(l, go, button("ใช้อีเมลอื่น", "text", () => person()), shut); i.focus();
+    const [l, i] = input("ส่งไปที่ " + address, { type: "text", inputMode: "numeric", autocomplete: "one-time-code", maxLength: 6 }), go = button("เข้าสู่ระบบ", "rows", () => wait(go, async () => { const a = await serve("POST", "/v1/enter", { email: address, code: i.value.trim(), agreed: true }, keyOf()); if (a.no) return no(a.no); hold(a.token); person(); }));
+    note.hidden = true; above(i, go); f.replaceChildren(topped(d, "ใส่รหัส 6 หลัก"), note, l, go, el("p", "from", "ถ้าไม่เห็นอีเมล ลองดูในกล่องจดหมายขยะ"), button("ใช้อีเมลอื่น", "text", () => person())); i.focus();
   }
   async function mine() {
-    h.textContent = "สมาชิก"; const load = el("p", "wait", "กำลังเปิด"); f.append(note, load, shut); const a = await serve("GET", "/v1/me", null, keyOf()); load.remove();
-    if (a.no) { if (a.why === "who") { hold(""); return person(); } return no(a.no); }
-    if (a.level !== "member") { f.replaceChildren(h); return enter(); }
+    const load = el("p", "wait", "กำลังเปิด"); f.replaceChildren(topped(d, "สมาชิก"), note, load); const a = await serve("GET", "/v1/me", null, keyOf()); load.remove();
+    if (a.no) { if (a.why === "who") { hold(""); return enter(); } return no(a.no); }
+    if (a.level !== "member") return enter();
     const out = button("ออกจากระบบ", "text", () => wait(out, async () => { const x = await serve("POST", "/v1/leave", {}, keyOf()); if (x.no && x.why !== "who") return no(x.no); hold(""); person(); }));
-    const gone = button("ลบบัญชี", "text", () => { if (gone.dataset.sure) return wait(gone, async () => { const x = await serve("POST", "/v1/forget", {}, keyOf()); if (x.no) return no(x.no); hold(""); person("ลบบัญชีแล้ว"); }); gone.dataset.sure = "1"; gone.textContent = "แตะอีกครั้งเพื่อลบบัญชีถาวร"; }), acts = el("div", "acts"); acts.append(out, gone, shut);
-    f.append(el("p", "say", "ยังใช้ได้อีก"), table(a.left), el("p", "from", "คิดยอดจากตารางใช้ได้ไม่จำกัด"), acts);
+    const gone = button("ลบบัญชี", "text", () => { if (gone.dataset.sure) return wait(gone, async () => { const x = await serve("POST", "/v1/forget", {}, keyOf()); if (x.no) return no(x.no); hold(""); person("ลบบัญชีแล้ว"); }); gone.dataset.sure = "1"; gone.textContent = "แตะอีกครั้งเพื่อลบบัญชีถาวร"; }), acts = el("div", "acts"); acts.append(out, gone);
+    pill.className = "pill on"; pill.textContent = "เข้าสู่ระบบแล้ว"; f.append(pill, el("p", "say", "ยังใช้ได้อีก"), table(a.left), el("p", "from", "คิดยอดจากตารางใช้ได้ไม่จำกัด"), acts);
   }
   if (SERVICE && keyOf()) mine(); else enter();
-  d.replaceChildren(f); d.onclick = e => { if (e.target === d) d.close(); }; if (!d.open) d.showModal(); d.scrollTop = 0;
+  sheetUp(d, f);
 }
 $("who").onclick = () => person();
 // ---- ปรับหน้าตา: for the owner. What is changed is kept on this device and copied out, to be written into #look.

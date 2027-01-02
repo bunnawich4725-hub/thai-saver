@@ -14,6 +14,7 @@ from slots import different
 from table import Raw, Table, load
 from worth import money
 import papers
+import plainer
 import take
 import wish
 
@@ -535,10 +536,15 @@ def read(q, given=None):
     return got
 
 
+def lost(q, plain):
+    """What an AI dropped when it put the question into plainer words."""
+    return plainer.lost(OPENED[:min((i for i in LINKED if i != "why"), default=len(OPENED))], q, plain)
+
+
 def call(what, given):
     """One request of the page, both ways as JSON. A failure is told, never raised."""
     try:
-        return json.dumps({"ok": {"open": open_file, "ask": ask, "values": values, "rows": rows, "near": near, "workbook": workbook, "places": papers.places, "around": papers.around, "read": read}[what](*json.loads(given))}, ensure_ascii=False)
+        return json.dumps({"ok": {"open": open_file, "ask": ask, "values": values, "rows": rows, "near": near, "workbook": workbook, "places": papers.places, "around": papers.around, "read": read, "lost": lost}[what](*json.loads(given))}, ensure_ascii=False)
     except (No, papers.Refused) as e:
         return json.dumps({"no": str(e)}, ensure_ascii=False)
     except MemoryError:

@@ -179,7 +179,7 @@ def places(q):
     out = []
     for p in some[:MOST]:
         if p.rows is None:
-            (words, cut, but), lines = excerpt(p.text, runs), None
+            (words, cut, but), lines = excerpt(p.text, runs if not pool or asks else set()), None  # a part asked for by its name is shown from its beginning
         else:  # a table: its heading row and the rows that hold most of the question, in their order
             weigh = [sum(len(g) for g in runs if g in paper.norm("|".join(r))) for r in p.rows]
             top = sorted(sorted(range(1, len(p.rows)), key=lambda k: -weigh[k])[:3])

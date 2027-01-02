@@ -9,11 +9,11 @@ OFF = re.compile(r"^(?:test|tkinter|turtledemo|idlelib|lib2to3|ensurepip|distuti
 def need(folder):
     """bridge.py, the files beside it and every script of the skill that they lead to."""
     have = {f[:-3] for f in os.listdir(folder) if f.endswith(".py")}
-    out, left = {}, ["bridge", "wish", "take", "papers"]
+    out, left = {}, ["bridge", "wish", "take", "papers", "plainer"]
     while left:
         n = left.pop()
         if n not in out:
-            with open(os.path.join(HERE if n in ("bridge", "wish", "take", "papers") else folder, n + ".py"), encoding="utf-8") as f:
+            with open(os.path.join(HERE if n in ("bridge", "wish", "take", "papers", "plainer") else folder, n + ".py"), encoding="utf-8") as f:
                 out[n] = f.read()
             for m in re.findall(r"(?m)^\s*(?:import|from) ([\w, ]+?)(?: as \w+)?(?: import .*)?(?:\s*#.*)?$", out[n]):
                 left += [x.split(" as ")[0].strip() for x in m.split(",") if x.split(" as ")[0].strip() in have]

@@ -47,6 +47,7 @@ public class Main extends Activity {
     private ValueCallback<Uri[]> chosen;
     private byte[] held;
     private volatile Uri incoming;
+    private volatile String service = "";
     private boolean up;
 
     @Override protected void onCreate(Bundle state) {
@@ -57,6 +58,13 @@ public class Main extends Activity {
 
     private void begin() {
         up = false;
+        try (InputStream in = getAssets().open("web/service.txt")) {
+            byte[] b = new byte[300];
+            int n = in.read(b);
+            service = n > 0 ? new String(b, 0, n, "UTF-8").trim() : "";
+        } catch (IOException e) {
+            service = "";
+        }
         web = new WebView(this);
         paint();
         setContentView(web);
@@ -237,6 +245,7 @@ public class Main extends Activity {
         @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest q) {
             Uri u = q.getUrl();
             if ("blob".equals(u.getScheme()) || "data".equals(u.getScheme())) return null;
+            if (service.length() > 0 && u.toString().startsWith(service + "/v1/") && !u.toString().contains("..")) return null;  // the one address outside that the page may ask
             if (HOST.equals(u.getHost())) {
                 String path = u.getPath().substring(1);
                 try {

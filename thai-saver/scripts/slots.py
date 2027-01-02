@@ -834,7 +834,7 @@ def of_table(t, q, given):
             for w, r in pairs:
                 lines += [f"{w}:"] + ([l for l in t.grouped(joined(t, groups, left), want.formulas, r, mean=want.mean, among=sides) if "|" in l] if not want.middle else [f"{k}: {line(t, want, rows, sides)}" for k, rows in t.kinds(joined(t, groups, left), r).items()])
         small += [f"CHECK: {len(twice)} rows are on both sides"] if twice else []
-        left = [n for n in left if any(n in r for _, r in pairs)]
+        left = both_in(left, [n for _, r in pairs for n in r])
     elif groups:
         by = joined(t, groups, left)
         table = t.grouped(by, want.formulas, left, mean=want.mean) if not want.middle else medians(t, want, by, left)
@@ -868,8 +868,9 @@ def of_table(t, q, given):
             apart = cut if cut[0][0] is not None and t.cause[x][0][0] == "coins" else [(None, left)]  # 900 USD is not less than 1,000 JPY
             for some in [t.ranked(x, r)[0] for _, r in apart]:
                 if some:
+                    top = (min if want.how == "least" else max)(y for _, y in some)
                     lines.append(ends([((t.base.get(n, n) if t.base else n) + of.get(n, ""), y) for n, y in some], want.how) + ", each row by itself")
-                    lines += whole_rows(t, [n for n, y in some if y == (min if want.how == "least" else max)(y for _, y in some)])
+                    lines += whole_rows(t, [n for n, y in some if y == top])
         if want.how == "list":
             lines += t.table(left[:40]) + ([f"({len(left) - 40} more rows are not shown: say so)"] if len(left) > 40 else [])
         elif not want.formulas and not want.each:

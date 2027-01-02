@@ -67,7 +67,7 @@ def link(many, one):
         if lost:
             tell.append(f"LEFT OUT: {sum(lost.values())} of {len(x.rows)} rows of {a} have a {f} that {b} does not hold ({few((f'{k}: {c}' for k, c in lost.most_common()), 6)}). Nothing of {b} is known for them, so they are in no figure that needs it. Tell the user")
         single = len(set(mine.values())) == len(mine)  # one row to one: nothing comes back twice, but rows that only the other table has would be missed
-        alone = [cells(y, g)[m] for k, m in rows.items() if k not in set(mine.values())] if single else []
+        alone = [cells(y, g)[m] for taken in [set(mine.values())] for k, m in rows.items() if k not in taken] if single else []
         if alone:
             tell.append(f"LEFT OUT: {len(alone)} rows of {b} have a {g} that {a} does not hold ({few(alone, 6)}). They are in no figure here. Tell the user")
         for h in headings(y):  # a price in both: the one of the row counts

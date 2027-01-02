@@ -118,4 +118,12 @@ t("a finished job: not opened again", "Do not open" in up("FILE a\nJOB DONE by h
 t("a change not yet applied", "work that change into the number" in up("FILE a\n* ก: NOT YET APPLIED TO THE NUMBER: 1/1 x"))
 t("else nothing is added", up("FILE a\nยอด: count 2, total 5") == "FILE a\nยอด: count 2, total 5")
 
+# a question that looks at every row once takes about as long as a sum: 20,000 rows were 25 seconds and more for the highest, as it was sought again for every row
+import time
+put("big.csv", [["วันที่", "สาขา", "ราคา"]] + [[f"2026-{i % 12 + 1:02d}-{i % 28 + 1:02d}", ("ตรัง", "กระบี่")[i % 2], i * 7919 % 19997] for i in range(20000)])
+def took(q):
+    at = time.time(); o = slots(["big.csv"], q); t("many rows: an answer", "20,000 of 20,000 rows" in o, o); return time.time() - at
+plain = min(took("ขอ=ราคา แยก=สาขา") for _ in range(2))
+for q in ("ขอ=ราคา สูงที่สุด", "ขอ=ราคา ต่ำที่สุด", "ขอ=ราคา เทียบ=ตรัง,กระบี่"): x = took(q); t(f"many rows: {q}", x < 4 * plain + 2, (x, plain))
+
 print(f"gaps {good} ok {bad} bad"); sys.exit(bool(bad))

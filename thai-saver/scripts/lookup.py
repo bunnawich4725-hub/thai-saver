@@ -190,7 +190,7 @@ def facts(t, q, pool, cannot):
                 ends += "; lowest: " + first(v[::-1])
         out += ranked(x, line, ends) + ([] if of else ends_whole(t, low, v))
     for f in [f for f in cannot if f in t.mixed]:
-        by = {u: [x for n, x in rows.items() if n in set(pool)] for u, rows in t.mixed.get(f, {}).items()}
+        by = {u: [x for n, x in rows.items() if n in here] for here in [set(pool)] for u, rows in t.mixed.get(f, {}).items()}
         by = {u: v for u, v in by.items() if v}
         out.append(f"{f}, by unit: " + "; ".join(f"{len(v)} rows " + (f"in '{u}'" if u else "with no unit") + f", total {fmt(sum(v))}" for u, v in by.items()))
         size = {u: re.search(rf"(?<![\d.])(?:1\s*)?{re.escape(u)}\s*(?:ละ|=|เท่ากับ|เท่า|มี|คือ)\s*({NUM})\s*([\u0E00-\u0E7Fa-z]*)", low) for u in by if u}
@@ -200,7 +200,7 @@ def facts(t, q, pool, cannot):
             all_ = sum(sum(v) * (num(size[u][1]) if size.get(u) else 1) for u, v in by.items())
             out.append(f"{f} with " + ", ".join(f"1 {u} = {m[1]}" for u, m in size.items() if m) + f", as the question says{', and rows with no unit as single pieces' if '' in by else ''}: count {sum(map(len, by.values()))}, total {fmt(all_)}")
             cannot.remove(f)
-        gone = [n for n in pool if not any(n in rows for rows in t.mixed.get(f, {}).values())]
+        gone = [n for known in [{n for rows in t.mixed.get(f, {}).values() for n in rows}] for n in pool if n not in known]
         if gone:
             out.append(t.gone(f, gone, pool, 12))
     rest = low.replace(over, " ") if over else low
@@ -408,7 +408,7 @@ def answer_table(t, q):
     if small and brief and tokens("\n".join(t.pack())) > 200:
         small, near, exact = False, [], exact and pool
         top = t.common + t.about()
-        return top + known + beside + t.unsaid(used, pool, 12, done, base) + check + t.notes([n for n in t.note if n in set(pool)][:20]) + t.warn
+        return top + known + beside + t.unsaid(used, pool, 12, done, base) + check + t.notes([n for here in [set(pool)] for n in t.note if n in here][:20]) + t.warn
     if small:
         return t.pack() + known + beside + t.unsaid(used, pool, 12, done, base) + (cant + check if known else [c for f, c in zip(cannot, cant) if f in t.odd])
     out, shown = list(top), []

@@ -379,7 +379,7 @@ class Table:
                 if units[i] and own and last:
                     out += ["not added, " + ({"coins": "currencies differ", "units": "units differ"}.get(self.cause[exprs[i]][0][0], "counted twice"))] * (1 + mean)
                     continue
-                if units[i] and not (own and len({u for u, r in units[i].items() for n in rows if n in set(r)}) < 2):
+                if units[i] and not (own and len({u for u, r in units[i].items() if not set(r).isdisjoint(rows)}) < 2):
                     v = [(u, [val[n][i] for n in r if n in of and val[n][i] is not None]) for of in [set(rows)] for u, r in units[i].items()]
                     say = lambda y: "; ".join(f"{fmt(y(w))} {u or '(no unit)'}" for u, w in v if w) or "no number"
                     out += [say(sum)] + ([say(lambda w: sum(w) / len(w))] if mean else [])

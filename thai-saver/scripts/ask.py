@@ -86,6 +86,8 @@ def command(t, cmd, rest):
             raise ValueError(f"'{expr}' compares nothing. Write it like: คงเหลือ < 5")
         hit = [x for x in names if get(x)]
         return [f"{len(hit)} of {len(names)} rows: {expr}"] + t.unsaid(used, names) + [f"{x}: " + ", ".join(f"{f} {t.rows[x].get(f) or t.raw[f].get(x)}" for f in used) for x in hit] + t.notes(hit)
+    if cmd == "sum" and t.only_order(expr):
+        raise ValueError(t.only_order(expr))
     if by:
         return t.grouped(t.by(by), [expr] if expr else [], names, mean=True)
     r, used = t.ranked(expr, names, low)

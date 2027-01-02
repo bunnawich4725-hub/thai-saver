@@ -3,6 +3,7 @@
 import difflib, functools, json, math, re
 from collections import Counter
 import kept
+import places
 import units as measures
 from build import DOCS, read as read_paper
 from dates import cell_date, column, today
@@ -61,6 +62,7 @@ class Table:
         self.minus = {}  # by column: how figures with a - behind them were read
         self.again = {}  # by column: kinds of rows that tell the same things twice, see again.py
         self.measured = None  # the column of units and the columns counted in them, see units.py
+        self.order = None  # columns whose numbers can be compared and not added up, see places.py
         self.counts = []  # fields that answer "how many glasses", also when every row says 1
         self.dates, self.part = None, False  # is the first column a date; were rows cut away for a period or a range
         self.marked = {}  # by field: rows whose mark the question explains as sold out
@@ -221,7 +223,8 @@ class Table:
         return out
 
     def gone(self, f, gone, names, n):
-        kinds = Counter(self.raw[f].get(x) or "blank" for x in gone)
+        cells = self.raw.get(f) or self.base
+        kinds = Counter(cells.get(x) or ("blank" if f in self.raw else x) for x in gone)
         odd = next((k for k in kinds if re.fullmatch(r"[\d,.]+\s*-", k)), "")
         return f"LEFT OUT: {len(gone)} of {len(names)} rows have no number in {f} ({few((f'{k}: {c}' for k, c in kinds.most_common()), 5)}){f'. {odd} may be minus or a price' if odd else ''}. They are not in the figures and were not taken as 0. Tell the user this and which: {few(gone, n)}"
 
@@ -259,6 +262,20 @@ class Table:
         out = [n for n in self.rows if k in norm(n)]
         return out or [n for n, r in self.rows.items() if any(k in norm(v) for v in r.values())]
 
+    def places(self):
+        """The columns of places.py, whose numbers stand beside the others from here on."""
+        if self.order is None:
+            self.order = places.columns(self)
+            for f, some in self.order.items():
+                for n, x in some.items():
+                    self.num[n][f] = x
+        return self.order
+
+    def only_order(self, expr):
+        """Why a figure of this expression can't be added up, when it is made of such a column; else ""."""
+        some = [f for f in self.value(expr)[1] if f in self.order]
+        return f"{', '.join(some)} says which one and not how much: it has a highest and a lowest and can be compared, and no total or average. Nothing was calculated" if some else ""
+
     def value(self, expr):
         """EXPR as a function of a row; None where a number is missing. Raises ValueError unless every word of it is a field or a number."""
         text, used = expr.translate(DIGITS), []
@@ -271,16 +288,19 @@ class Table:
             if k and short[norm(k)] == 1:
                 names.setdefault(k.lower(), f)
 
+        if self.first in self.places():
+            names.setdefault(self.first.lower(), self.first)
+
         def field(m):
             f = names[m[0].lower()]
-            if f in self.why:
+            if f in self.why and f not in self.order:
                 raise ValueError(f"cannot calculate '{expr}': {f} can't be used because {self.why[f]}. Nothing was calculated; tell the user why")
             if f not in used:
                 used.append(f)
             return f" v[{used.index(f)}] "
         edge = lambda k: (r"(?<![A-Za-z0-9_])" if re.match(r"\w", k, re.A) else "") + re.escape(k) + (r"(?![A-Za-z0-9_])" if re.search(r"\w$", k, re.A) else "")
         code = re.sub("|".join(edge(k) for k in sorted(names, key=len, reverse=True)) or "$^", field, text, flags=re.I)
-        known = r"v\[\d+\]|(?<![\w.])\d[\d,]*(?:\.\d+)?(?![\w.])|<=|>=|==|!=|[-+*/()<>]|\band\b|\bor\b"
+        known = r"v\[\d+\]|(?<![\w.])\d(?:[\d,]*\d)?(?:\.\d+)?(?![\w.])|<=|>=|==|!=|[-+*/()<>]|\band\b|\bor\b"
         odd = [x.strip() for x in re.sub(known, "\n", code).split("\n") if x.strip()]
         if re.search(r"\*\s*\*|/\s*/", code):
             raise ValueError(f"cannot calculate '{expr}': only + - * / and comparisons are worked out")
@@ -288,6 +308,8 @@ class Table:
             near = [f for x in odd for f in self.raw if len(norm(x)) > 1 and (norm(x) in norm(f) or difflib.SequenceMatcher(None, norm(x), norm(f)).ratio() > 0.6)]
             raise ValueError(f"cannot calculate '{expr}': " + (f"no field is called {', '.join(repr(x) for x in odd)}" if odd else "it names no field") + ". Nothing was calculated. "
                              + (f"Did you mean {', '.join(dict.fromkeys(near))}? " if near else "") + "Number fields: " + ", ".join(self.calc))
+        if set(used) & set(self.order) and not re.search("[<>]|[=!]=", code) and not re.fullmatch(r"\s*v\[0\]\s*", code):
+            raise ValueError(f"cannot calculate '{expr}': {', '.join(f for f in used if f in self.order)} says which one and not how much, so it can be compared and not calculated with. Nothing was calculated")
         code = compile(re.sub(r"(\d),(?=\d{3})", r"\1", code).strip(), "expr", "eval")
 
         def get(n):

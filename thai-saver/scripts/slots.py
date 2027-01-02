@@ -5,7 +5,7 @@
 
 Every word is matched with the headings and values of the file, and only what fits one of them for certain is used. A word that does not fit is told with the
 nearest ones, nothing is guessed, and what the question says beside its slots is told too. Without slots nothing here is used."""
-import difflib, re
+import copy, difflib, re
 
 import dates, guard, query, units, worth
 from collections import Counter
@@ -70,6 +70,8 @@ def cut(words):
 def heading(t, word):
     """The one heading that is called this, or None."""
     k = norm(word)
+    if not k:  # #, %
+        return next((f for f in headings(t) if f.strip() == word.strip()), None)
     for test in (lambda f: norm(f) == k, lambda f: norm(tidy(f)) == k):
         hit = [f for f in headings(t) if k and test(f)]
         if hit:
@@ -176,7 +178,9 @@ def limit(t, slot, word):
         except (ValueError, SyntaxError) as e:
             raise Unclear(f"{slot}='{word}': {e}")
         return Part([n for n in t.rows if get(n)], " ".join(word.split()), "limit " + " ".join(word.split()), limits=re.findall(r"\d[\d,.]*", word)), used
-    rest, some, odd, _ = query.ranges(t, word, [])
+    seen = copy.copy(t)
+    seen.numeric = t.numeric + [f for f in t.places() if f not in t.numeric]
+    rest, some, odd, _ = query.ranges(seen, word, [])
     if odd:
         raise Unclear(f"{slot}='{word}': it is not clear which column the number is about. Write it with a heading, such as {(t.numeric or ['heading'])[0]} > 10")
     if some and norm(rest) in {"", *(norm(tidy(f)) for f, _, _ in some)}:
@@ -308,6 +312,8 @@ def how_many(t, q):
 def measure(t, base, q=""):
     """(formulas, lines, why not) for what a figure is of: a heading, a formula, or an everyday word for money or quantity. No formulas when it is not certain."""
     f = heading(t, base)
+    if f in t.places():
+        return [], [], t.only_order(f)
     if f:
         if f in t.why:
             return [], [], f"{f} can't be used because {t.why[f]}"
@@ -413,7 +419,7 @@ def told_apart(t, text):
 def wanted(t, text, q):
     """The Want of the slot ขอ, or of the question itself when the slot is left out."""
     text = text.strip()
-    if heading(t, text):
+    if heading(t, text) and heading(t, text) not in t.places():
         return Want([heading(t, text)], "total", measure(t, text)[1])
     if re.search(r"[<>≤≥]|[!=]=", text):
         raise Unclear(f"ขอ='{text}' holds a condition. Write the condition in เฉพาะ=, and in ขอ= only the figure")
@@ -426,9 +432,11 @@ def wanted(t, text, q):
         raise Unclear(f"ขอ='{text}' holds the name '{names[0][0]}'. Write it in เฉพาะ=, and in ขอ= only the figure")
     base, how, mean = tidy(text) if not re.search(r"[*/×÷()]|[^\s]\s*[-+−]\s*[^\s]", text) else text, "total", False
     for name, words in (("share", SHARE), ("mean", MEAN), ("most", MOST), ("least", LEAST)):
-        if re.search(words, base, re.I) and not heading(t, base):
+        if re.search(words, base, re.I) and (not heading(t, base) or name in ("most", "least") and norm(base) and not re.search(r"\w", re.sub(words, "", base, flags=re.I))):
             base = " ".join(re.sub(words, " ", base, flags=re.I).split())
             how, mean = (how, True) if name == "mean" else (name, mean)
+    if how in ("most", "least") and heading(t, base) in t.places():  # the latest year, the best place: one row, and no total of them
+        return Want([heading(t, base)], how)
     base = re.sub(r"^(?:ส่วนต่าง|ผลต่าง|ต่างกัน|difference)|^(?:ของ|ที่)\s*", "", base.strip(" ,;")).strip()
     if how in ("most", "least") and (re.fullmatch("(?:สาขา|บิล|สินค้า|ตัว|อัน|คน|เดือน|ร้าน|วัน|เมนู|รายการ|อะไร|ใคร)(?:ไหน|ใด|ที่)?", base) or heading(t, base) in t.why):
         base = ""  # สาขาที่ขายดีสุด: the slot แยก says of what
@@ -627,6 +635,9 @@ def line(t, want, rows, among=None):
     out = []
     for x in want.formulas:
         v = t.ranked(x, rows)[0]
+        if x in t.places():  # no total, see places.py
+            out += [] if v else [f"{x}: no row has a number"]
+            continue
         out += units.totals(t, x, v, "{:,}".format, among) if v else [f"{x}: no row has a number"]
     return "\n".join(out)
 
@@ -681,6 +692,16 @@ def unread(ask, q, parts, groups, want):
     return []
 
 
+def settled(t, q, parts):
+    """The question without the years and places that a slot compares a column with: 2550 in ก่อนปี 2550 is then no row called 2550, and no money."""
+    for p in parts:
+        some = [f for f in t.places() if p.limits and p.key.startswith("limit") and f in p.say]
+        for x in {float(str(x).replace(",", "").rstrip(".") or 0) for x in p.limits} if some else ():
+            name = "|".join([r"(?:ใน|ที่|ได้|ช่วง|ของ)*\s*(?:ปี|พ\.ศ\.|ค\.ศ\.|อันดับ(?:ที่)?|ลำดับ(?:ที่)?|ที่|no\.?|#)", *(re.escape(tidy(f)) for f in some if tidy(f))])
+            q = re.sub(rf"(?:(?:{query.SIGN}|ก่อน|หลัง(?:จาก)?|ถึง|จาก|ระหว่าง|ช่วง)\s*(?:หรือเท่ากับ)?\s*)?(?:(?:{name})\s*)*(?<![\d.,]){re.escape(query.show(x).replace(',', ''))}(?![.,]?\d)(?:\s*(?:st|nd|rd|th)(?![a-z]))?(?:\s*(?:ขึ้นไป|ขึ้นมา|ลงมา|ลงไป|เป็นต้นไป|เป็นต้นมา))?", " ", q, flags=re.I)
+    return q
+
+
 def of_table(t, q, given):
     """The lines for one table. Raises ValueError when a slot can't be matched, with what to say."""
     given = {s: [x for x in v if x.strip().lower() not in NOTHING or s in ("เฉพาะ", "ไม่นับ") and one_value(t, s, x)] for s, v in given.items()}
@@ -711,12 +732,15 @@ def of_table(t, q, given):
         raise Unclear(f"เทียบ='{given['เทียบ'][0]}' names one thing. Ask again with two, such as เทียบ=A,B")
     want = Want([columns[0]], "total") if columns else wanted(t, " ".join(given["ขอ"]), q) if given.get("ขอ") else of_question(t, q)
     used = [f for x in want.formulas for f in t.value(x)[1]]
+    if (groups or both) and set(used) & set(t.places()):
+        raise Unclear(f"ขอ: {t.only_order(want.formulas[0])}. Ask for one {'group' if groups else 'side'} at a time, with เฉพาะ=")
     for w, some in away:
         if set(some) & set(used):
             raise Unclear(f"ไม่นับ='{w}' is the column {', '.join(some)}, and the figure is made of it ({want.formulas[0]}). Ask again with another ขอ=")
         asides.append(f"'{w}' is a column ({', '.join(some)}) and no part of the figure")
     # the rows
     every, keep = list(t.rows), set(t.rows)
+    q = settled(t, q, [*only, *out])
     ask = listen(t, q, [v for s in ("เฉพาะ", "ไม่นับ", "เทียบ") for v in given.get(s, [])], " ".join([*given.get("ขอ", []), *given.get("แยก", []), *used, *groups]))
     dropped = set().union(*(p.rows for p in out)) if out else set()
     by_key = {}
@@ -826,13 +850,13 @@ def of_table(t, q, given):
         elif not want.formulas and not want.each:
             few_ = [(f, len({norm(v) for n, v in cells(t, f).items() if n in keep and n not in dropped})) for f in headings(t) if f in t.why or f == t.first and t.base]
             lines += ["different ones among them: " + ", ".join(f"{f} {c}" for f, c in few_ if 1 < c < len(left))] if any(1 < c < len(left) for _, c in few_) else []
-    tested = [f for p in only for f in t.calc if p.key.startswith("limit") and f in p.say]
+    tested = [f for p in only for f in [*t.calc, *t.places()] if p.key.startswith("limit") and f in p.say]
     unknown = [n for n in whole if any(f not in t.num[n] for f in tested)]
     small += [f"LEFT OUT: {len(unknown)} rows have no number in {', '.join(dict.fromkeys(tested))}, so it is not known whether they fit. Tell the user"] if unknown else []
     if want.formulas:
         t.asked = None, None
         small += t.unsaid(dict.fromkeys(used), left, 12) + ([] if any("adds up prices" in l for l in lines) else guard.prices(t, "", lines, left, fmt))
-    lines = [x for l in lines for x in l.split("\n")]
+    lines = [x for l in lines for x in l.split("\n") if x]
     if len(want.formulas) > 1 and (both and not columns):
         small.append(f"CHECK: the difference is of {want.formulas[0]} only")
     return lines + small + want.says + beside(t, q, given, only, out, [p for _, p in both], want, groups, set(left), ask)

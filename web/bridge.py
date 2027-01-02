@@ -104,8 +104,18 @@ def open_file(path):
         raise No("เปิดได้เฉพาะไฟล์ตาราง: " + " ".join(OPEN))
     try:
         data = load(path)
-    except ValueError:
-        raise No("เปิดไฟล์นี้ไม่ได้ อาจติดรหัสผ่านหรือเสียหาย ลองบันทึกใหม่เป็น .xlsx หรือ .csv")
+    except Exception as e:
+        if isinstance(e, MemoryError):
+            raise
+        with open(path, "rb") as f:
+            raw = f.read()
+        if not raw.strip():
+            raise No("ไฟล์นี้ว่างเปล่า ไม่มีข้อมูลข้างใน")
+        if raw[:4] == b"\xd0\xcf\x11\xe0" and "EncryptedPackage".encode("utf-16-le") in raw:
+            raise No("ไฟล์นี้ติดรหัสผ่าน ให้เปิดใน Excel แล้วเอารหัสออก จากนั้นเลือกไฟล์ใหม่")
+        if raw[:4] == b"%PDF":
+            raise No("ไฟล์นี้เป็น PDF ที่เปลี่ยนชื่อมา ตอนนี้เว็บอ่านได้เฉพาะไฟล์ตาราง")
+        raise No("ไฟล์นี้เสียหาย หรือไม่ใช่ไฟล์ตารางจริง ลองเปิดในโปรแกรมเดิมแล้วบันทึกใหม่เป็น .xlsx หรือ .csv")
     out, refused = [], []
     for name, t in data:
         if not isinstance(t, Table):
@@ -165,7 +175,7 @@ def fits(t, c, notes):
             raise No(f"{f} ไม่มีค่า {', '.join(gone)}")
         rows = {n for v in want for n in held[v]}
         said = " หรือ ".join(" ".join(v.split()) or EMPTY for v in c["values"][:6]) + (f" และอีก {len(c['values']) - 6} ค่า" if len(c["values"]) > 6 else "")
-        if c.get("word"):  # picked by a word inside the cells
+        if c.get("word") and len(want) > 1:  # picked by a word inside the cells
             return (rows, f"{f} มีคำว่า {c['word']} ({len(want):,} แบบ)") if c["how"] == "in" else (set(t.rows) - rows, f"{f} ไม่มีคำว่า {c['word']}")
         return (rows, f"{f} เป็น {said}") if c["how"] == "in" else (set(t.rows) - rows, f"{f} ไม่ใช่ {said}")
     if c.get("spans"):  # several spans of days, or all but them
@@ -338,7 +348,8 @@ def ask(c):
     out["notes"] = list(dict.fromkeys(notes))
     out["used"] = len(used)
     taken = set(used)
-    LAST.update(t=t, used=used, out=[n for n in t.rows if n not in taken])
+    first = [(c.get("by") or {}).get("col"), *(w["col"] for w in c.get("where") or []), f, times]  # the columns the question is about stand first
+    LAST.update(t=t, used=used, out=[n for n in t.rows if n not in taken], got=got, first=list(dict.fromkeys(filter(None, first))), op=op, one=len(out["parts"]) == 1)
     return out
 
 
@@ -351,10 +362,31 @@ def rows(which, start=0, most=50):
     return {"head": [f for f, _ in held], "rows": [[c.get(n, "") for _, c in held] for n in some[start:start + most]], "all": len(some)}
 
 
+def near(most=30, between=2):
+    """The rows a figure was made of among those it was not, in the order of the file: {head, lit, rows: [{on, cells, value}] or {skip}, shown, all, sum}."""
+    if not LAST:
+        raise No("ยังไม่มียอด")
+    t, taken, got = LAST["t"], set(LAST["used"]), LAST["got"]
+    held = {f: cells(t, f) for f in headings(t)}
+    head = LAST["first"] + [f for f in held if f not in LAST["first"]]
+    line = lambda n, on: {"on": on, "cells": [held[f].get(n, "") for f in head], "value": show(got[n]) if on and n in got else None}
+    out, wait, shown = [], [], []
+    for n in t.rows:
+        if n not in taken:
+            wait.append(n)
+            continue
+        if len(shown) == most:
+            break
+        out += [line(k, False) for k in wait[:between]] + ([{"skip": len(wait) - between}] if len(wait) > between else []) + [line(n, True)]
+        wait = []; shown.append(n)
+    total = show(math.fsum(got[n] for n in shown)) if LAST["op"] == "sum" and LAST["one"] else None
+    return {"head": head, "lit": len(LAST["first"]), "rows": out, "shown": len(shown), "all": len(taken), "sum": total, "op": LAST["op"]}
+
+
 def call(what, given):
     """One request of the page, both ways as JSON. A failure is told, never raised."""
     try:
-        return json.dumps({"ok": {"open": open_file, "ask": ask, "values": values, "rows": rows, "read": lambda q, given=None: wish.read(OPENED, q, given or {})}[what](*json.loads(given))}, ensure_ascii=False)
+        return json.dumps({"ok": {"open": open_file, "ask": ask, "values": values, "rows": rows, "near": near, "read": lambda q, given=None: wish.read(OPENED, q, given or {})}[what](*json.loads(given))}, ensure_ascii=False)
     except No as e:
         return json.dumps({"no": str(e)}, ensure_ascii=False)
     except MemoryError:

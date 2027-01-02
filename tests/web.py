@@ -4,7 +4,7 @@
 
 What is expected never comes from the code of the skill. Files are made as people make them: figures as text with commas or Thai digits, empty cells, หมด, a row of
 totals, two units, two currencies, a copied sheet, days of the Buddhist calendar. A figure that is not the expected one fails, and so does a missing warning."""
-import csv, datetime, glob, json, os, random, re, statistics, sys, tempfile, zipfile
+import csv, datetime, glob, json, math, os, random, re, statistics, sys, tempfile, zipfile
 from xml.sax.saxutils import escape
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCRIPTS = os.path.join(os.path.abspath(sys.argv[1]), "scripts")
@@ -147,6 +147,22 @@ def check(got, want, gone=False):
     return "" if len(got["groups"]) == len(want) - 1 else "groups are missing"
 
 
+def shown(got, op):
+    """The rows that the page lights up have to give the same figure again."""
+    if "no" in got or got["ok"].get("none"):
+        return ""
+    a = call("near", 10 ** 9)["ok"]
+    on = [r for r in a["rows"] if r.get("on")]
+    v = [float(r["value"].replace(",", "")) for r in on if r["value"] is not None]
+    if op == "distinct":
+        y = len({" ".join(r["cells"][a["head"].index(got["of_col"])].split()).lower() for r in on} - {""})
+    else:
+        y = len(on) if op == "count" else {"sum": math.fsum, "mean": statistics.fmean, "median": statistics.median, "max": max, "min": min}[op](v) if v else None
+    want = plain(got["ok"]["parts"][0]["value"])
+    # every value is shown with two decimals
+    return "" if y is want or y is not None and want is not None and abs(y - want) <= 0.0051 * max(1, len(v)) and a["shown"] == a["all"] == len(on) else f"the rows shown give {y} and not {want}"
+
+
 def by_hand(folder):
     """[(name, file, calls, test of the last answer)]: what a wrong total would come from."""
     f = lambda name: os.path.join(folder, name)
@@ -233,7 +249,8 @@ if __name__ == "__main__":
             last, opened = path, call("open", path)
             if "no" in opened:
                 bad.append(f"{os.path.basename(path)} does not open: {opened['no']}")
-        why = check(call("ask", c), want, gone)
+        got = call("ask", c)
+        why = check(got, want, gone) or shown({**got, "of_col": c.get("col")}, c["op"])
         bad += [f"{os.path.basename(path)} {json.dumps(c, ensure_ascii=False)}: {why}"] if why else []
     hand = by_hand(folder)
     for name, file, c, good in hand:

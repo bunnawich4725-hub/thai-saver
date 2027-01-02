@@ -22,15 +22,18 @@ button:focus-visible,select:focus-visible,#file:focus-visible+#drop span{outline
 .line{background:var(--card);border:1px solid var(--line)}
 #file{position:fixed;opacity:0;width:1px;height:1px}
 #start{flex:1;display:grid}
-#drop{display:grid;place-content:center;justify-items:center;gap:14px;text-align:center;cursor:pointer;padding:24px;-webkit-tap-highlight-color:transparent}
-#drop svg{width:52px;height:52px;stroke:var(--hot);stroke-width:1.4}
+#drop,#bad{display:grid;place-content:center;justify-items:center;gap:14px;text-align:center;cursor:pointer;padding:24px;-webkit-tap-highlight-color:transparent}#bad{flex:1;cursor:auto;overflow-y:auto}#bad h1{font-size:22px;line-height:1.4;margin:0}#bad p{color:var(--soft);max-width:22em;overflow-wrap:anywhere}#bad button{min-width:min(260px,70vw)}
+#drop svg,#bad svg{width:52px;height:52px;stroke:var(--hot);stroke-width:1.4}
 #drop span{font-size:22px;font-weight:600;color:var(--hot);border-radius:6px}
 body.over{background:color-mix(in srgb,var(--bar) 45%,var(--bg))}
 .mouse{display:none}@media(hover:hover) and (pointer:fine){.mouse{display:inline}.touch{display:none}}
 #work{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:18px max(16px,env(safe-area-inset-right,0px)) 24px max(16px,env(safe-area-inset-left,0px))}
 .col{max-width:720px;margin:auto}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 16px}
-.card b{overflow-wrap:anywhere}.card p{color:var(--soft);font-size:15px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px}
+.card summary{display:flex;align-items:center;gap:12px;min-height:44px;padding:8px 14px;cursor:pointer;list-style:none}.card summary::-webkit-details-marker{display:none}
+.card summary b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.card summary span{color:var(--soft);font-size:15px;white-space:nowrap}
+.card summary::after{content:"";width:8px;height:8px;border:solid var(--soft);border-width:0 2px 2px 0;transform:rotate(45deg);margin:-4px 2px 0 0}.card[open] summary::after{transform:rotate(225deg);margin-top:4px}
+.card p{color:var(--soft);font-size:15px;padding:0 14px 10px;overflow-wrap:anywhere}
 .note{background:var(--warn);color:var(--onwarn);border-radius:10px;padding:10px 14px;font-size:16px}
 .note p+p{margin-top:8px}
 #about{margin-top:10px}
@@ -50,7 +53,21 @@ body.over{background:color-mix(in srgb,var(--bar) 45%,var(--bg))}
 .g i{grid-column:1/-1;height:4px;border-radius:2px;background:var(--bar);margin-top:5px}.g.top i{background:var(--hot)}.g.top>*{font-weight:700}
 .rows{width:100%;background:var(--btn);color:#fff;font-weight:600;min-height:50px}
 .acts{display:flex;flex-wrap:wrap;gap:0 22px}
-.opts{display:grid;gap:8px}.opts button{text-align:left}
+.opts{display:grid;gap:8px}.opts button{text-align:left;display:flex;justify-content:space-between;gap:12px;align-items:center}.opts small{color:var(--soft);font-size:15px;white-space:nowrap}
+button.sum{display:block;width:100%;padding:0;border-radius:8px}
+.near td,.near th{transition:none}.near tr.on td{background:color-mix(in srgb,var(--bar) 45%,transparent);animation:lit .5s both;animation-delay:calc(var(--i)*45ms)}.near tr.off td{color:var(--soft);opacity:.6}.near tr.skip td{color:var(--soft);font-size:14px;text-align:left}
+.near td.v,.near th.v{font-weight:600;text-align:right}
+@keyframes lit{from{background:transparent}}
+@media(prefers-reduced-motion:reduce){.near tr.on td{animation:none}}
+dialog{border:0;padding:0;margin:auto auto 0;width:min(560px,100%);max-width:100%;max-height:82dvh;border-radius:18px 18px 0 0;background:var(--bg);color:var(--ink);overflow:auto}
+dialog::backdrop{background:rgb(0 0 0/.45)}
+dialog form{display:grid;gap:8px;background:transparent;border:0;border-radius:0;padding:20px max(16px,env(safe-area-inset-right,0px)) max(18px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));align-items:stretch}
+dialog form:focus-within{box-shadow:none}
+dialog h2{font-size:20px;line-height:1.4;margin:0 0 4px}
+.opt{display:flex;align-items:center;gap:12px;min-height:50px;padding:8px 14px;border:1px solid var(--line);border-radius:10px;background:var(--card);cursor:pointer}.opt span{flex:1;overflow-wrap:anywhere}.opt small{color:var(--soft);font-size:15px}
+.opt input{width:20px;height:20px;accent-color:var(--hot);margin:0;flex:none}.opt:has(:checked){border-color:var(--hot);box-shadow:0 0 0 1px var(--hot)}.opt:has(:focus-visible){outline:3px solid var(--hot);outline-offset:2px}
+.go{position:sticky;bottom:0;background:var(--bg);display:grid;gap:4px;padding-top:8px}
+textarea.copy{width:100%;height:150px;border:1px solid var(--line);border-radius:10px;padding:10px;font-size:16px;background:var(--card)}
 .edit{display:grid;gap:10px}
 .edit label{display:grid;gap:2px;font-size:15px;color:var(--soft)}
 select{min-height:46px;font-size:17px;border:1px solid var(--line);border-radius:10px;padding:6px 10px;background:var(--card);color:var(--ink);width:100%}
@@ -79,12 +96,18 @@ svg{fill:none;stroke-linecap:round;stroke-linejoin:round}
   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M12 18v-6M9.5 14.3 12 11.8l2.5 2.5"/></svg>
   <span><span class="mouse">วางไฟล์ตรงนี้ หรือคลิกเพื่อเลือก</span><span class="touch">แตะเพื่อวางไฟล์</span></span>
 </label>
+<section id="bad" hidden>
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 16.500h4"/></svg>
+  <h1 id="badly"></h1><p id="why"></p>
+  <button type="button" class="rows" id="other">เลือกไฟล์อื่น</button><button type="button" class="text" id="stay">กลับไปไฟล์เดิม</button>
+</section>
 <main id="work" hidden><div class="col">
-  <div class="card"><b id="name"></b><p id="size"></p></div>
+  <details class="card"><summary><b id="name"></b><span id="size"></span></summary><p id="cols"></p></details>
   <div class="note" id="about" hidden></div>
   <div class="tips" id="tips"></div>
   <div id="out" aria-live="polite"></div>
 </div></main>
+<dialog id="sheet" aria-labelledby="ask"></dialog>
 <div id="foot"><div class="col">
   <div id="state" role="status"><span id="say">กำลังเตรียมตัวคำนวณ</span><progress id="got" max="100" value="0"></progress></div>
   <form id="form">
@@ -166,28 +189,31 @@ const call = async (what, ...args) => await ready ? send({ what, args }) : { no:
 const understand = (q, given) => call("read", q, given);
 
 let held = null, tables = [], run = 0, later = "";  // later: a question typed before there was a file
-const home = on => { $("drop").hidden = !on; $("work").hidden = on; $("small").hidden = !on; };
+const home = on => { $("bad").hidden = true; $("drop").hidden = !on; $("work").hidden = on; $("small").hidden = !on; };
+function bad(title, why, name) {  // in the place of the page: what is wrong with the file, and the way on
+  $("drop").hidden = $("work").hidden = $("small").hidden = true; $("bad").hidden = false; $("badly").textContent = title; $("why").textContent = (name ? name + ": " : "") + why; $("stay").hidden = !tables.length;
+}
 const tell = why => { $("state").hidden = false; $("got").hidden = true; $("say").textContent = why; };
 async function open(name, buffer) {
   held = { name, buffer }; tables = [];
-  home(false); $("out").replaceChildren(); $("tips").replaceChildren(); $("about").hidden = true; if ($("got").hidden) $("state").hidden = true;
+  home(false); $("out").replaceChildren(); $("cols").textContent = ""; $("tips").replaceChildren(); $("about").hidden = true; if ($("got").hidden) $("state").hidden = true;
   $("name").textContent = name; $("size").textContent = "กำลังอ่าน"; $("size").className = "wait";
   const me = ++run;
-  if (!await ready) return back("ตัวคำนวณยังไม่พร้อม ตรวจอินเทอร์เน็ตแล้วเปิดหน้านี้ใหม่");
+  if (!await ready) { held = null; return bad("ตัวคำนวณยังไม่พร้อม", "ไฟล์ของคุณไม่มีปัญหา ตรวจอินเทอร์เน็ตแล้วเปิดหน้านี้ใหม่"); }
   const a = await send({ file: buffer.slice(0), name });
   if (me !== run) return;
   $("size").className = "";
-  if (a.no) return back(a.no);
+  if (a.no) { held = null; return bad("อ่านไฟล์นี้ไม่ได้", a.no, name); }
   tables = a.ok.tables;
-  const cols = t => t.columns.slice(0, 12).map(c => c.name).join(", ") + (t.columns.length > 12 ? ` และอีก ${t.columns.length - 12}` : "");
-  $("size").textContent = tables.length === 1 ? `${n(tables[0].rows)} แถว คอลัมน์: ${cols(tables[0])}` : tables.slice(0, 6).map(t => `${t.name} ${n(t.rows)} แถว`).join(", ") + (tables.length > 6 ? ` และอีก ${tables.length - 6} ตาราง` : "");
+  const cols = t => t.columns.slice(0, 30).map(c => c.name).join(", ") + (t.columns.length > 30 ? ` และอีก ${t.columns.length - 30}` : "");
+  $("size").textContent = `${n(tables.reduce((k, t) => k + t.rows, 0))} แถว` + (tables.length > 1 ? ` ${n(tables.length)} ตาราง` : "");
+  $("cols").textContent = tables.length === 1 ? "คอลัมน์: " + cols(tables[0]) : tables.slice(0, 12).map(t => `${t.name} ${n(t.rows)} แถว (${cols(t)})`).join(" / ") + (tables.length > 12 ? ` และอีก ${tables.length - 12} ตาราง` : "");
   const warn = [...a.ok.refused, ...tables.flatMap(t => t.warn)];
   if (warn.length) { $("about").hidden = false; $("about").replaceChildren(...warn.slice(0, 8).map(w => el("p", "", w))); }
   tips();
   if (later) { const q = later; later = ""; $("state").hidden = true; asked(q); }
   else if (matchMedia("(pointer:fine)").matches) $("q").focus();
 }
-function back(why) { home(true); tell(why); held = null; $("file").value = ""; }
 function tips() {
   const t = tables[0], num = t.columns.filter(c => c.kind === "number" && !c.code), price = num.filter(c => /ราคา|ต้นทุน|price|cost/i.test(c.name)), sum = num.find(c => !price.includes(c)) || null;
   const text = t.columns.filter(c => c.kind === "text" && c.kinds > 1 && c.kinds <= 40).sort((a, b) => a.kinds - b.kinds), day = t.columns.find(c => c.kind === "date"), out = [];
@@ -209,6 +235,7 @@ const show = slip => slip.scrollIntoView({ block: "start" });
 function asked(q) {
   q = q.trim(); if (!q) return;
   if (!tables.length) { later = q; $("q").value = q; return tell(held ? "กำลังอ่านไฟล์ อ่านเสร็จแล้วจะตอบข้อนี้" : "วางไฟล์ก่อน แล้วจะตอบข้อนี้ให้"); }
+  if (!$("bad").hidden) home(false);
   const slip = el("article", "slip"); slip.q = q; slip.given = {}; slip.you = el("p", "you", q);
   $("q").value = ""; grow(); $("out").append(slip); reading(slip).then(() => show(slip)); show(slip);
 }
@@ -217,7 +244,10 @@ async function reading(slip) {
   if (a.no) return slip.replaceChildren(slip.you, el("div", "note", a.no));
   if (a.ok.c) { slip.heard = [...(a.ok.told || []), ...(a.ok.unused || []).map(w => `ไม่ได้ใช้คำว่า '${w}' ในการคำนวณ`)]; return figure(slip, a.ok.c); }
   const box = el("div", "opts");
-  for (const o of a.ok.options) box.append(button(o.label, "line", () => { slip.given = { ...slip.given, [a.ok.ask]: o.mean }; reading(slip); }));
+  for (const o of a.ok.options) {
+    const b = button(o.label, "line", () => { slip.given = { ...slip.given, [a.ok.ask]: o.mean }; reading(slip); });
+    if (o.rows) b.append(el("small", "", n(o.rows) + " แถว")); box.append(b);
+  }
   slip.replaceChildren(slip.you, el("p", "say", a.ok.say), box);
   if (Object.keys(slip.given).length) slip.append(button("เริ่มคำถามนี้ใหม่", "text", () => { slip.given = {}; reading(slip); }));
 }
@@ -226,22 +256,25 @@ async function figure(slip, c) {
   const a = await busy(slip, call("ask", c));
   if (a.no) { slip.replaceChildren(slip.you, el("div", "note", a.no), fix(slip)); return; }
   const r = a.ok, out = [slip.you], t = tables[c.table];
-  const edit = fix(slip), turn = () => { edit.hidden = !edit.hidden; }; edit.hidden = true;
+  const rows = el("div"), edit = fix(slip), turn = () => { edit.hidden = !edit.hidden; }; edit.hidden = true;
   const got = el("div", "got", "เข้าใจว่า:");  // what the figure is made of: a tap on any part changes it
-  for (const x of [r.title, ...r.says.map(x => "เฉพาะ " + x), ...(r.by ? ["แยกตาม " + r.by] : []), ...(tables.length > 1 && t.name ? ["ตาราง " + t.name] : [])]) got.append(button(x, "", turn));
+  got.append(button(r.title, "", () => c.op === "count" ? turn() : sheetCol(slip)), ...r.says.map((x, i) => button("เฉพาะ " + x, "", () => sheetWhere(slip, i))));
+  if (r.by) got.append(button("แยกตาม " + r.by, "", () => sheetBy(slip)));
+  if (tables.length > 1 && t.name) got.append(el("span", "", "ตาราง " + t.name));
   out.push(got, edit);
   if (r.none) out.push(el("div", "note", r.none));
   const best = r.first && r.groups[0];  // who has the most: the name and its figure stand large, the total small
   if (best) out.push(el("p", "sum", r.first.slice(0, 3).join(", ") + (r.first.length > 3 ? ` และอีก ${r.first.length - 3}` : "")), el("p", "sub", `${best.parts[0].value} ${c.rank === "min" ? "น้อยที่สุด" : "มากที่สุด"}ใน ${n(r.groups.length)} กลุ่ม`), el("p", "from", `${r.title} ทุกกลุ่ม: ${r.parts.map(p => p.value).join(", ")}`));
-  else for (const p of r.parts) { const s = el("p", "sum", p.value ?? "ไม่มีตัวเลข"); if (p.unit) s.append(" ", el("small", "", p.unit)); out.push(s); }
-  if (!r.none) out.push(el("p", "from", (r.fit === r.of ? `คิดจากทั้งหมด ${n(r.of)} แถว` : `คิดจาก ${n(r.fit)} แถว จากทั้งหมด ${n(r.of)} แถว`) + (r.ties > 1 ? ` มี ${n(r.ties)} แถวที่ได้ค่านี้เท่ากัน` : "")));
+  else for (const p of r.parts) { const s = button(p.value ?? "ไม่มีตัวเลข", "sum", () => list(rows, c, "used")); s.title = "ดูแถวที่ใช้คิด"; if (p.unit) s.append(" ", el("small", "", p.unit)); out.push(s); }
   const notes = [...(slip.heard || []), ...r.notes];
   if (notes.length) { const d = el("div", "note"); d.append(...notes.map(x => el("p", "", x))); out.push(d); }
+  if (!r.none) out.push(el("p", "from", (r.used < r.fit && r.ties == null ? `คิดจาก ${n(r.used)} แถว ใน ${n(r.fit)} แถวที่เข้าเงื่อนไข ทั้งไฟล์มี ${n(r.of)} แถว` : r.fit === r.of ? `คิดจากทั้งหมด ${n(r.of)} แถว` : `คิดจาก ${n(r.fit)} แถว จากทั้งหมด ${n(r.of)} แถว`) + (r.ties > 1 ? ` มี ${n(r.ties)} แถวที่ได้ค่านี้เท่ากัน` : "")));
   if (r.times) out.push(button(`คูณกับ ${r.times} ให้เป็นยอดเงิน`, "line", () => { slip.heard = []; figure(slip, { ...c, times: r.times }); }));
   if (r.groups.length) out.push(groups(r));
-  const acts = el("div", "acts"), rows = el("div");
+  const acts = el("div", "acts");
   if (r.used) out.push(button(r.ties ? "ดูแถวนั้น" : "ดูแถวที่ใช้คิด", "rows", () => list(rows, c, "used")));
   if (r.of > r.used && !r.none) acts.append(button("ดูแถวที่ไม่ได้ใช้", "text", () => list(rows, c, "out")));
+  if (!r.none) acts.append(button("คัดลอกยอด", "text", e => copy(e.currentTarget, rows, words(slip, r, notes))));
   acts.append(button("ไม่ใช่แบบนี้ ขอแก้", "text", () => { turn(); show(slip); }));
   slip.replaceChildren(...out, acts, rows);
 }
@@ -255,13 +288,75 @@ function groups(r) {
   return box;
 }
 async function list(box, c, which) {
-  box.replaceChildren(el("p", "wait", "กำลังเปิดแถว"));
-  await call("ask", c); const a = await call("rows", which, 0, 100);
+  box.replaceChildren(el("p", "wait", "กำลังเปิดแถว")); box.scrollIntoView({ block: "nearest" });
+  await call("ask", c); const used = which === "used", a = await (used ? call("near", 30) : call("rows", which, 0, 100));  // asked again, for another question may have come between
   if (a.no) return box.replaceChildren(el("p", "note", a.no));
-  const t = el("table"), h = t.createTHead().insertRow(), b = t.createTBody(), w = el("div", "scroll");
-  for (const x of a.ok.head) h.append(el("th", "", x));
-  for (const r of a.ok.rows) { const l = b.insertRow(); for (const x of r) l.insertCell().textContent = x; }
-  w.append(t); box.replaceChildren(el("p", "from", `${which === "used" ? "แถวที่ใช้" : "แถวที่ไม่ได้ใช้"} ${n(a.ok.all)} แถว${a.ok.all > 100 ? " แสดง 100 แถวแรก" : ""}`), w);
+  const r = a.ok, t = el("table"), h = t.createTHead().insertRow(), b = t.createTBody(), w = el("div", "scroll" + (used ? " near" : "")), twice = used && r.rows.some(x => x.value != null) && !["distinct", "count"].includes(r.op);
+  if (used) {
+    if (twice) h.append(el("th", "v", "ที่นำมาคิด"));
+    let i = 0;
+    for (const x of r.rows) {
+      const l = b.insertRow();
+      if (x.skip) { l.className = "skip"; const d = l.insertCell(); d.colSpan = r.head.length + (twice ? 1 : 0); d.textContent = `ข้าม ${n(x.skip)} แถวที่ไม่ได้ใช้`; continue; }
+      l.className = x.on ? "on" : "off"; if (x.on) l.style.setProperty("--i", Math.min(i++, 20));
+      if (twice) { const d = l.insertCell(); d.className = "v"; d.textContent = x.value ?? ""; }
+      for (const y of x.cells) l.insertCell().textContent = y;
+    }
+  } else for (const x of r.rows) { const l = b.insertRow(); for (const y of x) l.insertCell().textContent = y; }
+  for (const x of r.head) h.append(el("th", "", x));
+  w.append(t); w.tabIndex = 0;
+  const all = used ? r.all : r.all, shown = used ? r.shown : Math.min(100, r.all);
+  const say = `${used ? "แถวที่ใช้" : "แถวที่ไม่ได้ใช้"} ` + (shown < all ? `แสดง ${n(shown)} จาก ${n(all)} แถว` : `${n(all)} แถว`) + (used && r.sum != null ? (shown < all ? ` เฉพาะที่แสดงรวมได้ ${r.sum}` : ` รวมได้ ${r.sum}`) : "");
+  box.replaceChildren(el("p", "from", say), w); box.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth" });
+}
+// ---- the figure to take along: never without what it is of and what it warns of
+function words(slip, r, notes) {
+  const part = p => (p.value ?? "ไม่มีตัวเลข") + (p.unit ? " " + p.unit : ""), out = [slip.q, ""], best = r.first && r.groups[0];
+  if (best) out.push(`${r.first.join(", ")}: ${best.parts.map(part).join(", ")} (${slip.c.rank === "min" ? "น้อยที่สุด" : "มากที่สุด"})`);
+  out.push(`${r.title}${best ? " ทุกกลุ่ม" : ""}: ${r.parts.map(part).join(", ")}`);
+  for (const x of r.says) out.push("เฉพาะ " + x);
+  if (r.groups.length) { out.push("", "แยกตาม " + r.by); for (const g of r.groups.slice(0, 50)) out.push(`- ${g.name}: ${g.parts.map(part).join(", ")}`); if (r.groups.length > 50) out.push(`- และอีก ${n(r.groups.length - 50)} กลุ่ม`); }
+  if (notes.length) out.push("", "ข้อควรรู้", ...notes.map(x => "- " + x));
+  out.push("", `จากไฟล์ ${held ? held.name : ""} ใช้ ${n(r.used)} จาก ${n(r.of)} แถว`);
+  return out.join("\n");
+}
+async function copy(b, box, text) {
+  let ok = false;
+  try { await navigator.clipboard.writeText(text); ok = true; } catch (e) {
+    const t = el("textarea", "copy", text); t.readOnly = true; document.body.append(t); t.select(); try { ok = document.execCommand("copy"); } catch (e) { } t.remove();
+  }
+  if (ok) { b.textContent = "คัดลอกแล้ว พร้อมที่มาและคำเตือน"; setTimeout(() => { b.textContent = "คัดลอกยอด"; }, 2500); return; }
+  const t = el("textarea", "copy", text); t.readOnly = true; t.setAttribute("aria-label", "ข้อความให้คัดลอก"); box.replaceChildren(el("p", "from", "เบราว์เซอร์นี้ไม่ให้คัดลอกเอง กดค้างที่ข้อความแล้วเลือกคัดลอก"), t); t.focus(); t.select();
+}
+// ---- one part of the question, changed on a sheet from the foot of the screen
+function sheet(title, some, many, done, more) {  // some: [[label, value, picked, small]]
+  const d = $("sheet"), f = el("form"), h = el("h2", "", title), go = el("div", "go"), ok = el("button", "rows", "คิดใหม่"); h.id = "ask"; f.method = "dialog"; f.append(h);
+  some.forEach(([label, , on, small], i) => { const l = el("label", "opt"), x = el("input"); x.type = many ? "checkbox" : "radio"; x.name = "opt"; x.value = i; x.checked = !!on; l.append(x, el("span", "", label)); if (small) l.append(el("small", "", small)); f.append(l); });
+  const check = () => { ok.disabled = !f.querySelector(":checked"); ok.style.opacity = ok.disabled ? .5 : 1; }; f.onchange = check; check();
+  go.append(ok, ...(more || []).map(([label, run]) => button(label, "text", () => { d.close(); run(); })), button("ปิด", "text", () => d.close())); f.append(go);
+  f.onsubmit = e => { e.preventDefault(); const on = [...f.querySelectorAll(":checked")].map(x => some[x.value][1]); d.close(); done(many ? on : on[0]); };
+  d.replaceChildren(f); d.onclick = e => { if (e.target === d) d.close(); }; d.showModal(); d.scrollTop = 0;
+}
+const again = (slip, x) => { slip.heard = []; figure(slip, { ...slip.c, ...x }); };
+function sheetCol(slip) {
+  const c = slip.c, t = tables[c.table], now = JSON.stringify([c.col, c.times || null]), name = (WAYS.find(w => w[0] === c.op) || [])[1];
+  const num = t.columns.filter(x => x.kind === "number"), cols = c.op === "distinct" ? t.columns : c.op === "max" || c.op === "min" ? t.columns.filter(x => x.kind === "number" || x.kind === "order") : num;
+  const some = cols.map(x => [x.name, [x.name, null]]);
+  if (c.times) some.unshift([`${c.col} × ${c.times}`, [c.col, c.times]]);
+  sheet(`${name}จากคอลัมน์ไหน`, some.map(([l, v]) => [l, v, JSON.stringify(v) === now]), false, v => again(slip, { col: v[0], times: v[1] }), [["เปลี่ยนวิธีคิดหรือเงื่อนไขอื่น", () => { const e = slip.querySelector(".edit"); e.hidden = false; show(slip); }]]);
+}
+function sheetBy(slip) {
+  const c = slip.c, t = tables[c.table], now = JSON.stringify([c.by.col, c.by.part || ""]);
+  const some = t.columns.flatMap(x => x.kind === "date" ? [["month", "รายเดือน"], ["year", "รายปี"], ["day", "รายวัน"]].map(([p, s]) => [`${x.name} ${s}`, [x.name, p]]) : x.kind === "number" ? [] : [[x.name, [x.name, ""]]]);
+  sheet("แยกตามอะไร", [...some.map(([l, v]) => [l, v, JSON.stringify(v) === now]), ["ไม่แยก", null]], false, v => again(slip, { by: v ? { col: v[0], part: v[1] } : null, rank: v ? c.rank : null }));
+}
+async function sheetWhere(slip, i) {
+  const c = slip.c, w = c.where[i], off = ["เอาเงื่อนไขนี้ออก", () => again(slip, { where: c.where.filter((_, k) => k !== i) })];
+  if (!w.values) { const e = slip.querySelector(".edit"); e.hidden = false; return show(slip); }  // a span is taken away there
+  const a = await call("values", c.table, w.col); if (a.no) return;
+  const on = new Set(w.values), rows = new Map(a.ok.values), some = [...new Set([...w.values, ...rows.keys()])];
+  sheet(`${w.how === "out" ? "ไม่เอา" : "เอา"} ${w.col} ไหน` + (a.ok.more ? ` (แสดง ${n(some.length)} ค่าที่พบบ่อย)` : ""), some.map(v => [v || "(ว่าง)", v, on.has(v), rows.has(v) ? n(rows.get(v)) + " แถว" : ""]), true,
+    v => again(slip, { where: c.where.map((x, k) => { if (k !== i) return x; const { word, ...y } = x; return { ...y, values: v }; }) }), [off]);
 }
 const WAYS = [["sum", "ผลรวม"], ["mean", "ค่าเฉลี่ย"], ["median", "มัธยฐาน"], ["max", "ค่าสูงสุด"], ["min", "ค่าต่ำสุด"], ["count", "จำนวนแถว"], ["distinct", "นับแบบไม่ซ้ำ"]];
 function choose(label, some, now, run) {
@@ -289,12 +384,13 @@ function fix(slip) {  // the same question, changed by hand
 const EXT = /\.(xlsx|xlsm|xls|xlsb|ods|csv|tsv)$/i;
 async function take(f) {
   if (!f) return;
-  if (!EXT.test(f.name)) return tell(`เปิด ${f.name} ไม่ได้ ใช้ได้เฉพาะไฟล์ตาราง เช่น .xlsx และ .csv`);
-  try { open(f.name, await f.arrayBuffer()); } catch (e) { back("อ่านไฟล์จากเครื่องไม่ได้ ถ้าไฟล์อยู่บน Drive ให้ดาวน์โหลดลงเครื่องก่อน"); }
+  if (!EXT.test(f.name)) { $("file").value = ""; return bad("เปิดไฟล์ชนิดนี้ไม่ได้", "ตอนนี้เว็บอ่านได้เฉพาะไฟล์ตาราง เช่น .xlsx และ .csv", f.name); }
+  try { open(f.name, await f.arrayBuffer()); } catch (e) { bad("อ่านไฟล์จากเครื่องไม่ได้", "ถ้าไฟล์อยู่บน Drive ให้ดาวน์โหลดลงเครื่องก่อน", f.name); }
 }
 $("file").onchange = e => take(e.target.files[0]);
 for (const k of ["dragover", "drop", "dragleave"]) addEventListener(k, e => { e.preventDefault(); document.body.classList.toggle("over", k === "dragover"); if (k === "drop") take(e.dataTransfer.files[0]); });
-$("clip").onclick = () => { $("file").value = ""; $("file").click(); };
+$("stay").onclick = () => home(false);
+$("other").onclick = $("clip").onclick = () => { $("file").value = ""; $("file").click(); };
 const grow = () => { const q = $("q"); q.style.height = "44px"; q.style.height = Math.min(130, q.scrollHeight) + "px"; };
 $("q").oninput = grow;
 $("form").onsubmit = e => { e.preventDefault(); asked($("q").value); if (!matchMedia("(pointer:fine)").matches) $("q").blur(); };

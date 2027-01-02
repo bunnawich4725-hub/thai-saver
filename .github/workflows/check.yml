@@ -1,7 +1,7 @@
 name: check
 on:
   push:
-    branches: [main, claude/v3-steps-0-2, claude/v3-silent-and-speed, claude/release-2.1, claude/release-2.1-whole, claude/v3-translate-book, windows-mac, claude/v2-phase1-correct-totals, claude/v2-step2-thai, claude/v2-step3-any-ai, claude/v2-step4-documents, claude/v2-step5-long, claude/v2-stock-value, claude/v2-tidy, claude/v2-slots, claude/v2-slots-fix, claude/v2-part1-selector, claude/v2-part1b-find, claude/v2-part2-translation, claude/v2-part3-answers, claude/v2-fix-four, claude/v2-structure, claude/v2-structure-2, claude/v2-units, claude/v2-units-check, claude/v2-other-ais, claude/v2-many-files, claude/v2-one-release, claude/v2-counted-twice-on-2.0, claude/v2-next-round]
+    branches: [main, claude/v3-steps-0-2, claude/v3-silent-and-speed, claude/release-2.1, claude/release-2.1-whole, claude/release-2.1-tables, claude/v3-table-gaps, claude/v3-translate-book, windows-mac, claude/v2-phase1-correct-totals, claude/v2-step2-thai, claude/v2-step3-any-ai, claude/v2-step4-documents, claude/v2-step5-long, claude/v2-stock-value, claude/v2-tidy, claude/v2-slots, claude/v2-slots-fix, claude/v2-part1-selector, claude/v2-part1b-find, claude/v2-part2-translation, claude/v2-part3-answers, claude/v2-fix-four, claude/v2-structure, claude/v2-structure-2, claude/v2-units, claude/v2-units-check, claude/v2-other-ais, claude/v2-many-files, claude/v2-one-release, claude/v2-counted-twice-on-2.0, claude/v2-next-round]
   workflow_dispatch:
 permissions:
   contents: read
@@ -67,6 +67,9 @@ jobs:
       - name: copied sheets, currencies, a minus behind a figure
         if: always()
         run: python tests/silent.py thai-saver
+      - name: Places, the median and figures from two tables
+        if: always()
+        run: python tests/gaps.py thai-saver
       - name: every label lands on its own row
         if: always()
         run: python tests/labels.py thai-saver

@@ -5,9 +5,9 @@
 
 Every word is matched with the headings and values of the file, and only what fits one of them for certain is used. A word that does not fit is told with the
 nearest ones, nothing is guessed, and what the question says beside its slots is told too. Without slots nothing here is used."""
-import difflib, re
+import copy, difflib, re, statistics
 
-import dates, guard, query, units, worth
+import dates, guard, links, query, units, worth
 from collections import Counter
 from figures import DIGITS, few, fmt, norm, quiet
 from lookup import unused_line
@@ -29,6 +29,7 @@ MOST, LEAST = r"(?:ที่)?(?:ขายดี|มาก|สูง|เยอ�
 LIST = r"(?:ราย)?ชื่อ|รายการ(?:ไหน|อะไร)?(?:บ้าง)?|อะไรบ้าง|ตัวไหน(?:บ้าง)?|names?|list|which"
 LEFT = r"(?:จำนวน)?(?:ที่|คง)*เหลือ(?:อยู่)?|(?:จำนวน)?สต[๊็]*อ?[กค]|stock|left"
 MEAN, SHARE = r"(?:ค่า|โดย)?เฉลี่ย(?:ต่อ(?:บิล|รายการ|แถว|ครั้ง))?|average|\bavg\b|\bmean\b", r"(?:คิดเป็น)?(?:สัดส่วน|(?:กี่)?เปอร์เซ็น(?:ต์|ต)?|ร้อยละ|(?:กี่\s*)?%|share|percent(?:age)?)(?:\s*ของ)?"
+MIDDLE = r"(?:ค่า)?มัธยฐาน|\bmedian\b"
 DIFFERENT = r"(?:ที่|แบบ|โดย)?\s*ไม่\s*(?:นับ)?\s*(?:ตัว|คน|ราย)?ซ้ำ(?:\s*กัน)?|\b(?:unique|distinct|different)\b"  # every one counted once
 ROWS = r"(?:มี)?(?:กี่|จำนวน|นับ)\s*(?:จำนวน)?\s*(รายการ|บิล|แถว|ใบเสร็จ|ออเดอร์|ครั้ง|คน|ราย|อย่าง|โครงการ|เรื่อง|แห่ง|ที่|ชนิด|ประเภท|รุ่น|งาน|ร้าน|สาขา)|count|rows?|number of rows|นับ"
 VALUE, SALES, BAHT = "มูลค่า|value|worth", r"ยอดขาย|รายได้|sales|revenue|ขายได้", r"เงิน|ราคารวม|ยอดเงิน|จำนวนเงิน|บาท|กี่บาท|ยอด|ยอดรวม|amount|money|baht"
@@ -70,6 +71,8 @@ def cut(words):
 def heading(t, word):
     """The one heading that is called this, or None."""
     k = norm(word)
+    if not k:  # #, %
+        return next((f for f in headings(t) if f.strip() == word.strip()), None)
     for test in (lambda f: norm(f) == k, lambda f: norm(tidy(f)) == k):
         hit = [f for f in headings(t) if k and test(f)]
         if hit:
@@ -176,7 +179,9 @@ def limit(t, slot, word):
         except (ValueError, SyntaxError) as e:
             raise Unclear(f"{slot}='{word}': {e}")
         return Part([n for n in t.rows if get(n)], " ".join(word.split()), "limit " + " ".join(word.split()), limits=re.findall(r"\d[\d,.]*", word)), used
-    rest, some, odd, _ = query.ranges(t, word, [])
+    seen = copy.copy(t)
+    seen.numeric = t.numeric + [f for f in t.places() if f not in t.numeric]
+    rest, some, odd, _ = query.ranges(seen, word, [])
     if odd:
         raise Unclear(f"{slot}='{word}': it is not clear which column the number is about. Write it with a heading, such as {(t.numeric or ['heading'])[0]} > 10")
     if some and norm(rest) in {"", *(norm(tidy(f)) for f, _, _ in some)}:
@@ -273,9 +278,9 @@ def split(t, slot, text, of):
 # ---------------------------------------------------------------- what is asked for
 
 class Want:
-    """formulas: what is added up; how: total, most, least, share or rows; mean: is the average asked for; each: a column whose different values are counted; says: lines for the reader."""
+    """formulas: what is added up; how: total, most, least, share or rows; mean: is the average asked for; middle: is the median; each: a column whose different values are counted; says: lines for the reader."""
     def __init__(self, formulas, how, says=(), mean=False, each=None):
-        self.formulas, self.how, self.says, self.mean, self.each = list(dict.fromkeys(formulas)), how, list(says), mean, each
+        self.formulas, self.how, self.says, self.mean, self.each, self.middle = list(dict.fromkeys(formulas)), how, list(says), mean, each, False
 
 
 def valued(t, words):
@@ -308,6 +313,8 @@ def how_many(t, q):
 def measure(t, base, q=""):
     """(formulas, lines, why not) for what a figure is of: a heading, a formula, or an everyday word for money or quantity. No formulas when it is not certain."""
     f = heading(t, base)
+    if f in t.places():
+        return [], [], t.only_order(f)
     if f:
         if f in t.why:
             return [], [], f"{f} can't be used because {t.why[f]}"
@@ -413,7 +420,7 @@ def told_apart(t, text):
 def wanted(t, text, q):
     """The Want of the slot ขอ, or of the question itself when the slot is left out."""
     text = text.strip()
-    if heading(t, text):
+    if heading(t, text) and heading(t, text) not in t.places():
         return Want([heading(t, text)], "total", measure(t, text)[1])
     if re.search(r"[<>≤≥]|[!=]=", text):
         raise Unclear(f"ขอ='{text}' holds a condition. Write the condition in เฉพาะ=, and in ขอ= only the figure")
@@ -421,14 +428,25 @@ def wanted(t, text, q):
         return Want([], "list")
     if re.search(DIFFERENT, text, re.I):
         return Want([], "rows", each=told_apart(t, text))
+    if re.search(MIDDLE, text, re.I) and not any(re.search(MIDDLE, f, re.I) and norm(tidy(f)) in norm(text) for f in headings(t)):  # a heading such as Median income is a name
+        rest = " ".join(re.sub(MIDDLE, " ", text, flags=re.I).split())
+        if not rest or re.search("|".join((MOST, LEAST, MEAN, SHARE)), rest, re.I):
+            raise Unclear(f"ขอ='{text}' " + ("does not say of what. Write the column, such as ขอ=มัธยฐาน " + (t.numeric or ["ราคา"])[0] if not rest else "asks for the median and another figure. Ask for one at a time"))
+        want = wanted(t, rest, q)
+        if not want.formulas:
+            raise Unclear(f"ขอ='{text}': a median needs a column of numbers: {', '.join(t.calc)}")
+        want.middle, want.says = True, []  # the middle one of prices is as true as any
+        return want
     names = values_said(t, text)
     if names:
         raise Unclear(f"ขอ='{text}' holds the name '{names[0][0]}'. Write it in เฉพาะ=, and in ขอ= only the figure")
     base, how, mean = tidy(text) if not re.search(r"[*/×÷()]|[^\s]\s*[-+−]\s*[^\s]", text) else text, "total", False
     for name, words in (("share", SHARE), ("mean", MEAN), ("most", MOST), ("least", LEAST)):
-        if re.search(words, base, re.I) and not heading(t, base):
+        if re.search(words, base, re.I) and (not heading(t, base) or name in ("most", "least") and norm(base) and not re.search(r"\w", re.sub(words, "", base, flags=re.I))):
             base = " ".join(re.sub(words, " ", base, flags=re.I).split())
             how, mean = (how, True) if name == "mean" else (name, mean)
+    if how in ("most", "least") and heading(t, base) in t.places():  # the latest year, the best place: one row, and no total of them
+        return Want([heading(t, base)], how)
     base = re.sub(r"^(?:ส่วนต่าง|ผลต่าง|ต่างกัน|difference)|^(?:ของ|ที่)\s*", "", base.strip(" ,;")).strip()
     if how in ("most", "least") and (re.fullmatch("(?:สาขา|บิล|สินค้า|ตัว|อัน|คน|เดือน|ร้าน|วัน|เมนู|รายการ|อะไร|ใคร)(?:ไหน|ใด|ที่)?", base) or heading(t, base) in t.why):
         base = ""  # สาขาที่ขายดีสุด: the slot แยก says of what
@@ -606,7 +624,7 @@ def figure(t, want, rows):
         return len(different(t, want.each, rows)[0]) if want.each else len(rows)
     get, _ = t.value(want.formulas[0])
     v = [x for x in map(get, rows) if x is not None]
-    return (sum(v) / len(v) if want.mean else sum(v)) if v else None
+    return (statistics.median(v) if want.middle else sum(v) / len(v) if want.mean else sum(v)) if v else None
 
 
 def by_unit(t, want, rows):
@@ -627,8 +645,27 @@ def line(t, want, rows, among=None):
     out = []
     for x in want.formulas:
         v = t.ranked(x, rows)[0]
+        if x in t.places():  # no total, see places.py
+            out += [] if v else [f"{x}: no row has a number"]
+            continue
+        if want.middle:
+            by, got = units.kinds(t, x, among or rows), dict(v)
+            each = [(units.named(x, u), [got[n] for n in some if n in got]) for u, some in by.items()] or [(x, [y for _, y in v])]
+            out += [f"{head}: count {len(y):,}, median {fmt(statistics.median(y))}" if y else f"{head}: no row has a number" for head, y in each] + ([units.note(t, x, by)] if by and not among else [])
+            continue
         out += units.totals(t, x, v, "{:,}".format, among) if v else [f"{x}: no row has a number"]
     return "\n".join(out)
+
+
+def medians(t, want, by, rows):
+    """The median for each group, as a table of groups when one unit holds for all."""
+    kinds = t.kinds(by, rows)
+    if any(units.kinds(t, x, rows) for x in want.formulas):
+        return [f"median for each {by}:"] + [f"{k}: {l}" for k, some in kinds.items() for l in line(t, want, some, rows).split("\n")]
+    of = [[v for _, v in t.ranked(x, some)[0]] for some in kinds.values() for x in want.formulas]
+    of = [f"{fmt(statistics.median(v))}|{len(v)}" if v else "no number|0" for v in of]
+    k = len(want.formulas)
+    return [f"GROUPS by {by}: {len(kinds)}, over {len(rows)} rows", by + "".join(f"|median {x}|rows with a number" for x in want.formulas)] + [f"{name}|" + "|".join(of[i * k:i * k + k]) for i, name in enumerate(kinds)]
 
 
 def ends(pairs, how):
@@ -681,6 +718,16 @@ def unread(ask, q, parts, groups, want):
     return []
 
 
+def settled(t, q, parts):
+    """The question without the years and places that a slot compares a column with: 2550 in ก่อนปี 2550 is then no row called 2550, and no money."""
+    for p in parts:
+        some = [f for f in t.places() if p.limits and p.key.startswith("limit") and f in p.say]
+        for x in {float(str(x).replace(",", "").rstrip(".") or 0) for x in p.limits} if some else ():
+            name = "|".join([r"(?:ใน|ที่|ได้|ช่วง|ของ)*\s*(?:ปี|พ\.ศ\.|ค\.ศ\.|อันดับ(?:ที่)?|ลำดับ(?:ที่)?|ที่|no\.?|#)", *(re.escape(tidy(f)) for f in some if tidy(f))])
+            q = re.sub(rf"(?:(?:{query.SIGN}|ก่อน|หลัง(?:จาก)?|ถึง|จาก|ระหว่าง|ช่วง)\s*(?:หรือเท่ากับ)?\s*)?(?:(?:{name})\s*)*(?<![\d.,]){re.escape(query.show(x).replace(',', ''))}(?![.,]?\d)(?:\s*(?:st|nd|rd|th)(?![a-z]))?(?:\s*(?:ขึ้นไป|ขึ้นมา|ลงมา|ลงไป|เป็นต้นไป|เป็นต้นมา))?", " ", q, flags=re.I)
+    return q
+
+
 def of_table(t, q, given):
     """The lines for one table. Raises ValueError when a slot can't be matched, with what to say."""
     given = {s: [x for x in v if x.strip().lower() not in NOTHING or s in ("เฉพาะ", "ไม่นับ") and one_value(t, s, x)] for s, v in given.items()}
@@ -711,12 +758,19 @@ def of_table(t, q, given):
         raise Unclear(f"เทียบ='{given['เทียบ'][0]}' names one thing. Ask again with two, such as เทียบ=A,B")
     want = Want([columns[0]], "total") if columns else wanted(t, " ".join(given["ขอ"]), q) if given.get("ขอ") else of_question(t, q)
     used = [f for x in want.formulas for f in t.value(x)[1]]
+    again = [x for x in want.formulas if t.linked and want.how not in ("most", "least") and not links.adds_up(t, x)]
+    if again:
+        f = next(f for f in t.value(again[0])[1] if f in t.linked)
+        raise Unclear(f"{f} stands in {t.linked[f]} once for many rows, so adding up {again[0]} over the rows would count it again and again. Multiply it by a quantity of the row, such as ขอ={f} * {next((g for g in t.numeric if g not in t.linked), 'จำนวน')}, or ask {t.linked[f]} alone with --sheet")
+    if (groups or both) and set(used) & set(t.places()):
+        raise Unclear(f"ขอ: {t.only_order(want.formulas[0])}. Ask for one {'group' if groups else 'side'} at a time, with เฉพาะ=")
     for w, some in away:
         if set(some) & set(used):
             raise Unclear(f"ไม่นับ='{w}' is the column {', '.join(some)}, and the figure is made of it ({want.formulas[0]}). Ask again with another ขอ=")
         asides.append(f"'{w}' is a column ({', '.join(some)}) and no part of the figure")
     # the rows
     every, keep = list(t.rows), set(t.rows)
+    q = settled(t, q, [*only, *out])
     ask = listen(t, q, [v for s in ("เฉพาะ", "ไม่นับ", "เทียบ") for v in given.get(s, [])], " ".join([*given.get("ขอ", []), *given.get("แยก", []), *used, *groups]))
     dropped = set().union(*(p.rows for p in out)) if out else set()
     by_key = {}
@@ -783,12 +837,12 @@ def of_table(t, q, given):
         lines += [units.note(t, want.formulas[0])] if cut[0][0] is not None else []
         if groups and set(groups) != {p.key for _, p in both}:
             for w, r in pairs:
-                lines += [f"{w}:"] + [l for l in t.grouped(joined(t, groups, left), want.formulas, r, mean=want.mean, among=sides) if "|" in l]
+                lines += [f"{w}:"] + ([l for l in t.grouped(joined(t, groups, left), want.formulas, r, mean=want.mean, among=sides) if "|" in l] if not want.middle else [f"{k}: {line(t, want, rows, sides)}" for k, rows in t.kinds(joined(t, groups, left), r).items()])
         small += [f"CHECK: {len(twice)} rows are on both sides"] if twice else []
         left = [n for n in left if any(n in r for _, r in pairs)]
     elif groups:
         by = joined(t, groups, left)
-        table = t.grouped(by, want.formulas, left, mean=want.mean)
+        table = t.grouped(by, want.formulas, left, mean=want.mean) if not want.middle else medians(t, want, by, left)
         if want.each:
             table = [f"different {want.each} for each {by}:"] + [f"{k}|{figure(t, want, rows)}" for k, rows in t.kinds(by, left).items()]
         table = [l for l in table if not re.match("COUNTED AS 0|LEFT OUT|UNIT:", l)]
@@ -826,16 +880,30 @@ def of_table(t, q, given):
         elif not want.formulas and not want.each:
             few_ = [(f, len({norm(v) for n, v in cells(t, f).items() if n in keep and n not in dropped})) for f in headings(t) if f in t.why or f == t.first and t.base]
             lines += ["different ones among them: " + ", ".join(f"{f} {c}" for f, c in few_ if 1 < c < len(left))] if any(1 < c < len(left) for _, c in few_) else []
-    tested = [f for p in only for f in t.calc if p.key.startswith("limit") and f in p.say]
+    tested = [f for p in only for f in [*t.calc, *t.places()] if p.key.startswith("limit") and f in p.say]
     unknown = [n for n in whole if any(f not in t.num[n] for f in tested)]
     small += [f"LEFT OUT: {len(unknown)} rows have no number in {', '.join(dict.fromkeys(tested))}, so it is not known whether they fit. Tell the user"] if unknown else []
     if want.formulas:
         t.asked = None, None
-        small += t.unsaid(dict.fromkeys(used), left, 12) + ([] if any("adds up prices" in l for l in lines) else guard.prices(t, "", lines, left, fmt))
-    lines = [x for l in lines for x in l.split("\n")]
+        small += t.unsaid(dict.fromkeys(used), left, 12) + ([] if want.middle or any("adds up prices" in l for l in lines) else guard.prices(t, "", lines, left, fmt))
+    lines = [x for l in lines for x in l.split("\n") if x]
     if len(want.formulas) > 1 and (both and not columns):
         small.append(f"CHECK: the difference is of {want.formulas[0]} only")
     return lines + small + want.says + beside(t, q, given, only, out, [p for _, p in both], want, groups, set(left), ask)
+
+
+def over_two(data, q, given):
+    """(the lines from a table completed with the rows of another, see links.py; why it can't be), when no table has all that the slots name."""
+    some, whys = links.linked(data)
+    bad = []
+    for name, t, tell in some:
+        try:
+            out = of_table(t, q, given)
+        except (ValueError, SyntaxError) as e:
+            bad.append(str(e).rstrip(". "))
+            continue
+        return ([f"## {name}"] if name else []) + out + tell + [w for w in t.warn if w not in out], []
+    return [f"NOT CALCULATED: {e}. Nothing was added up. Ask again with that slot corrected, or tell the user" for e in bad[:1]], whys
 
 
 def answers(data, q, given):
@@ -851,4 +919,5 @@ def answers(data, q, given):
         real = [x for x in good if not x[1][0].startswith("NO DATA")] or good[:1]
         out = [l for name, lines in real for l in ([f"## sheet {name}"] if len(data) > 1 else []) + lines]
         return out + ([f"CHECK: the slots fit {len(real)} sheets, and the figures above are for each by itself. Say which one you give"] if len(real) > 1 else [])
-    return [f"NOT CALCULATED: {f'sheet {name}: ' if len(bad) > 1 else ''}{e}. Nothing was added up. Ask again with that slot corrected, or tell the user" for name, e in bad[:3]]
+    out, whys = over_two(data, q, given)
+    return (out or [f"NOT CALCULATED: {f'sheet {name}: ' if len(bad) > 1 else ''}{e}. Nothing was added up. Ask again with that slot corrected, or tell the user" for name, e in bad[:3]]) + [f"CHECK: the tables were not put together: {w}. Tell the user" for w in whys[:2]]

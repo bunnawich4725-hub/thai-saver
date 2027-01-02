@@ -120,6 +120,7 @@ def atoms(q, now):
     scan(rf"(?<!\d)(?P<a>\d{{1,2}}){JOIN}(?P<b>\d{{1,2}})\s*(?:เดือน)?\s*(?P<m>{MONTH})(?:{Y})?", got("y"), lambda m: lambda y: (make(y, month_of(m["m"]), int(m["a"])), make(y, month_of(m["m"]), int(m["b"]))))
     scan(rf"(?<!\d)(?P<d>\d{{1,2}})\s*(?:เดือน)?\s*(?P<m>{MONTH})(?:{Y})?", got("y"), lambda m: lambda y: day(y, month_of(m["m"]), int(m["d"])))
     scan(rf"(?:เดือน\s*)?(?P<m>{MONTH})(?:{Y})?", got("y"), lambda m: lambda y: months(y, month_of(m["m"]), month_of(m["m"])))
+    scan(rf"เดือน\s*(?:ที่\s*)?(?P<a>1[0-2]|0?[1-9]){JOIN}(?P<b>1[0-2]|0?[1-9])(?![\d/.-])(?!\s*(?:เดือน|{MONTH}))(?:{Y})?", got("y"), lambda m: lambda y: months(y, int(m["a"]), int(m["b"])))
     scan(rf"เดือน\s*(?:ที่\s*)?(?P<m>1[0-2]|0?[1-9])(?!\d)(?!\s*เดือน)(?:{Y})?", got("y"), lambda m: lambda y: months(y, int(m["m"]), int(m["m"])))
     scan(r"(?<![\d/])(?P<m>1[0-2]|0?[1-9])/(?P<y>(?:25|20)\d\d)(?![\d/])", got("y"), lambda m: lambda y: months(y, int(m["m"]), int(m["m"])))
     scan(rf"ครึ่ง(?:ปี)?\s*(?P<k>แรก|หลัง)(?:\s*ของ)?(?:{Y})?", got("y"), lambda m: lambda y: months(y, *((1, 6) if m["k"] == "แรก" else (7, 12))))
@@ -174,6 +175,8 @@ def periods(q, days, now):
             lo, hi = inside(y, z)
             if len(g) == 1:
                 one = datetime.timedelta(1)
+                if not after and w in ("ตั้งแต่", "นับแต่", "นับจาก", "เริ่มจาก", "since", "from", "จาก") and re.match(rf"(?:เดือน\s*(?:ที่\s*)?)?\d{{1,2}}{JOIN}\d{{1,2}}(?![\d/-])", q[g[0][0]:g[0][1]]):
+                    return lo, hi  # ตั้งแต่วันที่ 5 ถึง 20 พ.ย. has its end
                 if after or w in ("ตั้งแต่", "นับแต่", "นับจาก", "เริ่มจาก", "since", "from", "จาก"):
                     return lo, D.max
                 if w in ("หลัง", "หลังจาก", "ภายหลัง", "after"):

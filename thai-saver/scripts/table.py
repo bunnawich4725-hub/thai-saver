@@ -3,6 +3,7 @@
 import difflib, functools, json, math, re
 from collections import Counter
 import kept
+import places
 import units as measures
 from build import DOCS, read as read_paper
 from dates import cell_date, column, today
@@ -41,10 +42,17 @@ def around(v):
     return m and (m[0], *m.groups())
 
 
+EACH = r"(?:แยก|แบ่ง|จัดกลุ่ม|แต่ละ|ทุก|ราย|\bper|\bby|\beach)\s*(?:ออก)?\s*(?:ตาม|เป็น)?\s*(?:ราย|แต่ละ|กลุ่ม)?\s*(?:ชื่อ)?{}"  # what figures are wanted for
+AND = r"และ|กับ|,|\band\b"
+SIGNS = [(r"คูณ(?:ด้วย|กับ)?|[x×*]", "*"), (r"ลบ(?:ด้วย|ออกด้วย)?|−|(?<=\s)-(?=\s)", "-")]  # not หาร: a total of quotients, row by row, is not what is asked; both totals are shown
+TIMES = "|".join(words for words, _ in SIGNS)
+
+
 class Table:
     def __init__(self, fields, rows, common, changes):
         self.common, self.changes, self.warn = common, changes, []
         self.name, self.titles, self.totals, self.base, self.sheetcol, self.first = "", [], [], {}, None, ""
+        self.matched = None, None
         self.parts, self.file, self.asked, self.valued, self.single = [], "", (None, None), (None, None), (None, None)
         self.across, self.among = False, False  # do days stand side by side as columns, is it one of several tables in a sheet: see heads.py
         self.cells = []  # the heading and the rows as the file writes them, see as_written()
@@ -58,9 +66,11 @@ class Table:
         self.raw, self.zero, self.units, self.why, self.mixed = {}, {}, {}, {}, {}
         self.odd = set()  # fields of figures that can't be read for certain, or that words stand among: no other field answers for them
         self.coins, self.apart, self.cause = None, False, {}  # columns of currencies, see coins.py; do sheets hold the same rows, see copies.py; why a column is not added up, see units.kinds
+        self.linked = {}  # columns that came from another table and stand on many rows: {column: that table}, see links.py
         self.minus = {}  # by column: how figures with a - behind them were read
         self.again = {}  # by column: kinds of rows that tell the same things twice, see again.py
         self.measured = None  # the column of units and the columns counted in them, see units.py
+        self.order = None  # columns whose numbers can be compared and not added up, see places.py
         self.counts = []  # fields that answer "how many glasses", also when every row says 1
         self.dates, self.part = None, False  # is the first column a date; were rows cut away for a period or a range
         self.marked = {}  # by field: rows whose mark the question explains as sold out
@@ -74,9 +84,10 @@ class Table:
             if len(vals) == len(rows) > 3 and len(set(vals.values())) == 1:
                 self.shared.append(f"{f}: {next(iter(vals.values()))}")
                 continue
-            m = {n: around(v) for n, v in vals.items()}
-            pre = {(x[1], x[3] or "") for x in m.values() if x}
-            if all(m.values()) and len(pre) == 1:
+            parted = {v: around(v) for v in set(vals.values())}
+            m = {n: parted[v] for n, v in vals.items()}
+            pre = {(x[1], x[3] or "") for x in parted.values() if x}
+            if all(parted.values()) and len(pre) == 1:
                 a, b = next(iter(pre))
                 self.label[f] = f"{f} ({(a + '…' if a.strip() else '') + b.strip()})" if (a + b).strip() else f
                 for n, x in m.items():
@@ -125,8 +136,15 @@ class Table:
     def figures(self, f, vals):
         """Reads the numbers of one field, or notes why it has none to calculate with."""
         stock = bool(re.search(STOCK, f.lower()))
-        got = {n: cell(v, stock) for n, v in vals.items()}
-        got = self.behind(f, vals, got)
+        read = {v: cell(v, stock) for v in set(vals.values())}
+        if any(x[0] == "number" and x[2] == BEHIND for x in read.values()):
+            got = self.behind(f, vals, {n: read[v] for n, v in vals.items()})
+        else:
+            got = {n: read[v] for n, v in vals.items()}
+        if all(x[0] == "words" for x in read.values()) and not any(UNSURE.fullmatch(v) for v in read):  # a column of names
+            if vals:
+                self.why[f] = "it holds words, not numbers"
+                return
         nums, words = {n: x for n, x in got.items() if x[0] == "number"}, [n for n, x in got.items() if x[0] == "words"]
         zero, units = {n for n, x in got.items() if x[0] == "zero"}, Counter(x[2] for x in nums.values())
         if not nums or len(words) >= len(nums) + len(zero):
@@ -146,9 +164,10 @@ class Table:
         if len(units) > 1:
             self.units[f] = {n: x[2] for n, x in nums.items()}
         self.zero[f] = zero
-        for n in vals:
-            if n in nums or n in zero:
-                self.num[n][f] = nums[n][1] if n in nums else 0.0
+        for n, x in nums.items():
+            self.num[n][f] = x[1]
+        for n in zero:
+            self.num[n][f] = 0.0
 
     def by_date(self):
         """Is the first column a date? Then the 10 of 10/12/2569 names nothing."""
@@ -221,7 +240,8 @@ class Table:
         return out
 
     def gone(self, f, gone, names, n):
-        kinds = Counter(self.raw[f].get(x) or "blank" for x in gone)
+        cells = self.raw.get(f) or self.base
+        kinds = Counter(cells.get(x) or ("blank" if f in self.raw else x) for x in gone)
         odd = next((k for k in kinds if re.fullmatch(r"[\d,.]+\s*-", k)), "")
         return f"LEFT OUT: {len(gone)} of {len(names)} rows have no number in {f} ({few((f'{k}: {c}' for k, c in kinds.most_common()), 5)}){f'. {odd} may be minus or a price' if odd else ''}. They are not in the figures and were not taken as 0. Tell the user this and which: {few(gone, n)}"
 
@@ -259,6 +279,20 @@ class Table:
         out = [n for n in self.rows if k in norm(n)]
         return out or [n for n, r in self.rows.items() if any(k in norm(v) for v in r.values())]
 
+    def places(self):
+        """The columns of places.py, whose numbers stand beside the others from here on."""
+        if self.order is None:
+            self.order = places.columns(self)
+            for f, some in self.order.items():
+                for n, x in some.items():
+                    self.num[n][f] = x
+        return self.order
+
+    def only_order(self, expr):
+        """Why a figure of this expression can't be added up, when it is made of such a column; else ""."""
+        some = [f for f in self.value(expr)[1] if f in self.order] if expr else []
+        return f"{', '.join(some)} says which one and not how much: it has a highest and a lowest and can be compared, and no total or average. Nothing was calculated" if some else ""
+
     def value(self, expr):
         """EXPR as a function of a row; None where a number is missing. Raises ValueError unless every word of it is a field or a number."""
         text, used = expr.translate(DIGITS), []
@@ -271,9 +305,12 @@ class Table:
             if k and short[norm(k)] == 1:
                 names.setdefault(k.lower(), f)
 
+        if self.first in self.places():
+            names.setdefault(self.first.lower(), self.first)
+
         def field(m):
             f = names[m[0].lower()]
-            if f in self.why:
+            if f in self.why and f not in self.order:
                 raise ValueError(f"cannot calculate '{expr}': {f} can't be used because {self.why[f]}. Nothing was calculated; tell the user why")
             if f not in used:
                 used.append(f)
@@ -290,7 +327,13 @@ class Table:
             near = [f for x in odd for f in self.raw if len(norm(x)) > 1 and (norm(x) in norm(f) or difflib.SequenceMatcher(None, norm(x), norm(f)).ratio() > 0.6)]
             raise ValueError(f"cannot calculate '{expr}': " + (f"no field is called {', '.join(repr(x) for x in odd)}" if odd else "it names no field") + ". Nothing was calculated. "
                              + (f"Did you mean {', '.join(dict.fromkeys(near))}? " if near else "") + "Number fields: " + ", ".join(self.calc))
+        if set(used) & set(self.order) and not re.search("[<>]|[=!]=", code) and not re.fullmatch(r"\s*v\[0\]\s*", code):
+            raise ValueError(f"cannot calculate '{expr}': {', '.join(f for f in used if f in self.order)} says which one and not how much, so it can be compared and not calculated with. Nothing was calculated")
+        plain = re.fullmatch(r"\s*v\[0\]\s*", code)
         code = compile(re.sub(r"(\d),(?=\d{3})", r"\1", code).strip(), "expr", "eval")
+
+        if plain:
+            return (lambda n: self.num[n].get(used[0])), used
 
         def get(n):
             v = [self.num[n].get(f) for f in used]
@@ -374,14 +417,42 @@ class Table:
         """The field whose values the question wants figures for: แยกตามผู้ขาย, แต่ละผู้ขาย, ผู้ขายไหน...มากสุด. Returns it and the words that say so."""
         if not re.search(FIGURE + "|(?:ไหน|ใด).*ขาย(?:ดี|ได้)", q.lower()) or re.search(PICKED, re.sub(SELL, " ", q.lower()) if self.sell(q) else q.lower()) or self.match(q)[0] or "เฉพาะ" in q and not self.group(q)[1]:
             return None, ""
-        for f in sorted(filter(None, [self.first, *self.raw]), key=len, reverse=True):
-            k = re.escape(re.sub(r"\s*\(.*?\)", "", f).strip().lower())
-            if f in self.numeric or len(k) < 2:
-                continue
-            m = re.search(rf"(?:แยก|แบ่ง|จัดกลุ่ม|แต่ละ|ทุก|ราย|\bper|\bby|\beach)\s*(?:ออก)?\s*(?:ตาม|เป็น)?\s*(?:ราย|แต่ละ|กลุ่ม)?\s*(?:ชื่อ)?{k}|{k}(?:เจ้า|ราย|คน)?(?:ไหน|ใด|แต่ละ).*(?:สุด|รวม)", q.lower())
+        low, plain = q.lower(), lambda f: re.escape(re.sub(r"\s*\(.*?\)", "", f).strip().lower())
+        every = [f for f in sorted(filter(None, [self.first, *self.raw]), key=len, reverse=True) if len(plain(f)) > 1]
+        for f in every:
+            m = None if f in self.numeric else re.search(EACH.format(plain(f)) + rf"|{plain(f)}(?:เจ้า|ราย|คน)?(?:ไหน|ใด|แต่ละ).*(?:สุด|รวม)", low)
             if m and 1 < len(self.kinds(f, self.rows)) <= len(self.rows) * 0.6:
-                return f, m[0]
-        return None, ""
+                break
+        else:
+            return None, ""
+        a, b, by = *m.span(), [(m.start(), f)]
+        if not re.match(EACH.format(plain(f)), m[0]):
+            return f, m[0]
+        for g in every:  # แยกตามสาขาและหมวด, แต่ละสาขาแต่ละหมวด: every pair by itself
+            if g == f or g in self.numeric and g not in self.places() or any(norm(g) in norm(h) for _, h in by):
+                continue
+            n = re.match(rf"\s*(?:(?:{AND})\s*(?:แยก|แบ่ง)?\s*(?:ตาม)?\s*(?:แต่ละ|ราย)?|แต่ละ|ราย(?!การ)|แยกตาม|ตาม)\s*{plain(g)}", low[b:])
+            if n:
+                b += n.end()
+                by.append((b, g))
+                continue
+            n = re.search(EACH.format(plain(g)) + rf"|{plain(g)}(?:ไหน|ใด)", low)
+            if n and not n[0].startswith("ทุก") and not (a < n.end() and n.start() < b):
+                a, b = min(a, n.start()), max(b, n.end())
+                by.append((n.start(), g))
+        if len(by) == 2 and m[0].startswith("ทุก"):  # ยอดรวมทุกสาขาแต่ละหมวด: all branches together
+            by = [(0, g) for _, g in by if g != f]
+        if len(by) == 1:
+            return by[0][1], q[a:b]
+        by = [g for _, g in sorted(by)]
+        name = ", ".join(by)
+        self.raw[name] = {n: ", ".join((self.base.get(n, n) if g == self.first else self.raw[g].get(n)) or "(blank)" for g in by) for n in self.rows}
+        return name, q[a:b]
+
+    def other_group(self, q, words):
+        """The word beside the column grouped by, when the file has no such column: แยกตามสาขาและสี."""
+        m = re.search(re.escape(words) + rf"\s*(?:{AND})\s*(?:แยก|แบ่ง)?\s*(?:ตาม)?\s*(?:แต่ละ)?\s*([^\s\d]{{2,15}})\s*$", q, re.I)
+        return m[1] if m and not re.search(r"รวม|ไหน|ใด|สุด|เท่า|กี่|ไร|บอก|ขอ|สรุป|ดู|ยอด|เฉลี่ย|เงิน|บาท|ด้วย|ให้|มี|เรียง|เทียบ", m[1]) and not any(norm(f) in norm(m[1]) for f in self.fields) else ""
 
     def money(self):
         """The fields for cost, selling price and what is left, each None when it is missing or not clear."""
@@ -411,6 +482,7 @@ class Table:
                     out.append(" ".join(x.split()))
                 except (ValueError, SyntaxError):
                     pass
+        out = out or self.written(q)
         if out:
             return out
         if self.sell(q):
@@ -424,6 +496,21 @@ class Table:
             if sold and re.search("รวม|เดือน|ทั้งหมด|month|total", q.lower()):
                 out.append(f"({sale} - {cost}) * {sold}")
         return out
+
+    def written(self, q):
+        """ยอดเงินคูณจำนวน without brackets: a formula when a column stands on both sides of the word."""
+        plain = {re.sub(r"\s*\(.*?\)", "", f).strip().lower(): f for f in self.calc if f not in self.places()}
+        some = "|".join(re.escape(k) for k in sorted(plain, key=len, reverse=True) if len(k) > 1)
+        m = re.search(rf"({some})((?:\s*(?:{TIMES})\s*(?:{some}))+)", q.lower()) if some else None
+        if not m:
+            return []
+        parts = re.findall(rf"({TIMES})\s*({some})", m[2])
+        x = plain[m[1]] + "".join(f" {next(sign for words, sign in SIGNS if re.fullmatch(words, w))} {plain[k]}" for w, k in parts)
+        try:
+            self.value(x)
+        except (ValueError, SyntaxError):
+            return []
+        return [x]
 
     def worth(self, q):
         if self.valued[0] != q:
@@ -442,12 +529,34 @@ class Table:
 
     def match(self, q):
         """Names the question mentions, best first; letters shared by many names count little."""
-        q = of_columns(self, q, self.slots)
+        key = q, self.slots, len(self.rows), len(self.raw)
+        if self.matched[0] != key:
+            self.matched = key, self.match_(of_columns(self, q, self.slots))
+        exact, near, best = self.matched[1]
+        return list(exact), list(near), best
+
+    def match_(self, q):
         k, names = norm(q), list(self.rows)
         alone = self.alone(q)
         if self.by_date():
-            exact = [n for n in names if norm(self.base.get(n, n)) in k and alone.at(norm(self.base.get(n, n)))]
+            said = {b for b in {self.base.get(n, n) for n in names} if norm(b) in k and alone.at(norm(b))}
+            exact = [n for n in names if self.base.get(n, n) in said] if said else []
             return exact, [], 1.0 if exact else 0
+        if len(names) > 5000 and self.base:  # a name on many rows is looked at once
+            rows = {}
+            for n in names:
+                rows.setdefault(self.base.get(n, n), []).append(n)
+            if len(rows) < len(names) / 2:
+                exact, near, best = self.near(k, list(rows), alone)
+                return [n for b in exact for n in rows[b]], [n for b in near for n in rows[b][:8]][:8], best
+        exact, near, best = self.near(k, names, alone)
+        if self.base:  # the same name on several rows: every one of them counts
+            exact += [n for n in names if self.base.get(n) in exact and n not in exact]
+            near = [n for n in near if n not in exact]
+        return exact, near[:8], best
+
+    def near(self, k, names, alone):
+        """(the names that stand in k, those that come close, how close the best one is)."""
         grams = {n: {norm(n)[i:i + 3] for i in range(max(1, len(norm(n)) - 2))} for n in names}
         df = Counter(g for s in grams.values() for g in s)
         w = {g: math.log((len(names) + 1) / c) + 0.1 for g, c in df.items()}
@@ -455,10 +564,8 @@ class Table:
         exact = [n for n in names if norm(n) in k and alone.at(norm(n))]
         best = [(s, n) for s, n in best if len(norm(n)) > 3 or n in exact or norm(n) not in k]  # ก of กก. is no near name either
         exact = [n for n in exact if not any(n != m and norm(n) in norm(m) for m in exact)]
-        if self.base:  # the same name on several rows: every one of them counts
-            exact += [n for n in names if self.base.get(n) in exact and n not in exact]
         near = [n for s, n in best if s >= max(0.45, best[0][0] * 0.6) and n not in exact] if best else []
-        return exact, near[:8], best[0][0] if best else 0
+        return exact, near, best[0][0] if best else 0
 
     def alone(self, q):
         """Which of its names stand in a question as words of their own, see thai.py."""
@@ -517,8 +624,8 @@ def split_md(text):
     return [(n, [x for x in b if x]) for n, b in out]
 
 
-def grid(s):
-    """A Sheet as a Table, or as text parts when it is one column of writing."""
+def grid(s, move=True):
+    """A Sheet as a Table, or as text parts when it is one column of writing. move: may the column of names go first?"""
     if s.unread:
         return Raw(s)
     cells = [s.head, *s.rows]
@@ -533,12 +640,13 @@ def grid(s):
     if not named and re.match(r"(?:ลำดับ|ที่|no\.?|#)$", head[0].lower()):  # only a running number in front: the first column of words that tells the rows apart
         named = next((k for k in range(1, len(head)) if len({r[k] for r in rows}) > len(rows) * 0.9 and sum(bool(re.search(r"[^\W\d_]", r[k])) for r in rows) > len(rows) * 0.9
                       and not re.search(r"วัน|เดือน|เวลา|date|time", head[k].lower())), None)
-    if re.match(r"(?:ลำดับ|ที่$|no\.?$|#$|รหัส|sku|code|barcode|บาร์โค้ด|(?:item |product )?(?:id|code)$)", head[0].lower()) and named or named and len({r[0] for r in rows}) < len(rows) * 0.6:
+    if move and (re.match(r"(?:ลำดับ|ที่$|no\.?$|#$|รหัส|sku|code|barcode|บาร์โค้ด|(?:item |product )?(?:id|code)$)", head[0].lower()) and named or named and len({r[0] for r in rows}) < len(rows) * 0.6):
         order = [named] + [i for i in range(len(head)) if i != named]
         head, rows = [head[i] for i in order], [[r[i] for i in order] for r in rows]
     seen, out, base = Counter(), [], {}
     for r in rows:
-        r = [re.sub(r"\s*[\r\n]+\s*", " ", c).replace("|", "¦") if "\n" in c or "\r" in c or "|" in c else c for c in r]  # one row, one line
+        if any("\n" in c or "\r" in c or "|" in c for c in r):
+            r = [re.sub(r"\s*[\r\n]+\s*", " ", c).replace("|", "¦") for c in r]  # one row, one line
         n = r[0] or "(no name)"
         seen[n] += 1
         if seen[n] > 1:

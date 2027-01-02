@@ -242,13 +242,14 @@ function begin() {
   const src = URL.createObjectURL(new Blob(["(" + inWorker + ")()"], { type: "text/javascript" }));
   worker = new Worker(src);
   worker.onmessage = ({ data }) => {
+    if (data.bytes && later && !held) return;  // what the page has just asked for, a file, stays to be read
     if (data.bytes) { const k = Math.min(99, Math.round(data.bytes / ALL * 100)); $("got").value = k; $("say").textContent = k < 97 ? `กำลังโหลดตัวคำนวณ ${(data.bytes / 1048576).toFixed(1)} MB` : "กำลังเตรียมตัวคำนวณ"; return; }
     const f = waiting.get(data.id); waiting.delete(data.id); if (f) f(data);
   };
   worker.onerror = e => { for (const f of waiting.values()) f({ no: "ตัวคำนวณหยุดทำงาน ลองเปิดหน้านี้ใหม่" }); waiting.clear(); };
   ready = send({ base: new URL(".", document.baseURI).href }).then(a => {
     if (a.no) { $("state").hidden = false; $("got").hidden = true; $("say").textContent = `เปิดตัวคำนวณไม่สำเร็จ ${again_} (` + a.no.slice(0, 120) + ")"; return false; }
-    $("state").hidden = true; return true;
+    if (!later || held) $("state").hidden = true; return true;
   });
 }
 const call = async (what, ...args) => await ready ? send({ what, args }) : { no: "ตัวคำนวณยังไม่พร้อม" };

@@ -1,0 +1,23 @@
+name: trial
+on:
+  push:
+    branches: [trial-rival]
+permissions:
+  contents: read
+jobs:
+  run:
+    if: github.repository == 'bunnawich4725-hub/thai-saver' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 175
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - name: tools from outside, for a user that never sees a key
+        run: |
+          sudo useradd -m guest; sudo mkdir -p /srv/t; sudo cp -r tests/trial /srv/t/kit; sudo chown -R guest /srv/t; sudo chmod 755 /srv/t
+          sudo -u guest -H bash /srv/t/kit/install.sh > /tmp/install.txt 2>&1 || { tail -40 /tmp/install.txt; exit 1; }
+          tail -3 /tmp/install.txt
+      - name: ask
+        run: bash tests/trial/go.sh
+        env:
+          KEY: ${{ secrets.GEMINI_API_KEY }}

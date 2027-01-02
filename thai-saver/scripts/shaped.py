@@ -17,6 +17,7 @@ from thai import cut
 KINDS = (".epub", ".docx", ".srt", ".vtt")
 MARKS = " Marks like <a>words</a> and <a/> in a line are its formatting: put every one of them into the translation once, each around or beside the same words as in the line."
 MARK = re.compile(r"<\s*(/?)\s*([a-z]{1,2})\s*(/?)\s*>")
+FILE = re.compile(r"[\w-]+\.(?:x?html?|xml|png|jpe?g|gif|svg|docx?|pdf|epub)", re.I)  # the name of a file, which some converters write as the title of a page
 LACKS = "[ยังไม่ได้แปล] "
 TONGUES = (("th", "ไทย|thai"), ("en", "อังกฤษ|english"), ("zh", "จีน|chinese"), ("ja", "ญี่ปุ่น|japanese"), ("ko", "เกาหลี|korean"), ("fr", "ฝรั่งเศส|french"), ("de", "เยอรมัน|german"), ("es", "สเปน|spanish"), ("lo", "ลาว|lao"),
            ("my", "พม่า|burmese"), ("km", "เขมร|khmer"), ("vi", "เวียดนาม|vietnamese"), ("ms", "มาเลย์|malay"), ("id", "อินโด|indonesian"), ("ru", "รัสเซีย|russian"), ("ar", "อาหรับ|arabic"))
@@ -99,7 +100,7 @@ class Slot:
         for at, side in (0, self.before), (-1, self.after):  # spaces at the ends are not sent
             if core and core[at].kind == "t":
                 x, s = core[at], core[at].text
-                body = s.lstrip() if at == 0 else s.rstrip()
+                body = (re.sub(r"^\s*[.,:;)\]]*\s+", "", s) if self.before else s.lstrip()) if at == 0 else s.rstrip()
                 if body != s:
                     gap = write(s[:len(s) - len(body)] if at == 0 else s[len(body):], x.look)
                     side.append(gap) if at == 0 else side.insert(0, gap)
@@ -457,17 +458,25 @@ def of_word(kids):
 
 
 def looks(items):
-    """Words that look other than most of the paragraph get a pair of marks; spaces look like the words before them."""
+    """Words that look other than most of the paragraph get a pair of marks."""
     key = lambda look: re.sub(r"<w:rPr>\s*</w:rPr>", "", SAME.sub("", look or ""))
-    n, last = Counter(), None
+    n = Counter()
     for i in items:
         if i.kind == "t":
-            if not i.text.strip() and last is not None:
-                i.look = last
-            last = i.look
             n[key(i.look)] += len(i.text.strip())
     usual = n.most_common(1)[0][0] if n else ""
     plain = next((i.look for i in items if i.kind == "t" and key(i.look) == usual), None)
+    some = []
+    for i in items:  # spaces look like the rest, unless they are underlined to be written on
+        if i.kind != "t" or key(i.look) == usual or i.text == i.text.strip():
+            some.append(i)
+        elif not i.text.strip():
+            some.append(Item("v", i.raw) if "<w:u " in i.look + " " or "<w:u/" in i.look else Item("t", run(i.text, plain), i.text, plain))
+        else:
+            body = i.text.strip()
+            at = i.text.index(body)
+            some += [Item("t", run(x, look), x, look) for x, look in ((i.text[:at], plain), (body, i.look), (i.text[at + len(body):], plain)) if x]
+    items = some
     out, k = [], 0
     while k < len(items):
         i = items[k]
@@ -531,7 +540,7 @@ class Shape:
         self.code, self.both, self.left = tongue(task), bool(BOTH.search(task)), 0
         letter, self.parts = book.FOREIGN if to == "th" else book.THAI if to == "en" else book.LETTER, {}
         for s in self.slots:
-            say = bool(letter.search(book.BARE.sub("", bare(s.line))))
+            say = bool(letter.search(book.BARE.sub("", bare(s.line)))) and not FILE.fullmatch(s.line)
             self.left += not say
             if say:
                 parts = cut(s.line, limit) if tokens(s.line) > limit else [s.line]

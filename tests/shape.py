@@ -98,6 +98,8 @@ t("code that stays is told", "code" in out.split("Result")[0].split("shape of th
 
 epub("mixed.epub", "<p>ไทยอยู่แล้ว</p><p>Not yet.</p>"); out, made, sent, _ = run("mixed.epub"); t("a line that is in the language already is not called untranslated", "ยังไม่ได้แปล" not in out and "ไทยอยู่แล้ว" in body(made) and "ไทยอยู่แล้ว" not in sent, out)
 
+epub("note.epub", '<p><a href="#r1">1</a>. The note says so.</p><p>ch001.xhtml</p>'); out, made, sent, _ = run("note.epub"); t("the point behind the number of a note stays with it, a name of a file is not sent", "The note says so." in sent and '<a href="#r1">1</a>. คำ คำ คำ คำ.' in body(made) and "ch001.xhtml" in body(made) and not any("xhtml" in l for l in sent), (sent, body(made)))
+
 def forget(s): return re.sub(r"</?[a-z]/?>", "", turn(s))
 out, made, sent, ai = run("a.epub", AI(forget)); b = body(made)
 t("marks left out: asked for again", any(p.count("|") < 5 for p in ai.sent[1:]), len(ai.sent))
@@ -153,6 +155,7 @@ out, made, _, _ = run("b.docx", task="แปลทั้งไฟล์เป็
 TOC = p(FLD("begin"), "<w:r><w:instrText> TOC </w:instrText></w:r>", FLD("separate"), f'<w:hyperlink w:anchor="t1">{r("One")}<w:r><w:tab/></w:r>{FLD("begin")}<w:r><w:instrText> PAGEREF t1 </w:instrText></w:r>{FLD("separate")}{r("7")}{FLD("end")}</w:hyperlink>') + p(FLD("end")) + p('<w:bookmarkStart w:id="1" w:name="t1"/>', r("One"), '<w:bookmarkEnd w:id="1"/>')
 docx("toc.docx", TOC); out, made, sent, _ = run("toc.docx"); d = doc(made); t("contents made by Word: its words once, its fields whole", sent == ["One"] and d.count("<w:fldChar") == 6 and words(d) == "คำ7คำ" and d.index("t1\"/>") < d.rindex("คำ") < d.index("bookmarkEnd"), (sent, d))
 docx("cap.docx", p(r("T"), pr='<w:pPr><w:framePr w:dropCap="drop" w:lines="3"/></w:pPr>') + p(r("he boat came")) + p(r("on"))); out, made, sent, _ = run("cap.docx"); t("the large first letter of Word belongs to its word", sent == ["The boat came", "on"] and words(doc(made)) == "คำ คำ คำคำ", (sent, words(doc(made))))
+docx("gap.docx", p(r("She "), r("never ", "<w:b/>"), f'<w:hyperlink r:id="r9">{r("went", "<w:i/>")}</w:hyperlink>', r(" "), r("home. Sign here: "), r("       ", "<w:u/>"), r(" and go"))); out, made, sent, _ = run("gap.docx"); t("spaces carry no look, but a line of underlined ones to write on stays", sent == ["She <a>never</a> <b>went</b> home. Sign here: <c/> and go"] and '<w:u/></w:rPr><w:t xml:space="preserve">       </w:t>' in doc(made), (sent, doc(made)))
 docx("del.docx", p(r("It is "), '<w:del w:id="1"><w:r><w:delText>not </w:delText></w:r></w:del>', r("here"))); out, made, sent, _ = run("del.docx"); t("words that were deleted are not translated, and told", sent == ["It is here"] and "delText" in doc(made) and "tracked" in out, (sent, out))
 
 # ---------------------------------------------------------------- subtitles

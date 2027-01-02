@@ -4,5 +4,7 @@ A person puts a file in and types what they want. `wish.py` reads the words into
 
 Reading and working out are apart on purpose: `understand()` in `index.html` is the one place to put another reader, such as an AI the person picks. It gives back the same question, and `bridge.ask` still checks every column and value and does the figures.
 
+The look (colours, size of letters, words, what is shown) stands in one place, `#look` in `index.html`. The owner tries others with ปรับหน้าตา on the first page, or `#tune` behind the address, and copies them out; warnings, เข้าใจว่า and the line on where the file stays can't be changed there. Set `"tune": false` before the page is opened to others. `take.py` writes the workbook to take along.
+
     python3 web/pack.py thai-saver PYODIDE_FOLDER OUT    # the page, ready to serve
     python3 tests/all.py "web page"

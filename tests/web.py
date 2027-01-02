@@ -4,7 +4,8 @@
 
 What is expected never comes from the code of the skill. Files are made as people make them: figures as text with commas or Thai digits, empty cells, หมด, a row of
 totals, two units, two currencies, a copied sheet, days of the Buddhist calendar. A figure that is not the expected one fails, and so does a missing warning."""
-import csv, datetime, glob, json, math, os, random, re, statistics, sys, tempfile, zipfile
+import base64, csv, datetime, glob, io, json, math, os, random, re, statistics, sys, tempfile, zipfile
+from xml.etree import ElementTree
 from xml.sax.saxutils import escape
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCRIPTS = os.path.join(os.path.abspath(sys.argv[1]), "scripts")
@@ -160,7 +161,27 @@ def shown(got, op):
         y = len(on) if op == "count" else {"sum": math.fsum, "mean": statistics.fmean, "median": statistics.median, "max": max, "min": min}[op](v) if v else None
     want = plain(got["ok"]["parts"][0]["value"])
     # every value is shown with two decimals
-    return "" if y is want or y is not None and want is not None and abs(y - want) <= 0.0051 * max(1, len(v)) and a["shown"] == a["all"] == len(on) else f"the rows shown give {y} and not {want}"
+    if not (y is want or y is not None and want is not None and abs(y - want) <= 0.0051 * max(1, len(v)) and a["shown"] == a["all"] == len(on)):
+        return f"the rows shown give {y} and not {want}"
+    return taken(got["ok"], op, want) if on else ""
+
+
+def taken(got, op, want):
+    """The workbook to take along: the same figure, out of its own rows, and every warning."""
+    a = call("workbook", "=ถาม", "a.csv", ["ได้ยินว่า"])
+    if "no" in a:
+        return "workbook: " + a["no"]
+    with zipfile.ZipFile(io.BytesIO(base64.b64decode(a["ok"]["file"]))) as z:
+        top, rows = (ElementTree.fromstring(z.read(f"xl/worksheets/sheet{i}.xml")) for i in (1, 2))
+    x = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
+    said = "\n".join(k.text or "" for k in top.iter(x + "t"))
+    v = [float(k.find(x + "v").text) for k in rows.iter(x + "c") if re.fullmatch(r"A\d+", k.get("r")) and k.find(x + "v") is not None]
+    f = [k for k in top.iter(x + "c") if k.find(x + "f") is not None]
+    if op == "distinct":
+        return "" if not f and bridge.show(want) in said else "workbook: the figure is not there"
+    y = len(v) if op == "count" else {"sum": math.fsum, "mean": statistics.fmean, "median": statistics.median, "max": max, "min": min}[op](v)
+    missing = [k for k in [*got["notes"], *got["says"], "ได้ยินว่า", "=ถาม"] if k not in said]
+    return "" if len(f) == 1 and same(y, want) and same(float(f[0].find(x + "v").text), want) and f"A2:A{len(v) + 1})" in f[0].find(x + "f").text and not missing else f"workbook: {y} and not {want}, missing {missing}"
 
 
 def by_hand(folder):

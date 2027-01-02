@@ -4,7 +4,7 @@
 
 Nothing is read out of a sentence here, so nothing is guessed: a column is the column that was picked, a value the whole cell. The files are read, and units,
 currencies, copies and totals are told apart, by the same code as the skill. Every line for the AI that code makes has Thai words in SAYS; tests/web.py looks."""
-import json, math, os, re, statistics
+import base64, json, math, os, re, statistics
 
 import copies, dates, units
 from figures import DIGITS
@@ -13,6 +13,7 @@ from marks import DASH
 from slots import different
 from table import Raw, Table, load
 from worth import money
+import take
 import wish
 
 OPEN = (".xlsx", ".xlsm", ".xls", ".xlsb", ".ods", ".csv", ".tsv")
@@ -349,7 +350,7 @@ def ask(c):
     out["used"] = len(used)
     taken = set(used)
     first = [(c.get("by") or {}).get("col"), *(w["col"] for w in c.get("where") or []), f, times]  # the columns the question is about stand first
-    LAST.update(t=t, used=used, out=[n for n in t.rows if n not in taken], got=got, first=list(dict.fromkeys(filter(None, first))), op=op, one=len(out["parts"]) == 1)
+    LAST.update(t=t, used=used, out=[n for n in t.rows if n not in taken], got=got, first=list(dict.fromkeys(filter(None, first))), op=op, one=len(out["parts"]) == 1, told=out, rank=c.get("rank"))
     return out
 
 
@@ -383,10 +384,42 @@ def near(most=30, between=2):
     return {"head": head, "lit": len(LAST["first"]), "rows": out, "shown": len(shown), "all": len(taken), "sum": total, "op": LAST["op"]}
 
 
+def workbook(q, name, heard):
+    """The last figure as an .xlsx (base64): a sheet of what it is with every warning, and one of all the rows it was made of. heard: what the page says of the question."""
+    if not LAST or not LAST["used"]:
+        raise No("ยังไม่มียอด")
+    t, out, got, op, used = LAST["t"], LAST["told"], LAST["got"], LAST["op"], LAST["used"]
+    figures = op not in ("count", "distinct")
+    formula = {"sum": "SUM", "mean": "AVERAGE", "median": "MEDIAN", "max": "MAX", "min": "MIN", "count": "ROWS"}.get(op)
+    say = lambda p: (p["value"] or "ไม่มีตัวเลข") + (f" {p['unit']}" if p["unit"] else "")
+    number = lambda p: float(p["value"].replace(",", "")) if p["value"] is not None else "ไม่มีตัวเลข"
+    top = [[("คำถาม", take.BOLD), (q, take.WRAP)]]
+    if out.get("first"):
+        top.append([("มากที่สุด" if LAST["rank"] == "max" else "น้อยที่สุด", take.BOLD), (f"{', '.join(out['first'])}: {say(out['groups'][0]['parts'][0])}", take.WRAP)])
+    if LAST["one"] and formula:
+        y = float(len(used)) if op == "count" else figure(op, got, used, t, None)[0]
+        top.append([(out["title"], take.BOLD), (f"{formula}('แถวที่ใช้'!A2:A{len(used) + 1})", float(y))])
+        top += [["", (out["parts"][0]["unit"], take.WRAP)]] if out["parts"][0]["unit"] else []
+    else:
+        top += [[(out["title"] if not i else "", take.BOLD), (say(p), take.WRAP)] for i, p in enumerate(out["parts"])]
+    top += [[("เฉพาะ" if not i else "", take.BOLD), (x, take.WRAP)] for i, x in enumerate(out["says"])]
+    top += [[("ข้อควรรู้" if not i else "", take.BOLD), (x, take.WARN)] for i, x in enumerate([*heard, *out["notes"]])]
+    top.append([("ที่มา", take.BOLD), (f"ไฟล์ {name}" + (f" ตาราง {t.name}" if t.name and len(OPENED) > 1 else "") + f" ใช้ {len(used):,} จาก {out['of']:,} แถว ดูทุกแถวที่ใช้ในชีต 'แถวที่ใช้'", take.WRAP)])
+    if out["groups"]:
+        units = any(p["unit"] for g in out["groups"] for p in g["parts"])
+        top += [[], [(out["by"], take.BOLD), (out["title"], take.BOLD)] + [("หน่วย", take.BOLD)] * units]
+        top += [[(g["name"], take.WRAP), number(p)] + [p["unit"] or ""] * units for g in out["groups"] for p in g["parts"]]
+    held = {f: cells(t, f) for f in headings(t)}
+    head = LAST["first"] + [f for f in held if f not in LAST["first"]]
+    rows = [[("ที่นำมาคิด" if figures else "ลำดับ", take.BOLD)] + [(f, take.BOLD) for f in head]]
+    rows += [[got[n] if figures else i] + [held[f].get(n, "") for f in head] for i, n in enumerate(used, 1)]
+    return {"file": base64.b64encode(take.book([("สรุป", [22, 70, 14], top), ("แถวที่ใช้", [14] + [18] * len(head), rows)])).decode(), "rows": len(used)}
+
+
 def call(what, given):
     """One request of the page, both ways as JSON. A failure is told, never raised."""
     try:
-        return json.dumps({"ok": {"open": open_file, "ask": ask, "values": values, "rows": rows, "near": near, "read": lambda q, given=None: wish.read(OPENED, q, given or {})}[what](*json.loads(given))}, ensure_ascii=False)
+        return json.dumps({"ok": {"open": open_file, "ask": ask, "values": values, "rows": rows, "near": near, "workbook": workbook, "read": lambda q, given=None: wish.read(OPENED, q, given or {})}[what](*json.loads(given))}, ensure_ascii=False)
     except No as e:
         return json.dumps({"no": str(e)}, ensure_ascii=False)
     except MemoryError:

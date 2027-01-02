@@ -3,59 +3,61 @@
 <head>
 <meta charset="utf-8">
 <title>ถามยอดจากไฟล์</title>
-<meta name="claude:search" content="หน้าเว็บต้นแบบของ thai saver สำหรับวางไฟล์ Excel หรือ CSV ภาษาไทยแล้วพิมพ์ถามยอด เช่น รวมจำนวนแยกตามสาขา. ระบบบอกว่าเข้าใจคำถามว่าอะไร ถามกลับเมื่อไม่แน่ใจ และแสดงยอด แถวที่ใช้ กับคำเตือน. คำนวณในเครื่องของผู้ใช้ ไม่ส่งไฟล์ออกไป. หน้าแรกมีแค่ที่วางไฟล์กลางจอกับช่องแชทด้านล่าง พื้นขาวนวล ตัวเลขเขียวเข้ม. A Thai spreadsheet calculator, like asking a pivot table in plain words.">
+<meta name="claude:search" content="หน้าเว็บต้นแบบของ thai saver สำหรับวางไฟล์ Excel หรือ CSV ภาษาไทยแล้วพิมพ์ถามยอด เช่น รวมจำนวนแยกตามสาขา. ระบบบอกว่าเข้าใจคำถามว่าอะไร ถามกลับเมื่อไม่แน่ใจ และแสดงยอด แถวที่ใช้พร้อมเส้นโยง กับคำเตือน. บันทึกเป็นรูปหรือ Excel และปรับสีกับข้อความของหน้าได้. คำนวณในเครื่องของผู้ใช้ ไม่ส่งไฟล์ออกไป. หน้าแรกมีแค่ที่วางไฟล์กลางจอกับช่องแชทด้านล่าง พื้นขาวนวล ตัวเลขเขียวเข้ม. A Thai spreadsheet calculator, like asking a pivot table in plain words.">
 <meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;600;700&display=swap">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fafaf6,#111613);--card:light-dark(#fff,#1b221e);--ink:light-dark(#1b201d,#eceee9);--soft:light-dark(#5b635e,#a3ada6);--line:light-dark(#daded8,#36403a);--hot:light-dark(#1b4332,#93d6b1);--btn:light-dark(#1b4332,#2f6f53);--bar:light-dark(#b9d3c4,#3f6b55);--warn:light-dark(#fdecc8,#463511);--onwarn:light-dark(#6b4300,#ffdf9e)}
+:root{color-scheme:light dark;--bg:light-dark(#fafaf6,#111613);--card:light-dark(#fff,#1b221e);--ink:light-dark(#1b201d,#eceee9);--soft:light-dark(#5b635e,#a3ada6);--line:light-dark(#daded8,#36403a);--k:1;--r:10px;--main:#1b4332;--onbtn:#fff;--hot:light-dark(var(--main),color-mix(in srgb,var(--main) 30%,#cdf5de));--btn:light-dark(var(--main),color-mix(in srgb,var(--main) 72%,#6fc79b));--bar:light-dark(color-mix(in srgb,var(--main) 30%,#fff),color-mix(in srgb,var(--main) 60%,#6fa58a));--warn:light-dark(#fdecc8,#463511);--onwarn:light-dark(#6b4300,#ffdf9e)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body{height:100%;overflow:hidden}
-body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 "IBM Plex Sans Thai","Noto Sans Thai",Sarabun,system-ui,sans-serif;display:flex;flex-direction:column;height:100dvh}
+body{margin:0;background:var(--bg);color:var(--ink);font:calc(17px*var(--k))/1.6 "IBM Plex Sans Thai","Noto Sans Thai",Sarabun,system-ui,sans-serif;display:flex;flex-direction:column;height:100dvh}
 p{margin:0}
 button,select,textarea{font:inherit;color:inherit}
-button{min-height:44px;border:0;border-radius:10px;padding:8px 14px;cursor:pointer;background:transparent}
+button{min-height:44px;border:0;border-radius:var(--r);padding:8px 14px;cursor:pointer;background:transparent}
 button:focus-visible,select:focus-visible,#file:focus-visible+#drop span{outline:3px solid var(--hot);outline-offset:3px}
 .text{text-decoration:underline;text-underline-offset:4px;padding-inline:0;color:var(--hot)}
 .line{background:var(--card);border:1px solid var(--line)}
 #file{position:fixed;opacity:0;width:1px;height:1px}
 #start{flex:1;display:grid}
-#drop,#bad{display:grid;place-content:center;justify-items:center;gap:14px;text-align:center;cursor:pointer;padding:24px;-webkit-tap-highlight-color:transparent}#bad{flex:1;cursor:auto;overflow-y:auto}#bad h1{font-size:22px;line-height:1.4;margin:0}#bad p{color:var(--soft);max-width:22em;overflow-wrap:anywhere}#bad button{min-width:min(260px,70vw)}
+#drop,#bad{display:grid;place-content:center;justify-items:center;gap:14px;text-align:center;cursor:pointer;padding:24px;-webkit-tap-highlight-color:transparent}#bad{flex:1;cursor:auto;overflow-y:auto}#bad h1{font-size:calc(22px*var(--k));line-height:1.4;margin:0}#bad p{color:var(--soft);max-width:22em;overflow-wrap:anywhere}#bad button{min-width:min(260px,70vw)}
 #drop svg,#bad svg{width:52px;height:52px;stroke:var(--hot);stroke-width:1.4}
-#drop span{font-size:22px;font-weight:600;color:var(--hot);border-radius:6px}
+#drop span{font-size:calc(22px*var(--k));font-weight:600;color:var(--hot);border-radius:6px}
 body.over{background:color-mix(in srgb,var(--bar) 45%,var(--bg))}
 .mouse{display:none}@media(hover:hover) and (pointer:fine){.mouse{display:inline}.touch{display:none}}
 #work{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:18px max(16px,env(safe-area-inset-right,0px)) 24px max(16px,env(safe-area-inset-left,0px))}
 .col{max-width:720px;margin:auto}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r)}
 .card summary{display:flex;align-items:center;gap:12px;min-height:44px;padding:8px 14px;cursor:pointer;list-style:none}.card summary::-webkit-details-marker{display:none}
-.card summary b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.card summary span{color:var(--soft);font-size:15px;white-space:nowrap}
+.card summary b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.card summary span{color:var(--soft);font-size:calc(15px*var(--k));white-space:nowrap}
 .card summary::after{content:"";width:8px;height:8px;border:solid var(--soft);border-width:0 2px 2px 0;transform:rotate(45deg);margin:-4px 2px 0 0}.card[open] summary::after{transform:rotate(225deg);margin-top:4px}
-.card p{color:var(--soft);font-size:15px;padding:0 14px 10px;overflow-wrap:anywhere}
-.note{background:var(--warn);color:var(--onwarn);border-radius:10px;padding:10px 14px;font-size:16px}
+.card p{color:var(--soft);font-size:calc(15px*var(--k));padding:0 14px 10px;overflow-wrap:anywhere}
+.note{background:var(--warn);color:var(--onwarn);border-radius:var(--r);padding:10px 14px;font-size:calc(16px*var(--k))}
 .note p+p{margin-top:8px}
 #about{margin-top:10px}
 .tips{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
-.tips button{background:var(--card);border:1px solid var(--line);border-radius:22px;text-align:left;font-size:16px}
+.tips button{background:var(--card);border:1px solid var(--line);border-radius:22px;text-align:left;font-size:calc(16px*var(--k))}
 .slip{margin-top:26px;scroll-margin-top:14px}.slip>*+*{margin-top:12px}
-.you{width:fit-content;max-width:88%;margin-left:auto;background:var(--btn);color:#fff;border-radius:16px 16px 4px 16px;padding:9px 15px;overflow-wrap:anywhere}
+.you{width:fit-content;max-width:88%;margin-left:auto;background:var(--btn);color:var(--onbtn);border-radius:16px 16px 4px 16px;padding:9px 15px;overflow-wrap:anywhere}
 .say{font-weight:600}
-.got{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:15px;color:var(--soft)}
-.got button{min-height:36px;padding:4px 11px;text-align:left;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:15px;border-radius:8px;overflow-wrap:anywhere}
-.sum{text-align:right;color:var(--hot);font-size:clamp(40px,12vw,60px);line-height:1.15;font-weight:700;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-.sum small{font-size:22px}
+.got{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:calc(15px*var(--k));color:var(--soft)}
+.got button{min-height:36px;padding:4px 11px;text-align:left;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:calc(15px*var(--k));border-radius:8px;overflow-wrap:anywhere}
+.sum{text-align:right;color:var(--hot);font-size:calc(clamp(40px,12vw,60px)*var(--k));line-height:1.15;font-weight:700;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.sum small{font-size:calc(22px*var(--k))}
 .sub{text-align:right;font-weight:600}
-.from{font-size:15px;color:var(--soft)}.sum+.from,.sub+.from{text-align:right}
+.from{font-size:calc(15px*var(--k));color:var(--soft)}.sum+.from,.sub+.from{text-align:right}
 .g{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;padding:10px 4px;border-bottom:1px solid var(--line)}
 .g span{overflow-wrap:anywhere}.g b{font-weight:400;font-variant-numeric:tabular-nums;text-align:right}
 .g i{grid-column:1/-1;height:4px;border-radius:2px;background:var(--bar);margin-top:5px}.g.top i{background:var(--hot)}.g.top>*{font-weight:700}
-.rows{width:100%;background:var(--btn);color:#fff;font-weight:600;min-height:50px}
+.rows{width:100%;background:var(--btn);color:var(--onbtn);font-weight:600;min-height:50px}
 .acts{display:flex;flex-wrap:wrap;gap:0 22px}
-.opts{display:grid;gap:8px}.opts button{text-align:left;display:flex;justify-content:space-between;gap:12px;align-items:center}.opts small{color:var(--soft);font-size:15px;white-space:nowrap}
+.opts{display:grid;gap:8px}.opts button{text-align:left;display:flex;justify-content:space-between;gap:12px;align-items:center}.opts small{color:var(--soft);font-size:calc(15px*var(--k));white-space:nowrap}
+/* the look (see #look): --k the size of letters, --r how round */
+.no-tips #tips,.no-sample #sample,.no-bars .g i,.no-lines .trace svg,.no-tune #tune{display:none!important}.no-lines .trace{padding-left:0!important}
 button.sum{display:block;width:100%;padding:0;border-radius:8px}
-.near td,.near th{transition:none}.near tr.on td{background:color-mix(in srgb,var(--bar) 45%,transparent);animation:lit .5s both;animation-delay:calc(var(--i)*45ms)}.near tr.off td{color:var(--soft);opacity:.6}.near tr.skip td{color:var(--soft);font-size:14px;text-align:left}
+.near tr.on td{background:color-mix(in srgb,var(--bar) 45%,transparent);animation:lit .5s both;animation-delay:calc(var(--i)*45ms)}.near tr.off td{color:var(--soft);opacity:.6}.near tr.skip td{color:var(--soft);font-size:calc(14px*var(--k));text-align:left}
 .near td.v,.near th.v{font-weight:600;text-align:right}
 @keyframes lit{from{background:transparent}}
 @media(prefers-reduced-motion:reduce){.near tr.on td{animation:none}}
@@ -63,34 +65,55 @@ dialog{border:0;padding:0;margin:auto auto 0;width:min(560px,100%);max-width:100
 dialog::backdrop{background:rgb(0 0 0/.45)}
 dialog form{display:grid;gap:8px;background:transparent;border:0;border-radius:0;padding:20px max(16px,env(safe-area-inset-right,0px)) max(18px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));align-items:stretch}
 dialog form:focus-within{box-shadow:none}
-dialog h2{font-size:20px;line-height:1.4;margin:0 0 4px}
-.opt{display:flex;align-items:center;gap:12px;min-height:50px;padding:8px 14px;border:1px solid var(--line);border-radius:10px;background:var(--card);cursor:pointer}.opt span{flex:1;overflow-wrap:anywhere}.opt small{color:var(--soft);font-size:15px}
+dialog h2{font-size:calc(20px*var(--k));line-height:1.4;margin:0 0 4px}
+.opt{display:flex;align-items:center;gap:12px;min-height:50px;padding:8px 14px;border:1px solid var(--line);border-radius:var(--r);background:var(--card);cursor:pointer}.opt span{flex:1;overflow-wrap:anywhere}.opt small{color:var(--soft);font-size:calc(15px*var(--k))}
 .opt input{width:20px;height:20px;accent-color:var(--hot);margin:0;flex:none}.opt:has(:checked){border-color:var(--hot);box-shadow:0 0 0 1px var(--hot)}.opt:has(:focus-visible){outline:3px solid var(--hot);outline-offset:2px}
 .go{position:sticky;bottom:0;background:var(--bg);display:grid;gap:4px;padding-top:8px}
-textarea.copy{width:100%;height:150px;border:1px solid var(--line);border-radius:10px;padding:10px;font-size:16px;background:var(--card)}
+textarea.copy{width:100%;height:150px;border:1px solid var(--line);border-radius:var(--r);padding:10px;font-size:calc(16px*var(--k));background:var(--card)}
 .edit{display:grid;gap:10px}
-.edit label{display:grid;gap:2px;font-size:15px;color:var(--soft)}
-select{min-height:46px;font-size:17px;border:1px solid var(--line);border-radius:10px;padding:6px 10px;background:var(--card);color:var(--ink);width:100%}
+.edit label{display:grid;gap:2px;font-size:calc(15px*var(--k));color:var(--soft)}
+select{min-height:46px;font-size:calc(17px*var(--k));border:1px solid var(--line);border-radius:var(--r);padding:6px 10px;background:var(--card);color:var(--ink);width:100%}
 .cond{display:flex;justify-content:space-between;align-items:center;gap:12px;border-top:1px solid var(--line)}
 .scroll{overflow:auto;max-height:420px}
-table{border-collapse:collapse;font-size:14px}th,td{padding:6px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap;max-width:260px;overflow:hidden;text-overflow:ellipsis}
+table{border-collapse:collapse;font-size:calc(14px*var(--k))}th,td{padding:6px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap;max-width:260px;overflow:hidden;text-overflow:ellipsis}
 .wait::after{content:"";display:inline-block;width:.9em;height:.9em;margin-left:.5em;border:3px solid var(--line);border-top-color:var(--hot);border-radius:50%;animation:r 1s linear infinite;vertical-align:-.1em}
 @keyframes r{to{transform:rotate(1turn)}}
 @media(prefers-reduced-motion:reduce){.wait::after{animation:none}}
 #foot{padding:8px max(12px,env(safe-area-inset-right,0px)) max(10px,env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px))}
-#state{font-size:14px;color:var(--soft);padding:0 6px 8px}
+#state{font-size:calc(14px*var(--k));color:var(--soft);padding:0 6px 8px}
 progress{width:100%;height:4px;accent-color:var(--hot);display:block}
 form{display:flex;align-items:flex-end;gap:2px;background:var(--card);border:1px solid var(--line);border-radius:26px;padding:4px}
 form:focus-within{border-color:var(--hot);box-shadow:0 0 0 1px var(--hot)}
-textarea{flex:1;border:0;background:transparent;resize:none;font-size:17px;line-height:1.5;padding:9px 4px;height:44px;max-height:130px;outline:0}
+textarea{flex:1;border:0;background:transparent;resize:none;font-size:calc(17px*var(--k));line-height:1.5;padding:9px 4px;height:44px;max-height:130px;outline:0}
 textarea::placeholder{color:var(--soft)}
 .round{width:44px;padding:0;flex:none;border-radius:50%;display:grid;place-items:center}.round svg{width:22px;height:22px;stroke:currentColor;stroke-width:1.9}
-#send{background:var(--btn);color:#fff}
+#send{background:var(--btn);color:var(--onbtn)}
 svg{fill:none;stroke-linecap:round;stroke-linejoin:round}
-#small{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:0 14px;font-size:14px;color:var(--soft);text-align:center}
+#small{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:0 14px;font-size:calc(14px*var(--k));color:var(--soft);text-align:center}
+.trace{position:relative;padding-left:40px}.trace svg{position:absolute;left:0;top:0;width:40px;pointer-events:none;stroke:var(--hot);stroke-width:1.3;opacity:.55}
+.trace path{stroke-dasharray:1;animation:flow .6s both;animation-delay:calc(var(--i)*45ms)}@keyframes flow{from{stroke-dashoffset:-1}to{stroke-dashoffset:0}}
+@media(prefers-reduced-motion:reduce){.trace path{animation:none}}
+.trace .big{color:var(--hot);font-size:calc(32px*var(--k));font-weight:700;line-height:1.2;margin-left:-40px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.trace .from{padding-bottom:8px}
+.trace .scroll{max-height:none}
+.opt svg{width:24px;height:24px;stroke:var(--hot);stroke-width:1.6;flex:none}button.opt{width:100%;text-align:left}
+.shot{width:100%;height:auto;display:block;border:1px solid var(--line);border-radius:var(--r)}
+#panel{position:fixed;inset:auto 0 0;z-index:5;margin:auto;max-width:560px;height:min(52dvh,460px);display:flex;flex-direction:column;background:var(--bg);border:1px solid var(--line);border-bottom:0;border-radius:18px 18px 0 0;box-shadow:0 -6px 24px rgb(0 0 0/.16)}
+#panel .in{overflow:auto;padding:14px 16px;display:grid;gap:12px}#panel h2{font-size:18px;margin:0}#panel h3{font-size:16px;margin:8px 0 0}#panel label{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;font-size:16px}
+#panel label.t{display:block;min-height:0}#panel .in{grid-auto-rows:max-content}#panel input[type=text]{font:inherit;font-size:16px;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:6px 10px;width:100%}
+#panel input[type=color]{width:56px;height:44px;padding:2px;border:1px solid var(--line);border-radius:8px;background:var(--card)}#panel input[type=range]{flex:1;max-width:60%;height:44px;accent-color:var(--hot)}#panel input[type=checkbox]{width:22px;height:22px;accent-color:var(--hot)}
+#panel .foot{display:flex;flex-wrap:wrap;gap:0 8px;padding:8px 12px max(8px,env(safe-area-inset-bottom,0px));border-top:1px solid var(--line)}#panel .foot .rows{width:auto;flex:1;min-height:44px}
+#swatch{display:flex;gap:8px;flex-wrap:wrap}#swatch button{width:44px;height:44px;padding:0;border-radius:50%;border:2px solid var(--line)}
+body.tuning{height:calc(100dvh - min(52dvh,460px))}
 </style>
 </head>
 <body>
+<script type="application/json" id="look">
+{
+  "main": "#1b4332", "ground": "#fafaf6", "size": 1, "round": 10,
+  "touch": "แตะเพื่อวางไฟล์", "mouse": "วางไฟล์ตรงนี้ หรือคลิกเพื่อเลือก", "hint": "อยากรู้อะไรจากไฟล์นี้", "sampleText": "ลองกับไฟล์ตัวอย่าง", "rowsText": "ดูแถวที่ใช้คิด", "takeText": "นำไปใช้ต่อ",
+  "tips": true, "sample": true, "lines": true, "bars": true, "picture": true, "excel": true, "tune": true
+}
+</script>
 <input type="file" id="file" aria-label="เลือกไฟล์" accept=".xlsx,.xlsm,.xls,.xlsb,.ods,.csv,.tsv,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
 <label id="drop" for="file" style="flex:1">
   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M12 18v-6M9.5 14.3 12 11.8l2.5 2.5"/></svg>
@@ -107,6 +130,7 @@ svg{fill:none;stroke-linecap:round;stroke-linejoin:round}
   <div class="tips" id="tips"></div>
   <div id="out" aria-live="polite"></div>
 </div></main>
+<section id="panel" aria-label="ปรับหน้าตา" hidden></section>
 <dialog id="sheet" aria-labelledby="ask"></dialog>
 <div id="foot"><div class="col">
   <div id="state" role="status"><span id="say">กำลังเตรียมตัวคำนวณ</span><progress id="got" max="100" value="0"></progress></div>
@@ -115,12 +139,25 @@ svg{fill:none;stroke-linecap:round;stroke-linejoin:round}
     <textarea id="q" rows="1" aria-label="สิ่งที่อยากรู้" placeholder="อยากรู้อะไรจากไฟล์นี้" enterkeyhint="send"></textarea>
     <button class="round" id="send" aria-label="ส่ง"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
   </form>
-  <div id="small"><span>ไฟล์ไม่ออกจากเครื่องคุณ</span><button class="text" id="sample" type="button">ลองกับไฟล์ตัวอย่าง</button></div>
+  <div id="small"><span>ไฟล์ไม่ออกจากเครื่องคุณ</span><button class="text" id="sample" type="button">ลองกับไฟล์ตัวอย่าง</button><button class="text" id="tune" type="button">ปรับหน้าตา</button></div>
 </div></div>
 <script>{
 const $ = id => document.getElementById(id), el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const button = (text, cls, run) => { const b = el("button", cls, text); b.type = "button"; b.onclick = run; return b; };
 const n = x => Number(x).toLocaleString("th-TH-u-nu-latn");
+// ---- the look: every colour, size and word that may be changed stands in #look and nowhere else. Warnings, เข้าใจว่า and the line on where the file stays are not in it: no look may hide them.
+const LOOK = JSON.parse($("look").textContent), LOOKS = "thai-saver-look", lum = h => { const [a, b, c] = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(x => x <= .04045 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4); return .2126 * a + .7152 * b + .0722 * c; }, contrast = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + .05) / (y + .05); };
+const fair = x => Object.fromEntries(Object.entries(LOOK).map(([k, v]) => { const y = x[k]; return [k, typeof y !== typeof v ? v : /^(main|ground)$/.test(k) && !/^#[0-9a-f]{6}$/i.test(y) ? v : k === "size" ? Math.min(1.25, Math.max(.95, y)) : k === "round" ? Math.min(22, Math.max(0, y)) : typeof y === "string" && !y.trim() ? v : typeof y === "string" ? y.slice(0, 60) : y]; }));
+let look = { ...LOOK };
+function wear() {
+  const e = document.documentElement, set = (k, v) => e.style.setProperty(k, v);
+  set("--main", look.main); set("--onbtn", contrast(look.main, "#ffffff") >= contrast(look.main, "#111111") ? "#fff" : "#111"); set("--k", look.size); set("--r", look.round + "px"); set("--bg", `light-dark(${look.ground},#111613)`);
+  for (const k of ["tips", "sample", "lines", "bars", "tune"]) e.classList.toggle("no-" + k, !look[k]);
+  document.querySelector(".touch").textContent = look.touch; document.querySelector(".mouse").textContent = look.mouse; $("q").placeholder = look.hint; $("sample").textContent = look.sampleText;
+  document.querySelectorAll("[data-say]").forEach(b => { b.textContent = look[b.dataset.say]; });
+}
+try { look = fair(JSON.parse(localStorage.getItem(LOOKS)) || {}); } catch (e) { }
+wear();
 // ---- the worker: Python, the scripts of thai saver, and the file. Nothing leaves it but answers.
 function inWorker() {
   let py;
@@ -272,12 +309,13 @@ async function figure(slip, c) {
   if (r.times) out.push(button(`คูณกับ ${r.times} ให้เป็นยอดเงิน`, "line", () => { slip.heard = []; figure(slip, { ...c, times: r.times }); }));
   if (r.groups.length) out.push(groups(r));
   const acts = el("div", "acts");
-  if (r.used) out.push(button(r.ties ? "ดูแถวนั้น" : "ดูแถวที่ใช้คิด", "rows", () => list(rows, c, "used")));
+  if (r.used) out.push(said("rowsText", "rows", () => list(rows, c, "used")));
   if (r.of > r.used && !r.none) acts.append(button("ดูแถวที่ไม่ได้ใช้", "text", () => list(rows, c, "out")));
-  if (!r.none) acts.append(button("คัดลอกยอด", "text", e => copy(e.currentTarget, rows, words(slip, r, notes))));
+  if (!r.none) acts.append(said("takeText", "text", () => take_(slip, r, notes, rows)));
   acts.append(button("ไม่ใช่แบบนี้ ขอแก้", "text", () => { turn(); show(slip); }));
   slip.replaceChildren(...out, acts, rows);
 }
+const said = (k, cls, run) => { const b = button(look[k], cls, run); b.dataset.say = k; return b; };  // a button whose words are in the look
 function groups(r) {
   const box = el("div"), big = Math.max(...r.groups.map(g => Math.abs(g.size || 0))) || 1, top = new Set(r.first || []);
   const show = some => box.replaceChildren(...some.map(g => {
@@ -287,9 +325,9 @@ function groups(r) {
   if (r.groups.length > 12) box.append(button(`ดูอีก ${n(r.groups.length - 12)} กลุ่ม`, "text", () => show(r.groups.slice(0, 500))));
   return box;
 }
-async function list(box, c, which) {
+async function list(box, c, which, most = 10) {
   box.replaceChildren(el("p", "wait", "กำลังเปิดแถว")); box.scrollIntoView({ block: "nearest" });
-  await call("ask", c); const used = which === "used", a = await (used ? call("near", 30) : call("rows", which, 0, 100));  // asked again, for another question may have come between
+  const whole = await call("ask", c), used = which === "used", a = await (used ? call("near", most, 1) : call("rows", which, 0, 100));  // asked again, for another question may have come between
   if (a.no) return box.replaceChildren(el("p", "note", a.no));
   const r = a.ok, t = el("table"), h = t.createTHead().insertRow(), b = t.createTBody(), w = el("div", "scroll" + (used ? " near" : "")), twice = used && r.rows.some(x => x.value != null) && !["distinct", "count"].includes(r.op);
   if (used) {
@@ -307,7 +345,20 @@ async function list(box, c, which) {
   w.append(t); w.tabIndex = 0;
   const all = used ? r.all : r.all, shown = used ? r.shown : Math.min(100, r.all);
   const say = `${used ? "แถวที่ใช้" : "แถวที่ไม่ได้ใช้"} ` + (shown < all ? `แสดง ${n(shown)} จาก ${n(all)} แถว` : `${n(all)} แถว`) + (used && r.sum != null ? (shown < all ? ` เฉพาะที่แสดงรวมได้ ${r.sum}` : ` รวมได้ ${r.sum}`) : "");
-  box.replaceChildren(el("p", "from", say), w); box.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth" });
+  const parts = whole.ok ? whole.ok.parts : [], out = [el("p", "from", say), w];
+  if (used && parts.length === 1) {  // the figure, and a line to it from every row that it is made of
+    const d = el("div", "trace"), v = document.createElementNS("http://www.w3.org/2000/svg", "svg"), big = el("p", "big", (parts[0].value ?? "") + (parts[0].unit ? " " + parts[0].unit : ""));
+    v.setAttribute("aria-hidden", "true"); d.append(big, ...out, v); out.splice(0, 2, d);
+    const draw = () => {
+      if (!d.isConnected) return; const top = d.getBoundingClientRect().top, from = big.getBoundingClientRect().bottom - top + 2, on = [...b.querySelectorAll(".on")], step = Math.min(3, 26 / on.length);
+      v.setAttribute("height", d.offsetHeight);
+      v.replaceChildren(...on.map((l, i) => { const k = l.getBoundingClientRect(), y = k.top - top + k.height / 2, x = 32 - i * step, p = document.createElementNS("http://www.w3.org/2000/svg", "path"); p.setAttribute("d", `M${x} ${from}V${y - 7}Q${x} ${y} 39 ${y}`); p.setAttribute("pathLength", 1); p.style.setProperty("--i", Math.min(i, 20)); return p; }));
+    };
+    const eye = new ResizeObserver(() => d.isConnected ? draw() : eye.disconnect()); eye.observe(d); requestAnimationFrame(draw);
+  }
+  const acts = el("div", "acts"); if (used && shown < all && most < 100) acts.append(button("ดูแถวเพิ่ม", "text", () => list(box, c, which, 100)));
+  acts.append(button("กลับไปที่คำตอบ", "text", () => show(box.closest(".slip")))); out.push(acts);
+  box.replaceChildren(...out); box.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth" });
 }
 // ---- the figure to take along: never without what it is of and what it warns of
 function words(slip, r, notes) {
@@ -320,13 +371,63 @@ function words(slip, r, notes) {
   out.push("", `จากไฟล์ ${held ? held.name : ""} ใช้ ${n(r.used)} จาก ${n(r.of)} แถว`);
   return out.join("\n");
 }
-async function copy(b, box, text) {
+async function copy(box, text) {
   let ok = false;
   try { await navigator.clipboard.writeText(text); ok = true; } catch (e) {
     const t = el("textarea", "copy", text); t.readOnly = true; document.body.append(t); t.select(); try { ok = document.execCommand("copy"); } catch (e) { } t.remove();
   }
-  if (ok) { b.textContent = "คัดลอกแล้ว พร้อมที่มาและคำเตือน"; setTimeout(() => { b.textContent = "คัดลอกยอด"; }, 2500); return; }
+  if (ok) return box.replaceChildren(el("p", "from", "คัดลอกแล้ว พร้อมที่มาและคำเตือน"));
   const t = el("textarea", "copy", text); t.readOnly = true; t.setAttribute("aria-label", "ข้อความให้คัดลอก"); box.replaceChildren(el("p", "from", "เบราว์เซอร์นี้ไม่ให้คัดลอกเอง กดค้างที่ข้อความแล้วเลือกคัดลอก"), t); t.focus(); t.select();
+}
+// In a claude.ai page a file is saved by the viewer's own app, elsewhere by a plain link. null: this view can't.
+const inside = self.claude && claude.use, saver = inside ? claude.use("downloads").catch(() => null) : null;
+async function save(name, blob) {  // "" when it is saved, else why not
+  if (!inside) { const a = el("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 6e4); return ""; }
+  const d = await Promise.race([saver, new Promise(f => setTimeout(f, 8000, null))]);
+  if (!d) return "หน้านี้บันทึกไฟล์ให้ไม่ได้ ลองเปิดลิงก์ในเบราว์เซอร์ Chrome";
+  try { await d.save({ filename: name, data: blob }); return ""; } catch (e) { return e.code === "declined" ? "ยังไม่ได้บันทึก" : e.code === "host_unavailable" ? "แอปนี้บันทึกไฟล์ไม่ได้ ให้เปิดลิงก์ใน Chrome แล้วลองใหม่" : e.code === "rate_limited" ? "มีหน้าต่างบันทึกเปิดอยู่ รอสักครู่แล้วลองใหม่" : "บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง"; }
+}
+const ICON = { copy: "M9 9h10v11H9zM15 9V4H5v11h4", picture: "M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.500 9h.01", excel: "M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M12 11v6M9.500 14.700 12 17.200l2.500-2.500" };
+function take_(slip, r, notes, box) {
+  const d = $("sheet"), f = el("form"), h = el("h2", "", look.takeText), stem = (held ? held.name : "ไฟล์").replace(/\.[a-z]+$/i, "").slice(0, 60); h.id = "ask"; f.append(h); f.onsubmit = e => e.preventDefault();
+  const row = (icon, label, run) => { const b = button("", "opt", async () => { d.close(); box.replaceChildren(el("p", "wait", "กำลังเตรียม")); box.scrollIntoView({ block: "nearest" }); try { await run(); } catch (e) { box.replaceChildren(el("p", "note", "ทำไม่สำเร็จ ลองใหม่อีกครั้ง")); } box.scrollIntoView({ block: "nearest" }); }); const v = document.createElementNS("http://www.w3.org/2000/svg", "svg"), p = document.createElementNS("http://www.w3.org/2000/svg", "path"); v.setAttribute("viewBox", "0 0 24 24"); v.setAttribute("aria-hidden", "true"); p.setAttribute("d", ICON[icon]); v.append(p); b.append(v, el("span", "", label)); f.append(b); };
+  const done = (what, why, ...more) => box.replaceChildren(el("p", why ? "note" : "from", why || what), ...more);
+  row("copy", "คัดลอกยอด", () => copy(box, words(slip, r, notes)));
+  if (look.picture) row("picture", "บันทึกเป็นรูป", async () => {
+    const c = await picture(slip, r, notes), blob = await new Promise(f => c.toBlob(f, "image/png")), why = await save(`ยอด-${stem}.png`, blob), i = el("img", "shot"); i.src = c.toDataURL("image/png"); i.alt = words(slip, r, notes);
+    done("บันทึกรูปแล้ว พร้อมที่มาและคำเตือน", why && why + " หรือกดค้างที่รูปข้างล่างเพื่อบันทึก", i);
+  });
+  if (look.excel && r.used) row("excel", "ดาวน์โหลด Excel", async () => {
+    await call("ask", slip.c); const a = await call("workbook", slip.q, held ? held.name : "", slip.heard || []); if (a.no) return done("", a.no);
+    const bytes = Uint8Array.from(atob(a.ok.file), x => x.charCodeAt(0));
+    done(`บันทึก Excel แล้ว มีแถวที่ใช้ครบ ${n(a.ok.rows)} แถว สูตรตรวจยอด และคำเตือน`, await save(`ยอด-${stem}.xlsx`, new Blob([bytes], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" })));
+  });
+  f.append(el("p", "from", "แนบที่มาและคำเตือนไปด้วยทุกแบบ"), button("ปิด", "text", () => d.close()));
+  d.replaceChildren(f); d.onclick = e => { if (e.target === d) d.close(); }; d.showModal(); d.scrollTop = 0;
+}
+async function picture(slip, r, notes) {  // drawn here, on this device; as tall as its warnings need
+  const W = 1080, P = 72, c = el("canvas"), g = c.getContext("2d"), face = '"IBM Plex Sans Thai","Noto Sans Thai",Sarabun,sans-serif', part = p => (p.value ?? "ไม่มีตัวเลข") + (p.unit ? " " + p.unit : "");
+  try { await Promise.all(["400 34px", "700 34px"].map(x => document.fonts.load(x + ' "IBM Plex Sans Thai"', "ยอด 1"))); } catch (e) { }
+  const cut = self.Intl && Intl.Segmenter ? x => [...new Intl.Segmenter("th", { granularity: "word" }).segment(x)].map(k => k.segment) : x => x.split(/(?<=\s)/);
+  const font = (size, bold) => { g.font = `${bold ? 700 : 400} ${size}px ${face}`; };
+  const lines = (text, width) => { const out = [""]; for (let w of cut(text)) { if (g.measureText(out.at(-1) + w).width > width && out.at(-1)) out.push(""); while (g.measureText(w).width > width) { let k = w.length; while (g.measureText(w.slice(0, k)).width > width) k--; out[out.length - 1] = w.slice(0, k); out.push(""); w = w.slice(k); } out[out.length - 1] += out.at(-1) ? w : w.trimStart(); } return out; };
+  const best = r.first && r.groups[0], some = r.groups.slice(0, 12), big = Math.max(...some.map(x => Math.abs(x.size || 0))) || 1;
+  const run = draw => {  // once to measure, once to draw
+    let y = P; const put = (text, size, o = {}) => { font(size, o.bold); g.fillStyle = o.ink || "#1b201d"; const x = o.pad || 0; for (const l of lines(text, W - 2 * P - 2 * x)) { y += size * 1.5; if (draw && !o.dry) { g.textAlign = o.right ? "right" : "left"; g.fillText(l, o.right ? W - P : P + x, y - size * .42); } } };
+    put(slip.q, 42, { bold: true }); y += 8;
+    for (const x of [r.title, ...r.says.map(x => "เฉพาะ " + x)]) put(x, 30, { ink: "#5b635e" });
+    y += 20;
+    if (best) { put(r.first.join(", "), 84, { bold: true, right: true, ink: look.main }); put(`${part(best.parts[0])} ${slip.c.rank === "min" ? "น้อยที่สุด" : "มากที่สุด"}`, 40, { bold: true, right: true }); put("ทุกกลุ่ม: " + r.parts.map(part).join(", "), 30, { right: true, ink: "#5b635e" }); }
+    else for (const p of r.parts) put(part(p), 104, { bold: true, right: true, ink: look.main });
+    y += 20;
+    if (notes.length) {
+      const top = y, block = dry => { y = top + 18; for (const x of notes) put(x, 30, { pad: 28, ink: "#6b4300", dry }); y += 22; }; block(true);
+      if (draw) { g.fillStyle = "#fdecc8"; g.fillRect(P, top, W - 2 * P, y - top); block(false); } y += 20;
+    }
+    if (some.length) { put("แยกตาม " + r.by, 30, { ink: "#5b635e" }); for (const x of some) { const t = x.parts.map(part).join(", "); font(34); const wide = g.measureText(t).width, top = y; if (draw) { g.textAlign = "right"; g.fillStyle = "#1b201d"; g.fillText(t, W - P, y + 51 - 14); } font(34); const names = lines(x.name, Math.max(260, W - 2 * P - wide - 30)); for (const l of names) { y += 51; if (draw) { g.textAlign = "left"; g.fillStyle = "#1b201d"; g.fillText(l, P, y - 14); } } if (x.size != null && look.bars) { if (draw) { g.globalAlpha = .35; g.fillStyle = look.main; g.fillRect(P, y + 2, Math.max(4, (W - 2 * P) * Math.abs(x.size) / big), 8); g.globalAlpha = 1; } } y += 18; } if (r.groups.length > 12) put(`และอีก ${n(r.groups.length - 12)} กลุ่ม`, 30, { ink: "#5b635e" }); y += 20; }
+    put(`จากไฟล์ ${held ? held.name : ""} ใช้ ${n(r.used)} จาก ${n(r.of)} แถว`, 28, { ink: "#5b635e" }); return y + P;
+  };
+  c.width = W; c.height = 10; const H = Math.ceil(run(0)); c.height = H; g.fillStyle = look.ground; g.fillRect(0, 0, W, H); run(1); return c;
 }
 // ---- one part of the question, changed on a sheet from the foot of the screen
 function sheet(title, some, many, done, more) {  // some: [[label, value, picked, small]]
@@ -380,6 +481,24 @@ function fix(slip) {  // the same question, changed by hand
   });
   return box;
 }
+// ---- ปรับหน้าตา: for the owner. What is changed is kept on this device and copied out, to be written into #look.
+function tuning() {
+  const p = $("panel"), box = el("div", "in"), foot = el("div", "foot"), why = el("p", "note"), keep = () => { wear(); why.hidden = contrast(look.main, look.ground) >= 4.5; try { localStorage.setItem(LOOKS, JSON.stringify(look)); } catch (e) { } };
+  why.textContent = "สีหลักกับสีพื้นใกล้กันเกินไป ตัวเลขจะอ่านยาก ลองเลือกสีหลักให้เข้มขึ้น";
+  const field = (k, label, type, more = {}) => { const l = el("label", type === "text" ? "t" : ""), i = el("input"); i.type = type; i.id = "look-" + k; Object.assign(i, more); if (type === "checkbox") i.checked = look[k]; else i.value = look[k]; i.oninput = () => { look = fair({ ...look, [k]: type === "checkbox" ? i.checked : type === "range" ? Number(i.value) : i.value }); keep(); }; l.append(el("span", "", label), i); return l; };
+  const sw = el("div"); sw.id = "swatch"; for (const [name, main, ground] of [["เขียว", "#1b4332", "#fafaf6"], ["น้ำเงิน", "#1d3f72", "#f8fafc"], ["ม่วง", "#4c2f6f", "#fbf9fc"], ["แดงอิฐ", "#8a2f1f", "#fcf9f6"], ["ดำ", "#222222", "#ffffff"]]) { const b = button("", "", () => { look = { ...look, main, ground }; keep(); tuning(); }); b.style.background = main; b.setAttribute("aria-label", "ชุดสี" + name); sw.append(b); }
+  box.append(el("h2", "", "ปรับหน้าตา"), el("p", "from", "เห็นผลทันทีบนหน้าจอนี้ และเก็บไว้ในเครื่องนี้เท่านั้น"), button("เปิดหน้าผลตัวอย่าง", "line", () => { $("sample").click(); later = "รวมจำนวนแยกตามสาขา"; }),
+    el("h3", "", "สี"), sw, field("main", "สีหลัก", "color"), field("ground", "สีพื้น (โหมดสว่าง)", "color"), why, el("h3", "", "ขนาดและรูปทรง"), field("size", "ขนาดตัวหนังสือ", "range", { min: .95, max: 1.25, step: .05 }), field("round", "มุมโค้ง", "range", { min: 0, max: 22, step: 2 }),
+    el("h3", "", "ข้อความ"), field("touch", "กลางจอ บนมือถือ", "text"), field("mouse", "กลางจอ บนคอม", "text"), field("hint", "ในช่องแชท", "text"), field("sampleText", "ลิงก์ไฟล์ตัวอย่าง", "text"), field("rowsText", "ปุ่มดูแถว", "text"), field("takeText", "ปุ่มนำไปใช้", "text"),
+    el("h3", "", "เปิดหรือปิด"), field("tips", "คำถามตัวอย่าง", "checkbox"), field("sample", "ลิงก์ไฟล์ตัวอย่าง", "checkbox"), field("lines", "เส้นโยงแถวกับยอด", "checkbox"), field("bars", "แถบสีใต้แต่ละกลุ่ม", "checkbox"), field("picture", "บันทึกเป็นรูป", "checkbox"), field("excel", "ดาวน์โหลด Excel", "checkbox"),
+    el("p", "from", "คำเตือน ป้าย เข้าใจว่า และประโยค ไฟล์ไม่ออกจากเครื่องคุณ ปิดหรือแก้ไม่ได้ เพราะใช้กันการเข้าใจยอดผิด"));
+  const out = el("div");
+  foot.append(button("คัดลอกค่า", "rows", () => { const d = Object.fromEntries(Object.entries(look).filter(([k, v]) => v !== LOOK[k])); box.prepend(out); box.scrollTop = 0; copy(out, Object.keys(d).length ? "ค่าหน้าตาเว็บที่เลือก: " + JSON.stringify(d) : "ใช้ค่าหน้าตาเดิม ไม่ได้เปลี่ยน").then(() => { if (!out.querySelector("textarea")) out.firstChild.textContent = "คัดลอกค่าแล้ว วางส่งในแชทของโปรเจกต์ได้เลย"; }); }),
+    button("คืนค่าเดิม", "text", () => { look = { ...LOOK }; keep(); tuning(); }), button("ปิด", "text", () => { p.hidden = true; document.body.classList.remove("tuning"); }));
+  p.replaceChildren(box, foot); p.hidden = false; document.body.classList.add("tuning"); keep();
+}
+$("tune").onclick = tuning;
+const named = () => { if (location.hash === "#tune") tuning(); }; addEventListener("hashchange", named); named();
 // ---- the file
 const EXT = /\.(xlsx|xlsm|xls|xlsb|ods|csv|tsv)$/i;
 async function take(f) {

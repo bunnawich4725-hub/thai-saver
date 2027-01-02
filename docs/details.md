@@ -1,8 +1,8 @@
-# thai saver 2.0: รายละเอียด / Details
+# thai saver 2.1: รายละเอียด / Details
 
 หน้านี้คือเนื้อหาเต็มที่เคยอยู่ในหน้าแรก เริ่มใช้งานให้ดู[หน้าแรก](../README.md) วิธีใช้ทุกคำสั่งอยู่ใน[คู่มือ](../thai-saver/README.md) / *The full text that used to be the front page. To start, see the [front page](../README.md#english).*
 
-หน้านี้มี: [ทำงานอย่างไร](#ทำงานอย่างไร) · [ทฤษฎี](#ทฤษฎี) · [จุดเด่น](#จุดเด่นของ-20) · [จุดอ่อน](#จุดอ่อนของ-20) · [เทียบรุ่น](#เทียบรุ่น) · [ใช้กับบริการ AI ตัวอื่น](#ใช้กับ-ai-ตัวอื่น-ทดลอง) · [English](#english) · [รุ่นที่ผ่านมา](#รุ่นที่ผ่านมา--changelog) · [ทดสอบเอง](#ทดสอบเอง)
+หน้านี้มี: [ทำงานอย่างไร](#ทำงานอย่างไร) · [ทฤษฎี](#ทฤษฎี) · [ใหม่ใน 2.1](#ใหม่ใน-21) · [จุดเด่น](#จุดเด่นของ-20) · [จุดอ่อน](#จุดอ่อนที่ยังมี) · [เทียบรุ่น](#เทียบรุ่น) · [ใช้กับบริการ AI ตัวอื่น](#ใช้กับ-ai-ตัวอื่น-ทดลอง) · [English](#english) · [รุ่นที่ผ่านมา](#รุ่นที่ผ่านมา--changelog) · [ทดสอบเอง](#ทดสอบเอง)
 
 ## ทำอะไรได้บ้าง / What it does
 
@@ -51,6 +51,135 @@ AI เขียนต่อท้ายคำถามได้ว่าเข�
 
 โปรเจคนี้ให้คำตอบที่ถูกมาก่อนการประหยัด รุ่น 2.0 จึงยอมใช้โทเคนเพิ่ม เพื่อส่งข้อความรอบคำตอบมากขึ้นและตรวจคำตอบเพิ่ม
 
+## ใหม่ใน 2.1
+
+มีสองเรื่อง คือยอดจากตารางที่เคยผิดโดยไม่เตือน และ[การแปลหนังสือทั้งเล่ม](#แปลหนังสือทั้งเล่ม) ซึ่งยังทดลองอยู่ ส่วนตารางวัดเมื่อ 2 ม.ค. 2027
+
+| เรื่อง | 2.0 | 2.1 |
+|---|---|---|
+| ชีตที่เป็นสำเนา | นับซ้ำ | เหมือนกันทั้งชีต นับครั้งเดียวและบอก ถ้าแก้บางแถว ให้ยอดแยกชีต |
+| สองเงื่อนไขคั่นด้วยจุลภาค | นับทุกแถวโดยไม่เตือน | นับเฉพาะแถวที่เข้าทั้งสองเงื่อนไข |
+| คอลัมน์สกุลเงิน | บวกเป็นยอดเดียว | แยกยอดตามสกุลเงิน |
+| เครื่องหมายลบอยู่ท้าย | อ่าน `200-` เป็นบวก | `1,250.00-` เป็นลบและบอก ส่วน `200-` ที่ปนกับ `200` ไม่นับและบอก |
+| เงื่อนไขที่ใช้ไม่ได้ | บางคำถูกข้ามโดยไม่บอก | กรองแถวหรือเตือน |
+| ค่าสูงสุด ต่ำสุด | บอกเฉพาะตัวเลข | แสดงทั้งแถว เมื่อมีคำใบ้ |
+| มีกี่แบบที่ไม่ซ้ำ | ไม่คำนวณ | นับให้ เมื่อมีคำใบ้ |
+| ตารางไม่เกิน 40 แถว | ส่งเฉพาะส่วน | ส่งทั้งตาราง เมื่อใช้กับโปรแกรม AI อื่นหรือ `/thai` |
+| มัธยฐาน | ไม่คำนวณ | ทั้งตารางหรือแยกกลุ่ม เมื่อมีคำใบ้ |
+| ยอดที่ต้องใช้สองตาราง | ไม่คำนวณ | เชื่อมด้วยรหัสที่มีทั้งสองตาราง รหัสซ้ำในตารางที่สองจะไม่รวม รหัสที่ไม่มีคู่จะบอก เมื่อมีคำใบ้ |
+| คอลัมน์ปีหรืออันดับ | ไม่ใช้เป็นตัวเลข | เปรียบเทียบและหาค่าสูงสุดได้ แต่ไม่นำมาบวก |
+| ช่วงวันที่ แยกสองคอลัมน์ คูณสองคอลัมน์ โดยไม่มีคำใบ้ | มักผิดโดยไม่เตือน | คำนวณตามคำถาม |
+| ตาราง 300,000 แถว | 128 วินาที | 15 วินาที |
+
+![ข้อสอบล็อกสามชุด ผิดไม่เตือนจาก 80 เหลือ 4 จาก 90 เหลือ 0 และจาก 27 เหลือ 0](images/exam21-th.png)
+
+| ข้อสอบล็อก | รุ่น | ถูก | ให้ AI คิดเอง | บอกหรือเตือน | ผิดไม่เตือน |
+|---|---|---|---|---|---|
+| 282 ข้อ เรื่องเงื่อนไข | 2.0 | 194 | 0 | 8 | 80 |
+| | **2.1** | **242** | 0 | 36 | **4** |
+| 112 ข้อ ไม่มีและมีคำใบ้ รวม 224 คำตอบ | 2.0 | 86 | 32 | 16 | 90 |
+| | **2.1** | **180** | 20 | 24 | **0** |
+| 114 ข้อ สิ่งที่เคยทำไม่ได้ ไม่มีและมีคำใบ้ รวม 228 คำตอบ | 2.0 | 86 | 25 | 90 | 27 |
+| | **2.1** | **173** | 25 | 30 | **0** |
+
+- **ต้นทุน:** ข้อความที่ส่งในชุดที่สองเพิ่ม 6% ใน SQUALL เพิ่ม 3.6% เมื่อไม่มีคำใบ้ และ 20% เมื่อมี และ 8 จาก 81 ข้อธรรมดาที่ถูกอยู่แล้วขึ้นคำเตือนโดยไม่จำเป็น
+- **ของเดิม:** คำตอบเดิม 4,634 ข้อ เปลี่ยน 1 ข้อ
+- **ตารางเล็กยังไม่ถึงเป้า:** จาก 83 ตาราง ใช้โทเคนน้อยลงราว 40% จากเดิม แต่ยังมากกว่าไฟล์ดิบ 6 ถึง 11%
+- **ข้อจำกัด:** ผู้ช่วย AI ของโปรเจคเขียนข้อสอบเอง และผลนี้วัดที่โค้ด ไม่ใช่คำตอบของ AI วิธีล็อกและผลอยู่ใน [tests/v3](../tests/v3/README.md)
+
+### ถามจริงกับ 2.1
+
+AI หนึ่งตัวเขียนคำใบ้เองจากคำอธิบายของแต่ละรุ่น แล้วตอบจากสิ่งที่โค้ดของรุ่นนั้นส่งให้ ข้อสอบ 60 ข้อบนไฟล์ใหม่ ล็อกก่อนถาม
+
+![ถามจริง 60 ข้อ 2.0 ถูก 26 ผิดไม่เตือน 8 รุ่น 2.1 ถูก 48 ผิดไม่เตือน 1](images/live21-th.png)
+
+| ข้อที่ถูก | จำนวนข้อ | 2.0 | 2.1 |
+|---|---|---|---|
+| ชีตสำเนา สกุลเงินปน เครื่องหมายลบท้าย | 12 | 0 | **9** |
+| นับไม่ซ้ำ แถวที่มากสุดและน้อยสุด | 9 | 1 | **7** |
+| ยอดรวม นับ และเงื่อนไขทั่วไป | 21 | 20 | 20 |
+| คำพูดประจำวัน เช่น "ที่ค้างอยู่" | 6 | **4** | 3 |
+| ทำได้ใหม่ใน 2.1 | 12 | 1 | **9** |
+| **รวม** | 60 | 26 | **48** |
+| ผิดไม่เตือน | 60 | 8 | **1** |
+| โทเคนรับเข้าที่บริการนับ | | 85,918 | **52,679** |
+
+- **ข้อที่ยังผิดไม่เตือน:** ถามว่าใครมีรายการแพงสุด ได้ยอดรวมของแต่ละคนแทน
+- **รอบก่อนหน้า:** 50 ข้อที่ตอบครบทั้งสองรุ่น ถูกจาก 21 เป็น 34 ผิดไม่เตือนจาก 10 เหลือ 1 เราใช้ข้อสอบรอบนั้นแก้คำอธิบายวิธีเขียนคำใบ้ จึงสอบใหม่ด้วยข้อที่ไม่เคยใช้
+- **ข้อจำกัด:** เราแต่งข้อสอบเองและเน้นจุดที่ตั้งใจแก้ ถามข้อละครั้ง ผู้ตรวจคือผู้ช่วย AI ของโปรเจคซึ่งไม่เห็นว่าคำตอบมาจากรุ่นไหน
+
+### แปลหนังสือทั้งเล่ม
+
+![ห้าขั้นของการแปลทั้งเล่ม](images/book-th.png)
+
+1. โค้ดรวบรวมชื่อคนและสถานที่ ให้ AI ตั้งคำแปลครั้งเดียว แล้วใช้ตัวสะกดนั้นทั้งเล่ม
+2. แปลทีละช่วง ทุกบรรทัดมีเลขกำกับ เมื่อส่งให้ AI อื่นผ่าน API ใช้ช่วงสั้นราว 1,000 ตัวอักษร พร้อมไม่กี่บรรทัดก่อนหน้าเป็นบริบท
+3. โค้ดหาบรรทัดที่หายและคำไทยที่เพี้ยน แล้วขอใหม่เฉพาะบรรทัดนั้น
+4. เมื่อแปลเป็นไทยใน Claude Code AI ตัวเดิมอ่านเทียบต้นฉบับอีกรอบทีละราว 2,000 ตัวอักษร และบอกเฉพาะวลีที่ผิด สั่ง "ไม่ต้องตรวจทาน" เพื่อข้ามได้
+5. โค้ดแก้เฉพาะจุดนั้น และไม่รับจุดแก้ที่เปลี่ยนชื่อหรือทำเครื่องหมายคำพูดหาย
+
+**โทเคนเมื่อแปลรอบเดียว** เป็นจำนวนเท่าของต้นฉบับรวมคำแปล นับด้วย o200k
+
+![โทเคนเป็นจำนวนเท่าของต้นฉบับรวมคำแปล แชทเดียว 3.9 ถึง 10.9 แบ่งส่งทีละช่วง 0.90 ถึง 1.09](images/booktok-th.png)
+
+ช่องแชทเป็นการคำนวณ โดยถือว่า AI เขียนรอบละ 4,000 โทเคน ถ้าตอบจบในคำตอบเดียวจะเป็น 1 เท่า กราฟเป็นช่วงยาว ไม่รวมโทเคนที่ AI ใช้คิดและการอ่านทวน จึงไม่ใช่ต้นทุนจริง ดูรอบ 4 ข้างล่าง
+
+**ความถูกต้องกับ AI จริง รอบ 1 ถึง 3 ใช้แบบอ่านทวนตั้งแต่รอบ 2** ข้อความสาธารณะที่ไม่เคยเปิดอ่าน ล็อกเกณฑ์ก่อนถามทุกรอบ อังกฤษเป็นไทยเว้นแต่บอกไว้
+
+| รอบ | ข้อความ | บรรทัดที่ผิด / ที่ตรวจ | เกณฑ์ไม่เกิน | ผล | โทเคนเทียบแปลรอบเดียว |
+|---|---|---|---|---|---|
+| 1 | หนังสือเด็กทั้งเล่ม | ราว 5 / 60 | 3 | ไม่ผ่าน | ไม่มีอ่านทวน |
+| 1 | บทความเทคนิค | 1 ถึง 3 / 25 | 1 | ไม่ชัด | ไม่มีอ่านทวน |
+| 1 | กฎหมาย ไทยเป็นอังกฤษ | 0 / 25 | 1 | ผ่าน | ไม่มีอ่านทวน |
+| 2 | หนังสือนิทาน | 3 / 60 | 3 | ผ่าน | 2.34 |
+| 2 | นิยายผู้ใหญ่ | 3 / 40 | 2 | ไม่ผ่าน | 2.45 |
+| 2 | บทความเทคนิค | 0 / 25 | 1 | ผ่าน | 2.39 |
+| 3 | บทความเทคนิค | 0 / 25 | 1 | ผ่าน | 2.84 |
+| 3 | นิยายนักสืบ | 3 / 40 | 2 | ไม่ผ่าน | 3.20 |
+| 3 | หนังสือเด็ก ค.ศ. 1796 | 3 / 40 | 2 | ไม่ผ่าน | 3.18 |
+
+- ไม่มีบรรทัดหายโดยไม่เตือนในทุกรอบ ช่องผลดูเฉพาะจำนวนบรรทัดที่ผิด
+- ชื่อในนิยายนักสืบตรงกัน 116 จาก 129 แห่ง และการอ่านทวนทำให้บางจุดแย่ลงราว 3 จาก 59
+- ผู้ตรวจคือผู้ช่วย AI ของโปรเจคเพียงผู้เดียว ไม่ใช่นักแปล ในสามรอบนี้รู้ว่าเป็นวิธีใหม่
+
+**รอบ 4 เทียบกับการให้ AI แปลทั้งไฟล์** ข้อความใหม่สามไฟล์ราว 145,000 ตัวอักษร อังกฤษเป็นไทย AI ตัวเดียวกัน สลับลำดับให้ผู้ตรวจโดยไม่บอกว่าแบบไหน
+
+| | ช่วงสั้น | อ่านทวน | ทั้งไฟล์ในครั้งเดียว | จำกัดตอบละ 4,000 โทเคน |
+|---|---|---|---|---|
+| ใช้เมื่อ | ส่งให้ AI อื่นผ่าน API | แปลใน Claude Code | ไม่ใช้ thai saver | ไม่ใช้ thai saver |
+| ผิดในนิยาย / 40 | **2** | 3 | 9 | ไม่ได้ตรวจ |
+| ผิดในหนังสือเด็ก / 40 | **0** | **0** | 3 | ไม่ได้ตรวจ |
+| ผิดในบทความ / 25 | 0 | 0 | 0 | ไม่ได้ตรวจ |
+| ผิดรวม / 105 | **2** | 3 | 12 | ไม่ได้ตรวจ |
+| โทเคนทั้งหมด | 159,454 | 228,416 | **79,891** | 105,248 |
+| คำขอ | 189 | 173 | **3** | 6 |
+| ความครบถ้วน | ครบ 640 บรรทัด | ครบ 640 บรรทัด | ไม่พบส่วนที่หาย | หนังสือสองเล่มหยุดราวหนึ่งในสามโดยไม่เตือน |
+
+- ช่วงสั้นผิดน้อยกว่าแปลทั้งไฟล์ (p = 0.01) แต่**ไม่ลดโทเคน** ใช้ราว 2 เท่า
+- ไม่ครบเกณฑ์ที่ล็อกไว้สองข้อ คือโทเคน และชื่อที่ต้องตรงอย่างน้อย 95% ทุกไฟล์ (บทความได้ 44 จาก 49) จึงติดป้ายทดลอง ส่วนแบบอ่านทวนไม่ผ่านที่นิยาย เพราะเกณฑ์คือไม่เกิน 2
+- แบบอ่านทวนสอบกับ AI ตัวนี้ ไม่ใช่ Claude
+- ไฟล์ยาวสุดราว 60,000 ตัวอักษร ซึ่งใช้ราว 75 คำขอ โควตาฟรีรายวันจึงหมดเร็วได้
+- หน้า `docs/translate.html` ที่ให้คัดลอกไปวางในแชทเอง ไม่มีการล็อกชื่อและไม่ตรวจคำเพี้ยน ยังไม่ได้สอบ ผลนี้ใช้กับหน้านั้นไม่ได้
+
+### เทียบกับเครื่องมือ T
+
+T คือเครื่องมือตารางสำหรับ AI อีกตัว เราไม่ระบุชื่อ T ไม่ใช่บริการ AI และไม่เกี่ยวกับตัว A, B, C, X หรือ Y ทั้งสองฝั่งได้รับความเข้าใจคำถามที่ถูกต้อง ผลจึงเป็นเพดานของทั้งคู่ แบบระวังคือล้างตัวเลขก่อนเมื่อเครื่องมือบอกว่าคอลัมน์เป็นข้อความ
+
+![เทียบ thai saver 2.1 กับเครื่องมือ T ในไฟล์ไทย 162 ข้อ SQUALL 3,088 ข้อ และงานวิเคราะห์ 72 ข้อ](images/toolt-th.png)
+
+| ถูก / บอกหรือไม่มีเลข / ผิดไม่เตือน | thai saver 2.1 | T ใช้ตรงๆ | T ใช้อย่างระวัง |
+|---|---|---|---|
+| ตารางไทยสะอาด 282 ข้อ | 282 / 0 / 0 | 282 / 0 / 0 | 282 / 0 / 0 |
+| ไฟล์ไทยแบบที่ใช้จริง 162 ข้อ | 154 / 8 / 0 | 76 / 8 / 78 | 132 / 0 / 30 |
+| SQUALL 3,088 ข้อ | 2,928 / 154 / 6 | 2,595 / 56 / 437 | 2,933 / 55 / 100 |
+| งานวิเคราะห์ 72 ข้อ | 64 / 8 / 0 | 68 / 0 / 4 | 72 / 0 / 0 |
+
+- **โทเคนรับเข้าต่อข้อที่ถูก ถามไฟล์ละข้อ:** 1,063 ถึง 1,213 เทียบกับ 13,620 ถึง 27,603 (2.0 ใช้ 1,366 ถึง 2,091) ถาม 10 ข้อในไฟล์เดียว ได้ 5,272 เทียบกับ 8,890 ต่อข้อ แต่ถ้านับข้อความซ้ำครั้งเดียว T ใช้น้อยกว่า คือ 460 เทียบกับ 501 นับด้วย o200k จากข้อความที่ส่ง ไม่ได้ถาม AI จริง
+- **ความเร็ว:** ตาราง 300,000 แถว T ใช้ 3.8 วินาที เราใช้ 15 วัดคนละเครื่อง
+- **ที่เรายังทำไม่ได้:** เลือกกลุ่มที่ยอดรวมเกินเกณฑ์ และคำถามที่พูดว่า "ทั้งสามไฟล์" โค้ดบอกว่าทำไม่ได้ทุกข้อ
+- **เมื่อไม่มีคำใบ้:** งานวิเคราะห์ชุดนี้เราถูก 52 ข้อ ไม่มีผิดไม่เตือน จากเดิมถูก 36 และผิดไม่เตือน 12
+- **ไม่เป็นกลางทั้งหมด:** เราสร้างข้อสอบ และใช้ผลรอบแรกกับ SQUALL เลือกสิ่งที่จะแก้ ก่อนแก้ 2.0 ผิดไม่เตือน 24 จาก 162 ข้อ ไม่นับไฟล์หน่วยปน 6 ข้อ เพราะเกณฑ์ของสองฝั่งต่างกัน
+
 ## จุดเด่นของ 2.0
 
 **ทุกการใช้งาน รวมถึงใน Claude Code**
@@ -70,7 +199,9 @@ AI เขียนต่อท้ายคำถามได้ว่าเข�
 - **ถูกและไม่ลังเลมากขึ้น:** จาก 38 เป็น 51 คำตอบ
 - **บอกแถวที่ใช้:** คำตอบจากตารางบอกว่ามาจากแถวไหน จึงเปิดไฟล์ตรวจตามได้
 
-## จุดอ่อนของ 2.0
+## จุดอ่อนที่ยังมี
+
+ตัวเลขในส่วนนี้วัดกับ 2.0 เว้นแต่บอกไว้ รุ่น 2.1 แก้ตารางและการแปลทั้งเล่ม
 
 - **ใช้โทเคนมากกว่า 1.7:** มากกว่า 36% กับ AI ตัว A และ 22% กับ AI ตัว C ในการสอบ 1 ม.ค. 2027 ส่วนใน Claude Code ยังไม่ได้วัด
 - **ยังมีคำตอบที่ผิดโดยไม่เตือน:** 9 จาก 72 คำตอบ (1.7 มี 12) ตัวเลขสำคัญต้องเทียบกับไฟล์เสมอ
@@ -87,21 +218,22 @@ AI เขียนต่อท้ายคำถามได้ว่าเข�
 - **คำว่า "เอาแต่ ก กับ ข":** อาจนับแค่ ก โดยไม่เตือน ให้ดูบรรทัดที่บอกว่านับแถวไหน
 - **ข้อสอบ:** ถามว่า "มีกี่ข้อ" ต้องให้ AI อ่านทั้งไฟล์ และเฉลยที่เป็นตารางแยกไม่ถูกส่งมาพร้อมข้อ
 - **หัวตารางบรรทัดเดียวใน .txt:** เช่น `[ไตรมาส 1: เป้า | จริง]` ชื่อคอลัมน์อาจเพี้ยน
-- **งานทีละแถว สรุป และแปล:** แยกหมวด 160 แถวถูก 97.5 ถึง 99.4% ส่วนสรุปและแปล ระบบตรวจแค่ว่าตัวเลขครบ ไม่ได้ตรวจสำนวน
+- **งานทีละแถวและสรุป:** แยกหมวด 160 แถวถูก 97.5 ถึง 99.4% ส่วนสรุป ระบบตรวจแค่ว่าตัวเลขครบ ไม่ได้ตรวจสำนวน
 - **ไฟล์ที่อ่านไม่ได้:** PDF ที่สแกนหรือล็อก รูปภาพ .doc .ppt รุ่นเก่า .xls ก่อน Excel 5 และไฟล์ใส่รหัส ระบบจะบอกและไม่เดา
 - **ไฟล์ที่แจกแจงของชุดเดียวกันหลายแบบ** เช่น ทั้งหมด ชาย และหญิงในคอลัมน์เดียว โค้ดให้ยอดแยกแต่ละแบบและไม่ให้ยอดรวม เมื่อแบบหนึ่งเท่ากับแบบอื่นรวมกันพอดีและมีอย่างน้อย 6 กลุ่ม เช่น 6 เดือน นอกจากนี้ยังนับซ้ำโดยไม่เตือน
 - **ตัวเลขที่เขียนไม่เหมือนปกติ:** ราคา `12,50` หรือ `12 500` อ่านได้สองแบบ โค้ดจึงไม่คำนวณคอลัมน์นั้นและบอกเหตุผล ส่วน `12.500` ยังอ่านเป็นสิบสองจุดห้า
 - **คอลัมน์ที่มีคำเกินครึ่ง:** เช่น "รอนับ" ถ้าไม่มีคำใบ้ อาจได้ยอดของคอลัมน์อื่นโดยไม่เตือน ให้ใส่ `ขอ=ชื่อคอลัมน์`
-- **ยังผิดโดยไม่เตือน:** ตัวเลขที่ลบอยู่ท้าย เช่น `200-` ไฟล์ที่มีชีตสำเนาของข้อมูลเดิม และ CSV ที่เขียน 1,200 โดยไม่มีเครื่องหมายคำพูด ดูตารางที่ 9.1 ใน[รายงาน](thai-saver-2.0-report-th.pdf)
+- **ยังผิดโดยไม่เตือนใน 2.1:** CSV ที่เขียน 1,200 โดยไม่มีเครื่องหมายคำพูด ดูตารางที่ 9.1 ใน[รายงาน](thai-saver-2.1-report-th.pdf)
 - **แถวยอดย่อยที่ไม่มีคำว่า "รวม" นำหน้า:** โค้ดดูจากผลบวกของแถวข้างบน ถ้าตรงตั้งแต่สองคอลัมน์จะไม่นับซ้ำ ถ้ามีหลักฐานแค่คอลัมน์เดียว โค้ดยังนับและขึ้น CHECK
 - **ไฟล์ .txt ยาว:** ค้นแบบเดียวกับ Word พลาดน้อยลงมาก แต่ใช้ราว 5,100 โทเคนต่อคำถาม จากเดิมราว 850
 - **ถามหลายไฟล์:** ใช้ได้เฉพาะตาราง ยังใช้ผ่าน `wrap.py` ไม่ได้ และยังจับฉบับร่างกับฉบับแก้ไม่ได้ถ้ายอดต่างกันและไม่มีเลขที่บิล
-- **เงื่อนไขที่เป็นคำอาจถูกข้าม:** เช่น "เฉพาะงานแอร์ที่เสร็จแล้ว" โค้ดไม่กรองคำว่าเสร็จและไม่เตือน
+- **เงื่อนไขที่เป็นคำยังอาจถูกข้าม:** 2.1 แก้ไปมากแล้ว แต่ของ "ที่หาย" ในตารางที่ไม่มีคำนี้ยังไม่เตือน
+- **การหารสองคอลัมน์** ได้ผลบวกของผลหารทีละแถว ซึ่งอาจไม่ใช่อัตราส่วนที่ต้องการ
 - **เงื่อนไขว่าตัวเลข "เป็น" เท่าไร:** เช่น "จำนวนเป็น 12 รวมราคาเท่าไหร่" ถ้าไม่มีคำใบ้ โค้ดอาจไม่กรองและไม่เตือน
 - **ช่วงปีในคำถาม:** อาจถูกใช้กับคอลัมน์ผิดแล้วได้ 0 แถว
 - **ค่าที่ต่างกันแค่เครื่องหมาย:** เช่น @MIN กับ MIN ถูกนับรวมกัน
 - **คำว่า "แปล" ในคำถาม:** เช่น "ใครเป็นผู้แปล" ถูกอ่านเป็นคำสั่งแปลทั้งไฟล์ ระบบจะถามก่อนทำ
-- **ไฟล์ใหญ่ช้า:** ตาราง 3 ไฟล์รวม 61,867 แถว ใช้ ราว 31 วินาที
+- **ไฟล์ใหญ่ยังช้า:** ตารางเดียว 300,000 แถวใช้ 15 วินาทีใน 2.1
 - **ใช้ในแชทธรรมดาไม่ได้:** ต้องใช้ใน Claude Code, ในโปรแกรม AI ที่รันคำสั่งได้ หรือผ่านคำสั่งในเครื่องที่ใช้ key ของบริการ AI นั้น
 - **ไม่ช่วยลดโทเคนในงานเขียนโค้ด**
 - **Windows ที่ไม่มี Git:** ใน Claude Code ต้องกดอนุญาตก่อน และใช้โทเคนเพิ่มอีกหนึ่งรอบ
@@ -183,7 +315,7 @@ AI เขียนต่อท้ายคำถามได้ว่าเข�
 - **ข้อสอบ:** สุ่มก่อนถาม จาก XQuAD 30 ข้อ (10 ข้อไฟล์ไม่มีคำตอบ), iapp-wiki-qa 15, WikiTableQuestions 25, [TAT-QA](https://github.com/NExTplusplus/TAT-QA) 10 และตารางไทย 440 กับ 520 แถวที่เราแต่งขึ้น 20 ข้อ
 - **นัยสำคัญ (McNemar):** จำนวนข้อที่ถูก p = 0.69 (X) และ 0.52 (Y) จึงยังไม่ต่างกันชัดเจน ส่วนผิดโดยไม่เตือน p = 0.002 และ 0.007
 - **ตารางเล็ก:** ผลของ X ต่างชัด (p = 0.01) ของ Y ไม่ชัด (p = 0.34) และ thai saver ใช้โทเคนมากกว่า เช่น 33,074 เทียบกับ 23,495 ของ X การแยกกลุ่มทำหลังเห็นผล
-- **ทำไมไม่ถูก:** ในตัวละ 21 ข้อ ส่วนใหญ่โค้ดไม่ได้คำนวณหรือหาไม่เจอ (12 และ 13) มีหนึ่งข้อที่โค้ดให้ยอดผิดโดยไม่เตือน คือถาม "เฉพาะงานแอร์ที่เสร็จแล้ว" แต่โค้ดไม่ได้กรองคำว่าเสร็จ ได้ 12,550 แทน 10,450 ยังไม่ได้แก้
+- **ทำไมไม่ถูก:** ในตัวละ 21 ข้อ ส่วนใหญ่โค้ดไม่ได้คำนวณหรือหาไม่เจอ (12 และ 13) มีหนึ่งข้อที่โค้ดให้ยอดผิดโดยไม่เตือน คือถาม "เฉพาะงานแอร์ที่เสร็จแล้ว" แต่โค้ดไม่ได้กรองคำว่าเสร็จ ได้ 12,550 แทน 10,450 แก้แล้วใน 2.1
 - **คำสั่งภายในหลุดในคำตอบ:** 15 ข้อของ X และ 1 ข้อของ Y
 - **ข้อจำกัด:** ผู้ช่วย AI ของโปรเจคเป็นผู้ตรวจ ข้อสอบสาธารณะอาจอยู่ในข้อมูลฝึกของ AI และเราเขียนตารางไทยเอง
 - **ชื่อ AI:** X กับ Y ตั้งแยกจาก A ถึง C ที่ใช้ด้านบน โทเคนของสองตัวนับต่างกัน ให้เทียบเฉพาะสองวิธีใน AI ตัวเดียวกัน
@@ -198,7 +330,8 @@ AI เขียนต่อท้ายคำถามได้ว่าเข�
 | | PDF (สุ่ม) | 642 จาก 646 |
 | | .txt | ชุดที่ 3: 5,703 จาก 5,787 โดย 7 ข้อขาดและไม่เตือน (ชุดที่ 2: 5,331 และ 245) |
 | SQUALL บน WikiTableQuestions | คำนวณถูก เมื่อคำใบ้ถูกต้องทุกข้อ | ชุดที่ 3: 2,217 จาก 3,088 (ชุดที่ 2: 2,221) |
-| | ตัวเลขผิดและไม่เตือน | 5 จาก 3,088 และ 9 เมื่อไม่มีคำใบ้ |
+| | คำนวณถูกใน 2.1 เมื่อคำใบ้ถูกต้องทุกข้อ | 2,928 จาก 3,088 |
+| | ตัวเลขผิดและไม่เตือน (2.0) | 5 จาก 3,088 และ 9 เมื่อไม่มีคำใบ้ |
 
 **เทียบกับการส่งทั้งไฟล์ นับโทเคนด้วย Gemini** นับอย่างเดียว ส่วนแบบใดตอบถูกกว่า ดู[ถามจริง 100 ข้อ](#ถามจริง-100-ข้อ-1-มค-2027)
 
@@ -218,6 +351,8 @@ AI เขียนต่อท้ายคำถามได้ว่าเข�
 | 2.0 ชุดแรก | ถูกทุกข้อ | 2,202 | 7 | 870 | 9 |
 | **2.0 ชุดที่ 2** | ถูกทุกข้อ | **2,221** | 7 | 855 | **5** |
 | **2.0 ชุดที่ 3** | ถูกทุกข้อ | **2,217** | 7 | 859 | **5** |
+| **2.1** | ไม่มี | **382** | 2,604 | 92 | **10** |
+| **2.1** | ถูกทุกข้อ | **2,928** | 7 | 147 | **6** |
 
 **เทียบกับ 1.7 ในเอกสารไทย**
 
@@ -227,13 +362,13 @@ AI เขียนต่อท้ายคำถามได้ว่าเข�
 | Word: โทเคนเฉลี่ยต่อข้อ | 3,530 | 4,750 (เพิ่ม 35%) |
 | .txt: ส่วนที่ส่งมีคำตอบ จาก 5,787 | 5,319 | 5,331 |
 
-- คำใบ้สร้างจากเฉลย ผล 2,221 จึงเป็นเพดาน และรุ่นก่อน 2.0 ใช้คำใบ้ไม่ได้ เมื่อมีคำใบ้ โทเคนที่ส่งเหลือราว 11% ของทั้งไฟล์ ถ้าไม่มีราว 82%
+- คำใบ้สร้างจากเฉลย ผลแบบมีคำใบ้จึงเป็นเพดาน และรุ่นก่อน 2.0 ใช้คำใบ้ไม่ได้ เมื่อมีคำใบ้ โทเคนที่ส่งเหลือราว 11% ของทั้งไฟล์ ถ้าไม่มีราว 82%
 - SQUALL ถูกใช้ระหว่างแก้โค้ดด้วย จึงลองกับ 204 ข้อจาก 54 ตารางที่ไม่เคยใช้ ผิดโดยไม่เตือนลดจาก 80 เหลือ 0
 - ชุดแรกของ 2.0 อ่านตารางที่มีแถวชื่อ "-" ไม่ได้ 40 จาก 4,448 ข้อ ชุดที่ 2 อ่านได้แล้ว ยังเหลือ 1 ข้อที่แจ้งว่าอ่านไม่ได้ คือคำใบ้ที่หัวคอลัมน์มีตัวเลขและเครื่องหมายเท่ากับ
 - ไม่มีข้อที่ชุดแรกของ 2.0 ตอบถูกแล้วชุดที่ 2 ตอบผิด ส่วนที่ 1.7 ตอบถูก มี 4 ข้อที่ชุดที่ 2 ไม่คำนวณให้
 
 - ประโยคไทยของชุดตารางมาจากแม่แบบ และตารางเป็นภาษาอังกฤษ ผลจากคำถามที่คนพิมพ์จริงน่าจะต่ำกว่านี้
-- ข้อที่คำนวณไม่ถูกส่วนใหญ่ไม่ให้ตัวเลขและบอกเหตุผล (532) หรือบอกค่าสูงสุดต่ำสุดโดยไม่บอกชื่อ (308)
+- ใน 2.0 ข้อที่คำนวณไม่ถูกส่วนใหญ่ไม่ให้ตัวเลขและบอกเหตุผล (532) หรือบอกค่าสูงสุดต่ำสุดโดยไม่บอกชื่อ (308)
 - เมื่อเอกสารไม่มีคำตอบ โค้ดเตือนไม่เกิน 13% ของ 238 ข้อ ที่เหลือต้องให้ AI บอกเองว่าไม่พบ
 - ที่มา: [XQuAD](https://github.com/google-deepmind/xquad), [iapp-wiki-qa-dataset](https://github.com/iapp-technology/iapp-wiki-qa-dataset), [WikiTableQuestions](https://github.com/ppasupat/WikiTableQuestions), [SQUALL](https://github.com/tzshi/squall)
 
@@ -322,6 +457,135 @@ thai saver Demo by **Bunnawich** is a skill for Claude Code. Code on your comput
 
 Formulas and sources are in the [White Paper](whitepaper/thai-saver-white-paper-2.0.md).
 
+### New in 2.1
+
+Two things are new: totals from tables that were wrong without a warning, and [whole books](#whole-books), still an experiment. The table part was measured on 2 January 2027.
+
+| Topic | 2.0 | 2.1 |
+|---|---|---|
+| Copied sheets | Counted twice | Identical sheets counted once, and you are told. If some rows were changed, a total per sheet |
+| Two conditions with a comma between them | Every row counted, without a warning | Only rows that meet both |
+| Currency column | Added into one total | One total per currency |
+| Minus sign at the end | `200-` read as positive | `1,250.00-` is minus, and you are told. `200-` among `200` is left out, and you are told |
+| Conditions that cannot be used | Some skipped without a word | Used to select rows, or a warning |
+| Highest or lowest value | Only the figure | The whole row, with hints |
+| How many different ones | Not calculated | Counted, with hints |
+| Tables of up to 40 rows | Only parts sent | The whole table, with other AI programs or `/thai` |
+| The median | Not calculated | For the table or each group, with hints |
+| A figure from two tables | Not calculated | Linked by a code both have. Refused if a code stands twice in the second table, and codes without a match are told. With hints |
+| A column of years or ranks | Not used as numbers | Compared, with a highest and lowest, never added up |
+| A span of days, two group columns or a product, without hints | Mostly silently wrong | Worked out from the question |
+| A table of 300,000 rows | 128 seconds | 15 seconds |
+
+![Three locked exams: silent errors fell from 80 to 4, from 90 to 0 and from 27 to 0](images/exam21-en.png)
+
+| Locked exam | Version | Right | Left to the AI | Told or warned | Silently wrong |
+|---|---|---|---|---|---|
+| 282 questions on conditions | 2.0 | 194 | 0 | 8 | 80 |
+| | **2.1** | **242** | 0 | 36 | **4** |
+| 112 questions without and with hints, 224 answers | 2.0 | 86 | 32 | 16 | 90 |
+| | **2.1** | **180** | 20 | 24 | **0** |
+| 114 questions on what it could not do, without and with hints, 228 answers | 2.0 | 86 | 25 | 90 | 27 |
+| | **2.1** | **173** | 25 | 30 | **0** |
+
+- **Cost:** the text sent grew by 6% in the second exam, and on SQUALL by 3.6% without hints and 20% with them. 8 of 81 plain questions that were already right now carry a needless warning.
+- **Earlier answers:** 1 of 4,634 changed.
+- **Small tables miss the aim:** on 83 tables about 40% fewer tokens than before, but still 6 to 11% more than the raw file.
+- **Limits:** the AI assistant of the project wrote the exams, and they measure the code, not an AI's answers. How they were locked is in [tests/v3](../tests/v3/README.md).
+
+### Live questions with 2.1
+
+One AI wrote the hint itself from each version's own description, then answered from what that version's code sent. 60 questions on new files, locked before asking.
+
+![60 live questions: 2.0 had 26 right and 8 silently wrong, 2.1 had 48 right and 1 silently wrong](images/live21-en.png)
+
+| Right answers | Questions | 2.0 | 2.1 |
+|---|---|---|---|
+| Copied sheets, mixed currencies, minus at the end | 12 | 0 | **9** |
+| Counting different ones, highest and lowest row | 9 | 1 | **7** |
+| Ordinary totals, counts and conditions | 21 | 20 | 20 |
+| Everyday words, such as "still owed" | 6 | **4** | 3 |
+| New in 2.1 | 12 | 1 | **9** |
+| **Total** | 60 | 26 | **48** |
+| Silently wrong | 60 | 8 | **1** |
+| Input tokens counted by the service | | 85,918 | **52,679** |
+
+- **The one still silently wrong:** asked who had the most expensive item, it gave each person's total.
+- **The round before:** 50 questions had answers from both versions, 21 right became 34 and 10 silently wrong became 1. We used that exam to reword the instructions on writing hints, so we asked again with unused questions.
+- **Limits:** we wrote the questions about what we meant to mend, and asked each once. The grader was the project's AI assistant, who did not see which version an answer came from.
+
+### Whole books
+
+![Five steps in translating a whole book](images/book-en.png)
+
+1. Code collects the names of people and places. The AI fixes a translation for each once, and that spelling is used in the whole book.
+2. The book is translated part by part, and every line has a number. Another AI reached by API gets short portions of about 1,000 characters, with a few lines before them as context.
+3. Code looks for missing lines and garbled Thai words and asks again for those lines only.
+4. In Claude Code, when the target is Thai, the same AI reads the translation against the source, about 2,000 characters at a time, and names only the wrong phrases. Add "ไม่ต้องตรวจทาน" to skip it.
+5. Code mends only those places, and refuses any change that alters a name or loses a quotation mark.
+
+**Tokens for translating once,** as a multiple of source plus translation, counted with o200k:
+
+![Multiples of source plus translation: one chat 3.9 to 10.9, part by part 0.90 to 1.09](images/booktok-en.png)
+
+The chat bars are calculated for an AI that writes 4,000 tokens at a time. If it finishes in one answer the multiple is 1. The chart uses the longer parts and leaves out thinking and the second reading, so it is not the real cost. See round 4 below.
+
+**Correctness with a live AI, rounds 1 to 3.** The second reading was used from round 2. Public texts not opened before, limits locked before each round, English to Thai unless stated.
+
+| Round | Text | Wrong lines / read | Limit | Result | Tokens against translating once |
+|---|---|---|---|---|---|
+| 1 | A whole children's book | about 5 / 60 | 3 | Failed | no second reading |
+| 1 | Technical article | 1 to 3 / 25 | 1 | Unclear | no second reading |
+| 1 | Law, Thai to English | 0 / 25 | 1 | Passed | no second reading |
+| 2 | Book of tales | 3 / 60 | 3 | Passed | 2.34 |
+| 2 | Adult novel | 3 / 40 | 2 | Failed | 2.45 |
+| 2 | Technical article | 0 / 25 | 1 | Passed | 2.39 |
+| 3 | Technical article | 0 / 25 | 1 | Passed | 2.84 |
+| 3 | Detective novel | 3 / 40 | 2 | Failed | 3.20 |
+| 3 | Children's book of 1796 | 3 / 40 | 2 | Failed | 3.18 |
+
+- No line was lost without a warning in any round. The result column looks only at wrong lines.
+- Names in the detective novel agreed in 116 of 129 places, and the second reading made about 3 of 59 places worse.
+- The only grader was the project's AI assistant, who is not a translator and in these rounds knew the method was new.
+
+**Round 4, against asking for the whole file.** Three new texts of about 145,000 characters, English to Thai, the same AI, shown to the grader in shuffled order without saying which was which.
+
+| | Short portions | Second reading | Whole file at once | 4,000 tokens an answer |
+|---|---|---|---|---|
+| Used when | sent to another AI by API | translated in Claude Code | without thai saver | without thai saver |
+| Wrong in the novel / 40 | **2** | 3 | 9 | not read |
+| Wrong in the children's book / 40 | **0** | **0** | 3 | not read |
+| Wrong in the article / 25 | 0 | 0 | 0 | not read |
+| Wrong in all / 105 | **2** | 3 | 12 | not read |
+| All tokens | 159,454 | 228,416 | **79,891** | 105,248 |
+| Requests | 189 | 173 | **3** | 6 |
+| Completeness | all 640 lines | all 640 lines | no gap found | two books stopped at about a third without a warning |
+
+- Short portions had fewer errors than the whole file at once (p = 0.01), but they **do not save tokens**: they take about twice as many.
+- Two locked conditions were missed: tokens, and at least 95% of names kept in every file (44 of 49 in the article). It is therefore labelled an experiment. The second reading failed on the novel, where the limit was 2.
+- The second reading was examined with this AI, not with Claude.
+- The longest file had about 60,000 characters and took about 75 requests, so a free daily quota can run out quickly.
+- The page `docs/translate.html`, for pasting into a chat by hand, does not fix names or check for garbled words. It has not been examined, and these results do not apply to it.
+
+### Compared with tool T
+
+T is another table tool for AIs, which we do not name. It is not an AI service and has nothing to do with A, B, C, X or Y. Both sides were given a right understanding of each question, so the results are ceilings for both. Careful use means cleaning the numbers first when the tool says that a column is text.
+
+![thai saver 2.1 against tool T on 162 questions over Thai files, 3,088 of SQUALL and 72 analysis jobs](images/toolt-en.png)
+
+| Right / told or no figure / silently wrong | thai saver 2.1 | T, plain use | T, careful use |
+|---|---|---|---|
+| Clean Thai tables, 282 | 282 / 0 / 0 | 282 / 0 / 0 | 282 / 0 / 0 |
+| Real-life Thai file shapes, 162 | 154 / 8 / 0 | 76 / 8 / 78 | 132 / 0 / 30 |
+| SQUALL, 3,088 | 2,928 / 154 / 6 | 2,595 / 56 / 437 | 2,933 / 55 / 100 |
+| Analysis jobs, 72 | 64 / 8 / 0 | 68 / 0 / 4 | 72 / 0 / 0 |
+
+- **Input tokens per right answer, one question per file:** 1,063 to 1,213 against 13,620 to 27,603 (version 2.0: 1,366 to 2,091). With 10 questions on one file, 5,272 against 8,890 per question, but with repeated text counted once T uses fewer, 460 against 501. Counted with o200k on the text that is sent, without asking an AI.
+- **Speed:** on 300,000 rows T takes 3.8 seconds and thai saver 15, on different machines.
+- **What thai saver still cannot do:** choosing groups whose total passes a limit, and questions that say "all three files". The code says so every time.
+- **Without hints** thai saver had 52 of the analysis jobs right and none silently wrong, where 2.0 had 36 and 12.
+- **Not fully neutral:** we made the questions and used the first results and SQUALL to choose what to mend. Before that, 2.0 was silently wrong on 24 of the 162. 6 questions on mixed units are left out, because the two sides were not graded alike there.
+
 ### Strengths of 2.0
 
 In every use, Claude Code included:
@@ -338,7 +602,9 @@ With an AI other than Claude, where code also checks the answer. Two live models
 - **More right answers without a doubt:** 51, up from 38.
 - **Shows its rows:** an answer from a table names the rows it used.
 
-### Weaknesses of 2.0
+### Weaknesses that remain
+
+Figures here were measured on 2.0 unless stated. Version 2.1 changes tables and the translation of whole books.
 
 - **Uses more tokens than 1.7:** 36% more with model A and 22% more with model C. Not measured inside Claude Code.
 - **Still gives wrong answers without a warning:** 9 of 72 (12 with 1.7). Check important figures against the file.
@@ -360,11 +626,13 @@ With an AI other than Claude, where code also checks the answer. Two live models
 - **Subtotal rows without the word for total in front:** code goes by the sums of the rows above. With two columns that agree the row is not counted twice; with only one it is still counted, with a CHECK line.
 - **Long .txt files** are searched the way of Word: far fewer misses, for about 5,100 tokens a question instead of about 850.
 - **One question over several files** works on tables only, not through `wrap.py`, and misses a draft beside its final version when the totals differ and there is no bill number.
-- **A condition in words may be skipped,** such as "only finished air-conditioner jobs", without a warning.
+- **A condition in words may still be skipped.** Version 2.1 mends most of these, but "missing" items (ที่หาย) in a table without that word give no warning.
+- **Dividing one column by another** adds up the quotients row by row, which may not be the ratio you mean.
+- **Still wrong without a warning in 2.1:** a CSV with 1,200 written without quotation marks, and a column with more than half words asked for without a hint, which gives the total of another column.
 - **A figure that "is" some number,** such as the total price where จำนวน is 12: without a hint, code may not apply the condition and does not say so.
 - **A range of years in the question** may be applied to the wrong column and give 0 rows.
 - **Values that differ only by a sign,** such as @MIN and MIN, are counted together.
-- **Large files are slow:** 3 tables with 61,867 rows took about 31 seconds.
+- **Large files are still slow:** one table of 300,000 rows takes 15 seconds in 2.1.
 - **Not for an ordinary chat:** it needs Claude Code, an AI program that can run commands, or the command on your computer with a key of an AI service.
 - **Scanned or locked PDFs** can't be read, and coding tasks are not helped.
 
@@ -406,7 +674,7 @@ Two AIs answered the same 100 questions in two ways: with the whole file, and th
 - **Questions,** drawn before asking: XQuAD 30 (10 with no answer in the file), iapp-wiki-qa 15, WikiTableQuestions 25, [TAT-QA](https://github.com/NExTplusplus/TAT-QA) 10, and 20 on two Thai tables of 440 and 520 rows that we made up.
 - **McNemar's test:** right answers p = 0.69 (X) and 0.52 (Y), so no clear difference. Wrong without a warning p = 0.002 and 0.007.
 - **Small tables:** the loss is clear for X (p = 0.01) and not for Y (p = 0.34). thai saver used more tokens there, 33,074 against 23,495 for X. The groups were made after seeing the results.
-- **Why answers were not right:** of 21 per AI, in 12 and 13 the code did not calculate or found nothing. In one the code gave a wrong total without a warning: asked for "only finished air-conditioner jobs", it did not select on "finished" and gave 12,550 instead of 10,450. Not mended yet.
+- **Why answers were not right:** of 21 per AI, in 12 and 13 the code did not calculate or found nothing. In one the code gave a wrong total without a warning: asked for "only finished air-conditioner jobs", it did not select on "finished" and gave 12,550 instead of 10,450. Mended in 2.1.
 - **Inner instructions leaked** into 15 answers of X and 1 of Y.
 - **Limits:** graded by the AI assistant of the project. The public questions may be in the AIs' training data, and we wrote the Thai tables.
 - **The letters X and Y** are separate from A to C above. The two count tokens differently, so compare only the two ways within one AI.
@@ -414,7 +682,7 @@ Two AIs answered the same 100 questions in two ways: with the whole file, and th
 **Public test sets, 1 Jan 2027.** This measures what code sends to the AI, not the AI's final answers.
 
 - **Thai documents** (XQuAD and iapp-wiki-qa): the answer was in what was sent for 4,811 of 4,823 questions with Word, 642 of 646 with PDF and, in the third set, 5,703 of 5,787 with .txt, where 7 were missing without a warning (second set: 5,331 and 245).
-- **Tables** (SQUALL on WikiTableQuestions, Thai sentences from templates, correct hints for every question): 2,217 of 3,088 worked out right in the third set and 2,221 in the second, 5 wrong without a warning, 9 when there were no hints.
+- **Tables** (SQUALL on WikiTableQuestions, Thai sentences from templates, correct hints for every question): 2,928 of 3,088 worked out right in 2.1, 2,217 in the third set of 2.0 and 2,221 in the second, 5 wrong without a warning, 9 when there were no hints.
 
 **Against sending the whole file, tokens counted by Gemini.** This is a count only. For which way is right more often, see [100 live questions](#100-live-questions-1-jan-2027).
 
@@ -432,9 +700,11 @@ Two AIs answered the same 100 questions in two ways: with the whole file, and th
 | 2.0, first set | all correct | 2,202 | 7 | 870 | 9 |
 | **2.0, second set** | all correct | **2,221** | 7 | 855 | **5** |
 | **2.0, third set** | all correct | **2,217** | 7 | 859 | **5** |
+| **2.1** | none | **382** | 2,604 | 92 | **10** |
+| **2.1** | all correct | **2,928** | 7 | 147 | **6** |
 
 - **Thai documents against 1.7:** Word 4,811 against 4,766 of 4,823, for 4,750 tokens a question against 3,530 (35% more). .txt 5,331 against 5,319 of 5,787.
-- **The hints came from the answer key,** so 2,221 is a ceiling. Versions before 2.0 take no hints. With hints, about 11% of the file's tokens are sent, without them about 82%.
+- **The hints came from the answer key,** so the results with hints are a ceiling. Versions before 2.0 take no hints. With hints, about 11% of the file's tokens are sent, without them about 82%.
 - **SQUALL was also used while mending the code.** On 204 questions from 54 tables not used before, wrong figures without a warning fell from 80 to 0.
 - **The first set of 2.0 failed on tables with a row called "-",** 40 of 4,448 questions. The second set reads them. One question still gives "no data", a hint naming a column whose heading holds a number and an equals sign.
 - **Nothing the first set of 2.0 had right is wrong now.** Of those 1.7 had right, 4 are no longer worked out.
@@ -461,7 +731,20 @@ The examples on this page use shop files only to show what it does. The White Pa
 
 ## รุ่นที่ผ่านมา / Changelog
 
-### 2.0 (1 ม.ค. 2027) รุ่นหลัก
+### 2.1 (2 ม.ค. 2027) รุ่นหลัก
+
+ผลวัดอยู่ใน[ใหม่ใน 2.1](#ใหม่ใน-21)
+
+- แปลหนังสือทั้งเล่มทีละช่วง (ทดลอง) ตรวจบรรทัดที่หาย ล็อกชื่อ และทำต่อได้เมื่อหยุดกลางทาง
+- ชีตที่เป็นสำเนาไม่ถูกนับซ้ำ และคอลัมน์สกุลเงินได้ยอดแยกตามสกุล
+- อ่านเลขที่มีเครื่องหมายลบอยู่ท้าย ถ้าไม่แน่ใจจะไม่นับและบอก
+- เงื่อนไขที่โค้ดใช้ไม่ได้มีคำเตือนเป็นส่วนใหญ่
+- ค่าสูงสุดและต่ำสุดแสดงทั้งแถว และนับจำนวนที่ไม่ซ้ำได้ เมื่อมีคำใบ้
+- ตารางไม่เกิน 40 แถวส่งทั้งตาราง เมื่อใช้กับโปรแกรม AI อื่นหรือ `/thai`
+- ตาราง 300,000 แถวเร็วขึ้นจาก 128 วินาที เหลือ 15 วินาที
+- คำนวณมัธยฐาน ยอดจากสองตารางที่มีรหัสตรงกัน ช่วงวันที่ และยอดแยกตามสองคอลัมน์ได้
+
+### 2.0 (1 ม.ค. 2027)
 
 **ชุดที่ 3 (1 ม.ค. 2027)** ใช้ชื่อรุ่นเดิมแต่ไฟล์ใหม่ บรรทัดแรกของ README.md ในโฟลเดอร์เขียนว่า "ชุดที่ 3"
 

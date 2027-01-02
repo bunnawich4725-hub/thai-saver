@@ -65,4 +65,6 @@ With slots: 48 right before, 108 after, 6 told. Tokens of the answers, by estima
 | 6 | 1,110 tokens before, 666 after (40 %), by estimate; the orders for seldom cases stand below the result that needs them |
 
 Found on the way, in the released version too: two conditions with a comma between them kept every row. Mended, with cases in tests/silent.py.
-Left as limits: a question with the English word median beside a slot in Thai, and ตั้งแต่ with one day in the slot เฉพาะ, are refused and told; a median asked without slots is not worked out; quotients are added up row by row.
+Left as limits: ตั้งแต่ with one day in the slot เฉพาะ is refused and told; a median asked without slots is not worked out; quotients are added up row by row.
+
+Changed after the third exam was opened, so its count of right answers above does not hold for them: the median said in two ways in question and slot; without slots, the whole row of a highest or lowest when a date stands in front; the hint in the description of SKILL.md no longer has words that an AI could copy.

@@ -26,6 +26,7 @@ def difference(kinds, values, dated):
 
 
 COMMON, CHANGES = ("ใช้บ่อย", "ข้อมูลร้าน", "เงื่อนไข"), "เปลี่ยนล่าสุด"
+MADE = "it was made from the dates"  # why a column of months is not added up
 FIGURE = r"รวม|ยอด|มูลค่า|เฉลี่ย|กี่|นับ|จำนวน|sum|total|average|how many|count"  # asks for figures per group
 # a figure per group does not answer these: a condition on the rows, or one item of the group
 PICKED = (r"ใกล้หมด|ของหมด|หมดสต|หมดแล้ว|" + OVER_UNDER + r"|เกิน|ไม่ถึง|ขึ้นไป|ลงมา|ต้องสั่ง|ต้องเติม|ที่ไม่(?!ใช่)|แพง|ถูก|[<>≤≥]|below|above|under |over |less than|more than"

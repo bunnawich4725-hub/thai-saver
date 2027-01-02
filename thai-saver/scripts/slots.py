@@ -10,7 +10,7 @@ import copy, difflib, re, statistics
 import dates, guard, links, query, units, worth
 from collections import Counter
 from figures import DIGITS, few, fmt, norm, quiet
-from lookup import unused_line
+from lookup import unused_line, whole_rows
 from heard import MADE, cells, headings, left_away, listen, sorts, tidy, values_said
 from marks import DASH
 from reader import FILES
@@ -39,7 +39,6 @@ IN_MONEY = r"กี่บาท|เท่าไห?ร่?บาท|" + EARNED +
 MONEY = re.compile(worth.MONEY.pattern + "|งบ|จ่าย|กำไร|ค่า|ยอดขาย|ยอดเงิน|รายได้|sales|revenue|total", re.I)
 
 
-SHOWN = 3  # the highest or lowest rows, whole
 
 
 class Unclear(ValueError):
@@ -678,12 +677,6 @@ def ends(pairs, how):
     return f"{'lowest' if how == 'least' else 'highest'}: {few(same, 20)}, {fmt(best)}" + (f" ({len(same)} share it)" if len(same) > 1 else "")
 
 
-def whole_rows(t, rows):
-    """All that the file says of the highest or lowest rows, when they are few: who and when is asked with how much."""
-    fields = [f for f in t.raw if t.why.get(f) != MADE]
-    return ["its row: " + quiet("; ".join(f"{f} {v if len(v) <= 120 else v[:120] + '…'}" for f, v in [(t.first or "ชื่อ", t.base.get(n, n)), *((f, t.raw[f].get(n, "")) for f in fields)] if v and v != "(no name)")) for n in rows] if len(rows) <= SHOWN else []
-
-
 def of_unit(u, l):
     """A line about one unit: "highest (ชิ้น): ตรัง, 40"."""
     return l if u is None or not l else re.sub(":", f" ({u or 'no unit'}):", l, count=1)
@@ -771,6 +764,8 @@ def of_table(t, q, given):
     # the rows
     every, keep = list(t.rows), set(t.rows)
     q = settled(t, q, [*only, *out])
+    if want.middle:  # the slot and the question may say it in two ways: ค่ามัธยฐาน, median
+        q = re.sub(MIDDLE, " ", q, flags=re.I)
     ask = listen(t, q, [v for s in ("เฉพาะ", "ไม่นับ", "เทียบ") for v in given.get(s, [])], " ".join([*given.get("ขอ", []), *given.get("แยก", []), *used, *groups]))
     dropped = set().union(*(p.rows for p in out)) if out else set()
     by_key = {}

@@ -10,11 +10,11 @@ from figures import norm
 from lookup import OUT as SOLD_OUT, respelled
 from query import narrow
 from said import rows_of
+from table import MADE
 from thai import NOT, SAID, WORD
 from words import EARNED, GROUPS, REORDER
 from worth import STOCK
 
-MADE = "it was made from the dates"
 
 
 def tidy(s):

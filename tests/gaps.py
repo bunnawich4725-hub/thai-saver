@@ -52,6 +52,10 @@ o = slots(f, "ขอ=มัธยฐานยอดขาย"); t("median of all
 o = slots(f, "ขอ=median ยอดขาย เฉพาะ=ตรัง"); t("median of one branch", f"median {of(lambda r: r[1] == 'ตรัง')}\n" in o + "\n", o)
 o = slots(f, "ขอ=ค่ามัธยฐานยอดขาย แยก=สาขา"); t("median of each", all(f"\n{b}|{of(lambda r: r[1] == b)}|9" in o for b in ("ตรัง", "พังงา", "ระนอง", "สตูล")), o)
 o = slots(f, "ขอ=มัธยฐานยอดขาย แยก=เดือน"); t("median of each month", all(f"|{of(lambda r: r[0][5:7] == m)}|12" in o for m in ("01", "02", "03")), o)
+for a, b in (("ค่ามัธยฐานของยอดขายเท่าไร", "มัธยฐาน ยอดขาย"), ("median ยอดขายเท่าไร", "มัธยฐานยอดขาย"), ("มัธยฐานยอดขาย", "median ยอดขาย")):
+    o = slots(f, f"ขอ={b}", a); t(f"said in two ways: {a} // {b}", f"median {of(lambda r: 1)}\n" in o + "\n", o)
+o = slots(f, "ขอ=ยอดขาย", "ค่ามัธยฐานของยอดขายเท่าไร"); t("the question asks for the median and the slot does not", "NOT CALCULATED" in o or "NOT APPLIED" in o, o)
+o = ask.answer([*f, "ค่ามัธยฐานของยอดขายเท่าไร"]); t("the median without slots: no total in its place", "total" not in o, o)
 o = slots([put("ขาด.csv", [HEAD] + sales + [["2026-03-30", "ตรัง", "ไม่ทราบ"]])], "ขอ=มัธยฐานยอดขาย"); t("a row without a number is told", says(o, f"median {of(lambda r: 1)}", "LEFT OUT"), o)
 o = slots(f, "ขอ=มัธยฐานและผลรวมยอดขายเฉลี่ย"); t("two figures at once are refused", "NOT CALCULATED" in o, o)
 o = slots([put("รายได้.csv", [["County", "Median income"], ["Adams", 51], ["Brown", 74], ["Clay", 60]])], "ขอ=Median income สูงสุด"); t("a heading with the word median is a name", "74" in o and "NOT CALCULATED" not in o, o)
@@ -97,6 +101,15 @@ for q in ("ราคาคูณจำนวนรวมทั้งหมด", 
     o = ask_(q); t(q, f"total {times}," in o, o)
 o = ask_("ราคาคูณจำนวนรวมแยกตามสาขา"); t("a product of each branch", all(fmt(sum(r[3] * r[4] for r in days if r[1] == b)) in o for b in ("ตรัง", "พังงา", "ระนอง")), o)
 o = ask_("ยอดเงินหารจำนวนรวมเท่าไร"); t("no total of quotients", fmt(sum(r[5] / r[3] for r in days)) not in o and says(o, "ยอดเงิน:", "จำนวน:"), o)
+
+# the highest without slots, where a date stands in front: the whole row, for the date alone names nothing
+R = random.Random(9)
+bills = [[f"2026-{R.randint(8, 10):02}-{R.randint(1, 28):02}", f"B{1000 + i}", R.choice(("ตรัง", "พังงา")), R.choice(("คุณเอก", "คุณโท", "คุณตรี")), i * 7 % 997 + 100] for i in range(300)]
+f = [put("บิล.csv", [["วันที่", "เลขที่", "สาขา", "ลูกค้า", "ยอดเงิน"]] + bills)]
+top = max(bills, key=lambda r: r[4]); low = min((r for r in bills if r[2] == "ตรัง"), key=lambda r: r[4])
+o = ask.answer([*f, "รายการไหนยอดเงินสูงสุด ของลูกค้าคนไหน"]); t("the row of the highest", any(l.startswith("its row") and says(l, top[1], top[3]) for l in o.split("\n")), o)
+o = ask.answer([*f, "รายการของตรังที่ยอดเงินต่ำสุด ลูกค้าคนไหน"]); t("the row of the lowest of a branch", any(l.startswith("its row") and says(l, low[1], low[3]) for l in o.split("\n")), o)
+o = ask.answer([*f, "ยอดเงินรวมเท่าไร"]); t("no row where none is asked", "its row" not in o, o)
 
 # what SKILL.md no longer says with every question stands below the result when it is needed, and only then
 up = ask.with_orders

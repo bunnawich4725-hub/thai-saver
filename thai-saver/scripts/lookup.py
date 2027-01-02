@@ -9,7 +9,7 @@ from query import averages, counted, narrow
 from reader import clean
 from said import reworded, rows_told, share, stands_for
 from spell import closest, perhaps, split
-from table import KINDS, Raw, Table, grid, joined, size_of
+from table import KINDS, MADE, Raw, Table, grid, joined, size_of
 from thai import NOT
 from words import HUNDREDS, MONTHS, OVER_UNDER, REORDER
 from worth import STOCK, pieces
@@ -35,6 +35,7 @@ CONDITION = (r"ไม่เกิน|ไม่ต่ำกว่า|ไม่น
 FIGURE_ONLY = r"รวม|เฉลี่ย|มูลค่า|กี่|นับ|ผลบวก|total|average|sum|how many|count"
 LISTS = (r"อะไร|ไหน|ใด|บ้าง|ใคร|รายชื่อ|รายละเอียด|แสดง|ลิสต์|เรียง|อันดับ|สุด|สรุป|แต่ละ|แยก|แบ่ง|ทีละ|เทียบ|ต่างกัน|ทำไม|วิเคราะห์|แนะนำ|ควร|ชื่อ|ตาราง|ตรวจ|เช็[คก]|พร้อม"
          r"|which|what are|list|show|each|every|rank|compare|top|why|name")
+MOST = re.compile("(?:มาก|สูง|แพง|เยอะ|นาน|หนัก|ใหญ่)\\s*(?:ที่)?สุด|highest|\\bmost\\b|largest")
 LEAST = re.compile("(?:น้อย|ต่ำ|ถูก|สั้น|เบา|เล็ก)\\s*(?:ที่)?สุด|least|lowest|cheapest|fewest")
 
 
@@ -187,7 +188,7 @@ def facts(t, q, pool, cannot):
                 ends += "; highest: " + first(v)
             if re.search("น้อยสุด|น้อยที่สุด|ต่ำสุด|ต่ำที่สุด|least|lowest", low):
                 ends += "; lowest: " + first(v[::-1])
-        out += ranked(x, line, ends)
+        out += ranked(x, line, ends) + ([] if of else ends_whole(t, low, v))
     for f in [f for f in cannot if f in t.mixed]:
         by = {u: [x for n, x in rows.items() if n in set(pool)] for u, rows in t.mixed.get(f, {}).items()}
         by = {u: v for u, v in by.items() if v}
@@ -311,6 +312,23 @@ def unused_line(words):
     return "CHECK: '" + "', '".join(words) + "' in the question was not used to choose rows. If it is a condition, tell the user it was not applied"
 
 
+SHOWN = 3  # the highest or lowest rows, whole
+
+
+def whole_rows(t, rows):
+    """All that the file says of the highest or lowest rows, when they are few: who and when is asked with how much."""
+    fields = [f for f in t.raw if t.why.get(f) != MADE]
+    return ["its row: " + quiet("; ".join(f"{f} {v if len(v) <= 120 else v[:120] + '…'}" for f, v in [(t.first or "ชื่อ", t.base.get(n, n)), *((f, t.raw[f].get(n, "")) for f in fields)] if v and v != "(no name)")) for n in rows] if len(rows) <= SHOWN else []
+
+
+def ends_whole(t, low, v):
+    """The whole row of the highest and lowest of v (high to low), when the question asks for one and the first column, a date or a name on many rows, does not say which it is."""
+    if len(v) < 2 or not (t.base or t.by_date()) or not (MOST.search(low) or LEAST.search(low)):
+        return []
+    which = [y for y, asked in ((v[0][1], MOST.search(low)), (v[-1][1], LEAST.search(low))) if asked]
+    return [l for y in which for l in whole_rows(t, [n for n, x in v if x == y])]
+
+
 def kept_rows(t, q, keep, lines, stop, used):
     if stop:
         return [f"NOT CALCULATED: {stop}. Nothing was added up. Tell the user"] + t.warn
@@ -432,7 +450,7 @@ def answer_table(t, q):
             ends = "" if f in done or figure_only(q) else f"; {down}: " + (line(r) if len(r) <= (150 if full else 24) else line(r[:8]) + f" ... {len(r) - 16} more ... " + line(r[-8:]))
             if " more ... " in ends and r[0][1] == r[7][1]:  # the head of the list holds only some of those that are first
                 ends += f". CHECK: {sum(x[1] == r[0][1] for x in r)} rows share the {'least' if down[0] == 'l' else 'most'}, {fmt(r[0][1])}: say how many, do not name these as the only ones"
-            out += ranked(f, sums, ends)
+            out += ranked(f, sums, ends) + ([] if of or " to " not in ends else ends_whole(t, q.lower(), r if down == "high to low" else r[::-1]))
         out += less + t.unsaid(dict.fromkeys([*want, *used]), pool, 12, done, base)
         out += t.notes([n for n in t.note if n not in shown][:20])
     else:

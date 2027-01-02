@@ -123,8 +123,11 @@ def translate(path, text, task, ask_big):
     size = sum(tokens(l) + 4 for l in todo)
     again = to == "th" and book.reread(task)  # only into Thai: there it was measured
     if (size > ONCE[True] or API and len(parts) > 8) and ask_big:
+        # two names of their own: Python before 3.12 takes no f-string within an f-string of the same quotes
+        short = f", and then in about {max(1, sum(map(len, todo)) * 2 // slips.ROOM)} short requests (a free service may allow only some hundreds a day)" if again and API else ""
+        twice = ", more than half of it for reading the translation again to mend wrong words (the order may say ไม่ต้องตรวจทาน)" if again else ""
         return [f"BIG FILE: about {tokens(text):,} tokens. " + (f"{had} of {len(t.todo)} lines are translated already and are not sent again. " if had else "Nothing has been read yet. ")
-                + f"Tell the user it would go to {model} in {len(parts)} pieces, about {round(size * (4.4 if again else 1.6)):,} tokens of their quota{f", and then in about {max(1, sum(map(len, todo)) * 2 // slips.ROOM)} short requests (a free service may allow only some hundreds a day)" if again and API else ""}{", more than half of it for reading the translation again to mend wrong words (the order may say ไม่ต้องตรวจทาน)" if again else ""}, and ask whether to go on. "
+                + f"Tell the user it would go to {model} in {len(parts)} pieces, about {round(size * (4.4 if again else 1.6)):,} tokens of their quota{short}{twice}, and ask whether to go on. "
                 "On yes, run the skill's command once with: big FILE \"request\" (Bash timeout 600000). A question about one topic needs no such run."]
     end, lock, state = time.time() + (NOW if ask_big and not API else LONGEST), threading.Lock(), {"used": 0, "cost": 0, "slow": 0, "saved": time.time(), "why": "", "kept": True, "reading": 0}
     system, other, asked, silent = book.RULES.format(task=task), {}, set(), []  # asked: lines that were sent before; silent: pieces that came without a list of names

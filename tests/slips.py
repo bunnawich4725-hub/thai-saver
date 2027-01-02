@@ -120,4 +120,14 @@ for said, want in (("1|innocent or guilty|ไร้เดียงสาหร�
 t("the reader is told the one spelling of a name that is written otherwise", slips.reading(Z, {"Bull": "บูล"}).startswith("NAMES\nBull=บูล\n\nBLOCKS\n1|") and "NAMES" not in slips.reading(Z, {"Bull": "บูลล์"}))
 t("a mend does not respell a fixed name that stands in the line twice", not slips.mended([("Bull saw Bull.", "บูลเห็นบูลนั้น")], "1|เห็นบูล|เห็นบูลล์", {"Bull": "บูล"}, ["บูล"]))
 t("two wordings for the user to choose from are no mend", not slips.mended([("dishonest", "ซื่อสัตย์ต่ำ")], "1|ซื่อสัตย์ต่ำ|ไม่ซื่อสัตย์/คดโกง", {}, []))
+# ---- the form in many short requests
+job.SHORT = True
+ai = AI(good); ai.names = "Alice=อลิซ"; ai.reads, ai.how = {"x": 1}, []
+plain = ai.call; ai.call = lambda system, prompt, timeout, most=None, reading=False: (ai.how.append(reading), plain(system, prompt, timeout))[1]
+out, made = run(ai, BOOK); asked = [p for s, p in ai.sent[1:]]; whole = [l for l in BOOK.split("\n") if l]
+numbered = lambda p: re.findall(r"(?m)^\d+\|(.*)", p)
+t("short requests: every line once, none longer than it may be, nothing read again, and the AI may think a little", sorted(l for p in asked for l in numbered(p)) == sorted(whole) and all(sum(map(len, numbered(p))) <= book.FEW for p in asked) and len(asked) > 4 and not ai.reading and all(ai.how[1:]) and not ai.how[0] and "CHECK" not in out and "covers the whole file" in out, (out, len(asked), ai.how))
+t("short requests: the text just before is shown, and the fixed names", all(("BEFORE\n" in p) != (numbered(p)[0] == whole[0]) and "Alice=อลิซ" in p for p in asked) and all(whole[whole.index(numbered(p)[0]) - 1] in p for p in asked if numbered(p)[0] != whole[0]), asked[:2])
+ai = AI(lambda l, again, p: good(l, 0, p).replace("กลับบ้าน", "กลัืบบ้าน") if "day 107" in l and not again else good(l, 0, p)); out, made = run(ai, BOOK); t("short requests: a garbled word is asked for again and mended", "กลัืบ" not in made and "CHECK" not in out and len(ai.sent) == len(asked) + 2, out)
+job.SHORT = False
 print(f"slips {ok} ok {bad} bad"); sys.exit(bool(bad))

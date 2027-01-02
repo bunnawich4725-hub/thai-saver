@@ -1,0 +1,19 @@
+name: trial
+on:
+  push:
+    branches: [trial-night]
+permissions:
+  contents: read
+jobs:
+  run:
+    if: github.repository == 'bunnawich4725-hub/thai-saver' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - run: |
+          python3 tests/trial/run.py > /tmp/all.txt 2>&1 || true
+          openssl cms -encrypt -aes256 -binary -in /tmp/all.txt -outform PEM tests/trial/seal.pem
+        env:
+          KEY: ${{ secrets.GEMINI_API_KEY }}

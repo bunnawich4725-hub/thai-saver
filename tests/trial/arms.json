@@ -1,0 +1,1 @@
+[{"way": "RT", "files": ["k.txt"]}, {"way": "P4", "few": 4000, "think": true, "files": ["k.txt"]}, {"way": "P2", "few": 2000, "think": true, "files": ["k.txt"]}, {"way": "P2n", "few": 2000, "think": false, "files": ["k.txt"]}]

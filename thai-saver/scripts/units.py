@@ -61,17 +61,29 @@ def quantities(t):
 
 
 def kinds(t, x, names):
-    """{kind: its rows} when a total over these rows would be wrong: they are in several currencies or units, or count something twice; else {}. t.cause keeps (why, the column that says it)."""
+    """{kind: its rows} when a total over these rows would be wrong: they are in several currencies or units, or count something twice; else {}. Two reasons at once cut the rows by both.
+    t.cause keeps [(why, the column that says it, {kind: its rows} by it alone)]."""
     ways = [("coins", lambda: coins.kinds(t, x, names), lambda: coins.columns(t)[0]),
             ("copies", lambda: copies.kinds(t, names), lambda: t.sheetcol),
             ("units", lambda: of_units(t, x, names), lambda: column(t)[0]),
             ("again", lambda: again.kinds(t, x, names) if x in t.calc else {}, lambda: t.again[x, len(t.rows)][0])]
+    by, cause = {}, []
     for why, some, where in ways:
-        by = some()
-        if by:
-            t.cause[x] = why, where()
-            return by
-    return {}
+        more = some()
+        if not more:
+            continue
+        said = {n: u for u, rows in more.items() for n in rows}
+        cut = {}
+        for u, rows in by.items():
+            for n in rows:
+                cut.setdefault((u or "no unit") + " / " + (said[n] or "no unit"), []).append(n)
+        if by and len(cut) == len(by):
+            continue  # the kinds before it keep these apart already
+        by = cut or more
+        cause.append((why, where(), more))
+    if by:
+        t.cause[x] = cause
+    return by
 
 
 def of_units(t, x, names):
@@ -95,19 +107,19 @@ def of_units(t, x, names):
 
 def of_row(t, x, names):
     """{row: " ชิ้น"}, to stand behind the figure of one row; empty when one unit holds for all of them."""
-    by = kinds(t, x, names)
-    return {} if by and t.cause[x][0] in ("again", "copies") else {n: f" {u}" for u, rows in by.items() for n in rows if u}
+    said = [more for why, _, more in t.cause[x] if why in ("coins", "units")] if kinds(t, x, names) else []
+    return {n: f" {u}" for more in said for u, rows in more.items() for n in rows if u}
 
 
 def named(x, u):
     return f"{x} ({u or 'no unit'})"
 
 
-def note(t, x, by):
-    why = t.cause[x][0]
-    if why != "units":
-        return again.note(t, x) if why == "again" else coins.note(t, x, by) if why == "coins" else copies.note(x)
-    return f"UNITS DIFFER: {x} is in {len(by)} units, see {column(t)[0]}; they can't be added together, so give each with its unit and no total of all"
+def note(t, x):
+    """A line for every reason, see kinds."""
+    say = {"again": lambda by: again.note(t, x), "coins": lambda by: coins.note(t, x, by), "copies": lambda by: copies.note(x),
+           "units": lambda by: f"UNITS DIFFER: {x} is in {len(by)} units, see {column(t)[0]}; they can't be added together, so give each with its unit and no total of all"}
+    return "\n".join(say[why](by) for why, _, by in t.cause[x])
 
 
 def totals(t, x, v, size=str, among=None):
@@ -117,4 +129,4 @@ def totals(t, x, v, size=str, among=None):
     if not by:
         return [line(x, [y for _, y in v])]
     each = [(u, [got[n] for n in rows if n in got]) for u, rows in by.items()]
-    return [line(named(x, u), y) for u, y in each if y] + ([] if among else [note(t, x, by)])
+    return [line(named(x, u), y) for u, y in each if y] + ([] if among else [note(t, x)])

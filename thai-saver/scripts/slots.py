@@ -780,7 +780,7 @@ def of_table(t, q, given):
         else:
             how = want.how if want.how in ("most", "least") else "most"
             lines += [ends(got, how)] if cut[0][0] is None else [of_unit(u, ends([(w, figure(t, want, both_in(r, some))) for w, r in pairs], how)) for u, some in cut]
-        lines += [units.note(t, want.formulas[0], dict(cut))] if cut[0][0] is not None else []
+        lines += [units.note(t, want.formulas[0])] if cut[0][0] is not None else []
         if groups and set(groups) != {p.key for _, p in both}:
             for w, r in pairs:
                 lines += [f"{w}:"] + [l for l in t.grouped(joined(t, groups, left), want.formulas, r, mean=want.mean, among=sides) if "|" in l]
@@ -810,13 +810,13 @@ def of_table(t, q, given):
             if a is None or not b or b < 0:
                 raise Unclear("the share can't be told: the whole is 0 or has no number")
             lines.append(of_unit(u, f"share: {fmt(a)} of {fmt(b)} = {a * 100 / b:.1f}%" + (" (the whole is without what was left out)" if out else "")))
-        lines += [units.note(t, want.formulas[0], dict(cut))] if cut[0][0] is not None else []
+        lines += [units.note(t, want.formulas[0])] if cut[0][0] is not None else []
     else:
         lines.append(line(t, want, left))
         if want.how in ("most", "least") and want.formulas:
             x, cut = want.formulas[0], by_unit(t, want, left)
             of = {n: f" ({u.strip()})" for n, u in units.of_row(t, x, left).items()}
-            apart = cut if cut[0][0] is not None and t.cause[x][0] == "coins" else [(None, left)]  # 900 USD is not less than 1,000 JPY
+            apart = cut if cut[0][0] is not None and t.cause[x][0][0] == "coins" else [(None, left)]  # 900 USD is not less than 1,000 JPY
             for some in [t.ranked(x, r)[0] for _, r in apart]:
                 if some:
                     lines.append(ends([((t.base.get(n, n) if t.base else n) + of.get(n, ""), y) for n, y in some], want.how) + ", each row by itself")

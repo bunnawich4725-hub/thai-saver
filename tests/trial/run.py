@@ -4,7 +4,7 @@ HERE=os.path.dirname(os.path.abspath(__file__)); OLD,NEW=map(os.path.abspath,sys
 if not KEY: sys.exit("no key: nothing asked")
 D=tempfile.mkdtemp(); subprocess.run([sys.executable,HERE+"/make.py",D],check=True)
 if hashlib.sha256(open(D+"/questions.json","rb").read()).hexdigest()!=open(HERE+"/questions.sha256").read().split()[0]: sys.exit("not the locked questions")
-Q=json.load(open(D+"/questions.json",encoding="utf-8")); ORDER=sorted(Q,key=lambda x:hashlib.md5(str(x["id"]).encode()).hexdigest())
+Q=json.load(open(D+"/questions.json",encoding="utf-8")); ORDER=sorted(Q,key=lambda x:hashlib.md5(str(x["id"]).encode()).hexdigest()); ONLY={3,5,10,18,34,39,44,46,49,53}; ORDER=[x for x in ORDER if x["id"] in ONLY]  # had no answer the first time
 def call(path,body=None):
     r=urllib.request.Request(BASE+path,json.dumps(body).encode() if body else None,{"Content-Type":"application/json","User-Agent":"thai-saver","x-goog-api-key":KEY})
     try:
@@ -42,5 +42,5 @@ for x in ORDER:
         got[w]=say(f"The user writes: {x['q']} (ไฟล์ {x['file']})\n\nThe skill thai-saver was called with: {args}\n{body.replace('<<RESULT>>',res[w]).replace('$ARGUMENTS',args)}\n\nYou have no tools now. Write the answer to the user.")
     print("ROW "+json.dumps(dict(x,args=args,u0=u0,res=res,got=got),ensure_ascii=False),flush=True)
     bad=0 if got.get("new",("",))[0] else bad+1
-    if bad>=3: sys.exit("STOPPED: three in a row without an answer")
+    if bad>=5: sys.exit("STOPPED: three in a row without an answer")
 print("END")

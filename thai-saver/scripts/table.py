@@ -280,10 +280,12 @@ class Table:
             return f" v[{used.index(f)}] "
         edge = lambda k: (r"(?<![A-Za-z0-9_])" if re.match(r"\w", k, re.A) else "") + re.escape(k) + (r"(?![A-Za-z0-9_])" if re.search(r"\w$", k, re.A) else "")
         code = re.sub("|".join(edge(k) for k in sorted(names, key=len, reverse=True)) or "$^", field, text, flags=re.I)
-        known = r"v\[\d+\]|(?<![\w.])\d[\d,]*(?:\.\d+)?(?![\w.])|<=|>=|==|!=|[-+*/()<>]|\band\b|\bor\b"
+        known = r"v\[\d+\]|(?<![\w.])\d(?:[\d,]*\d)?(?:\.\d+)?(?![\w.])|<=|>=|==|!=|[-+*/()<>]|\band\b|\bor\b"
         odd = [x.strip() for x in re.sub(known, "\n", code).split("\n") if x.strip()]
         if re.search(r"\*\s*\*|/\s*/", code):
             raise ValueError(f"cannot calculate '{expr}': only + - * / and comparisons are worked out")
+        if "," in odd:  # a pair in Python, which is true for every row
+            raise ValueError(f"cannot calculate '{expr}': write 'and' or 'or' between two conditions, not a comma. Nothing was calculated")
         if odd or not used:
             near = [f for x in odd for f in self.raw if len(norm(x)) > 1 and (norm(x) in norm(f) or difflib.SequenceMatcher(None, norm(x), norm(f)).ratio() > 0.6)]
             raise ValueError(f"cannot calculate '{expr}': " + (f"no field is called {', '.join(repr(x) for x in odd)}" if odd else "it names no field") + ". Nothing was calculated. "
@@ -324,14 +326,14 @@ class Table:
         got = [self.value(x) for x in exprs]
         val = {n: [get(n) for get, _ in got] for n in names}
         units = [measures.kinds(self, x, among or names) for x in exprs]  # by column: {unit: rows} when they differ
-        own = bool(exprs and units[0]) and by == self.cause[exprs[0]][1]  # the groups are the units
+        own = bool(exprs and units[0]) and [by] == [f for _, f, _ in self.cause[exprs[0]]]  # the groups are the units
 
         def cells(rows, last=False):
             out = [str(len(rows))]
             for i in range(len(exprs)):
                 v = [val[n][i] for n in rows if val[n][i] is not None]
                 if units[i] and own and last:
-                    out += ["not added, " + ({"coins": "currencies differ", "units": "units differ"}.get(self.cause[exprs[i]][0], "counted twice"))] * (1 + mean)
+                    out += ["not added, " + ({"coins": "currencies differ", "units": "units differ"}.get(self.cause[exprs[i]][0][0], "counted twice"))] * (1 + mean)
                     continue
                 if units[i] and not (own and len({u for u, r in units[i].items() for n in rows if n in set(r)}) < 2):
                     v = [(u, [val[n][i] for n in r if n in of and val[n][i] is not None]) for of in [set(rows)] for u, r in units[i].items()]
@@ -356,7 +358,7 @@ class Table:
                 out += difference([k + f" ({u})" * bool(units[0]) for k, _ in order], [sum(val[n][0] or 0 for n in rows if n in every) for _, rows in order], order is not kinds)
         bare = [x for x in exprs if x in of]
         note = [f"CHECK: total {', '.join(bare)} adds up prices of one, not money" + ("" if of[bare[0]] else ". It is not certain which column tells how many")] if bare else []
-        note += [measures.note(self, x, u) for x, u in zip(exprs, units) if u]
+        note += [measures.note(self, x) for x, u in zip(exprs, units) if u]
         return out + ["(all)|" + cells(names, True)] + note + self.unsaid([f for _, used in got for f in used], names, 12)
 
     def by(self, name):

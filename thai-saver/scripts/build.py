@@ -50,6 +50,26 @@ class Paper(list):
             return p.text
         return (p.title + "\n" if p.title else "") + "\n".join("|".join(c.replace("|", "¦") for c in r) for r in p.rows)
 
+    def running(self):
+        """All of it as one text, to be translated: every heading once, where it stands, and none of the places that are only said here."""
+        out, last, at = [], (), 0  # at: the headings that are written already
+        sign = lambda o: ["#" * min(o[0] + 1, 4) + " " + o[1], ""]
+        for p in self.parts:
+            heads = tuple(h for h in p.heads if h)
+            if heads and heads != last:
+                k = next((k for k in range(at, len(self.outline)) if self.outline[k][1] == heads[-1]), None)
+                if k is None:
+                    out += sign((1, heads[-1]))
+                else:
+                    for o in self.outline[at:k + 1]:  # with those that have no words of their own under them
+                        out += sign(o)
+                    at = k + 1
+            last = heads
+            out += [self.words(p), ""]
+        for o in self.outline[at:]:
+            out += sign(o)
+        return "\n".join(out)
+
 
 def short(s, n=70):
     return s if len(s) <= n else s[:n].rstrip() + "…"

@@ -89,6 +89,7 @@ class Sheet:
                 for v in t.kinds(f, t.rows):
                     if v not in ("(blank)", "(no name)") and plain(f) + plain(v) not in self.cells:
                         self.cells[plain(f) + plain(v)] = {f: [v]}
+        self.also = {w: x for w, x in self.inside.items() if w in self.cells}  # ตรัง, where ตรัง สอง stands in the file too
         self.inside = {w: x for w, x in self.inside.items() if w not in self.cells}
 
 
@@ -111,7 +112,7 @@ class Reader:
         self.s, self.q, self.given, self.tok = s, plain(q), given, {}
         self.first = self.q
         self.c = {"table": 0, "op": None, "col": None, "times": None, "where": [], "by": None}
-        self.measures, self.texts, self.limits, self.unused = [], [], [], []
+        self.measures, self.texts, self.limits, self.unused, self.vague, self.told = [], [], [], [], [], []
 
     def mark(self, kind, *what):
         ch = chr(MARK + len(self.tok))
@@ -340,8 +341,13 @@ class Reader:
                             if not some:
                                 raise Ask("#say", f"ไม่มี {f} ที่มีคำว่า {' กับ '.join(w or x[0] for x, w in g)} อยู่ด้วยกัน ถ้าต้องการทั้งสองอย่างให้ใส่คำว่า หรือ คั่น", [])
                             said.append(name)
+                            self.vague.append((f, out, name, some))
                         else:
                             some = [v for x, _ in g for v in x]
+                            for v in some:
+                                more = [x for x in self.s.also.get(plain(v), {}).get(f, []) if x not in some]
+                                if more:
+                                    self.told.append(f"ใช้เฉพาะ {f} ที่เขียนว่า '{v}' ทั้งช่อง ไม่ได้ใช้ '{more[0]}'" + (f" และอีก {len(more) - 1} แบบ" if len(more) > 1 else "") + f" ที่มีคำว่า {v} อยู่ด้วย")
                         vs += some
                     self.c["where"].append({"col": f, "how": "out" if out else "in", "values": list(dict.fromkeys(vs)), **({"word": " หรือ ".join(said)} if len(said) == len(groups) else {})})
                 return " "
@@ -436,7 +442,7 @@ class Reader:
             where = s.cells.get(hit) or s.inside[hit]
             if len(where) == 1:
                 f = next(iter(where))
-                raise Again(word, {"in": f, "values": where[f], "word": "" if hit in s.cells else hit}, f"อ่าน '{word}' เป็น '{where[f][0] if hit in s.cells else hit}' ที่มีในไฟล์")
+                raise Again(word, {"in": f, "values": where[f], "word": "" if hit in s.cells else hit, "auto": True}, f"อ่าน '{word}' เป็น '{where[f][0] if hit in s.cells else hit}' ที่มีในไฟล์")
 
     def idle(self, run):
         """What is left of a run of letters without the words that change nothing."""
@@ -479,8 +485,32 @@ class Reader:
             options += [pick(f"คอลัมน์ {f}", col=f) for f in s.number if f not in heads + near][:4]
         return Ask(w, f"ไม่แน่ใจว่า '{w}' หมายถึงอะไร", options[:7] + [pick("ไม่ต้องสนใจคำนี้", skip=True)])
 
+    def which_one(self):
+        """A word that fits several values (สมชาย ใจดี, สมชาย แซ่ลิ้ม) is asked about: they may be one kind or two people, and only the person knows."""
+        t, done = self.s.t, []
+        chosen = {g["word"] for g in self.given.values() if g.get("word") and not g.get("auto")}
+        for f, out, name, some in self.vague:
+            w = next((w for w in self.c["where"] if w["col"] == f and w["how"] == ("out" if out else "in")), None)
+            live = [v for v in some if w and v in w["values"]]
+            if len(live) < 2 or name in chosen or self.c["by"] and self.c["by"]["col"] == f or any(set(live) <= d for d in done):
+                continue
+            key = f"#which{f} {name}"
+            g = self.given.get(key)
+            if not g:
+                held = t.kinds(f, t.rows)
+                live.sort(key=lambda v: (-len(held[v]), v))
+                every = {**pick(f"ทุกแบบที่มีคำว่า {name}", every=True), "rows": sum(len(held[v]) for v in live)}
+                each = [{**pick(" ".join(v.split()), only=[v]), "rows": len(held[v])} for v in live[:8]]
+                raise Ask(key, f"{f} ที่มีคำว่า '{name}' มี {len(live):,} แบบ {'ไม่เอาแบบไหน' if out else 'เอาแบบไหน'}" + (" ถ้าไม่เห็นในรายการ ให้พิมพ์ชื่อเต็ม" if len(live) > 8 else ""), each + [every] if len(live) < 5 else [every] + each)
+            if "only" in g:
+                w["values"] = [v for v in w["values"] if v not in live or v in g["only"]]
+                w.pop("word", None)
+            else:
+                done.append(set(live))
+
     def settle(self):
         """One way to work out one figure, or a question back."""
+        self.which_one()
         c, s, ops = self.c, self.s, list(dict.fromkeys(self.ops))
         rank = next((o for o in ops if o in ("max", "min")), None) if c["by"] and self.which else None
         if c["by"] and self.which and not rank and not ops and not self.measures:
@@ -582,7 +612,7 @@ def read(tables, q, given):
                     told.append(a.args[2])
             else:
                 raise Ask("#say", "อ่านคำขอนี้ไม่ออก ลองเขียนให้สั้นลง", [])
-            got["told"] = told
+            got["told"] = told + list(dict.fromkeys(r.told))
             got["unused"] = list(dict.fromkeys(r.unused))
             got["c"]["table"] = i
             best.append(((0, -len(r.tok)), i, got))

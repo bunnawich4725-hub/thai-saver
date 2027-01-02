@@ -21,7 +21,7 @@ def call(what, *given):
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
     sys.argv = [os.path.join(ROOT, "tests", "x.py")]
-    right, asked, none, bad = 0, 0, 0, []
+    right, asked, none, several, bad = 0, 0, 0, 0, []
     for day, names in SETS.items():
         for name in names.split():
             space = {"__file__": os.path.join(ROOT, "tests", f"questions_{name}.py")}
@@ -35,6 +35,11 @@ if __name__ == "__main__":
                 call("open", path)
                 for q, which, value, *_ in some:
                     got = call("read", q)
+                    given = {}
+                    while "ok" in got and got["ok"].get("ask", "").startswith("#which"):  # the sets mean every kind that has the word
+                        given[got["ok"]["ask"]] = next(o["mean"] for o in got["ok"]["options"] if o["mean"].get("every"))
+                        got = call("read", q, given)
+                    several += bool(given)
                     if "no" in got:
                         bad.append(f"{name}: {q}: {got['no']}")
                     elif "ask" in got["ok"]:
@@ -50,5 +55,5 @@ if __name__ == "__main__":
                         elif q not in SEEN:
                             bad.append(f"{name}: {q}: {y} {a['ok']['title']} {a['ok']['says']}")
     print("\n".join(bad[:20]))
-    print(f"wish: {right} right, {asked} asked back, {none} told that there is none, {len(bad)} wrong")
+    print(f"wish: {right} right, {asked} asked back, {several} asked which of several, {none} told that there is none, {len(bad)} wrong")
     sys.exit(bool(bad) or asked > MAY_ASK)

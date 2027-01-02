@@ -235,6 +235,16 @@ test("a summary is made, warns of a figure of its own, and goes after a day", as
   eq((await sql`select * from saver.jobs`).length, 0);
 });
 
+test("a summary far too short for its file says so", async (b) => {
+  const t = await b.member(), told = async (text: string, said: string) => {
+    b.say = [said];
+    const [, a] = await b.job(t, text);
+    await Promise.all(b.work);
+    return (await b.ask("GET", "/v1/jobs/" + a.id, t))[1].told.length;
+  };
+  eq([await told("คำ ".repeat(15000), "ก".repeat(400)), await told("คำ ".repeat(15000), "ก".repeat(900)), await told("คำ ".repeat(1000), "ก".repeat(20))], [1, 0, 0]);
+});
+
 test("the same tap is one job, and one job at a time", async (b) => {
   const t = await b.member();
   let go = () => {};

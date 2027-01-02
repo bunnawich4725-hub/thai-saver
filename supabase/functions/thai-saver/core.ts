@@ -360,7 +360,9 @@ export function make(w: World) {
     try {
       const a = await call(JOB, `TASK: สรุปทั้งไฟล์\n\nFILE text.txt:\n${text}`, 16000, GUARD.seconds_a_job, "summary", set.ai.kept_for_questions);
       const odd = unknown_figures(text, a.text);
-      const told = odd.length ? ["ตัวเลขในสรุปที่ไม่พบในไฟล์ ให้ตรวจก่อนใช้: " + odd.slice(0, 12).join(", ") + (odd.length > 12 ? ` และอีก ${odd.length - 12}` : "")] : [];
+      const told: string[] = odd.length ? ["ตัวเลขในสรุปที่ไม่พบในไฟล์ ให้ตรวจก่อนใช้: " + odd.slice(0, 12).join(", ") + (odd.length > 12 ? ` และอีก ${odd.length - 12}` : "")] : [];
+      // 60,000 letters of one record after the other came back as 400, where a manual of that length gave 2,950 with every rule in it
+      if (text.length > 10000 && a.text.length < text.length * 0.015) told.push("ผลสรุปสั้นมากเมื่อเทียบกับไฟล์ รายละเอียดอาจหายไป ถ้าไฟล์เป็นรายการยาวๆ ให้ถามเป็นยอดหรือทีละเรื่องแทน");
       await w.sql`update saver.jobs set state = 'done', ended = ${w.clock()}, result = ${a.text}, told = ${w.sql.json(told)}, sent = ${a.sent}, got = ${a.got} where id = ${id} and state = 'working'`;
     } catch (e) {
       console.log("job", e instanceof Silent ? "no answer" : (e as Error).name);

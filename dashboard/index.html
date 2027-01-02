@@ -1,72 +1,79 @@
 <!DOCTYPE html>
 <html lang="th"><head><meta charset="utf-8">
 <title>หลังบ้านไทยเซฟเวอร์</title>
-<meta name="claude:search" content="Private back office of the Thai app ไทยเซฟเวอร์ (Thai saver). Shows AI requests left today, people and tokens per day, members, and lets the owner change quotas, file sizes, the announcement and the newest app version. Four tabs in emerald on warm white, made for a phone. Also: admin dashboard, หลังบ้าน, แดชบอร์ด.">
+<meta name="claude:search" content="Private back office of the Thai app ไทยเซฟเวอร์ (Thai saver). Shows AI requests left today, people and tokens per day, members, and lets the owner change quotas, file sizes, the announcement and the newest app version. Four tabs, emerald on warm white with a crystal book logo, for phone and desktop. Also: admin dashboard, หลังบ้าน, แดชบอร์ด.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai+Looped:wght@400;600;700&display=swap">
 <style>
-/* Looks stand here only: change these lines to change the page. */
+/* Looks stand here only, after the owner's pictures of 3 Jan 2027. */
 :root{color-scheme:light dark;
---bg:light-dark(#faf9f4,#111613);--card:light-dark(#fff,#1a211d);--ink:light-dark(#1b201d,#eceee9);--soft:light-dark(#58605b,#a5afa8);--line:light-dark(#e2e1d8,#333d37);
---main:light-dark(#0b5d41,#0f5a40);--onmain:#fff;--hot:light-dark(#0b6b4a,#7fd8b1);--pale:light-dark(#e4f1ea,#1f3329);
---a:light-dark(#0b7a54,#1fa873);--b:light-dark(#f2a600,#e76624);
---warn:light-dark(#fdecc8,#463511);--onwarn:light-dark(#6b4300,#ffdf9e);--bad:light-dark(#b3261e,#ffb4ab);--r:14px}
+--bg:light-dark(#f8f8f4,#111613);--card:light-dark(#fff,#1a211d);--ink:light-dark(#151a17,#eceee9);--soft:light-dark(#525f6e,#a5b0aa);--line:light-dark(#dfe2ec,#333d37);
+--main:light-dark(#0b6b4a,#12694a);--onmain:#fff;--hot:light-dark(#0b6b4a,#7fd8b1);--pale:light-dark(#e6f2ec,#1f3329);--a:light-dark(#0b6b4a,#1fa873);
+--warn:light-dark(#fdefc8,#463511);--edge:light-dark(#e9a63a,#8a6a24);--onwarn:light-dark(#4a3000,#ffdf9e);--bad:light-dark(#b3261e,#ffb4ab);--r:14px}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans Thai Looped","Noto Sans Thai",sans-serif;overflow-x:clip;padding-bottom:84px}
-main,header>div{max-width:960px;margin:auto;padding-inline:16px}
-header{background:var(--main);color:var(--onmain)}
-header>div{display:flex;align-items:center;gap:12px;padding-block:14px}
-h1{font-size:20px;line-height:1.3;margin:0;flex:1}
-header small{display:block;font-weight:400;font-size:13px;opacity:.85}
-h2{font-size:19px;line-height:1.35;margin:26px 0 10px}
-h3{font-size:16px;margin:0 0 4px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans Thai Looped","Noto Sans Thai",sans-serif;overflow-x:clip;padding-bottom:88px}
+main{max-width:1100px;margin:auto;padding:0 16px 16px}
+header{background:var(--card);border-bottom:1px solid var(--line)}
+.top{display:flex;align-items:center;gap:8px;padding:12px 16px}
+.logo{width:34px;height:34px;flex:none}
+h1{font-size:20px;line-height:1.3;margin:0}.tag{background:var(--pale);color:var(--hot);border-radius:8px;padding:3px 9px;font-size:14px;white-space:nowrap}
+#reload{margin-left:auto;padding:0;width:44px;flex:none;border:0;background:none;color:var(--soft)}
+.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+h2{font-size:24px;line-height:1.35;margin:20px 0 12px}
+h3{font-size:17px;line-height:1.4;margin:0 0 6px}
 p{margin:6px 0}
 button,input,select,textarea{font:inherit;color:inherit}
 button{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:6px 16px;cursor:pointer}
 button.go{background:var(--main);color:var(--onmain);border-color:transparent;font-weight:600}
-header button{background:#ffffff22;border-color:#ffffff55;color:inherit}
-button:disabled{opacity:.5;cursor:default}
-:focus-visible{outline:3px solid var(--b);outline-offset:2px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px;margin-block:12px}
+button.link{border:0;background:none;color:var(--hot);font-weight:600}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--edge);outline-offset:2px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px;margin-block:14px;box-shadow:0 1px 2px #0000000a}
 .soft{color:var(--soft);font-size:14px}
-.warn{background:var(--warn);color:var(--onwarn);border-radius:10px;padding:10px 14px;margin-block:10px}
-.big{font-size:46px;font-weight:700;line-height:1.1}.big span{font-size:20px;font-weight:400;color:var(--soft)}
-.meter{height:12px;border-radius:6px;background:var(--pale);overflow:hidden;margin-block:12px 8px}.meter i{display:block;height:100%;background:var(--a);border-radius:6px}
-.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
-.tiles .card{margin:0}.tiles b{display:block;font-size:28px;line-height:1.25}
-.seg{display:flex;gap:6px;margin-block:8px}.seg button[aria-pressed=true]{background:var(--pale);border-color:var(--hot);color:var(--hot);font-weight:600}
-svg{display:block;width:100%;height:170px;touch-action:pan-y}svg text{fill:var(--soft);font-size:12px}
-.key{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px}.key i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px}
+.warn{background:var(--warn);color:var(--onwarn);border:1px solid var(--edge);border-radius:12px;padding:10px 14px;margin-block:12px}
+.alert{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.alert span{flex:1 1 180px;font-weight:600}.alert button{background:none;border:0;padding:0 4px;font-weight:600;text-decoration:underline;text-underline-offset:4px}
+.state{display:flex;gap:10px;align-items:center;margin:14px 0 0;color:var(--hot)}.state::before{content:"";width:10px;height:10px;border-radius:50%;background:currentColor}.state.off{color:var(--onwarn)}
+:root .state.off{color:light-dark(#8a5300,#ffcf70)}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-block:14px}
+.tiles .card{margin:0;padding:14px}.tiles b{display:block;font-size:30px;line-height:1.3}.tiles b span{font-size:18px;font-weight:400;color:var(--soft)}
+.meter{height:9px;border-radius:5px;background:var(--line);overflow:hidden;margin-top:6px}.meter i{display:block;height:100%;background:var(--a);border-radius:5px}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);padding:4px;border:1px solid var(--line);border-radius:12px;background:var(--bg);margin:0 16px 12px}
+.seg button{border:0;background:none;color:var(--soft);border-radius:9px;padding-inline:14px}.seg button[aria-pressed=true]{background:var(--main);color:var(--onmain);font-weight:600}
+.chart{display:block;width:100%;height:200px;touch-action:pan-y}.chart text{fill:var(--soft);font-size:13px}
 .say{min-height:26px;font-size:14px}
 table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:right;padding:8px 4px;border-bottom:1px solid var(--line)}th:first-child,td:first-child{text-align:left}th{font-weight:600;color:var(--soft)}
-.scroll{overflow-x:auto}summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:var(--hot)}
-.row{display:grid;grid-template-columns:minmax(0,1fr) 116px;gap:4px 12px;align-items:center;padding-block:10px;border-top:1px solid var(--line)}.row:first-of-type{border-top:0}
-.row small,.wide small{display:block;color:var(--soft);font-size:13px}
-input,select,textarea{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:8px 12px}
-input[inputmode]{text-align:right}
-.wide{display:block;padding-block:10px}textarea{min-height:96px;resize:vertical}
-.changed{border-color:var(--b)!important;box-shadow:0 0 0 1px var(--b)}
-.error{color:var(--bad);font-size:14px;grid-column:1/-1}
+.scroll{overflow-x:auto}details.card{padding-block:6px}summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:var(--hot);font-weight:600}
+.row{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;justify-content:space-between;padding-block:11px;border-top:1px solid var(--line)}h3+.row,.row:first-child{border-top:0}
+.row label,.row>span:first-child{flex:1 1 130px}.row small,.wide small{display:block;color:var(--soft);font-size:13px}.row b{font-size:18px}.row.none{color:var(--soft)}
+input,select,textarea{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:8px 12px}
+.step{display:flex;gap:4px;align-items:center}.step button{width:44px;padding:0;color:var(--hot);font-size:22px;line-height:1}.step input{width:78px;text-align:center;padding-inline:2px}.row select{width:170px}
+.switch{appearance:none;width:58px;min-height:32px;height:32px;border-radius:16px;background:var(--soft);border:0;padding:0;position:relative;cursor:pointer;flex:none;margin-block:6px}.switch::after{content:"";position:absolute;inset:3px auto 3px 3px;width:26px;border-radius:50%;background:#fff}.switch:checked{background:var(--main)}.switch:checked::after{left:29px}
+.wide{display:block}textarea{min-height:110px;resize:vertical}
+.changed{border-color:var(--edge)!important;box-shadow:0 0 0 2px var(--edge)}
+.error{color:var(--bad);font-size:14px;flex:1 0 100%}.error:empty{display:none}
 nav{position:fixed;inset:auto 0 0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:center;z-index:2}
-nav button{flex:1;max-width:200px;border:0;border-radius:0;background:none;min-height:60px;padding:4px;color:var(--soft)}
-nav button[aria-current=page]{color:var(--hot);font-weight:700;box-shadow:inset 0 3px var(--hot)}
-#save{position:fixed;inset:auto 0 61px;background:var(--pale);border-top:1px solid var(--line);padding:10px 16px;display:flex;gap:10px;align-items:center;justify-content:center;z-index:1}
-body.editing{padding-bottom:160px}
+nav button{flex:1;border:0;border-radius:0;background:none;min-height:66px;padding:6px 4px;color:var(--soft);font-size:14px;display:flex;flex-direction:column;align-items:center;gap:2px;line-height:1.4}
+nav button[aria-current=page]{color:var(--hot);font-weight:700}nav button[aria-current=page] .i{fill:var(--pale);stroke-width:2.2}
+#save{position:sticky;bottom:66px;background:var(--bg);padding-block:10px;display:grid;gap:4px;z-index:1}#save .go{min-height:52px}
 dialog{border:0;border-radius:var(--r);background:var(--card);color:var(--ink);width:min(520px,calc(100% - 24px));padding:20px;max-height:86vh}dialog::backdrop{background:#0008}
 dialog li{margin-block:8px;overflow-wrap:anywhere}dialog ul{padding-left:20px}
 .acts{display:flex;gap:10px;margin-top:16px}.acts button{flex:1}
-.bubble{background:var(--pale);border-radius:10px;padding:10px 14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.bubble{display:flex;gap:10px;background:var(--pale);border-radius:10px;padding:12px 14px}.bubble span{white-space:pre-wrap;overflow-wrap:anywhere}
+@media(min-width:900px){body{padding:0 0 0 220px}nav{inset:0 auto 0 0;width:220px;flex-direction:column;justify-content:flex-start;gap:6px;border:0;border-right:1px solid var(--line);padding:84px 12px 12px}nav button{flex:none;flex-direction:row;min-height:50px;border-radius:10px;padding-inline:14px;gap:12px;font-size:16px}nav button[aria-current=page]{background:var(--pale)}
+header{display:flex;align-items:center;position:relative;z-index:3;margin-left:-220px}.top{flex:1}.seg{margin:0 16px}#reload{order:9}.tiles{grid-template-columns:repeat(4,minmax(0,1fr))}.two{display:grid;grid-template-columns:2fr 1fr;gap:14px}.two .card{margin-block:0}#save{bottom:0;max-width:520px}.chart{height:240px}}
 [hidden]{display:none!important}
 </style></head><body>
-<header><div><h1>หลังบ้านไทยเซฟเวอร์<small id="at">กำลังเชื่อมต่อ</small></h1><button id="reload">โหลดใหม่</button></div></header>
+<header><div class="top"><svg class="logo" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1296 1210" xmlns:c2pa="http://c2pa.org/manifest"><defs><linearGradient id="lc" x1="0.1" y1="0" x2="0.25" y2="0.7"><stop stop-color="#a5dd84"/><stop offset="1" stop-color="#1f8a6b"/></linearGradient><linearGradient id="lk" x1="0" y1="0" x2="1" y2="0.6"><stop stop-color="#35a083"/><stop offset="1" stop-color="#0f6650"/></linearGradient><linearGradient id="lt" x1="0" y1="0" x2="1" y2="0.6"><stop stop-color="#d8f0e0"/><stop offset="1" stop-color="#f0faea"/></linearGradient><linearGradient id="lo" x1="0" y1="0.1" x2="1" y2="0.6"><stop stop-color="#d9eee5"/><stop offset="1" stop-color="#6fbf9f"/></linearGradient><linearGradient id="lu" x1="0.3" y1="0" x2="0.7" y2="1"><stop stop-color="#3fa585"/><stop offset="1" stop-color="#a5d2bf"/></linearGradient><linearGradient id="li" x1="1" y1="0" x2="0.3" y2="0.9"><stop stop-color="#d4f5bb"/><stop offset="1" stop-color="#7fcb9c"/></linearGradient><linearGradient id="rc" x1="0.9" y1="0" x2="0.75" y2="0.7"><stop stop-color="#a5dd84"/><stop offset="1" stop-color="#1f8a6b"/></linearGradient><linearGradient id="rk" x1="1" y1="0" x2="0" y2="0.6"><stop stop-color="#35a083"/><stop offset="1" stop-color="#0f6650"/></linearGradient><linearGradient id="rt" x1="1" y1="0" x2="0" y2="0.6"><stop stop-color="#e3f6dc"/><stop offset="1" stop-color="#c9f0a8"/></linearGradient><linearGradient id="ro" x1="1" y1="0.1" x2="0" y2="0.6"><stop stop-color="#cfeccb"/><stop offset="1" stop-color="#6cc98a"/></linearGradient><linearGradient id="ru" x1="0.7" y1="0" x2="0.30000000000000004" y2="1"><stop stop-color="#3fa585"/><stop offset="1" stop-color="#a5d2bf"/></linearGradient><linearGradient id="ri" x1="0" y1="0" x2="0.7" y2="0.9"><stop stop-color="#a6e08a"/><stop offset="1" stop-color="#6fcb92"/></linearGradient></defs><path d="M50 270L648 470L1246 270L1246 956L648 1170L50 956z" fill="#0f6650" stroke="#0f6650" stroke-width="44" stroke-linejoin="miter"/><path d="M72 300.8L648 470L648 1148L72 940.6z" fill="url(#lc)"/><path d="M70 948L160 890L648 1156L648 1156z" fill="url(#lk)"/><path d="M164 173L648 424L648 1152L164 880z" fill="#0f6650" stroke="#0f6650" stroke-width="44" stroke-linejoin="miter"/><path d="M164 173L648 424L398 678z" fill="url(#lt)"/><path d="M164 173L398 678L164 880z" fill="url(#lo)"/><path d="M164 880L398 678L648 1152z" fill="url(#lu)"/><path d="M648 424L648 1152L398 678z" fill="url(#li)"/><path d="M164 173L648 1152" stroke="#f3fcf2" stroke-width="16" stroke-opacity=".92"/><path d="M164 880L648 424" stroke="#f3fcf2" stroke-width="16" stroke-opacity=".92"/><path d="M164 173L648 424L648 1152L164 880z" fill="none" stroke="#0f6650" stroke-width="44" stroke-linejoin="miter"/><path d="M1224 300.8L648 470L648 1148L1224 940.6z" fill="url(#rc)"/><path d="M1226 948L1136 890L648 1156L648 1156z" fill="url(#rk)"/><path d="M1132 173L648 424L648 1152L1132 880z" fill="#0f6650" stroke="#0f6650" stroke-width="44" stroke-linejoin="miter"/><path d="M1132 173L648 424L898 678z" fill="url(#rt)"/><path d="M1132 173L898 678L1132 880z" fill="url(#ro)"/><path d="M1132 880L898 678L648 1152z" fill="url(#ru)"/><path d="M648 424L648 1152L898 678z" fill="url(#ri)"/><path d="M1132 173L648 1152" stroke="#f3fcf2" stroke-width="16" stroke-opacity=".92"/><path d="M1132 880L648 424" stroke="#f3fcf2" stroke-width="16" stroke-opacity=".92"/><path d="M1132 173L648 424L648 1152L1132 880z" fill="none" stroke="#0f6650" stroke-width="44" stroke-linejoin="miter"/><path d="M648 424V1152" stroke="#0f6650" stroke-width="48"/><metadata><c2pa:manifest>AAAWgmp1bWIAAAAeanVtZGMycGEAEQAQgAAAqgA4m3EDYzJwYQAAABZcanVtYgAAAEdqdW1kYzJtYQARABCAAACqADibcQN1cm46YzJwYTo1NGViM2QxNC01M2NjLTRmOTUtOTM0Yi00ZDNiYThiMTBmZjIAAAADl2p1bWIAAAApanVtZGMyYXMAEQAQgAAAqgA4m3EDYzJwYS5hc3NlcnRpb25zAAAAALxqdW1iAAAARGp1bWRjYm9yABEAEIAAAKoAOJtxE2MycGEuaW5ncmVkaWVudC52MwAAAAAYYzJzaCrSNdC0COlBc3VEzcyddWEAAABwY2JvcqNpZGM6Zm9ybWF0bWltYWdlL3N2Zyt4bWxqaW5zdGFuY2VJRHgseG1wOmlpZDozOTk5NDkxMi1jZTA3LTQxNDEtYjBiNi0yYjNmMDdkODQyY2RscmVsYXRpb25zaGlwaHBhcmVudE9mAAAB4mp1bWIAAABBanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5hY3Rpb25zLnYyAAAAABhjMnNozjiB03xy05alww2xXLdTLAAAAZljYm9yomdhY3Rpb25zgqJmYWN0aW9ua2MycGEub3BlbmVkanBhcmFtZXRlcnOha2luZ3JlZGllbnRzgaJjdXJseC1zZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmluZ3JlZGllbnQudjNkaGFzaFggF/yGs7Nlf0QHWFAOMcnzfAeD8Z/K7f2K52eLFykjYhekZmFjdGlvbngdY29tLmFudGhyb3BpYy5jbGF1ZGUucHJvdmlkZWRqcGFyYW1ldGVyc6F4H2NvbS5hbnRocm9waWMub3JpZ2luLWNvbmZpZGVuY2VndW5rbm93bmtkZXNjcmlwdGlvbnhmQ2xhdWRlIHByb3ZpZGVkIHRoaXMgZmlsZSBhdCB0aGUgcmVxdWVzdCBvZiBhIHVzZXIgYW5kIG1heSBoYXZlIGNyZWF0ZWQgb3IgbW9kaWZpZWQgdGhlIGZpbGUgY29udGVudHMubXNvZnR3YXJlQWdlbnShZG5hbWVmQ2xhdWRlcmFsbEFjdGlvbnNJbmNsdWRlZPUAAADIanVtYgAAAEBqdW1kY2JvcgARABCAAACqADibcRNjMnBhLmhhc2guZGF0YQAAAAAYYzJzaLrt3W051PUK2rqnvYkkZfMAAACAY2JvcqVjYWxnZnNoYTI1NmNwYWRMAAAAAAAAAAAAAAAAZGhhc2hYIBKxAAlsWzCOHQXVIUWlZWKSqCHKM++QlVhSrUGyCAclZG5hbWVuanVtYmYgbWFuaWZlc3RqZXhjbHVzaW9uc4GiZXN0YXJ0GQ3TZmxlbmd0aBkeBAAAAj5qdW1iAAAAJ2p1bWRjMmNsABEAEIAAAKoAOJtxA2MycGEuY2xhaW0udjIAAAACD2Nib3KlY2FsZ2ZzaGEyNTZpc2lnbmF0dXJleE1zZWxmI2p1bWJmPS9jMnBhL3VybjpjMnBhOjU0ZWIzZDE0LTUzY2MtNGY5NS05MzRiLTRkM2JhOGIxMGZmMi9jMnBhLnNpZ25hdHVyZWppbnN0YW5jZUlEeCx4bXA6aWlkOjFjNmY3NGU3LTM2ODUtNGE4Mi05MDA5LTY1Mjc1ZmYxYzQzZHJjcmVhdGVkX2Fzc2VydGlvbnODomN1cmx4LXNlbGYjanVtYmY9YzJwYS5hc3NlcnRpb25zL2MycGEuaW5ncmVkaWVudC52M2RoYXNoWCAX/Iazs2V/RAdYUA4xyfN8B4Pxn8rt/YrnZ4sXKSNiF6JjdXJseCpzZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmFjdGlvbnMudjJkaGFzaFggg19Tzj+SFp2t23+qKCZlAVCC8pln24ta5NuZ6R+wb1aiY3VybHgpc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5oYXNoLmRhdGFkaGFzaFgg7F4tpS0Gb4dkbF5JqtYuDF3ux2A8geBkkq+4fJI3+Wp0Y2xhaW1fZ2VuZXJhdG9yX2luZm+jZG5hbWVvQW50aHJvcGljIEZpbGVzZ3ZlcnNpb25lMS4wLjBrc3BlY1ZlcnNpb25lMi40LjAAABA4anVtYgAAAChqdW1kYzJjcwARABCAAACqADibcQNjMnBhLnNpZ25hdHVyZQAAABAIY2JvctKEWQISogEmGCFZAgowggIGMIIBjaADAgECAhRA5aAK7sI50L64g/oGQgU9Z1UTADAKBggqhkjOPQQDAzBJMRcwFQYDVQQKEw5BbnRocm9waWMsIFBCQzEuMCwGA1UEAxMlQW50aHJvcGljIENvbnRlbnQgQ3JlZGVudGlhbHMgUm9vdCBDQTAeFw0yNjA4MDcxODQzNTZaFw0yODA4MDYxOTQzNTZaMEQxFzAVBgNVBAoTDkFudGhyb3BpYywgUEJDMSkwJwYDVQQDEyBBbnRocm9waWMgQ2xhdWRlIENvbnRlbnQgU2lnbmluZzBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABJh6CmvLUBgFFNU0vUKlOVtE6djd17L5SuwX0LemFisBM3dkd/3cyjxFA3Qo5S46fX0/ihY0VZ7mfb9KF703t5OjWDBWMA4GA1UdDwEB/wQEAwIHgDAVBgNVHSUEDjAMBgorBgEEAYPoXgIBMAwGA1UdEwEB/wQCMAAwHwYDVR0jBBgwFoAUzlHiBIFOZFsj+OPEz5o+nMHXXMIwCgYIKoZIzj0EAwMDZwAwZAIwMXMdFJ4BetLLVY7ORuE9noqbbAZOZn/aArXyTwFAZfKrPzxF2vPoJNf1+UCdg1XGAjBwX1zd9WGqYkqmL5SFqw1QySjr1zJfpJM9+1rdDwSPLMOPOjKuiXjoU/pUUeG9RwmhY3BhZFkNngAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPZYQBALwfX8MT5WspVbHecMPrueq+CiWd+kwkhf1fVoCImkAtvtUmsMvZNT+3lVQ/1tvVoyqaeZALanBU4PH0od9wM=</c2pa:manifest></metadata></svg><h1>ไทยเซฟเวอร์</h1><span class="tag">หลังบ้าน</span><button id="reload" aria-label="โหลดข้อมูลใหม่"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 10-2 6M20 4v7h-7"/></svg></button></div>
+<div class="seg" id="seg" role="group" aria-label="ช่วงเวลา"><button data-r="1">วันนี้</button><button data-r="7">7 วัน</button><button data-r="30">30 วัน</button></div></header>
 <main>
 <div id="trouble" class="warn" role="alert" hidden></div>
 <p id="wait" class="soft">กำลังขอข้อมูลผ่านบัญชี Supabase ของคุณ ถ้ามีหน้าต่างถามสิทธิ์ ให้กดอนุญาต</p>
 <section id="p-overview"></section><section id="p-members" hidden></section><section id="p-settings" hidden></section><section id="p-news" hidden></section>
+<div id="save" hidden><button id="look" class="go">บันทึก</button><button id="drop" class="link">ย้อนกลับค่าเดิม</button></div>
+<p class="soft" id="at"></p>
 </main>
-<div id="save" hidden><span id="many"></span><button id="drop">ยกเลิก</button><button id="look" class="go">ตรวจก่อนบันทึก</button></div>
-<nav aria-label="หน้า"><button data-p="overview">ภาพรวม</button><button data-p="members">สมาชิก</button><button data-p="settings">ตั้งค่า</button><button data-p="news">ประกาศ</button></nav>
+<nav aria-label="หน้า"><button data-p="overview"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg>ภาพรวม</button><button data-p="members"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-4 2.6-6.5 6.5-6.5s6.5 2.5 6.5 6.5M15.5 4.8a3.5 3.5 0 010 6.4M18 14c2.2.8 3.5 3 3.5 6"/></svg>สมาชิก</button><button data-p="settings"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg>ตั้งค่า</button><button data-p="news"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h4l9 5V5L8 10zM20 9.5v5M8 14l1.5 6H12l-1.2-4.5"/></svg>ประกาศ</button></nav>
 <dialog id="sure" aria-labelledby="sure-h"><h3 id="sure-h">บันทึกค่าเหล่านี้ไหม</h3><ul id="sure-l"></ul><div id="sure-w"></div><p class="soft">มีผลกับแอปภายในราวครึ่งนาที</p><div class="acts"><button id="no">กลับไปแก้</button><button id="yes" class="go">บันทึก</button></div></dialog>
 <script>
 {
@@ -77,34 +84,36 @@ const day = (d) => new Date(d + 'T12:00:00Z').toLocaleDateString('th-TH', { time
 
 // Every value that can be set: [group, name, label, hint, least, most] for numbers, [.., choices] for a choice.
 const YES = [['yes', 'เปิด'], ['no', 'ปิด']];
-const FIELDS = [
-  ['AI', 'ai_on', 'เปิดใช้ AI', 'ปิดแล้วแอปยังคิดยอดในเครื่องได้ตามปกติ', YES],
-  ['AI', 'ai_requests_a_day', 'เรียก AI รวมทุกคนต่อวัน', 'ครั้ง', 0, 400],
-  ['AI', 'open', 'ให้คนไม่สมัครใช้ AI', 'ปิดอยู่ = โควตาของคนไม่สมัครยังไม่มีผล', YES],
-  ['สมาชิกฟรี', 'member_reads_a_day', 'ให้ AI ช่วยอ่านคำถาม', 'ครั้งต่อวัน', 0, 400],
-  ['สมาชิกฟรี', 'member_summaries_a_month', 'สรุปเอกสาร', 'ไฟล์ต่อเดือน', 0, 100],
-  ['สมาชิกฟรี', 'member_summary_letters', 'ความยาวที่สรุปได้', 'ตัวอักษรต่อไฟล์', 1000, 100000],
-  ['สมาชิกฟรี', 'member_file_mb', 'ขนาดไฟล์ที่ส่งให้ AI', 'MB', 1, 50],
-  ['สมาชิกฟรี', 'member_files_kept', 'ไฟล์ล่าสุดที่แอปจำ', 'ไฟล์', 0, 50],
-  ['คนไม่สมัคร', 'guest_reads_a_day', 'ให้ AI ช่วยอ่านคำถาม', 'ครั้งต่อวัน', 0, 50],
-  ['คนไม่สมัคร', 'guest_summaries', 'สรุปเอกสาร', 'ไฟล์', 0, 20],
-  ['คนไม่สมัคร', 'guest_documents_each', 'สรุปได้บ่อยแค่ไหน', 'นับต่อเครื่อง', [['once', 'ครั้งเดียว'], ['month', 'ทุกเดือน']]],
-  ['คนไม่สมัคร', 'guest_summary_letters', 'ความยาวที่สรุปได้', 'ตัวอักษรต่อไฟล์', 1000, 100000],
-  ['คนไม่สมัคร', 'guest_file_mb', 'ขนาดไฟล์ที่ส่งให้ AI', 'MB', 1, 50],
-  ['คนไม่สมัคร', 'guest_files_kept', 'ไฟล์ล่าสุดที่แอปจำ', 'ไฟล์', 0, 50],
-  ['รุ่นแอป', 'app_latest', 'เลขรุ่นล่าสุด', '0 = ยังไม่แจ้งใครให้อัปเดต', 0, 1000000],
-  ['รุ่นแอป', 'app_least', 'เลขรุ่นต่ำสุดที่ใช้ออนไลน์ได้', '0 = ใช้ได้ทุกรุ่น', 0, 1000000],
+const FIELDS = [ // group, name, label, hint, then least, most, step; or the choices; or YES for a switch
+  ['', 'ai_on', 'เปิดใช้ AI', 'ปิดแล้วแอปยังคิดยอดในเครื่องได้', YES],
+  ['', 'ai_requests_a_day', 'เพดาน AI รวมทุกคนต่อวัน', 'ครั้ง', 0, 400, 5],
+  ['โควตาสมาชิกฟรี', 'member_reads_a_day', 'ถาม AI ต่อวัน', '', 0, 400, 1],
+  ['โควตาสมาชิกฟรี', 'member_summaries_a_month', 'สรุปต่อเดือน', 'ไฟล์', 0, 100, 1],
+  ['โควตาคนไม่สมัคร', 'open', 'ให้คนไม่สมัครใช้ AI', 'ปิดอยู่ โควตาด้านล่างยังไม่มีผล', YES],
+  ['โควตาคนไม่สมัคร', 'guest_reads_a_day', 'ถาม AI ต่อวัน', '', 0, 50, 1],
+  ['โควตาคนไม่สมัคร', 'guest_summaries', 'สรุปเอกสาร', 'ไฟล์ต่อเครื่อง', 0, 20, 1],
+  ['โควตาคนไม่สมัคร', 'guest_documents_each', 'สรุปได้บ่อยแค่ไหน', '', [['once', 'ครั้งเดียว'], ['month', 'ทุกเดือน']]],
+  ['ขนาดไฟล์สำหรับ AI', 'guest_file_mb', 'ไม่สมัคร', 'MB', 1, 50, 1],
+  ['ขนาดไฟล์สำหรับ AI', 'member_file_mb', 'สมาชิกฟรี', 'MB', 1, 50, 1],
+  ['ความยาวที่สรุปได้', 'guest_summary_letters', 'ไม่สมัคร', 'ตัวอักษร', 1000, 100000, 5000],
+  ['ความยาวที่สรุปได้', 'member_summary_letters', 'สมาชิกฟรี', 'ตัวอักษร', 1000, 100000, 5000],
+  ['ไฟล์ล่าสุดที่แอปจำ', 'guest_files_kept', 'ไม่สมัคร', 'ไฟล์', 0, 50, 1],
+  ['ไฟล์ล่าสุดที่แอปจำ', 'member_files_kept', 'สมาชิกฟรี', 'ไฟล์', 0, 50, 1],
+  ['รุ่นแอป', 'app_latest', 'รุ่นแอปล่าสุด', '0 คือยังไม่แจ้งให้อัปเดต', 0, 1000000, 1],
+  ['รุ่นแอป', 'app_least', 'รุ่นต่ำสุดที่ใช้ออนไลน์ได้', '0 คือใช้ได้ทุกรุ่น', 0, 1000000, 1],
 ];
 const TEXTS = [
-  ['message', 'ข้อความประกาศ', 'ขึ้นในแอปของทุกคน เว้นว่างคือไม่แสดง', 600, 1],
+  ['message', 'ข้อความประกาศ', 'เว้นว่างคือไม่แสดง', 600, 1],
   ['app_name', 'ชื่อรุ่นใหม่', 'เช่น รุ่นทดลอง 6', 40],
   ['app_news', 'รุ่นใหม่มีอะไรเปลี่ยน', '', 600, 1],
   ['app_url', 'ลิงก์โหลดรุ่นใหม่', 'ต้องอยู่ใน github.com/bunnawich4725-hub/thai-saver', 400],
 ];
-const LABEL = Object.fromEntries([...FIELDS.map((f) => [f[1], ['สมาชิกฟรี', 'คนไม่สมัคร'].includes(f[0]) ? `${f[0]}: ${f[2]}` : f[2]]), ...TEXTS.map((t) => [t[0], t[1]]), ['ai_model', 'รุ่นของ AI'], ['ai_name', 'ชื่อ AI ในแอป'], ['look', 'หน้าตาแอป']]);
+const NEWS = ['message', 'app_name', 'app_news', 'app_url', 'app_latest', 'app_least']; // the tab ประกาศ; the rest stands in ตั้งค่า
+const mine = () => Object.keys(draft).filter((n) => NEWS.includes(n) === (page === 'news')); // one button saves one tab
+const LABEL = Object.fromEntries([...FIELDS.map((f) => [f[1], f[0] && f[0] !== 'รุ่นแอป' ? `${f[0]} ${f[2]}` : f[2]]), ...TEXTS.map((t) => [t[0], t[1]]), ['ai_model', 'รุ่นของ AI'], ['ai_name', 'ชื่อ AI ในแอป'], ['look', 'หน้าตาแอป']]);
 const shown = (n, v) => { const f = FIELDS.find((x) => x[1] === n); return f && Array.isArray(f[4]) ? (f[4].find((c) => c[0] === v) || [0, v])[1] : v === '' ? '(ว่าง)' : f ? num(v) : v; };
 
-let board = null, draft = {}, page = 'overview', range = 7, mcp, busy = false;
+let board = null, draft = {}, page = 'overview', range = 1, mcp, busy = false;
 
 function wrong(name, v) { // the server looks again; this is only to tell sooner
   const f = FIELDS.find((x) => x[1] === name), t = TEXTS.find((x) => x[0] === name);
@@ -159,14 +168,14 @@ async function load() {
 const b64 = (x) => btoa(String.fromCharCode(...new TextEncoder().encode(x)));
 async function save() {
   if (busy) return;
-  const names = Object.keys(draft).filter((n) => n in LABEL && /^[a-z_]+$/.test(n));
+  const names = mine().filter((n) => n in LABEL && /^[a-z_]+$/.test(n));
   // a newest version that goes up goes first, one that goes down goes last, so that the least never stands above it
   if (names.includes('app_latest')) { names.splice(names.indexOf('app_latest'), 1); +draft.app_latest >= +board.settings.app_latest ? names.unshift('app_latest') : names.push('app_latest'); }
   busy = true; $('yes').disabled = true; $('yes').textContent = 'กำลังบันทึก'; trouble('');
   try { // one statement: all of it or nothing
     const rows = names.map((n, i) => `(${i}, saver.change('${n}', convert_from(decode('${b64(draft[n])}', 'base64'), 'UTF8')))`);
     board = await ask(`select b from (values ${rows.join(', ')}) as t(i, b) order by i desc limit 1`);
-    draft = {}; keep();
+    names.forEach((n) => delete draft[n]); keep();
   } catch (e) {
     const no = told(e);
     trouble(no ? `ยังไม่ได้บันทึก: ${no}` : e.code === 'tool_error' ? 'ยังไม่ได้บันทึก เซิร์ฟเวอร์ไม่รับค่านี้' : DENIED.includes(e.code) ? 'ยังไม่ได้บันทึก ' + (SAY[e.code] || '') : 'ไม่แน่ใจว่าบันทึกแล้วหรือยัง กดโหลดใหม่เพื่อดูค่าจริงก่อนบันทึกอีกครั้ง');
@@ -176,84 +185,85 @@ async function save() {
 
 // ---------------------------------------------------------------- drawing
 
-function chart(id, days, parts, line) {
-  const svg = $(id); if (!svg) return;
-  const W = svg.clientWidth || 320, H = 170, L = 34, B = 24, T = 18, step = (W - L) / days.length, w = Math.min(28, step - 2);
-  const top = Math.max(4, line || 0, ...days.map((d) => parts.reduce((s, p) => s + d[p[0]], 0))) * 1.08, y = (v) => T + (H - T - B) * (1 - v / top);
-  const every = Math.ceil(days.length / Math.max(2, Math.floor((W - L) / 62))), mid = Math.round(top / 2);
-  let out = [0, mid].map((v) => `<line x1="${L}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${num(v)}</text>`).join('');
+function chart() {
+  const svg = $('c-ai'); if (!svg || !board) return;
+  const days = board.days.slice(-(range === 30 ? 30 : 7)), line = +board.settings.ai_requests_a_day;
+  const W = svg.clientWidth || 320, H = svg.clientHeight || 200, L = 36, B = 26, T = 20, step = (W - L) / days.length, w = Math.min(48, Math.max(3, step * .7));
+  const high = Math.max(4, line, ...days.map((d) => d.requests)), top = high * 1.04, y = (v) => T + (H - T - B) * (1 - v / top), tick = [1, 2, 5, 10, 20, 50, 100, 200, 500].find((x) => high / x <= 3) || high;
+  let out = '';
+  for (let v = 0; v <= high; v += tick) out += `<line x1="${L}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/>` + (line && Math.abs(v - line) < tick / 3 && v !== line ? '' : `<text x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${num(v)}</text>`);
   days.forEach((d, i) => {
-    let base = 0; const x = L + i * step + (step - w) / 2;
-    parts.forEach((p) => { const v = d[p[0]]; if (!v) return; const h = y(base) - y(base + v); out += `<rect x="${x}" y="${y(base + v)}" width="${w}" height="${Math.max(1.5, h - (base ? 2 : 0))}" rx="${Math.min(3, w / 4)}" fill="var(--${p[2]})"/>`; base += v; });
-    if ((days.length - 1 - i) % every === 0) out += `<text x="${Math.min(x + w / 2, W - 20)}" y="${H - 6}" text-anchor="middle">${esc(day(d.day))}</text>`;
+    const x = L + i * step + (step - w) / 2, h = y(0) - y(d.requests), r = Math.min(5, w / 3, h);
+    if (d.requests) out += `<path d="M${x} ${y(0)}v${-(h - r)}q0 ${-r} ${r} ${-r}h${w - 2 * r}q${r} 0 ${r} ${r}v${h - r}z" fill="var(--a)"/>`;
+    if (days.length === 7 || (days.length - 1 - i) % 7 === 0) out += `<text x="${Math.min(x + w / 2, W - 18)}" y="${H - 6}" text-anchor="middle">${esc(days.length === 7 ? DAYS[new Date(d.day + 'T12:00:00Z').getUTCDay()] : day(d.day))}</text>`;
     out += `<rect data-i="${i}" x="${L + i * step}" y="0" width="${step}" height="${H}" fill="transparent"/>`;
   });
-  if (line) out += `<line x1="${L}" x2="${W}" y1="${y(line)}" y2="${y(line)}" stroke="var(--ink)" stroke-dasharray="4 4"/><text x="${W}" y="${y(line) - 5}" text-anchor="end">เต็มวันที่ ${num(line)}</text>`;
+  if (line) out += `<line x1="${L}" x2="${W}" y1="${y(line)}" y2="${y(line)}" stroke="var(--ink)" stroke-dasharray="5 4"/><text x="${W}" y="${y(line) - 6}" text-anchor="end">เพดานตอนนี้ ${num(line)}</text>`;
   svg.innerHTML = out;
-  const say = (i) => { const d = days[i]; $(id + '-say').textContent = `${day(d.day)}: ` + parts.map((p) => `${p[1]} ${num(d[p[0]])}`).join(' · '); };
+  const say = (i) => { const d = days[i]; $('c-say').textContent = `${day(d.day)}: ${num(d.requests)} ครั้ง ${num(d.people)} คน${d.turned_away ? ` ถูกปฏิเสธเพราะเต็ม ${num(d.turned_away)} ครั้ง` : ''}`; };
   say(days.length - 1);
   svg.onpointermove = svg.onclick = (e) => { const i = e.target.dataset?.i; if (i !== undefined) say(+i); };
 }
+const DAYS = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'];
 
 function overview() {
-  const d = board.days, t = d.at(-1), most = +board.settings.ai_requests_a_day, left = Math.max(0, most - t.requests), week = d.slice(-7), full = week.filter((x) => x.turned_away > 0).length, sum = (a, k) => a.reduce((s, x) => s + x[k], 0), month = d.slice(-30);
-  const off = board.settings.ai_on === 'no';
+  const d = board.days, t = d.at(-1), s = board.settings, most = +s.ai_requests_a_day, full = d.slice(-7).filter((x) => x.turned_away > 0).length, now = d.slice(-range), sum = (k, a = now) => a.reduce((n, x) => n + x[k], 0);
+  const span = range === 1 ? 'วันนี้' : `${range} วัน`, shown = range === 30 ? 30 : 7, peak = Math.max(...d.slice(-shown).map((x) => x.requests)), off = s.ai_on === 'no', gone = t.requests >= most;
   $('p-overview').innerHTML = `
-  ${off ? '<p class="warn">ตอนนี้ปิด AI อยู่ แอปยังคิดยอดในเครื่องได้</p>' : ''}
-  ${full >= 3 ? `<p class="warn">AI เต็ม ${full} วันใน 7 วันล่าสุด ถึงเวลาคิดเรื่องเปลี่ยนเป็น AI แบบเสียเงิน ระบบไม่เปลี่ยนเอง</p>` : ''}
-  <div class="card"><h3>AI วันนี้เหลือ</h3><div class="big">${num(left)} <span>จาก ${num(most)} ครั้ง</span></div>
-  <div class="meter"><i style="width:${most ? left / most * 100 : 0}%"></i></div>
-  <p class="soft">ใช้ไป ${num(t.requests)} ครั้ง เริ่มนับใหม่ ${esc(when(board.day_ends))} น. งานสรุปหยุดเมื่อเหลือ ${KEPT} ครั้ง เพื่อกันไว้ให้คำถาม</p>
-  ${t.turned_away ? `<p class="warn">วันนี้มีคำขอที่ถูกปฏิเสธเพราะ AI เต็ม ${num(t.turned_away)} ครั้ง</p>` : ''}</div>
+  <p class="state${off || gone ? ' off' : ''}">${off ? 'ปิด AI อยู่ แอปยังคิดยอดในเครื่องได้' : gone ? 'AI วันนี้เต็มแล้ว' : 'ฐานข้อมูลตอบปกติ เปิด AI อยู่'}</p>
+  ${full ? `<div class="warn alert"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l9 16H3zM12 10v4M12 17v.2"/></svg><span>AI เต็มโควตา ${full} วันใน 7 วันล่าสุด${full >= 3 ? ' ถึงเวลาคิดเรื่อง AI แบบเสียเงิน ระบบไม่เปลี่ยนเอง' : ''}</span><button data-see="1">ดูข้อมูล</button></div>` : ''}
   <div class="tiles">
-  <div class="card"><span class="soft">คนใช้ AI วันนี้</span><b>${num(t.people)}</b></div>
   <div class="card"><span class="soft">สมาชิกที่ล็อกอินอยู่</span><b>${num(board.members.all)}</b></div>
-  <div class="card"><span class="soft">โทเคน 30 วัน</span><b>${num(sum(month, 'sent') + sum(month, 'got'))}</b></div>
-  <div class="card"><span class="soft">วันที่ AI เต็ม ใน 7 วัน</span><b>${full}</b></div></div>
-  <h2>การใช้ต่อวัน</h2>
-  <div class="seg" role="group" aria-label="ช่วงเวลา">${[7, 30, 60].map((n) => `<button data-r="${n}" aria-pressed="${n === range}">${n} วัน</button>`).join('')}</div>
-  <div class="card"><h3>เรียก AI</h3><div class="key"><span><i style="background:var(--a)"></i>อ่านคำถาม</span><span><i style="background:var(--b)"></i>สรุปเอกสาร</span></div><svg id="c-ai" role="img" aria-label="จำนวนครั้งที่เรียก AI ต่อวัน ดูตัวเลขในตารางด้านล่าง"></svg><div id="c-ai-say" class="say"></div></div>
-  <div class="card"><h3>คนใช้ AI</h3><svg id="c-who" role="img" aria-label="จำนวนคนที่ใช้ AI ต่อวัน ดูตัวเลขในตารางด้านล่าง"></svg><div id="c-who-say" class="say"></div></div>
-  <details class="card"><summary>ดูเป็นตาราง</summary><div class="scroll"><table><tr><th>วัน</th><th>คน</th><th>เรียก AI</th><th>โทเคน</th><th>ถูกปฏิเสธ</th></tr>${d.slice(-range).reverse().map((x) => `<tr><td>${esc(day(x.day))}</td><td>${num(x.people)}</td><td>${num(x.requests)}</td><td>${num(x.sent + x.got)}</td><td>${num(x.turned_away)}</td></tr>`).join('')}</table></div></details>
-  <h2>ระบบ</h2><div class="card"><p>งานสรุปที่กำลังทำ ${num(board.working)} งาน</p><p>งานสรุป 30 วัน: สำเร็จ ${num(sum(month, 'jobs_done'))} ไม่สำเร็จ ${num(sum(month, 'jobs_failed'))}</p>
-  <p>ฐานข้อมูลใช้ ${(board.bytes / 1048576).toFixed(0)} จาก 500 MB</p></div>
-  <p class="soft">หนึ่งวันที่นี่เริ่มราวบ่ายสามโมงเวลาไทย ตามรอบโควตาของ Google การคิดยอดทำในเครื่องของผู้ใช้ จึงไม่มีในสถิตินี้ ตัวเลขช่วงแรกรวมการทดสอบของเราด้วย</p>`;
-  bars();
+  <div class="card"><span class="soft">คนใช้ AI ${span}</span><b>${num(board.people[range])}</b></div>
+  <div class="card"><span class="soft">AI ${span}</span><b>${num(sum('requests'))}${range === 1 ? ` <span>/ ${num(most)}</span>` : ' <span>ครั้ง</span>'}</b>${range === 1 ? `<div class="meter"><i style="width:${most ? Math.min(100, t.requests / most * 100) : 100}%"></i></div>` : ''}</div>
+  <div class="card"><span class="soft">โทเคน ${span}</span><b>${num(sum('sent') + sum('got'))}</b></div></div>
+  <p class="soft">เริ่มนับวันใหม่ ${esc(when(board.day_ends))} น. ตามรอบของ Google นับเฉพาะคนที่ใช้ AI การคิดยอดทำในเครื่องของผู้ใช้ จึงยังไม่อยู่ในสถิตินี้</p>
+  <div class="two"><div class="card" id="use"><h3>การใช้ AI ${shown} วัน</h3><div class="soft">${peak ? `สูงสุด ${num(peak)} ครั้ง` : 'ยังไม่มีการใช้'}</div><svg id="c-ai" class="chart" role="img" aria-label="จำนวนครั้งที่เรียก AI ต่อวัน ดูตัวเลขในตารางด้านล่าง"></svg><div id="c-say" class="say"></div></div>
+  <div class="card"><h3>ใช้ทำอะไร ${span}</h3><div class="row"><span>อ่านคำถาม</span><b>${num(sum('reads'))}</b></div><div class="row"><span>สรุปเอกสาร</span><b>${num(sum('summaries'))}</b></div><div class="row none"><span>แปลเอกสาร</span><span>ยังไม่เปิด</span></div></div></div>
+  <div class="card"><h3>ระบบ</h3><div class="row"><span>งานสรุปที่กำลังทำ</span><b>${num(board.working)}</b></div><div class="row"><span>งานสรุปที่ไม่สำเร็จ ${span}</span><b>${num(sum('jobs_failed'))}</b></div><div class="row"><span>ฐานข้อมูลใช้ไป</span><b>${Math.round(board.bytes / 1048576)} / 500 MB</b></div></div>
+  <details class="card"><summary>ดูเป็นตาราง</summary><div class="scroll"><table><tr><th>วัน</th><th>คน</th><th>AI</th><th>โทเคน</th><th>ถูกปฏิเสธ</th></tr>${d.slice(-shown).reverse().map((x) => `<tr><td>${esc(day(x.day))}</td><td>${num(x.people)}</td><td>${num(x.requests)}</td><td>${num(x.sent + x.got)}</td><td>${num(x.turned_away)}</td></tr>`).join('')}</table></div></details>
+  <p class="soft">ตัวเลขวันที่ 2 และ 3 ม.ค. รวมการทดสอบระบบของเราด้วย</p>`;
+  chart();
 }
-const bars = () => { if (!board) return; const d = board.days.slice(-range); chart('c-ai', d, [['reads', 'อ่านคำถาม', 'a'], ['summaries', 'สรุปเอกสาร', 'b']], +board.settings.ai_requests_a_day); chart('c-who', d, [['people', 'คน', 'a']]); };
 
 function members() {
   const d = board.days.slice(-30), sum = (k) => d.reduce((s, x) => s + x[k], 0);
-  $('p-members').innerHTML = `<h2>สมาชิกและเครื่อง</h2><div class="tiles">
+  $('p-members').innerHTML = `<h2>สมาชิก</h2><div class="tiles">
   <div class="card"><span class="soft">สมาชิกที่ล็อกอินอยู่</span><b>${num(board.members.all)}</b><span class="soft">ใช้ใน 7 วัน ${num(board.members.week)}</span></div>
-  <div class="card"><span class="soft">เครื่องที่ยังไม่สมัคร</span><b>${num(board.guests.all)}</b><span class="soft">ใช้ใน 7 วัน ${num(board.guests.week)}</span></div>
+  <div class="card"><span class="soft">เครื่องที่ไม่สมัคร</span><b>${num(board.guests.all)}</b><span class="soft">ใช้ใน 7 วัน ${num(board.guests.week)}</span></div>
   <div class="card"><span class="soft">อีเมลที่ได้รับเชิญ</span><b>${num(board.members.invited)}</b></div>
   <div class="card"><span class="soft">เข้าสู่ระบบ 30 วัน</span><b>${num(sum('sign_ins'))}</b><span class="soft">เครื่องใหม่ ${num(sum('new_guests'))}</span></div></div>
   <p class="soft">การเข้าสู่ระบบและเครื่องใหม่เริ่มนับตั้งแต่ 3 ม.ค. 2570</p>
-  <h2>การใช้ของสมาชิกแต่ละคน</h2>
-  <div class="card">${board.list.length ? `<div class="scroll"><table><tr><th>รหัส</th><th>คำถามวันนี้</th><th>สรุปเดือนนี้</th><th>ใช้ล่าสุด</th></tr>${board.list.map((m) => `<tr><td>${esc(m.code)}${m.devices > 1 ? ` <span class="soft">${num(m.devices)} เครื่อง</span>` : ''}</td><td>${num(m.reads)}</td><td>${num(m.summaries)}</td><td>${esc(when(m.used))}</td></tr>`).join('')}</table></div>` : '<p>ยังไม่มีสมาชิกที่ล็อกอินอยู่</p>'}</div>
+  <div class="card"><h3>การใช้ของแต่ละคน</h3>${board.list.length ? `<div class="scroll"><table><tr><th>รหัส</th><th>ถามวันนี้</th><th>สรุปเดือนนี้</th><th>ใช้ล่าสุด</th></tr>${board.list.map((m) => `<tr><td>${esc(m.code)}${m.devices > 1 ? ` <span class="soft">${num(m.devices)} เครื่อง</span>` : ''}</td><td>${num(m.reads)}</td><td>${num(m.summaries)}</td><td>${esc(when(m.used))}</td></tr>`).join('')}</table></div>` : '<p>ยังไม่มีสมาชิกที่ล็อกอินอยู่</p>'}</div>
   <p class="soft">เซิร์ฟเวอร์ไม่เก็บอีเมล จึงเห็นเป็นรหัส เวลาใช้ล่าสุดคลาดได้ไม่เกินหนึ่งวัน หน้านี้ไม่มีชื่อไฟล์ คำถาม หรือเนื้อหาของใคร</p>`;
 }
 
 const val = (n) => draft[n] ?? board.settings[n] ?? '';
 const state = (n) => n in draft ? ' class="changed"' : '';
 const fault = (n) => `<span class="error" id="e-${n}">${esc(n in draft ? wrong(n, draft[n]) : '')}</span>`;
+const row = ([, n, label, hint, a, most, step]) => `<div class="row"><label for="f-${n}">${label}${hint ? `<small>${hint}</small>` : ''}</label>${
+  a === YES ? `<input type="checkbox" role="switch" id="f-${n}" data-n="${n}" class="switch${n in draft ? ' changed' : ''}"${val(n) === 'yes' ? ' checked' : ''}>`
+  : Array.isArray(a) ? `<select id="f-${n}" data-n="${n}"${state(n)}>${a.map((c) => `<option value="${c[0]}"${c[0] === val(n) ? ' selected' : ''}>${c[1]}</option>`).join('')}</select>`
+  : `<div class="step"><button data-by="${-step}" data-of="${n}" aria-label="ลด ${label}">−</button><input id="f-${n}" data-n="${n}" inputmode="numeric" autocomplete="off" value="${esc(val(n))}"${state(n)}><button data-by="${step}" data-of="${n}" aria-label="เพิ่ม ${label}">+</button></div>`}${fault(n)}</div>`;
+const group = (g) => `<div class="card">${g ? `<h3>${g}</h3>` : ''}${FIELDS.filter((f) => f[0] === g).map(row).join('')}${g === 'โควตาสมาชิกฟรี' ? '<div class="row none"><span>แปลต่อเดือน</span><span>ยังไม่เปิด</span></div>' : ''}</div>`;
 function settings() {
-  $('p-settings').innerHTML = [...new Set(FIELDS.map((f) => f[0]))].map((g) => `<h2>${g}</h2><div class="card">${FIELDS.filter((f) => f[0] === g).map(([, n, label, hint, a]) => `<div class="row"><label for="f-${n}">${label}<small>${hint}</small></label>${
-    Array.isArray(a) ? `<select id="f-${n}" data-n="${n}"${state(n)}>${a.map((c) => `<option value="${c[0]}"${c[0] === val(n) ? ' selected' : ''}>${c[1]}</option>`).join('')}</select>` : `<input id="f-${n}" data-n="${n}" inputmode="numeric" autocomplete="off" value="${esc(val(n))}"${state(n)}>`}${fault(n)}</div>`).join('')}</div>`).join('') +
-  `<p class="soft">AI ที่ใช้อยู่ ${esc(board.settings.ai_model)} คำเตือนเรื่องความถูกต้องในแอปปิดจากที่นี่ไม่ได้</p>
-  <h2>แก้ไขล่าสุด</h2><div class="card">${board.changes.length ? board.changes.map((c) => `<div class="row" style="grid-template-columns:1fr"><span style="overflow-wrap:anywhere">${esc(LABEL[c.name] || c.name)}: ${esc(shown(c.name, c.old))} เป็น <b>${esc(shown(c.name, c.new))}</b><small>${esc(when(c.at))}</small></span></div>`).join('') : '<p>ยังไม่มีการแก้ไข</p>'}</div>`;
+  $('p-settings').innerHTML = '<h2>ตั้งค่า</h2>' + [...new Set(FIELDS.map((f) => f[0]))].filter((g) => g !== 'รุ่นแอป').map(group).join('') +
+  `<details class="card"><summary>แก้ไขล่าสุด</summary>${board.changes.length ? board.changes.map((c) => `<div class="row"><span style="overflow-wrap:anywhere">${esc(LABEL[c.name] || c.name)}: ${esc(shown(c.name, c.old))} เป็น <b style="font-size:inherit">${esc(shown(c.name, c.new))}</b><small>${esc(when(c.at))}</small></span></div>`).join('') : '<p>ยังไม่มีการแก้ไข</p>'}</details>
+  <p class="soft">AI ที่ใช้อยู่ ${esc(board.settings.ai_model)} คำเตือนเรื่องความถูกต้องในแอปปิดจากที่นี่ไม่ได้</p>`;
 }
+const text = ([n, label, hint, most, long]) => `<div class="card wide"><label for="f-${n}">${label}${hint ? `<small>${hint}</small>` : ''}</label>${long ? `<textarea id="f-${n}" data-n="${n}" maxlength="${most}"${state(n)}>${esc(val(n))}</textarea>` : `<input id="f-${n}" data-n="${n}" maxlength="${most}" autocomplete="off" value="${esc(val(n))}"${state(n)}>`}${fault(n)}</div>`;
 function news() {
-  $('p-news').innerHTML = `<h2>ประกาศและรุ่นใหม่</h2><div class="card">${TEXTS.map(([n, label, hint, most, long]) => `<div class="wide"><label for="f-${n}">${label}<small>${hint}</small></label>${long ? `<textarea id="f-${n}" data-n="${n}" maxlength="${most}"${state(n)}>${esc(val(n))}</textarea>` : `<input id="f-${n}" data-n="${n}" maxlength="${most}" autocomplete="off" value="${esc(val(n))}"${state(n)}>`}${fault(n)}</div>`).join('')}</div>
-  <h3>ข้อความที่คนจะเห็น</h3><div class="bubble" id="seen"></div><p class="soft">แอปจะแจ้งรุ่นใหม่เมื่อเลขรุ่นล่าสุดในหน้าตั้งค่าสูงกว่ารุ่นในเครื่อง</p>`;
+  $('p-news').innerHTML = `<h2>ประกาศ</h2>${text(TEXTS[0])}<div class="card"><h3>ตัวอย่างข้อความที่ผู้ใช้เห็น</h3><div class="bubble"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 17V11a6 6 0 0112 0v6l1.5 1.5h-15zM10 21h4"/></svg><span id="seen"></span></div></div>${group('รุ่นแอป')}${TEXTS.slice(1).map(text).join('')}`;
   $('seen').textContent = val('message') || 'ไม่มีประกาศ';
 }
 
 function bar() {
-  const n = Object.keys(draft).length;
-  $('save').hidden = !n || !board; document.body.classList.toggle('editing', !!n); $('many').textContent = `แก้ ${n} ค่า`;
-  $('look').disabled = !board || Object.keys(draft).some((k) => wrong(k, draft[k]));
+  const l = mine(), edit = page === 'settings' || page === 'news';
+  $('save').hidden = !edit || !board; $('save').style.position = l.length ? '' : 'static';
+  $('look').textContent = (page === 'news' ? 'ส่งประกาศ' : 'บันทึก') + (l.length ? ` (${l.length})` : '');
+  $('look').disabled = !board || !l.length || l.some((k) => wrong(k, draft[k])); $('drop').disabled = !l.length;
+  $('seg').hidden = page !== 'overview' || !board;
+  for (const b of document.querySelectorAll('#seg button')) b.setAttribute('aria-pressed', +b.dataset.r === range);
 }
 function draw() {
   for (const p of ['overview', 'members', 'settings', 'news']) $('p-' + p).hidden = p !== page || !board;
@@ -266,7 +276,7 @@ function keep() { try { localStorage.setItem('draft', JSON.stringify(draft)); } 
 
 document.addEventListener('input', (e) => {
   const n = e.target.dataset?.n; if (!n) return;
-  const v = e.target.value.trim();
+  const v = e.target.type === 'checkbox' ? e.target.checked ? 'yes' : 'no' : e.target.value.trim();
   v === board.settings[n] ? delete draft[n] : draft[n] = v;
   e.target.classList.toggle('changed', n in draft); keep();
   for (const el of document.querySelectorAll('[data-n]')) $('e-' + el.dataset.n).textContent = el.dataset.n in draft ? wrong(el.dataset.n, draft[el.dataset.n]) : '';
@@ -277,29 +287,33 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.p) { location.hash = b.dataset.p; }
   if (b.dataset.r) { range = +b.dataset.r; draw(); }
+  if (b.dataset.see) { range = 7; draw(); $('use').scrollIntoView({ block: 'center' }); }
+  if (b.dataset.by) { const n = b.dataset.of, f = FIELDS.find((x) => x[1] === n), el = $('f-' + n); el.value = Math.min(f[5], Math.max(f[4], (+el.value || 0) + +b.dataset.by)); el.dispatchEvent(new Event('input', { bubbles: true })); }
 });
 const route = () => { const h = location.hash.slice(1), to = ['overview', 'members', 'settings', 'news'].includes(h) ? h : 'overview'; if (to !== page) scrollTo(0, 0); page = to; draw(); };
 addEventListener('hashchange', route);
 $('reload').onclick = load;
-$('drop').onclick = () => { draft = {}; keep(); draw(); };
+$('drop').onclick = () => { mine().forEach((n) => delete draft[n]); keep(); draw(); };
 $('no').onclick = () => $('sure').close();
 $('yes').onclick = save;
 $('look').onclick = () => {
-  $('sure-l').innerHTML = Object.keys(draft).map((n) => `<li>${esc(LABEL[n])}: ${esc(shown(n, board.settings[n]))} เป็น <b>${esc(shown(n, draft[n]))}</b></li>`).join('');
+  const l = Object.fromEntries(mine().map((n) => [n, draft[n]]));
+  $('sure-h').textContent = page === 'news' ? 'ส่งประกาศนี้ไหม' : 'บันทึกค่าเหล่านี้ไหม';
+  $('sure-l').innerHTML = Object.keys(l).map((n) => `<li>${esc(LABEL[n])}: ${esc(shown(n, board.settings[n]))} เป็น <b>${esc(shown(n, draft[n]))}</b></li>`).join('');
   const w = [];
-  if (draft.open === 'yes') w.push('คนที่ไม่สมัครทุกคนจะใช้ AI ได้ทันที ตอนนี้ใช้ Gemini แบบฟรี ซึ่ง Google อาจนำข้อความไปอ่าน จึงยังไม่เหมาะกับไฟล์จริงของคนอื่น');
-  if (draft.ai_on === 'no') w.push('ทุกคนจะใช้ AI ไม่ได้ จนกว่าคุณจะเปิดใหม่');
-  if (+draft.app_least > 0) w.push(`แอปรุ่นต่ำกว่า ${num(draft.app_least)} จะใช้ส่วนออนไลน์ไม่ได้จนกว่าจะอัปเดต`);
-  if (+draft.ai_requests_a_day > +board.settings.ai_requests_a_day) w.push('Gemini แบบฟรีมีเพดานของ Google เอง ตั้งสูงเกินเพดานนั้นแล้ว AI จะตอบไม่ได้บางครั้ง');
+  if (l.open === 'yes') w.push('คนที่ไม่สมัครทุกคนจะใช้ AI ได้ทันที ตอนนี้ใช้ Gemini แบบฟรี ซึ่ง Google อาจนำข้อความไปอ่าน จึงยังไม่เหมาะกับไฟล์จริงของคนอื่น');
+  if (l.ai_on === 'no') w.push('ทุกคนจะใช้ AI ไม่ได้ จนกว่าคุณจะเปิดใหม่');
+  if (+l.app_least > 0) w.push(`แอปรุ่นต่ำกว่า ${num(l.app_least)} จะใช้ส่วนออนไลน์ไม่ได้จนกว่าจะอัปเดต`);
+  if (+l.ai_requests_a_day > +board.settings.ai_requests_a_day) w.push('Gemini แบบฟรีมีเพดานของ Google เอง ตั้งสูงเกินเพดานนั้นแล้ว AI จะตอบไม่ได้บางครั้ง');
   $('sure-w').innerHTML = w.map((x) => `<p class="warn">${esc(x)}</p>`).join('');
   $('sure').showModal();
 };
-new ResizeObserver(() => page === 'overview' && bars()).observe(document.querySelector('main'));
+new ResizeObserver(() => page === 'overview' && chart()).observe(document.querySelector('main'));
 
 const known = (d) => Object.fromEntries(Object.entries(d || {}).filter(([n, v]) => n in LABEL && typeof v === 'string'));
 try { draft = known(JSON.parse(localStorage.getItem('draft') || '{}')); } catch { /* none */ }
 window.claude?.hot?.snapshot?.(() => ({ draft, range }));
-const start = (s) => { if (s?.draft) { draft = known(s.draft); range = s.range || 7; } route(); load(); };
+const start = (s) => { if (s?.draft) { draft = known(s.draft); range = s.range || 1; } route(); load(); };
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data);
 }
 </script></body></html>

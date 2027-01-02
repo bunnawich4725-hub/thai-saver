@@ -31,6 +31,7 @@ test("the figures are those of the tables, and no mark or text comes out", async
   const b = await board(), { day: _, ...d } = b.days.at(-1);
   eq(d, { people: 1, turned_away: 2, reads: 4, summaries: 3, requests: 7, sent: 5200, got: 430, new_guests: 2, sign_ins: 3, jobs_done: 1, jobs_failed: 1 });
   eq([b.days.at(-4).requests, b.days.at(-4).turned_away, b.working], [50, 5, 1]);
+  eq(b.people, { 1: 1, 7: 1, 30: 1 }, "one person on two days is one");
   eq([b.guests, b.members], [{ all: 2, week: 1 }, { all: 2, week: 1, invited: 0 }]);
   eq([b.list[0].code, b.list[0].devices, b.list[0].summaries, b.list[1].summaries], ["12F0B", 2, 3, 0]);
   const all = JSON.stringify(b);

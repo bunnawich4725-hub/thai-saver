@@ -38,6 +38,14 @@ def thai(line):
     return "หมายเหตุจากโปรแกรม: " + line
 
 
+def weigh(text):
+    """About how many tokens an AI counts in a text, kept low on purpose. Fitted to what one AI counted in made-up Thai files (countTokens, 1 Jan 2027) and to the public tokenizer of another:
+    on the 24 texts that both counted it was never above the lower of the two (documents 0.9 of it, tables 0.7; of the higher one 0.6 to 0.9)."""
+    n = lambda p: len(re.findall(p, text))
+    th, digit, latin, space = n("[\u0e00-\u0e7f]"), n("[0-9]"), n("[A-Za-z]"), n(r"\s")
+    return round(.33 * th + .45 * digit + .2 * latin + .3 * space + .85 * (len(text) - th - digit - latin - space))
+
+
 def open_paper(path):
     DOC.clear()
     with open(path, "rb") as f:
@@ -56,7 +64,7 @@ def open_paper(path):
         why = thai(str(e))
         raise Refused(why if not why.startswith("หมายเหตุ") else "ไฟล์นี้เสียหาย หรืออ่านไม่ได้ ลองเปิดในโปรแกรมเดิมแล้วบันทึกใหม่")
     DOC["paper"] = doc
-    return {"paper": {"pages": max(0, doc.count or 0), "parts": len(doc.parts), "warn": [thai(w) for w in doc.warn], "heads": [h for _, h, _ in doc.outline[:30]]}}
+    return {"weight": weigh("\n".join(p.text or "\n".join(",".join(str(c) for c in r) for r in p.rows or []) for p in doc.parts)), "paper": {"pages": max(0, doc.count or 0), "parts": len(doc.parts), "warn": [thai(w) for w in doc.warn], "heads": [h for _, h, _ in doc.outline[:30]]}}
 
 
 def excerpt(text, runs):

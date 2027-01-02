@@ -28,6 +28,14 @@ LEAST_OF, MOST_OF = r"ไม่น้อยกว่า|ไม่ต่ำกว
 VERB = r"ขายได้|ขายไป|ขายออก|ขาย|สั่งซื้อ|สั่ง|ซื้อ|จ่าย|ใช้ไป|ใช้|จอง|พัก|เหลือ|ทำได้|ผลิตได้|ผลิต|ได้"
 GOODS = r"สินค้า|ทั้งร้าน|ทั้งหมดทุกอย่าง"
 WORTH = r"มูลค่า(?:\s*(?:รวม|สต็อก|สต๊อก|สินค้า|คงคลัง|คงเหลือ|ของ|ใน)){0,4}|เป็นเงิน|ยอดเงิน|ยอดขาย|รายได้|ได้เงิน"
+SALE = r"ยอดขาย|ราคาขาย|ขายได้|ขายปลีก|ราคาปลีก|รายได้|รายรับ|มูลค่าขาย|\b(?:revenue|sales?|income|selling price)\b"  # headings of what comes in, of what it cost, and of other costs
+COST = r"ต้นทุน|ราคาทุน|ราคาซื้อ|^ทุน|รายจ่าย|ค่าใช้จ่าย|\b(?:costs?|expenses?)\b"
+SPENT = r"^ค่า(?!เฉลี่ย)|ส่วนลด|ภาษี|คอมมิชชั่น|\b(?:fee|discount|tax|shipping)\b"
+SHARE = r"%|ร้อยละ|เปอร์เซ็น|อัตรา|สัดส่วน|มาร์จิ้น"
+PROFIT = r"กำไร\s*(?:ขั้นต้น|สุทธิ|(?:หรือ)?ขาดทุน)?|\bprofit\b"
+LINK = r"(?:และ|กับ|แล้วก็|รวมถึง|,|;|\n|&|\+|/|\band\b)"
+TAKE, ADD = r"ลบ(?:ออก)?(?:ด้วย)?|หัก(?:ลบ|ออก)?(?:ด้วย)?|-|−|–", r"บวก(?:กับ|ด้วย)?|\+"
+VERSUS = r"(?:เปรียบ)?เทียบ(?:กับ|กัน)?|ผลต่าง(?:ของ|ระหว่าง)?|ต่าง(?:จาก|กัน)|ห่าง(?:จาก|กัน)"
 IDLE = """ช่วย ขอ อยากรู้ อยากทราบ อยากได้ อยากดู ต้องการ รบกวน หน่อย ที ครับ ด้วย ค่ะ คะ คับ ค่า จ้า จ้ะ จ๊ะ นะ นะคะ นะครับ สวัสดี ขอบคุณ ที่ ของ ใน มี เป็น คือ อยู่ ว่า เท่าไหร่ เท่าไร เท่าใด เท่าไหร่บ้าง กี่บาท บาท
 ทั้งหมด ทั้งสิ้น ทั้งไฟล์ ทุกรายการ ทุกแถว ให้ ดู บอก หา คำนวณ คิด สรุป แสดง และ แต่ ได้ไหม ได้มั้ย ไหม บ้าง เฉพาะ เฉพาะของ จาก ไฟล์นี้ ไฟล์ ตารางนี้ ตาราง นี้ ยอด ค่า ผล แล้ว จะ มา ออกมา ไป คำตอบ รู้ ทราบ ผม ฉัน เรา หนู ดิฉัน พี่ กัน
 ตอนนี้ รายการ ช่วง ตัวเลข การ เอา แค่ กับ , . ? ! : ; ( ) " ' - / the of in for is what please show me all how much and""".split()
@@ -99,6 +107,22 @@ class Ask(Exception):
         self.key, self.say, self.options = key, say, options
 
 
+class Split(Exception):
+    """Figures that each have a condition of their own are questions of their own."""
+
+
+def label(some, signs=(" − ", " + ", " × ")):
+    """[(sign, column, times or None)] as (ราคาขาย − ต้นทุน) × จำนวน."""
+    less, more, by = signs
+    join = lambda each: each[0] + "".join((less if s == "-" else more) + x for (s, _, _), x in zip(some[1:], each[1:]))
+    if len(some) > 1 and some[0][2] and len({g for _, _, g in some}) == 1:
+        return f"({join([f for _, f, _ in some])}){by}{some[0][2]}"
+    return join([f + by + g if g else f for _, f, g in some])
+
+
+parts_of = lambda m: [("+", m[0], m[1]), *(m[2] if len(m) > 2 else ())]  # of a measure: (column, times) or (column, times, ((sign, column, times), ...))
+
+
 class Again(Exception):
     """A word that is to be read as a value of the file."""
 
@@ -113,6 +137,7 @@ class Reader:
         self.first = self.q
         self.c = {"table": 0, "op": None, "col": None, "times": None, "where": [], "by": None}
         self.measures, self.texts, self.limits, self.unused, self.vague, self.told = [], [], [], [], [], []
+        self.was, self.seq, self.versus, self.priced, self.left, self.money = {}, [], False, None, [], False
 
     def mark(self, kind, *what):
         ch = chr(MARK + len(self.tok))
@@ -125,7 +150,9 @@ class Reader:
             at = self.q.find(w)
             while at >= 0:
                 if fits(self.q, at, at + len(w)) or loose and self.q[at + len(w):at + len(w) + 1] not in [*JOIN_AFTER]:
-                    self.q = self.q[:at] + make(w) + self.q[at + len(w):]
+                    ch = make(w)
+                    self.was[ch] = w
+                    self.q = self.q[:at] + ch + self.q[at + len(w):]
                 at = self.q.find(w, at + 1)
 
     def sub(self, pattern, of):
@@ -145,16 +172,23 @@ class Reader:
         timely = {w for w in s.names if re.fullmatch(r"วันที่|วัน|เดือน|ปี|ไตรมาส|date|day|month|year", w)}
         table = {**{w: ("val",) for w in both}, **{w: ("col",) for w in s.names if w not in timely}}
         self.words(table, self.word)
+        self.parts()
         self.days()
         self.words({w: 1 for w in timely}, self.word, True)
         self.limit()
         self.sub(r"(?:ต่อ|ตาม|ราย|แยก)\s*ๆ", " ")
         self.products()
+        self.made()
         self.groups()
         self.ways()
         self.conditions()
         self.leave()
-        return self.settle()
+        got = self.settle()
+        used = {f for m in self.measures for _, *some in parts_of(m) for f in some}
+        left = [f for f in self.left if f not in used]
+        if left:
+            self.told.append(f"กำไรนี้ยังไม่ได้หัก {', '.join(left[:4])}")
+        return got
 
     def word(self, w):
         s = self.s
@@ -169,6 +203,12 @@ class Reader:
 
     def days(self):
         s = self.s
+        two = sorted(x[:2] for x in dates.atoms(self.q, dates.today()))[:2] if s.date else []
+        if len(two) > 1:  # มกราคมต่างจากกุมภาพันธ์
+            a, b = two[0][1], two[1][0]
+            m = re.fullmatch(rf"(\D*?)(?:{VERSUS}|{MORE[:-2]}|{LESS[:-2]})(?:เดือน|ปี|\s)*", self.q[a:b])
+            if m:
+                self.q = f"{self.q[:a]}{m[1]} กับ {self.q[b:]} ต่างกัน"
         # a period of the file's own words is left alone: every word of the file is a mark by now
         if not s.date or not dates.atoms(self.q, dates.today()):
             return
@@ -224,14 +264,135 @@ class Reader:
                 raise Ask("#say", f"{f} ไม่ใช่ตัวเลข เทียบมากน้อยไม่ได้", [])
             self.c["where"].append({"col": f, "how": "range", "from": lo, "to": hi, "above": past, "below": under})
 
+    def parts(self):
+        """จำนวนรวมของตรัง และค่าส่งรวมของกระบี่: each figure has its own condition, so they are two questions and never one sum of both."""
+        q, num = self.q, "[" + ("".join(ch for ch, k in self.tok.items() if k[0] == "col" and k[1] in self.s.number) or "\uf8ff") + "]"
+        some = [(m.start(), m.end(), "V", "") for m in re.finditer(rf"(?:{num}\s*)?(?:ที่|เป็น|อยู่|มี|\s)*(?:{LEAST_OF}|{MOST_OF}|{MORE}|{LESS}|ระหว่าง|ตั้งแต่)\s*(?:{num}\s*)?{NUM}|{num}\s*(?:เป็น|เท่ากับ|=|คือ)?\s*{NUM}", q)]
+        if self.s.date:
+            some += [(a[0], a[1], "V", "") for a in dates.atoms(q, dates.today())]
+        some += [(m.start(), m.end(), "V", "") for m in re.finditer(self.cls("val"), q)]
+        some += [(m.start(), m.end(), "F", self.tok[m[0]][1] if m[0] in self.tok else m[0]) for m in re.finditer(rf"{num}|{WORTH}|{PROFIT}", q) if not any(a < m.end() and m.start() < b for a, b, *_ in some)]
+        run = []
+        for x in sorted(some):
+            if run and run[-1][2] == x[2]:
+                run[-1] = (run[-1][0], max(x[1], run[-1][1]), *x[2:])
+            else:
+                run.append(x)
+        kinds = "".join(x[2] for x in run)
+        if not re.fullmatch("(?:FV){2,}|(?:VF){2,}", kinds) or re.search(VERSUS, q) and len({x[3] for x in run if x[2] == "F"}) == 1:
+            return
+        cuts = [0]
+        for a, b in zip(run[1::2], run[2::2]):
+            m = list(re.finditer(rf"\s*{LINK}\s*", q[a[1]:b[0]])) or list(re.finditer(r"\s+", q[a[1]:b[0]]))
+            cuts += [a[1] + m[-1].start()] if m else [a[1]]
+        out = [re.sub(rf"^\s*{LINK}", "", q[a:b]).strip() for a, b in zip(cuts, [*cuts[1:], len(q)])]
+        by = rf"(?:{BY})\s*(?:{self.cls('col')}|เดือน|ปี|วัน)"
+        m = re.search(rf"(?:{by}).*$", out[-1])
+        if m and not any(re.search(by, x) for x in out[:-1]):  # ... แยกตามเดือน at the end is for all of them
+            out[:-1] = [f"{x} {m[0]}" for x in out[:-1]]
+        raise Split([re.sub(TOK, lambda m: self.was.get(m[0], ""), x) for x in out])
+
+    def each(self, some, whole=False):
+        """The measure of these parts. A price of one piece has to be multiplied before it stands beside an amount; what can't be told is asked."""
+        priced, qty = self.prices(), None
+        open_ = [f for _, f, g in some if not g and f in priced]
+        if open_:
+            qty = next((priced[f] for f in open_ if priced[f]), None) or self.given.get("#qty", {}).get("qty")
+            if not qty:
+                raise Ask("#qty", "คูณกับจำนวนไหน", [pick(f, qty=f) for f in self.s.number if f not in priced])
+            full = [(s, f, g or (qty if f in priced else None)) for s, f, g in some]
+            if whole and len(open_) == len(some):
+                some = full
+            else:
+                way = self.given.get("#each")
+                if not way:
+                    raise Ask("#each", "มีราคาต่อชิ้นอยู่ในยอดนี้ คิดแบบไหน", [pick(label(full), full=True), pick(f"{label(some)} ของแต่ละแถว", full=False)])
+                some = full if way["full"] else some
+        return some[0][1], some[0][2], tuple(some[1:])
+
+    def prices(self):
+        """{a column with the price of one piece: the column of how many, or ""}"""
+        if self.priced is None:
+            self.priced = {f: x.rsplit(" * ", 1)[1] if x else "" for f, x in money(self.s.t).items()}
+        return self.priced
+
+    def paid(self, word):
+        """The pairs price × quantity that a word for money may mean: what was sold is never worked out from what it cost."""
+        some = [(f, g) for f, g in self.prices().items() if g]
+        return [p for p in some if not re.search(COST, plain(p[0]))] or some if re.search("ยอดขาย|รายได้|ได้เงิน", word) else some
+
+    def made(self):
+        """Figures that are made of several columns: a difference, a sum of columns, the profit, or money beside another figure."""
+        s = self.s
+        fig = lambda m: f" {self.mark('fig', m)} "
+
+        def profit(m):
+            use = [f for f in s.number if not re.search(r"รหัส|เลขที่|" + SHARE, plain(f))]
+            cost = [f for f in use if re.search(COST, plain(f))]
+            sale = [f for f in use if re.search(SALE, plain(f)) and f not in cost] or [f for f in use if f in self.prices() and f not in cost]
+            if not cost or not sale:
+                raise Ask("#say", f"คิดกำไรให้ไม่ได้ เพราะไฟล์นี้ไม่มีคอลัมน์{'ต้นทุนหรือรายจ่าย' if not cost else 'ราคาขายหรือรายรับ'} ถ้ามีในชื่ออื่น ให้พิมพ์ว่าเอาคอลัมน์ไหนลบคอลัมน์ไหน", [])
+            given = self.given.get("#profit", {}).get("of") or (len(cost) == len(sale) == 1 and [sale[0], cost[0]])
+            if not given:
+                raise Ask("#profit", "กำไรคิดจากคอลัมน์ไหน", [pick(f"{a} − {b}", of=[a, b]) for a in sale for b in cost][:8])
+            if re.search(r"ราคา|\bprice", plain(given[0])) and given[0] not in self.prices() and "#unit" not in self.given:
+                raise Ask("#unit", "ไฟล์นี้มีราคาของหนึ่งชิ้น แต่ไม่มีคอลัมน์ว่าขายไปกี่ชิ้น จึงคิดกำไรรวมให้ไม่ได้", [pick(f"เอา {given[0]} − {given[1]} ของแต่ละแถว", ok=True)])
+            left = [f for f in use if re.search(SPENT, plain(f)) and f not in given]
+            self.left = left
+            return fig(self.each([("+", given[0], None), ("-", given[1], None)], True))
+        if re.search(r"กี่\s*(?:%|เปอร์เซ็น)|คิดเป็น\s*(?:%|เปอร์เซ็น|ร้อยละ)|ร้อยละเท่า|สัดส่วน|อัตรากำไร|มาร์จิ้น", self.q) and not any(k[0] == "col" and re.search(SHARE, plain(k[1])) for k in self.tok.values()):
+            raise Ask("#say", "ร้อยละหรือสัดส่วนยังคิดให้ไม่ได้ ถามเป็นยอดก่อนได้ เช่น กำไรรวม หรือยอดขายรวม", [])
+        self.sub(PROFIT, profit)
+        pieces = rf"(?:{VERB})?\s*กี่\s*(?!บาท|เปอร์เซ็น|รายการ|แถว|ครั้ง|บรรทัด|[{TOK[1:-1]}])[ก-๎]{{1,8}}?"
+        many = re.search(rf"({pieces})\s*{LINK}\s*(?:เป็น|คิดเป็น|รวม)*\s*({WORTH})|({WORTH})(?:\s|รวม|เท่าไร|เท่าไหร่|กี่บาท)*{LINK}\s*({pieces})(?=\s|$)", self.q)  # ขายได้กี่ชิ้นและได้เงินเท่าไร
+        pairs = self.paid(many[2] or many[3]) if many else []
+        if len(pairs) == 1:
+            a, b = (1, 2) if many[1] else (3, 4)
+            first, then = (fig((pairs[0][1], None)), fig(tuple(pairs[0])))[:: 1 if many[1] else -1]
+            self.q = self.q[:many.start(a)] + first + self.q[many.end(a):many.start(b)] + then + self.q[many.end(b):]
+        one = self.cls("fig")
+        num = "[" + one[1:-1] + "".join(ch for ch, k in self.tok.items() if k[0] == "col" and k[1] in s.number) + "]"
+        ways = "|".join(HEAR.values())
+        fill = rf"(?:\s|{ways}|ทั้งหมด|เท่าไหร่|เท่าไร|เท่าใด|กี่บาท)*"
+        m = re.search(rf"{num}{fill}(?:{LINK}|{TAKE}){fill}({WORTH})|({WORTH}){fill}(?:{LINK}|{TAKE}|{ADD}){fill}{num}", self.q)
+        m = m or re.search(num, self.q) and re.search(rf"(?=(ยอดขาย|รายได้))\1(?!\s*(?:ตาม|จาก|\())", self.q)  # ยอดขาย ต้นทุน กำไร: what was sold is never the cost that stands beside it
+        if m:  # รวมจำนวนและยอดขาย: money is a figure of its own here
+            k = 1 if m[1] else 2
+            pairs = self.paid(m[k])
+            f = self.given.get("#worth", {}).get("pair") or (pairs[0] if len(pairs) == 1 else None)
+            if not f and pairs:
+                raise Ask("#worth", "คิดเป็นเงินจากราคาไหน", [pick(f"{f} × {g}", pair=[f, g]) for f, g in pairs])
+            if f:
+                self.q = self.q[:m.start(k)] + fig(tuple(f)) + self.q[m.end(k):]
+        num = "[" + num[1:-1] + self.cls("fig")[1:-1] + "]"
+
+        def of(ch, sign="+"):
+            k = self.tok[ch]
+            return [(sign, k[1], None)] if k[0] == "col" else [(sign if s == "+" else {"+": "-", "-": "+"}[sign], f, g) for s, f, g in parts_of(k[1])]
+
+        def chain(m):
+            some, sign = [], "+"
+            for ch in re.findall(rf"{num}|{TAKE}|{ADD}", m[0]):
+                if re.fullmatch(num, ch):
+                    some += of(ch, sign)
+                else:
+                    sign = "-" if re.fullmatch(TAKE, ch) else "+"
+            return fig(self.each(some))
+        less = lambda a, b: lambda m: fig(self.each(of(m[a]) + of(m[b], "-")))
+        self.sub(rf"{num}(?:\s*(?:{TAKE}|{ADD})\s*{num})+", chain)
+        self.sub(rf"ผลต่าง\s*(?:ของ|ระหว่าง)?\s*({num})\s*(?:กับ|และ|จาก|-)\s*({num})", less(1, 2))
+        self.sub(rf"({num})\s*(?:กับ|และ)\s*({num})\s*(?:ต่าง|ห่าง)(?:กัน)?(?:อยู่)?", less(1, 2))
+        asked = r"\s*(?:อยู่|ไป)?\s*(?=เท่าไ|เท่าใด|กี่)"
+        self.sub(rf"(?<!ที่)(?<!ที่ )({num})\s*(?:ต่างจาก|ห่างจาก|มากกว่า|สูงกว่า|เกิน)\s*({num}){asked}", less(1, 2))
+        self.sub(rf"(?<!ที่)(?<!ที่ )({num})\s*(?:น้อยกว่า|ต่ำกว่า)\s*({num}){asked}", less(2, 1))
+
     def products(self):
         col = self.cls("col")
 
         def put(m):
             f, g = self.tok[m[1]][1], self.tok[m[2]][1]
             if f in self.s.number and g in self.s.number:
-                self.measures.append((f, g))
-                return " "
+                return f" {self.mark('fig', (f, g))} "
             return m[0]
         self.sub(rf"({col})\s*(?:คูณ(?:กับ|ด้วย)?|x|×|\*)\s*({col})", put)
 
@@ -253,7 +414,7 @@ class Reader:
                 raise Ask("#say", "ไฟล์นี้ไม่มีคอลัมน์ที่อ่านเป็นวันที่ได้ จึงแยกตามเวลาไม่ได้", [])
             return " "
         when = r"เดือน|ปี|วันที่|วัน|month|year|day"
-        self.sub(rf"([{cols}]|{when})\s*(?:{WHICH})(?:บ้าง)?", lambda m: put(m[1], True))
+        self.sub(rf"([{cols}]|{when})\s*(?:คน|ตัว|อัน|แห่ง|เจ้า|ราย)?(?:{WHICH})(?:บ้าง)?", lambda m: put(m[1], True))
         several = rf"([{cols}]|{when})((?:\s*(?:และ|กับ|,|and|&)\s*(?:{BY})?\s*(?:[{cols}]|(?:{when})(?!\w)))*)"  # ตามสาขาและพนักงาน is two
 
         def each(m):
@@ -266,21 +427,47 @@ class Reader:
         self.sub(rf"ทุก\s*[{text}]|[{text}]\s*ทั้งหมด", " ")
         if found:
             self.sub(r"แยก(?:ตาม)?|แบ่ง(?:ตาม)?", " ")  # แยกยอดรวมตาม<สาขา>
-        some = {(g["col"], g["part"]): (g, w) for g, w in found}
-        if len(some) > 1:
+        some = {}
+        for g, which in found:  # แยกตามเดือนและปี: a month is said with its year
+            k = (g["col"], g["part"])
+            fine = ["", "year", "month", "day"]
+            old = next((x for x in some if x[0] == k[0]), None)
+            if old and fine.index(old[1]) >= fine.index(k[1]):
+                some[old] = (some[old][0], some[old][1] or which)
+                continue
+            if old:
+                which = some.pop(old)[1] or which
+            some[k] = (g, which)
+        if len(some) > 2:
             given = self.given.get("#by", {}).get("by")
             if not given:
                 name = {"": "", "month": " รายเดือน", "year": " รายปี", "day": " รายวัน"}
-                raise Ask("#by", "แยกได้ทีละอย่าง เอาแบบไหน", [pick(g["col"] + name[g["part"]], by=[g["col"], g["part"]]) for g, _ in some.values()])
-            some = {k: v for k, v in some.items() if list(k) == given}
-        for g, which in some.values():
-            self.c["by"], self.which = g, which
+                two = [(a, b) for i, a in enumerate(some) for b in list(some)[i + 1:]]
+                raise Ask("#by", "แยกพร้อมกันได้สองอย่าง เอาคู่ไหน", [pick(" และ ".join(k[0] + name[k[1]] for k in x), by=[list(k) for k in x]) for x in two][:8])
+            some = {k: v for k, v in some.items() if list(k) in given}
+        if len(some) == 1:
+            self.c["by"], self.which = next(iter(some.values()))
+        elif some:
+            (a, x), (b, y) = some.values()
+            self.c["by"], self.c["by2"] = (b, a) if x and not y else (a, b)  # แต่ละเดือนสาขาไหน: within each month
+            self.which = x or y
+            if x and y:
+                self.c["over"] = True
 
     which = False
 
     def ways(self):
         cols = self.cls("col")
         self.ops = []
+        num = "[" + self.cls("fig")[1:-1] + "".join(ch for ch, k in self.tok.items() if k[0] == "col" and k[1] in self.s.number) + "]"
+        text = "".join(ch for ch, k in self.tok.items() if k[0] == "col" and k[1] not in self.s.number) or "\uf8ff"
+        guard = lambda p: rf"(?<!ไม่)(?<![a-z])(?:{p})(?![a-z])"
+        every = [("D", rf"(?:จำนวน\s*|มี\s*)?กี่\s*[{text}]"), ("C", guard(COUNT)), ("max", guard(MOST)), ("min", guard(LEAST)), *((k, guard(v)) for k, v in HEAR.items()), ("M", num)]
+        for m in re.finditer("|".join(f"(?P<{k}>{p})" for k, p in every), self.q):  # the figures and the ways to work them out, in the order of the words
+            k = m.lastgroup
+            x = self.tok[m[0][-1]][1] if k in "DM" else None
+            self.seq.append((k, (x, None) if k == "M" and isinstance(x, str) else x, m.start(), m.end()))
+        self.said = self.q
 
         def distinct(m):
             f = self.tok[m[1]][1]
@@ -297,6 +484,40 @@ class Reader:
 
     def conditions(self):
         """Values of the file, with the ไม่รวม before them and the heading they stand behind."""
+        val, col = self.cls("val"), self.cls("col")
+        spans = [x for w in self.c["where"] for x in w.get("spans", [])]
+        if len(re.findall(val, self.q)) > 1 or spans:  # ตรังต่างจากกระบี่
+            was = self.q
+            self.sub(rf"({val})\s*(?:{VERB})?\s*(?:{VERSUS}|{MORE[:-2]}|{LESS[:-2]}|vs\.?)\s*((?:ของ|{col}|\s)*{val})", r"\1 กับ \2")
+            self.sub(VERSUS, " ")
+            self.versus = was != self.q
+        try:
+            return self.values()
+        finally:
+            self.compare(spans)
+
+    def compare(self, spans):
+        """One against the other: each in a group of its own, and what lies between them."""
+        c = self.c
+        if not self.versus:
+            return
+        some = [w for w in c["where"] if w["how"] == "in" and len(w["values"]) > 1]
+        by = None
+        if len(some) == 1:
+            by, two = {"col": some[0]["col"], "part": ""}, len(some[0]["values"]) == 2
+        elif not some and spans and all(a and b for a, b in spans):
+            months = {(y, m) for a, b in spans for y in range(int(a[:4]), int(b[:4]) + 1) for m in range(1, 13) if a[:7] <= f"{y}-{m:02}" <= b[:7]}
+            years = {y for y, _ in months}
+            part, two = ("month", len(months) == 2) if len(months) < 12 else ("year", len(years) == 2)
+            by = {"col": next(w["col"] for w in c["where"] if "spans" in w), "part": part}
+        if not by:
+            raise Ask("#say", "เทียบอะไรกับอะไร พิมพ์ชื่อสองอย่างที่มีในคอลัมน์เดียวกัน เช่น เทียบยอดของสองสาขา", [])
+        if not c["by"]:
+            c["by"], c["gap"] = by, two
+        elif c["by"]["col"] != by["col"] and not c.get("by2"):
+            c["by2"] = by
+
+    def values(self):
         val, col = self.cls("val"), self.cls("col")
         many = rf"{val}(?:(?:{AND[:-1]}|ของ|รุ่น|ยี่ห้อ)*(?:{col}\s*)?{val})*"
 
@@ -383,11 +604,14 @@ class Reader:
         s = self.s
         for ch in re.findall(TOK, self.q):
             k = self.tok[ch]
-            if k[0] == "col":
+            if k[0] == "fig":
+                self.measures.append(k[1])
+            elif k[0] == "col":
                 (self.measures.append((k[1], None)) if k[1] in s.number + s.order else self.texts.append(k[1]))
         self.q = re.sub(TOK, " ", self.q)
-        if re.search(WORTH, self.q):
-            pairs = [(f, x.rsplit(" * ", 1)[1]) for f, x in money(s.t).items() if x]
+        self.money = bool(re.search(WORTH, self.q))  # no price of one piece is taken for it
+        if self.money:
+            pairs = self.paid(re.search(WORTH, self.q)[0])
             held = [m for m in self.measures if any(m[0] == f for f, _ in pairs)]
             keys = {p: re.sub(r"ราคา|ต้น|ต่อ.*|\(.*|\s", "", plain(p[0])) for p in pairs}  # ต้นทุน is asked for as ตามทุน
             said = [p for p, k in keys.items() if len(k) > 1 and re.search(rf"(?:ตาม|จาก|ด้วย|เป็น)\s*(?:ราคา|ต้น)*{re.escape(k)}", self.q)]
@@ -397,6 +621,8 @@ class Reader:
             given = self.given.get("#worth", {}).get("pair")
             if given or len(pairs) == 1 or held:
                 f = given or next((p for p in pairs if held and p[0] == held[0][0]), pairs[0])
+                if re.search(r"กี่\s*(?!บาท|เปอร์เซ็น)[ก-๎]{1,8}", self.q) and "#col" not in self.given:  # ยอดขายกี่ชิ้น
+                    raise Ask("#col", "ถามเป็นยอดเงินหรือจำนวน", [pick(f"{f[0]} × {f[1]}", col=f[0], times=f[1]), pick(f[1], col=f[1])])
                 self.measures = [tuple(f)]
                 self.q = re.sub(WORTH, " ", self.q)
             elif pairs:
@@ -408,7 +634,7 @@ class Reader:
             self.q = re.sub(VERB, self.verb, self.q)
         else:  # ผ้าเบรกเหลือเท่าไร: the one column of figures with that word in its name
             m = re.search(VERB, self.q)
-            some = [f for f in s.number if m and m[0] in plain(f) and f not in money(s.t)]
+            some = [f for f in s.number if m and m[0] in plain(f) and f not in money(s.t) and not self.single(f)]
             if len(some) == 1 and m[0] != "ได้":
                 self.measures = [(some[0], None)]
                 self.q = self.q.replace(m[0], " ", 1)
@@ -421,6 +647,10 @@ class Reader:
             if word:
                 self.other(word)
                 raise self.unknown(word)
+
+    def single(self, f):
+        """Money is asked for, and this column is only the price of one piece, or only how many."""
+        return self.money and bool(re.search(r"ราคา|ทุน|\b(?:price|cost)|^(?:จำนวน|ปริมาณ)(?!\s*เงิน)|ชิ้น|\b(?:qty|quantity)\b", plain(f))) and not re.search("รวม|total", plain(f))
 
     def verb(self, m):
         """What was done with the goods changes nothing when no cell tells one kind from another; the person is told that it was not used."""
@@ -492,7 +722,7 @@ class Reader:
         for f, out, name, some in self.vague:
             w = next((w for w in self.c["where"] if w["col"] == f and w["how"] == ("out" if out else "in")), None)
             live = [v for v in some if w and v in w["values"]]
-            if len(live) < 2 or name in chosen or self.c["by"] and self.c["by"]["col"] == f or any(set(live) <= d for d in done):
+            if len(live) < 2 or name in chosen or any(b and b["col"] == f for b in (self.c["by"], self.c.get("by2"))) or any(set(live) <= d for d in done):
                 continue
             key = f"#which{f} {name}"
             g = self.given.get(key)
@@ -535,6 +765,11 @@ class Reader:
                     rank = ops.pop()
             elif "distinct" in g:
                 ops, self.of = ["distinct"], f
+        if c.get("by2") and not rank:
+            c.pop("over", None)
+        many = self.several(rank)
+        if many:
+            return many
         given = self.given.get("#op", {})
         if "op" in given:
             ops = [given["op"]]
@@ -549,7 +784,7 @@ class Reader:
             return {"c": {**c, "op": op, "col": self.of, "rank": rank}}
         col = self.given.get("#col", {})
         if "col" in col:
-            measures = [(col["col"], col.get("times"))]
+            measures = [(col["col"], col.get("times"), tuple(tuple(x) for x in col.get("plus") or ()))]
         elif col.get("count"):
             op, measures = "count", []
         if op == "count" and measures and "op" not in given:
@@ -560,15 +795,15 @@ class Reader:
         code = lambda f: re.search(r"รหัส|เลขที่|เบอร์|โทร", f)
         if not measures:
             some = [f for f in s.number if not code(f)] + ([f for f in s.order] if op in ("max", "min") else [])
-            if len(some) == 1 and op:
+            if len(some) == 1 and op and not self.single(some[0]):
                 measures = [(some[0], None)]
             else:
                 pairs = [(f, x.rsplit(" * ", 1)[1]) for f, x in money(s.t).items() if x] if op != "median" else []
                 raise Ask("#col", "เอาตัวเลขจากคอลัมน์ไหน", [pick(f"{f} × {g}", col=f, times=g) for f, g in pairs][:2] + [pick(f, col=f) for f in some][:8] + ([pick("นับจำนวนแถว", count=True)] if op in (None, "sum") else []))
         if len(measures) > 1:
-            raise Ask("#col", "คำนวณได้ทีละคอลัมน์ เอาคอลัมน์ไหน", [pick(f"{f} × {g}" if g else f, col=f, times=g) for f, g in measures])
-        f, times = measures[0]
-        price = f in money(s.t) and not times
+            raise Ask("#col", "คำนวณได้ทีละคอลัมน์ เอาคอลัมน์ไหน", [pick(label(parts_of(m)), col=m[0], times=m[1], plus=[list(x) for x in (m[2] if len(m) > 2 else ())]) for m in measures])
+        f, times, plus = (*measures[0], ())[:3]
+        price = f in self.prices() and not times and not plus
         if f in s.order and op not in ("max", "min"):
             if rank:
                 op = rank
@@ -577,27 +812,101 @@ class Reader:
         if not op:
             if rank:
                 op = rank if price else "sum"
-            elif price or re.search(r"%|ร้อยละ|อัตรา|ราคา", f) and not times:
+            elif price or re.search(r"%|ร้อยละ|อัตรา|ราคา", f) and not times and not plus:
                 raise Ask("#op", f"เอา {f} แบบไหน", [pick(f"{NAMES[o]} {f}", op=o) for o in ("mean", "max", "min", "sum")])
             else:
                 op = "sum"
         if op == "mean" and c["by"] and c["by"]["part"] and "#mean" not in self.given and not self.which:
             raise Ask("#mean", "เฉลี่ยแบบไหน", [pick("ค่าเฉลี่ยต่อแถว ของแต่ละช่วงเวลา", ok=True)])
-        return {"c": {**c, "op": op, "col": f, "times": times, "rank": rank}}
+        return {"c": {**c, "op": op, "col": f, "times": times, "rank": rank, **({"plus": [list(x) for x in plus]} if plus else {})}}
+
+    def several(self, rank):
+        """More than one figure in one question, each with its own way; None when there is one."""
+        c, given = self.c, self.given
+        seq = [x for x in self.seq if x[0] != rank]
+        m, o = [x for x in seq if x[0] == "M"], [x[0] for x in seq if x[0] not in "CDM"]
+        beside = lambda a, b: bool(re.search(LINK, self.said[min(a[3], b[3]):max(a[2], b[2])]))
+        alone = [x for x in seq if x[0] in "CD" and m and any(beside(x, y) for y in m)]
+        parts = lambda x: {g for _, f, g_ in parts_of(x[1]) for g in (f, g_)}
+        m = [x for x in m if not any(len(parts(x) - {None}) == 1 and parts(x) < parts(y) and not beside(x, y) for y in m)]  # มูลค่าสต็อก (ราคาส่ง x สต็อก) is one figure
+        kinds = list(dict.fromkeys(x[1] for x in m))
+        if self.money and len(set(self.measures)) == 1:
+            return None
+        if not m or len(kinds) < 2 and len(set(o)) < 2 and not alone or "col" in given.get("#col", {}) or "count" in given.get("#col", {}):
+            return None
+        if "op" in given.get("#op", {}):
+            o = [given["#op"]["op"]]
+        if len(kinds) > 1:
+            way = given.get("#col", {})
+            together = re.search("รวมกัน|บวกกัน", self.said)
+            if not way and (together or not beside(m[-2], m[-1]) or any(not re.search(rf"{LINK}|\s", self.said[a[3]:b[2]]) for a, b in zip(m, m[1:]))):
+                name = [label(parts_of(k)) for k in kinds]
+                raise Ask("#col", "พูดถึงหลายคอลัมน์ เอาแบบไหน", [pick("แยกเป็นคนละยอด: " + ", ".join(name), every=True)] + ([pick("บวกกันเป็นยอดเดียว: " + " + ".join(name), sum=True)] if together else []) + [pick(f"แค่ {n}", col=k[0], times=k[1], plus=[list(x) for x in (k[2] if len(k) > 2 else ())]) for n, k in zip(name, kinds)][:6])
+            if way.get("sum"):
+                f, g, plus = self.each([(("+" if i else s), f, g) if s == "+" else (s, f, g) for k in kinds for i, (s, f, g) in enumerate(parts_of(k))])
+                return {"c": {**c, "op": "sum", "col": f, "times": g, "plus": [list(x) for x in plus], "rank": rank}}
+        row = "".join("M" if x[0] == "M" else "O" for x in seq if x[0] not in "CD")
+        if len(set(o)) < 2:
+            out = [(o[0] if o else None, k) for k in kinds]
+        elif re.fullmatch("(?:OM)+|(?:MO)+", row):
+            out = list(zip(o, [x[1] for x in m]))
+        elif len(kinds) == 1:
+            out = [(x, kinds[0]) for x in o]
+        else:
+            raise Ask("#op", "มีหลายยอดและหลายวิธีคิด ใช้วิธีไหนกับทุกยอด", [pick(NAMES[x], op=x) for x in dict.fromkeys(o)])
+        some = []
+        for op, k in dict.fromkeys(out):
+            f, g, plus = (*k, ())[:3]
+            if not op and not g and not plus and (f in self.prices() or re.search(SHARE + "|ราคา", f)):
+                op = given.get(f"#how{f}", {}).get("op")
+                if not op:
+                    raise Ask(f"#how{f}", f"เอา {f} แบบไหน", ([pick(f"ผลรวม {f} × {self.prices()[f]}", op="sum", times=self.prices()[f])] if self.prices().get(f) else []) + [pick(f"{NAMES[x]} {f}", op=x) for x in ("mean", "max", "min", "sum")])
+                g = given[f"#how{f}"].get("times")
+            some.append({"op": op or "sum", "col": f, "times": g, "plus": [list(x) for x in plus]})
+        for x in alone:
+            some.insert(0 if x[2] < m[0][2] else len(some), {"op": "count", "col": None, "times": None, "plus": []} if x[0] == "C" else {"op": "distinct", "col": x[1], "times": None, "plus": []})
+        if any(x["op"] == "mean" for x in some) and c["by"] and c["by"]["part"] and "#mean" not in given and not self.which:
+            raise Ask("#mean", "เฉลี่ยแบบไหน", [pick("ค่าเฉลี่ยต่อแถว ของแต่ละช่วงเวลา", ok=True)])
+        if c["where"]:
+            self.told.append("ทุกยอดในคำตอบนี้ใช้เงื่อนไขเดียวกัน")
+        return {"c": {**c, **some[0], "rank": rank, "more": some[1:]}}
 
 
 NAMES = {"sum": "ผลรวม", "mean": "ค่าเฉลี่ย", "median": "มัธยฐาน", "max": "ค่าสูงสุด", "min": "ค่าต่ำสุด", "count": "จำนวนแถว", "distinct": "จำนวนที่ไม่ซ้ำ"}
 KEPT = {}
 
 
-def read(tables, q, given):
+def read(tables, q, given, more=None, why=list):
     """The question for the table it fits best; two that fit alike are asked about."""
     if not plain(q):
         return {"ask": "#say", "say": "พิมพ์สิ่งที่อยากรู้จากไฟล์นี้", "options": []}
     if KEPT.get("of") != [id(t) for t in tables]:
+        KEPT.clear()
         KEPT.update(of=[id(t) for t in tables], sheets=[Sheet(t) for t in tables], tables=list(tables))
+    best = tried(list(enumerate(KEPT["sheets"])), q, given)
+    far = lambda x: x["ask"] in ("#say", "#unit") or x["ask"][:1] != "#" if "ask" in x else any(w.startswith("อ่าน '") for w in x.get("told", ()))  # no table alone holds it all, or only with another spelling
+    one = best[0][2] if best else {"ask": "#say"}
+    own = re.search(f"{SALE}|กำไร|เงิน|มูลค่า|ยอด|รวม", plain((one.get("c") or {}).get("col") or "").replace("ราคาขาย", ""))
+    coin = re.search(f"{WORTH}|{PROFIT}", plain(q)) and (one.get("ask") == "#col" or "c" in one and not one["c"].get("times") and not own)  # money is asked for, and no table alone has both the price and how many
+    if more and len(tables) > 1 and ("#table" not in given or given["#table"]["table"] >= len(tables)) and (coin or far(one)):
+        if "linked" not in KEPT:
+            KEPT["linked"] = [(i, Sheet(t)) for i, t in more()]
+        both = [x for x in tried(KEPT["linked"], q, given) if not far(x[2]) and (not coin or "ask" in x[2] or (x[2].get("c") or {}).get("times"))]
+        if both:
+            return both[0][2]
+        if "ask" in best[0][2] and why():
+            best[0][2]["say"] += f" (เชื่อมกับอีกตารางไม่ได้: {why()[0]})"
+    same = [x for x in best if x[0] == best[0][0]]
+    if len(same) > 1:
+        name = lambda i: tables[i].name or f"ตารางที่ {i + 1}"
+        return {"ask": "#table", "say": "เอาจากตารางไหน", "options": [pick(f"{name(i)} ({len(tables[i].rows):,} แถว)", table=i) for _, i, _ in same[:8]]}
+    return best[0][2]
+
+
+def tried(sheets, q, given):
+    """[(how well it fits, place, the question or what to ask back)], the best first."""
     best = []
-    for i, s in enumerate(KEPT["sheets"]):
+    for i, s in sheets:
         if "#table" in given and given["#table"]["table"] != i:
             continue
         told, more = [], dict(given)
@@ -616,11 +925,8 @@ def read(tables, q, given):
             got["unused"] = list(dict.fromkeys(r.unused))
             got["c"]["table"] = i
             best.append(((0, -len(r.tok)), i, got))
+        except Split as a:
+            best.append(((0, -len(r.tok)), i, {"split": a.args[0]}))
         except Ask as a:
             best.append((({"#": 1}.get(a.key[:1], 2), -len(r.tok)), i, {"ask": a.key, "say": a.say, "options": a.options}))
-    best.sort(key=lambda x: x[:2])
-    same = [x for x in best if x[0] == best[0][0]]
-    if len(same) > 1:
-        name = lambda i: tables[i].name or f"ตารางที่ {i + 1}"
-        return {"ask": "#table", "say": "เอาจากตารางไหน", "options": [pick(f"{name(i)} ({len(tables[i].rows):,} แถว)", table=i) for _, i, _ in same[:8]]}
-    return best[0][2]
+    return sorted(best, key=lambda x: x[:2])

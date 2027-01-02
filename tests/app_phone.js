@@ -58,6 +58,7 @@ const named = x => at => at("text").includes(x) || at("content-desc").includes(x
   ms = await pick("sales-large.xlsx", "10,000 แถว"); check("10,000 rows of .xlsx", true, `${ms} ms to open`);
   const [b, ms2] = await ask("ยอดขายรวมแยกตามสาขา"); check("its sum", b.includes(want.large), `${ms2} ms, ${b}`); snap("large");
   const [d] = await ask("มีกี่รายการของตรัง"); check("a count after it", d.includes(want.count), d);
+  const [e] = await ask("ยอดขายรวมและจำนวนรวม แยกตามสาขา"); check("two figures in one question", e.includes(want.large) && e.includes(want.pieces), e); check("the line on tokens", /ใช้ AI 0 โทเคน/.test(e)); snap("two-figures");
   say("memory of the page: " + (sh("dumpsys meminfo | grep -i 'sandboxed\\|thaisaver' | head -4").trim().replace(/\s*\n\s*/g, "; ")));
   // a PDF or Word is not made here; a file that another app opens with this one
   sh("am force-stop com.google.android.documentsui"); let id = (sh(`content query --uri content://media/external/file --projection _id:_display_name | grep sales-small.csv | head -1`).match(/_id=(\d+)/) || [])[1];
@@ -66,6 +67,12 @@ const named = x => at => at("text").includes(x) || at("content-desc").includes(x
   const ground = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor), dark = x => x.match(/\d+/g).slice(0, 3).every(k => k < 60);
   sh("cmd uimode night yes"); await wait(2500); check("goes dark with the phone, and the answer stays", dark(await ground()) && await page.evaluate(() => document.getElementById("size").textContent.includes("300 แถว")), await ground()); snap("dark-answer");
   sh("am force-stop " + APP); sh(`am start -W -n ${APP}/.Main`); await wait(3000); await attach(); await ready(); check("dark when the phone is dark", dark(await ground())); snap("dark"); sh("cmd uimode night no");
+  // the files used last are still there after the app was shut, and can be taken away
+  const kept = await page.locator("#last").innerText(); check("the files used last are remembered", /sales-small/.test(kept) && /sales-large/.test(kept), kept);
+  await page.evaluate(() => { [...document.querySelectorAll("#last button")].find(b => /sales-large/.test(b.textContent)).id = "old_"; }); await touch("#old_"); await page.waitForFunction(() => document.getElementById("size").textContent.includes("10,000"), null, { timeout: 60000 }); snap("remembered");
+  check("a remembered file says that it is a copy", /เปิดจากสำเนาเมื่อ/.test(await page.locator("#about").innerText())); const [f] = await ask("ยอดขายรวม"); check("and gives the same sum", f.includes(want.large), f);
+  await page.evaluate(() => { document.querySelector(".card").open = true; [...document.querySelectorAll("#others button")].at(-1).click(); }); await page.evaluate(() => { [...document.querySelectorAll("#sheet button")].find(b => b.textContent === "หยุดจำไฟล์และลบทั้งหมด").id = "off_"; }); await touch("#off_"); await wait(800); snap("forgotten");
+  sh("am force-stop " + APP); sh(`am start -W -n ${APP}/.Main`); await wait(3000); await attach(); await ready(); await wait(800); check("taken away, they do not come back", !await page.locator("#last").isVisible());
 })().catch(e => { check("ran to the end", false, e.stack); snap("stopped"); }).finally(() => {
   try { const log = adb("logcat", "-d"); fs.writeFileSync(path.join(OUT, "log.txt"), log.split("\n").filter(x => /thaisaver|chromium|AndroidRuntime|FATAL/i.test(x)).slice(-300).join("\n")); check("no crash", !/FATAL EXCEPTION[\s\S]{0,300}thaisaver/.test(log)); } catch (e) { }
   say(`app ${lines.filter(x => x.startsWith("right")).length} right, ${bad} wrong`); process.exit(bad ? 1 : 0);

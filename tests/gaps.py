@@ -98,4 +98,11 @@ for q in ("ราคาคูณจำนวนรวมทั้งหมด", 
 o = ask_("ราคาคูณจำนวนรวมแยกตามสาขา"); t("a product of each branch", all(fmt(sum(r[3] * r[4] for r in days if r[1] == b)) in o for b in ("ตรัง", "พังงา", "ระนอง")), o)
 o = ask_("ยอดเงินหารจำนวนรวมเท่าไร"); t("no total of quotients", fmt(sum(r[5] / r[3] for r in days)) not in o and says(o, "ยอดเงิน:", "จำนวน:"), o)
 
+# what SKILL.md no longer says with every question stands below the result when it is needed, and only then
+up = ask.with_orders
+t("a row job: how to run it", says(up("FILE a\nROW JOB: x"), "rows FILE", "--dry", "--labels ส่ง-ดี"))
+t("a finished job: not opened again", "Do not open" in up("FILE a\nJOB DONE by haiku, 5 tokens"))
+t("a change not yet applied", "work that change into the number" in up("FILE a\n* ก: NOT YET APPLIED TO THE NUMBER: 1/1 x"))
+t("else nothing is added", up("FILE a\nยอด: count 2, total 5") == "FILE a\nยอด: count 2, total 5")
+
 print(f"gaps {good} ok {bad} bad"); sys.exit(bool(bad))

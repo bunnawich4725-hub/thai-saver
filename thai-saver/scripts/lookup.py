@@ -247,8 +247,7 @@ def respelled(t, q):
         if not s.stop or not s.pieces:
             break
         known = {}
-        for n in t.rows:
-            n = t.base.get(n, n)
+        for n in dict.fromkeys(t.base.get(n, n) for n in t.rows):
             for w in [n, *re.split(r"[^\w\u0E00-\u0E7F.]+", n)]:
                 known[w] = 1
         for f, v in t.raw.items():
@@ -336,7 +335,7 @@ def answer_table(t, q):
         by = None
     if not by and len(t.rows) > 30 and re.search(BULK, q.lower()):
         return [f"{len(t.rows)} rows, fields: " + ", ".join(["(first column)"] + t.fields), "ROW JOB: this is one job on every row; use the rows command, don't read the rows. Samples:"] + [t.row(n)[:200] for n in list(t.rows)[:3]]
-    small = tokens("\n".join(t.pack())) <= WHOLE
+    small = len(t.rows) <= WHOLE and tokens("\n".join(t.pack())) <= WHOLE
     exact, near, score = t.match(q)
     s, (kind, members) = t.scope(q), t.group(q)
     if s.left_out:

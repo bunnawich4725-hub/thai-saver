@@ -4,6 +4,7 @@
 
 They can be compared and have a highest and a lowest, and are never added up: a total of years says nothing."""
 import re
+from collections import Counter
 
 from figures import NUM, grouped, num
 from marks import DASH
@@ -24,8 +25,8 @@ def columns(t):
         if f in t.mixed and not {u for u in t.mixed[f] if u} <= ORDER:
             continue  # 24 and 2 โหล
         cells = {n: t.base.get(n, n) for n in t.rows} if f == t.first and f not in t.raw else t.raw.get(f, {})
-        cells = {n: v for n, v in cells.items() if v.strip() and v.strip() not in DASH and v != "(no name)"}
-        got = {n: x for n, v in cells.items() for x in [read(v)] if x is not None}
-        if got and 2 * len(got) > len(cells):
-            out[f] = got
+        rows = Counter(cells.values())
+        said = {v: read(v) for v in rows if v.strip() and v.strip() not in DASH and v != "(no name)"}
+        if 2 * sum(rows[v] for v, x in said.items() if x is not None) > sum(rows[v] for v in said):
+            out[f] = {n: said[v] for n, v in cells.items() if said.get(v) is not None}
     return out

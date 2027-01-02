@@ -29,7 +29,7 @@ def unheard(t, q, out):
     if not figures or t.asked[1] and t.asked[1].left_out or any(re.match("NOT CALCULATED|NO DATA|NOT APPLIED", l) or "left out of the figure" in l or l.startswith("only the") and ("where" in l or " not " in l) for l in out):
         return []
     k = re.sub(IDLE, " ", q.lower())
-    for w in sorted({str(x).lower() for x in [t.first, *t.raw, *t.rows, *(v for f in t.raw if f not in t.calc for v in set(t.raw[f].values()))] if x and OUT.search(str(x).lower())}, key=len, reverse=True):
+    for w in sorted({str(x).lower() for x in [t.first, *t.raw, *{t.base.get(n, n) for n in t.rows}, *(v for f in t.raw if f not in t.calc for v in set(t.raw[f].values()))] if x and OUT.search(str(x).lower())}, key=len, reverse=True):
         k = k.replace(w, " ")
     m = OUT.search(k)
     if not m or m[0].startswith("หัก") and any(re.match(r"[^:]* - [^:]*: count", l) for l in out):

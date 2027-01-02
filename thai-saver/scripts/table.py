@@ -52,6 +52,7 @@ class Table:
     def __init__(self, fields, rows, common, changes):
         self.common, self.changes, self.warn = common, changes, []
         self.name, self.titles, self.totals, self.base, self.sheetcol, self.first = "", [], [], {}, None, ""
+        self.matched = None, None
         self.parts, self.file, self.asked, self.valued, self.single = [], "", (None, None), (None, None), (None, None)
         self.across, self.among = False, False  # do days stand side by side as columns, is it one of several tables in a sheet: see heads.py
         self.cells = []  # the heading and the rows as the file writes them, see as_written()
@@ -83,9 +84,10 @@ class Table:
             if len(vals) == len(rows) > 3 and len(set(vals.values())) == 1:
                 self.shared.append(f"{f}: {next(iter(vals.values()))}")
                 continue
-            m = {n: around(v) for n, v in vals.items()}
-            pre = {(x[1], x[3] or "") for x in m.values() if x}
-            if all(m.values()) and len(pre) == 1:
+            parted = {v: around(v) for v in set(vals.values())}
+            m = {n: parted[v] for n, v in vals.items()}
+            pre = {(x[1], x[3] or "") for x in parted.values() if x}
+            if all(parted.values()) and len(pre) == 1:
                 a, b = next(iter(pre))
                 self.label[f] = f"{f} ({(a + '…' if a.strip() else '') + b.strip()})" if (a + b).strip() else f
                 for n, x in m.items():
@@ -134,8 +136,15 @@ class Table:
     def figures(self, f, vals):
         """Reads the numbers of one field, or notes why it has none to calculate with."""
         stock = bool(re.search(STOCK, f.lower()))
-        got = {n: cell(v, stock) for n, v in vals.items()}
-        got = self.behind(f, vals, got)
+        read = {v: cell(v, stock) for v in set(vals.values())}
+        if any(x[0] == "number" and x[2] == BEHIND for x in read.values()):
+            got = self.behind(f, vals, {n: read[v] for n, v in vals.items()})
+        else:
+            got = {n: read[v] for n, v in vals.items()}
+        if all(x[0] == "words" for x in read.values()) and not any(UNSURE.fullmatch(v) for v in read):  # a column of names
+            if vals:
+                self.why[f] = "it holds words, not numbers"
+                return
         nums, words = {n: x for n, x in got.items() if x[0] == "number"}, [n for n, x in got.items() if x[0] == "words"]
         zero, units = {n for n, x in got.items() if x[0] == "zero"}, Counter(x[2] for x in nums.values())
         if not nums or len(words) >= len(nums) + len(zero):
@@ -155,9 +164,10 @@ class Table:
         if len(units) > 1:
             self.units[f] = {n: x[2] for n, x in nums.items()}
         self.zero[f] = zero
-        for n in vals:
-            if n in nums or n in zero:
-                self.num[n][f] = nums[n][1] if n in nums else 0.0
+        for n, x in nums.items():
+            self.num[n][f] = x[1]
+        for n in zero:
+            self.num[n][f] = 0.0
 
     def by_date(self):
         """Is the first column a date? Then the 10 of 10/12/2569 names nothing."""
@@ -280,7 +290,7 @@ class Table:
 
     def only_order(self, expr):
         """Why a figure of this expression can't be added up, when it is made of such a column; else ""."""
-        some = [f for f in self.value(expr)[1] if f in self.order]
+        some = [f for f in self.value(expr)[1] if f in self.order] if expr else []
         return f"{', '.join(some)} says which one and not how much: it has a highest and a lowest and can be compared, and no total or average. Nothing was calculated" if some else ""
 
     def value(self, expr):
@@ -319,7 +329,11 @@ class Table:
                              + (f"Did you mean {', '.join(dict.fromkeys(near))}? " if near else "") + "Number fields: " + ", ".join(self.calc))
         if set(used) & set(self.order) and not re.search("[<>]|[=!]=", code) and not re.fullmatch(r"\s*v\[0\]\s*", code):
             raise ValueError(f"cannot calculate '{expr}': {', '.join(f for f in used if f in self.order)} says which one and not how much, so it can be compared and not calculated with. Nothing was calculated")
+        plain = re.fullmatch(r"\s*v\[0\]\s*", code)
         code = compile(re.sub(r"(\d),(?=\d{3})", r"\1", code).strip(), "expr", "eval")
+
+        if plain:
+            return (lambda n: self.num[n].get(used[0])), used
 
         def get(n):
             v = [self.num[n].get(f) for f in used]
@@ -515,12 +529,34 @@ class Table:
 
     def match(self, q):
         """Names the question mentions, best first; letters shared by many names count little."""
-        q = of_columns(self, q, self.slots)
+        key = q, self.slots, len(self.rows), len(self.raw)
+        if self.matched[0] != key:
+            self.matched = key, self.match_(of_columns(self, q, self.slots))
+        exact, near, best = self.matched[1]
+        return list(exact), list(near), best
+
+    def match_(self, q):
         k, names = norm(q), list(self.rows)
         alone = self.alone(q)
         if self.by_date():
-            exact = [n for n in names if norm(self.base.get(n, n)) in k and alone.at(norm(self.base.get(n, n)))]
+            said = {b for b in {self.base.get(n, n) for n in names} if norm(b) in k and alone.at(norm(b))}
+            exact = [n for n in names if self.base.get(n, n) in said] if said else []
             return exact, [], 1.0 if exact else 0
+        if len(names) > 5000 and self.base:  # a name on many rows is looked at once
+            rows = {}
+            for n in names:
+                rows.setdefault(self.base.get(n, n), []).append(n)
+            if len(rows) < len(names) / 2:
+                exact, near, best = self.near(k, list(rows), alone)
+                return [n for b in exact for n in rows[b]], [n for b in near for n in rows[b][:8]][:8], best
+        exact, near, best = self.near(k, names, alone)
+        if self.base:  # the same name on several rows: every one of them counts
+            exact += [n for n in names if self.base.get(n) in exact and n not in exact]
+            near = [n for n in near if n not in exact]
+        return exact, near[:8], best
+
+    def near(self, k, names, alone):
+        """(the names that stand in k, those that come close, how close the best one is)."""
         grams = {n: {norm(n)[i:i + 3] for i in range(max(1, len(norm(n)) - 2))} for n in names}
         df = Counter(g for s in grams.values() for g in s)
         w = {g: math.log((len(names) + 1) / c) + 0.1 for g, c in df.items()}
@@ -528,10 +564,8 @@ class Table:
         exact = [n for n in names if norm(n) in k and alone.at(norm(n))]
         best = [(s, n) for s, n in best if len(norm(n)) > 3 or n in exact or norm(n) not in k]  # ก of กก. is no near name either
         exact = [n for n in exact if not any(n != m and norm(n) in norm(m) for m in exact)]
-        if self.base:  # the same name on several rows: every one of them counts
-            exact += [n for n in names if self.base.get(n) in exact and n not in exact]
         near = [n for s, n in best if s >= max(0.45, best[0][0] * 0.6) and n not in exact] if best else []
-        return exact, near[:8], best[0][0] if best else 0
+        return exact, near, best[0][0] if best else 0
 
     def alone(self, q):
         """Which of its names stand in a question as words of their own, see thai.py."""
@@ -611,7 +645,8 @@ def grid(s, move=True):
         head, rows = [head[i] for i in order], [[r[i] for i in order] for r in rows]
     seen, out, base = Counter(), [], {}
     for r in rows:
-        r = [re.sub(r"\s*[\r\n]+\s*", " ", c).replace("|", "¦") if "\n" in c or "\r" in c or "|" in c else c for c in r]  # one row, one line
+        if any("\n" in c or "\r" in c or "|" in c for c in r):
+            r = [re.sub(r"\s*[\r\n]+\s*", " ", c).replace("|", "¦") for c in r]  # one row, one line
         n = r[0] or "(no name)"
         seen[n] += 1
         if seen[n] > 1:

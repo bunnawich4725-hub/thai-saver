@@ -15,7 +15,7 @@ With no arguments, the same words are read from stdin. FILE may be left out when
 EXPR and COND use field names: (ราคาขาย - ต้นทุน) * ขายต่อเดือน, คงเหลือ < จุดสั่งซื้อ
 --in keeps only rows that contain TEXT, such as a kind of item, a group or a supplier. --sheet NAME reads one Excel sheet. --haiku summarises with the cheapest model.
 """
-import copy, os, re, shlex, subprocess, sys
+import copy, gc, os, re, shlex, subprocess, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import joins, lookup
@@ -179,7 +179,7 @@ def together(paths, words, hint, given, add):
     out += [f"WARNING: added up because the user said so, although {'; '.join(why)}"] * bool(why) + tell + [w for w in table.warn if w not in out]
     if hint:
         out.append(f"CHECK: the words after // were not used: {quiet(hint)[:200]}. If they are part of the question, ask again without //")
-    log(cmd="files", q=q, sent_tokens=tokens("\n".join(out)), file_tokens=size_of([("", table)]))
+    log(cmd="files", q=q, sent_tokens=lambda: tokens("\n".join(out)), file_tokens=lambda: size_of([("", table)]))
     return [first] + out
 
 
@@ -286,7 +286,7 @@ def run(words, given=None, several=True):
     out += [w for w in warn if w not in out]
     if hint and not paper:
         out.append(f"CHECK: the words after // were not used: {quiet(hint)[:200]}. If they are part of the question, ask again without //")
-    log(cmd=cmd, q=q, sent_tokens=tokens("\n".join(out)), file_tokens=size_of(data))
+    log(cmd=cmd, q=q, sent_tokens=lambda: tokens("\n".join(out)), file_tokens=lambda: size_of(data))
     return [first] + out
 
 
@@ -323,11 +323,25 @@ def answer(words, several=True):
         return f"NO DATA: the skill failed on this file or request ({type(e).__name__}: {str(e)[:200]}). Tell the user"
 
 
+def with_orders(text):
+    """The result, and below it what Claude Code has to know of these lines and of no others. SKILL.md is sent again with every question, so what is seldom needed stands here (told in SKILL.md until 2.1)."""
+    starts, here = {l.split(":")[0] for l in text.split("\n")}, os.path.dirname(os.path.abspath(__file__)).replace("\\", "/")
+    begins = lambda w: any(l.startswith(w) for l in starts)
+    more = ["Give the answer, or say in one line what the file holds, with the file name. Do not open, check or redo the saved file."] if begins("JOB DONE") else []
+    if begins("ROW JOB"):
+        more.append(f'For a job on every row (label, sort, translate, extract) run: sh "{here}/ts.sh" rows FILE "TASK IN ENGLISH" --labels a,b,c. Then conclude from the counts and samples it prints and name the saved file. No --labels for free answers. '
+                    "Two labels per row (topic and feeling): pass every pair as one label, --labels ส่ง-ดี,ส่ง-แย่,ราคา-ดี,ราคา-แย่. Above 500 rows run --dry first and tell the user the estimate.")
+    if "NOT YET APPLIED TO THE NUMBER: " in text:
+        more.append("NOT YET APPLIED: work that change into the number.")
+    return "\n".join([text] + more)
+
+
 if __name__ == "__main__":
     for f in (sys.stdin, sys.stdout, sys.stderr):  # Thai also on a screen set to another encoding
         f.reconfigure(encoding="utf-8", errors="replace")
+    gc.set_threshold(5_000_000)  # one question and out: looking for garbage among the cells of a large file took a fifth of the time
     words = sys.argv[1:]
     if words[:1] == ["rows"]:
         from rows import main
         sys.exit(main(words[1:]))
-    print(answer(words or typed()))  # and exit 0: a failing command would stop the whole skill from loading
+    print(with_orders(answer(words or typed())))  # and exit 0: a failing command would stop the whole skill from loading

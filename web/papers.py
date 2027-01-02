@@ -17,7 +17,7 @@ SAYS = [  # (what the skill tells its AI, the same for a person)
     (r"is locked \(encrypted\)", "ไฟล์นี้ติดรหัสผ่านหรือล็อกไว้ ให้เปิดแล้วพิมพ์เป็น PDF ใหม่ก่อน ถ้ามีสิทธิ์ทำได้"),
     (r"is not a PDF|no pages that can be read|not a readable Word", "ไฟล์นี้เสียหาย หรือไม่ใช่ไฟล์ชนิดที่ชื่อบอก ลองเปิดในโปรแกรมเดิมแล้วบันทึกใหม่"),
     (r"holds no text", "ไฟล์นี้ไม่มีตัวหนังสือ ถ้าเป็นภาพสแกนยังอ่านไม่ได้"),
-    (r"pages (.+) of \d+ are pictures or scans", "หน้า {1} เป็นภาพหรือสแกน เว็บอ่านข้อความในหน้านั้นไม่ได้ จึงค้นไม่เจอ"),
+    (r"pages (.+) of \d+ are pictures or scans", "หน้า {1} เป็นภาพหรือสแกน อ่านข้อความในหน้านั้นไม่ได้ จึงค้นไม่เจอ"),
     (r"some letters on pages (.+) could not be read", "หน้า {1} มีตัวอักษรที่อ่านไม่ออก แสดงเป็น \ufffd"),
     (r"text of pages (.+) was made by a scanner", "ข้อความหน้า {1} มาจากเครื่องสแกนอ่านให้ ซึ่งอ่านภาษาไทยผิดได้ ควรเทียบตัวเลขกับหน้าจริง"),
     (r"pages (.+) are damaged or too heavy", "หน้า {1} เสียหรือซับซ้อนเกินไป ข้อความอาจไม่ครบ"),
@@ -111,8 +111,8 @@ def places(q):
     for line in paper.missing_number(doc, q):
         m = re.match(r"CHECK: '(.+?)'", line)
         notes.append(f"ไม่พบ {m[1]} ในเอกสารนี้ ส่วนข้างล่างเป็นของเลขอื่น" if m else thai(line))
-    if paper.FIGURE.search(re.sub("กี่", "", q)) or paper.WHOLE.search(q):
-        notes.append("เว็บยังรวม นับ จัดอันดับ หรือสรุปจากเอกสารไม่ได้ แสดงได้แค่ส่วนที่ใกล้คำถาม อาจมีที่อื่นอีก")
+    if q.strip() not in {h for _, h, _ in doc.outline} and (paper.FIGURE.search(re.sub("กี่", "", q)) or paper.WHOLE.search(q)):  # a heading of the document asks for that part of it, whatever words are in it
+        notes.append("ยังรวม นับ จัดอันดับ หรือสรุปจากเอกสารไม่ได้ แสดงได้แค่ส่วนที่ใกล้คำถาม อาจมีที่อื่นอีก")
     runs = paper.grams(re.sub(r"\s+", "", paper.ASKING.sub(" ", rest))) | {w for w in paper.ASKING.sub(" ", rest).lower().split() if len(w) > 1}
     out = []
     for p in some[:MOST]:

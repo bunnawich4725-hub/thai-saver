@@ -51,6 +51,8 @@ const named = x => at => at("text").includes(x) || at("content-desc").includes(x
 
   // the back key shuts a sheet first, then leaves without losing the answers; so does turning the phone
   await open(); await wait(600); sh("input keyevent BACK"); await wait(900); check("back shuts the sheet", !await page.evaluate(() => document.getElementById("sheet").open));
+  sh("input keyevent BACK"); await wait(900); check("back goes to the first page", await page.locator("#drop").isVisible() && await page.locator("#last button").first().isVisible()); snap("home");
+  await touch("#last button"); check("and from there to the answers again", await page.locator(".slip").isVisible()); await touch("#home"); check("the bar at the top goes to the first page", await page.locator("#drop").isVisible());
   sh("input keyevent BACK"); await wait(1500); sh(`am start -n ${APP}/.Main`); await wait(1500); check("the answers are still there after back and return", await page.locator(".slip").count() === 1);
   sh("settings put system accelerometer_rotation 0; settings put system user_rotation 1"); await wait(2500); snap("turned"); check("and after the phone is turned", await page.locator(".slip").count() === 1); sh("settings put system user_rotation 0"); await wait(1500);
 

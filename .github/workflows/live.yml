@@ -16,4 +16,4 @@ jobs:
           python3 tests/live/run.py > /tmp/all.txt 2>&1 || true
           openssl cms -encrypt -aes256 -binary -in /tmp/all.txt -outform PEM tests/live/seal.pem
         env:
-          THAI_SAVER_AI_KEY: ${{ secrets.APEXIE_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}

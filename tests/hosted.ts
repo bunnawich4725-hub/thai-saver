@@ -306,12 +306,12 @@ sys.path[:0] = ["server", "thai-saver/scripts"]
 import ais, job, limits, service
 x = json.load(sys.stdin)
 L = limits.load()["levels"]
-print(json.dumps([ais.READ, job.SYSTEM, [ais.differs(*p) for p in x["pairs"]], [sorted(ais.bounds(p[0])) for p in x["pairs"]], [limits.span(*e) for e in x["ends"]], [service.first_part(x["text"], n) for n in range(5, 120, 9)], ais.unknown_figures(x["text"], "1. มี 1200 กับ 34 และ 77\\n2) 5"), L["member"]["read"], L["member"]["summary"], L["guest"]["files_kept"], L["member"]["files_kept"]]))`;
+print(json.dumps([ais.READ, job.SYSTEM, [ais.differs(*p) for p in x["pairs"]], [sorted(ais.bounds(p[0])) for p in x["pairs"]], [limits.span(*e) for e in x["ends"]], [service.first_part(x["text"], n) for n in range(5, 120, 9)], ais.unknown_figures(x["text"], "1. มี 1200 กับ 34 และ 77\\n2) 5"), L["member"]["read"], L["member"]["summary"], L["member"]["files_kept"]]))`;
   const p = new Deno.Command("python3", { args: ["-c", py], cwd: here, stdin: "piped", stdout: "piped" }).spawn(), to = p.stdin.getWriter();
   await to.write(new TextEncoder().encode(JSON.stringify({ pairs, ends, text })));
   await to.close();
   const want = JSON.parse(new TextDecoder().decode((await p.output()).stdout));
   const got = [READ, JOB, pairs.map(([a, c]) => differs(a, c)), pairs.map(([a]) => bounds(a).split(",").filter(Boolean).sort()), ends.map(([e, t]) => span(e as string, t as number)),
-    Array.from({ length: 13 }, (_, i) => first_part(text, 5 + 9 * i)), unknown_figures(text, "1. มี 1200 กับ 34 และ 77\n2) 5"), LEVELS.member.read, LEVELS.member.summary, LEVELS.guest.files_kept, LEVELS.member.files_kept];
+    Array.from({ length: 13 }, (_, i) => first_part(text, 5 + 9 * i)), unknown_figures(text, "1. มี 1200 กับ 34 และ 77\n2) 5"), LEVELS.member.read, LEVELS.member.summary, LEVELS.member.files_kept];
   got.forEach((x, i) => eq(x, want[i], "part " + i));
 });

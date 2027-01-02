@@ -5,7 +5,7 @@
 
 // deno-lint-ignore no-explicit-any
 const LEVELS: Record<string, any> = {
-  guest: { files_kept: 1, read: { times: 0, each: "day" }, summary: { times: 0, each: "month", letters: 0 }, translate: { times: 0, each: "month", letters: 0 } },
+  guest: { files_kept: 0, read: { times: 0, each: "day" }, summary: { times: 0, each: "month", letters: 0 }, translate: { times: 0, each: "month", letters: 0 } },
   member: { files_kept: 3, read: { times: 20, each: "day" }, summary: { times: 5, each: "month", letters: 60000 }, translate: { times: 0, each: "month", letters: 0 } },
 };
 

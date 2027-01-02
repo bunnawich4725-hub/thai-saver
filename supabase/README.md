@@ -20,4 +20,5 @@ Base address: `https://fuayroibmxgjgkpwofvb.supabase.co/functions/v1/thai-saver`
 - Codes are sent by the mailer that comes with Supabase: in English, about two an hour for the whole project, only to people of the project. It makes the code itself (its reauthentication letter); the entry it needs is deleted at once, but the logs of Supabase name the address for as long as the plan keeps them. Its words and sender can't be changed on the free plan. Anyone else needs a mailer of our own.
 - To invite: put `'m' || hmac('mail:' + address)` into `saver.invited` (the key is in `saver.secret`; for gmail.com without dots and without what follows a +).
 - The tables stand in the schema `saver`, which the public API does not show, with no rights for its roles and row level security without a rule.
+- `guest_files_kept` is 0 until signing up is opened: the app reads 0 as "guests and members are not yet told apart". It becomes 1 that day, as in `server/limits.json`.
 - What is over its time is deleted when the service is next used.

@@ -10,11 +10,11 @@ from figures import norm
 from lookup import OUT as SOLD_OUT, respelled
 from query import narrow
 from said import rows_of
+from table import MADE
 from thai import NOT, SAID, WORD
 from words import EARNED, GROUPS, REORDER
 from worth import STOCK
 
-MADE = "it was made from the dates"
 
 
 def tidy(s):
@@ -36,7 +36,7 @@ def values_said(t, q):
     for f in headings(t):
         for m in re.finditer(re.escape(tidy(f).lower()) + r"(?![ก-๙])" if len(tidy(f)) > 1 else "$^", k):
             taken.append(m.span())
-    some = {" ".join(v.split()): f for f in headings(t) if (f in t.why or f == t.first) and t.why.get(f) != MADE for v in cells(t, f).values() if re.search(r"[^\W\d]", v) and (len(norm(v)) > 1 or re.match("[A-Z]", v))}
+    some = {" ".join(v.split()): f for f in headings(t) if (f in t.why or f == t.first) and t.why.get(f) != MADE for v in dict.fromkeys(cells(t, f).values()) if re.search(r"[^\W\d]", v) and (len(norm(v)) > 1 or re.match("[A-Z]", v))}
     for v in sorted((v for v in some if v.lower() in k), key=len, reverse=True):  # in a large file nearly every value is a stranger to the question
         if re.fullmatch(r"กี่บาท|เท่าไห?ร่?บาท|" + EARNED + r"|baht|revenue|sales|ขาย|ซื้อ|รับ|จ่าย|รวม|ยอด|ทั้งหมด|มี|ไม่มี|สินค้า", v):
             continue
@@ -120,7 +120,8 @@ LEAVE = "ไม่รวม|ไม่นับ|ไม่เอา|นอกจ�
 def by_owner(t, text, heard):
     """ของเทียบ, สีดำ, ไม่รวมกล่องใหญ่: words so common or so short that the reader of names passes over them. They count when names of the file hold them as they stand."""
     held = [cells(t, f) for f in headings(t) if f in t.why or f == t.first]
-    kinds = {n: " ".join(norm(c.get(n, "")) for c in held) for n in t.rows}
+    normed = [{v: norm(v) for v in set(c.values())} for c in held]
+    every = " ".join(k for c in normed for k in set(c.values()))  # one look tells that no name holds it
     kept, out, end = [], [], 0
 
     def longest(a, least):
@@ -131,9 +132,9 @@ def by_owner(t, text, heard):
             edge = re.match(r"\s|$", rest_of(text[a:], w[:i])) if after else True
             if not edge and not WORD.match(after) and not re.match(f"{LEAVE}|{OWNED}|\\d", after) or w[i - 1] in "เแโใไ":
                 continue
-            hit = {n for n, k in kinds.items() if w[:i] in k}
+            hit = {n for c, of in zip(held, normed) for some in [{v for v, k in of.items() if w[:i] in k}] if some for n, v in c.items() if v in some and n in t.rows} if w[:i] in every else set()
             if hit:
-                return (w[:i], hit, len(text) - len(rest_of(text[a:], w[:i]))) if len(hit) < len(kinds) else None
+                return (w[:i], hit, len(text) - len(rest_of(text[a:], w[:i]))) if len(hit) < len(t.rows) else None
         return None
     for m in re.finditer(rf"(?P<not>{LEAVE})\s*|(?<![เแโใไ])(?={OWNED})", text):
         if m.start() < end:

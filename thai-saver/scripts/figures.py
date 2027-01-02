@@ -74,10 +74,10 @@ def fmt(x):
 
 
 def log(**x):
-    """Off unless THAI_SAVER_LOG=1: one line per question in thai-saver-log.jsonl in the current folder."""
+    """Off unless THAI_SAVER_LOG=1: one line per question in thai-saver-log.jsonl in the current folder. What takes long to count is given as a function."""
     if os.environ.get("THAI_SAVER_LOG") == "1":
         with open("thai-saver-log.jsonl", "a", encoding="utf-8") as f:
-            f.write(json.dumps({"at": datetime.datetime.now().astimezone().isoformat(timespec="seconds"), **x}, ensure_ascii=False) + "\n")
+            f.write(json.dumps({"at": datetime.datetime.now().astimezone().isoformat(timespec="seconds"), **{k: v() if callable(v) else v for k, v in x.items()}}, ensure_ascii=False) + "\n")
 
 
 DIGITS = str.maketrans("๐๑๒๓๔๕๖๗๘๙", "0123456789")

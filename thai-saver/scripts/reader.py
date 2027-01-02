@@ -617,17 +617,28 @@ def figure(c):
     return float(c) if re.fullmatch(r"-?\d+(?:\.\d+)?", c) else None
 
 
-def summed(rows, width):
+def figures_of(rows, width):
+    """Every cell as figure() reads it; a text that stands in many cells is read once."""
+    read = {}
+    return [[read[c] if c in read else read.setdefault(c, figure(c)) for c in r[:width]] for r in rows]
+
+
+def summed(rows, width, value):
     """(rows that equal the sum of the rows above them in two columns of figures or more and differ in none, rows that do so with less to tell it by).
 
     Told by arithmetic and by no word (as in AggreCol, EDBT 2022): ตรัง รวม below the rows of ตรัง, ยอดยกไป, ยอดยกมา. The sum runs from the last such row or from the top.
     Two columns that keep one ratio, as 1, 2, 3 pieces at one price do, count as one; below two rows only, the row has to leave empty what both of them fill."""
-    value = [[figure(r[i]) for i in range(width)] for r in rows]
     cols = [i for i in range(1, width) if sum(v[i] is not None for v in value) >= 0.6 * len(value)]
     sure, maybe, start = set(), set(), 0
     fresh = lambda: [[0.0, 0] for _ in cols]
     since, every = fresh(), fresh()
     for k, v in enumerate(value):
+        if not any(v[i] and abs(run[j][0] - v[i]) < 0.011 for j, i in enumerate(cols) for run in (since, every)):  # nearly every row: no sum of anything
+            for j, i in enumerate(cols):
+                x = v[i]
+                if x:
+                    since[j][0] += x; since[j][1] += 1; every[j][0] += x; every[j][1] += 1
+            continue
         for a, run in ((start, since), (0, every)):
             hit = [i for i, (total, n) in zip(cols, run) if v[i] and n > 1 and abs(total - v[i]) < 0.011]
             if hit and not any((v[i] or total) and v[i] is not None for i, (total, _) in zip(cols, run) if i not in hit):
@@ -650,20 +661,22 @@ def summed(rows, width):
 
 def split_totals(s):
     """Takes the file's own total rows out, so that they are not counted as items."""
-    width, sums, maybe = range(len(s.head)), *summed(s.rows, len(s.head))
+    value = figures_of(s.rows, len(s.head))
+    width, sums, maybe = range(len(s.head)), *summed(s.rows, len(s.head), value)
     told = []
     group, every, seen, rows, totals = [0.0] * len(s.head), [0.0] * len(s.head), 0, [], []
 
-    def adds_up(r):  # a column that equals the sum of the rows above it, of all or since the last total
+    def adds_up(v):  # a column that equals the sum of the rows above it, of all or since the last total
         near = lambda x, y: x and abs(x - y) <= max(0.011, abs(y) * 1e-6)
-        return seen > 1 and any(near(figure(r[i]), x[i]) for i in width if figure(r[i]) for x in (group, every))
-    for k, r in enumerate(s.rows):
-        named = [i for i, c in enumerate(r[:3]) if c and TOTAL.fullmatch(norm(c))]
-        first = next((c for c in r if c), "")
+        return seen > 1 and any(near(v[i], x[i]) for i in width if v[i] for x in (group, every))
+    called, starts = ({c for c in some if c and by(norm(c))} for some, by in (({c for r in s.rows for c in r[:3]}, TOTAL.fullmatch), ({next(filter(None, r), "") for r in s.rows}, re.compile("(?:ยอด)?รวม|total|subtotal").match)))
+    for (k, r), v in zip(enumerate(s.rows), value):
+        named = [i for i, c in enumerate(r[:3]) if c in called]
+        first = next(filter(None, r), "")
         if named and not any(r[:named[0]]):
             total = True
-        elif named or not r[0] or re.match("(?:ยอด)?รวม|total|subtotal", norm(first)):
-            total = adds_up(r)
+        elif named or not r[0] or first in starts:
+            total = adds_up(v)
             if named and not total:
                 s.warn.append(f"CHECK: the row '{first}' has '{r[named[0]]}' in it and was counted as an item. Tell the user if it may be a total")
         else:
@@ -677,7 +690,7 @@ def split_totals(s):
         rows.append(r)
         seen += 1
         for i in width:
-            x = figure(r[i])
+            x = v[i]
             if x:
                 group[i] += x
                 every[i] += x

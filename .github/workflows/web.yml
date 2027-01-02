@@ -12,8 +12,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - name: Is the token there (names only, no value)
-        run: echo "CLOUDFLARE_API_TOKEN ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}, any name with CLOUDFLARE ${{ contains(toJSON(secrets), '"CLOUDFLARE') }}, with TOKEN ${{ contains(toJSON(secrets), 'TOKEN":') }}, named thaisaver ${{ contains(toJSON(secrets), '"THAISAVER') }}, APP_KEY_PASS ${{ secrets.APP_KEY_PASS != '' }}"; ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+      - name: Is the token there
+        run: echo "CLOUDFLARE_API_TOKEN ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}"; ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
       - uses: actions/setup-node@v4

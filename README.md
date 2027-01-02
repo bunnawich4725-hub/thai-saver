@@ -120,7 +120,7 @@ X กับ Y ใช้เทียบสองวิธี ไม่ได้�
 ## ควรรู้ก่อนโหลด
 
 - **ยังมียอดผิดที่ไม่เตือน** เช่น ช่องหน่วยชื่อ บรรจุภัณฑ์ ทำให้กล่องกับขวดถูกรวมเป็นเลขเดียว หรือคอลัมน์ที่ถามมีคำเกินครึ่ง แล้วได้ยอดของคอลัมน์อื่นแทน ตัวเลขสำคัญต้องเทียบกับไฟล์เสมอ
-- **เงื่อนไขบางคำยังถูกข้ามโดยไม่เตือน** โดยเฉพาะเมื่อ AI ไม่ใส่คำใบ้ เช่น "วันที่ 5 ถึง 20 พ.ย." อาจนับเกินวันที่ 20
+- **คำถามบางแบบยังถูกเข้าใจผิดโดยไม่เตือน** เช่น ถามว่าใครมีรายการที่แพงที่สุด อาจได้ยอดรวมของแต่ละคนแทนราคาของรายการนั้น
 - **CSV ที่เขียน 1,200 โดยไม่มีเครื่องหมายคำพูด** ยังได้ยอดผิดโดยไม่เตือน
 - **งานแปลได้ไฟล์ข้อความ** การคงรูปแบบ EPUB หรือหน้า PDF เดิมยังทดลองอยู่ ไม่อยู่ในรุ่นนี้
 - **คุ้มกับไฟล์ยาว** ไฟล์สั้นใช้โทเคนมากกว่าส่งทั้งไฟล์ 2.0 ใช้มากกว่า 1.7 อยู่ 22 ถึง 36% และ 2.1 ส่งข้อความจากตารางมากกว่า 2.0 อยู่ 4 ถึง 20% แต่คำสั่งประจำใน Claude Code สั้นลงราวครึ่งหนึ่ง
@@ -265,7 +265,7 @@ For most other table questions code sends the data and the AI works it out. 2,92
 ### Know before you download
 
 - **Some wrong totals still come without a warning.** For example, boxes and bottles are added into one figure when the unit column has a heading it does not know, such as บรรจุภัณฑ์. If more than half of the column you ask about is words, you may get the total of another column. Always check important figures against the file.
-- **Some conditions are still skipped without a warning,** above all when the AI adds no hint. "5 to 20 November" may count days after the 20th.
+- **Some questions are still misread without a warning.** "Who has the single most expensive item" may come back as each person's total instead.
 - **A CSV with 1,200 written without quotation marks** still gives a wrong total without a warning.
 - **Translations come as a text file.** Keeping the shape of an EPUB or of PDF pages is still a trial and not in this version.
 - **It pays off on long files.** Short files cost more tokens than sending the whole file, 2.0 uses 22 to 36% more than 1.7, and 2.1 sends 4 to 20% more text from tables than 2.0, while its standing orders in Claude Code are about half as long.

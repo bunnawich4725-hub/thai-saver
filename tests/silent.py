@@ -65,6 +65,24 @@ wages = [["ชื่อ", "เงินเดือน"]] + [[n, 9000 + 1500 * i
 o = sheets(("เงินเดือนรวมเท่าไหร่", "//", "ขอ=เงินเดือน"), **{"ม.ค.": wages, "ก.พ.": wages}); t("the same wages in two months are two months", fmt(2 * pay) in o and "CHECK" not in o and "SHEET:" not in o, o)
 o = sheets(("เงินเดือนรวมเท่าไหร่", "//", "ขอ=เงินเดือน"), **{"ตรัง": wages, "สตูล": wages}); t("the same wages in two branches: added up, and told", fmt(2 * pay) in o and "CHECK" in o, o)
 
+# two reasons at once: neither hides the other, and no total is over both
+KINDS = [[f"2026-{m:02}-01", b, k, y, c, u] for m in range(1, 7) for b, c, u, step in (("เหนือ", "THB", "กก.", 130), ("ใต้", "LAK", "ลิตร", 170)) for a, z in [(m * step + 20, m * m * step + 50)] for k, y in (("เงินสด", a), ("โอน", z), ("ทั้งหมด", a + z))]
+of = lambda c, k: sum(x[3] for x in KINDS if x[4] == c and x[2] == k)
+both = lambda c: sum(x[3] for x in KINDS if x[4] == c)
+for name, f, col, said, mark in (("currencies", "ยอดเงิน", 4, ("บาท", "LAK"), "CURRENCIES DIFFER"), ("units", "จำนวน", 5, ("กก.", "ลิตร"), "UNITS DIFFER")):
+    some = [["วันที่", "สาขา", "ประเภท", f, ("สกุลเงิน", "หน่วย")[col - 4]]] + [x[:4] + [x[col]] for x in KINDS]
+    for how, q in (("question alone", (f + "รวมเท่าไหร่",)), ("with slots", (f + "รวมเท่าไหร่", "//", "ขอ=" + f))):
+        o = table(q, some)
+        t(f"{name} and a kind that tells the others again, {how}", all(f"{f} ({u} / ทั้งหมด): count 6, total {fmt(of(c, 'ทั้งหมด'))}," in o and fmt(both(c)) not in o for c, u in zip(("THB", "LAK"), said)) and mark in o and "NOT ADDED UP" in o, o)
+MIXED = [x[:3] + [x[3], ("กก.", "ลิตร")[i % 2], x[4], ("THB", "USD")[i % 3 == 0]] for i, x in enumerate(rows)]
+HEAD2 = ["วันที่", "เลขที่บิล", "ผู้ขาย", "จำนวน", "หน่วย", "ยอดเงิน", "สกุลเงิน"]
+CHANGED = MIXED[:-1] + [MIXED[-1][:3] + [MIXED[-1][3] + 50, MIXED[-1][4], MIXED[-1][5] + 1000, MIXED[-1][6]]]
+for f, i, k, names, mark in (("จำนวน", 3, 4, {"กก.": "กก.", "ลิตร": "ลิตร"}, "UNITS DIFFER"), ("ยอดเงิน", 5, 6, {"THB": "บาท", "USD": "USD"}, "CURRENCIES DIFFER")):
+    for how, q in (("question alone", (f + "รวมทั้งหมดเท่าไหร่",)), ("with slots", (f + "รวมทั้งหมดเท่าไหร่", "//", "ขอ=" + f))):
+        o = sheets(q, **{"ขาย": [HEAD2] + MIXED, "ขาย แก้ไข": [HEAD2] + CHANGED})
+        want = {fmt(sum(x[i] for x in some if x[k] == u)) for some in (MIXED, CHANGED) for u in names}
+        t(f"changed copy and {mark}, {how}", set(re.findall(r"total ([\d,.]*\d),", o)) == want and all(w in o for w in (mark, "NOT ADDED UP", "SAME SHEET", *names.values())), o)
+
 # currencies
 for kinds in (["THB", "USD"], ["บาท", "ดอลลาร์", "เยน"]):
     said = [kinds[i % 7 % len(kinds)] for i in range(60)]

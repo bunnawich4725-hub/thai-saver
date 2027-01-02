@@ -280,10 +280,12 @@ class Table:
             return f" v[{used.index(f)}] "
         edge = lambda k: (r"(?<![A-Za-z0-9_])" if re.match(r"\w", k, re.A) else "") + re.escape(k) + (r"(?![A-Za-z0-9_])" if re.search(r"\w$", k, re.A) else "")
         code = re.sub("|".join(edge(k) for k in sorted(names, key=len, reverse=True)) or "$^", field, text, flags=re.I)
-        known = r"v\[\d+\]|(?<![\w.])\d[\d,]*(?:\.\d+)?(?![\w.])|<=|>=|==|!=|[-+*/()<>]|\band\b|\bor\b"
+        known = r"v\[\d+\]|(?<![\w.])\d(?:[\d,]*\d)?(?:\.\d+)?(?![\w.])|<=|>=|==|!=|[-+*/()<>]|\band\b|\bor\b"
         odd = [x.strip() for x in re.sub(known, "\n", code).split("\n") if x.strip()]
         if re.search(r"\*\s*\*|/\s*/", code):
             raise ValueError(f"cannot calculate '{expr}': only + - * / and comparisons are worked out")
+        if "," in odd:  # a pair in Python, which is true for every row
+            raise ValueError(f"cannot calculate '{expr}': write 'and' or 'or' between two conditions, not a comma. Nothing was calculated")
         if odd or not used:
             near = [f for x in odd for f in self.raw if len(norm(x)) > 1 and (norm(x) in norm(f) or difflib.SequenceMatcher(None, norm(x), norm(f)).ratio() > 0.6)]
             raise ValueError(f"cannot calculate '{expr}': " + (f"no field is called {', '.join(repr(x) for x in odd)}" if odd else "it names no field") + ". Nothing was calculated. "

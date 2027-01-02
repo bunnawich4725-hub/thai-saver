@@ -107,4 +107,10 @@ o = table(("บิลไหน", "//", "ขอ=ยอดเงินสูงส
 o = table(("บิลไหน", "//", "ขอ=ยอดเงินสูงสุด"), [HEAD] + [x[:4] + [500] for x in rows]); t("sixty share it: no rows", "its row" not in o and "60 share it" in o, o)
 o = table(("บิลไหน", "//", "ขอ=ยอดเงินสูงสุด"), [HEAD + ["สกุลเงิน"]] + [x + [("THB", "JPY")[i % 2]] for i, x in enumerate(rows)]); t("the highest of each currency", o.count("highest: ") == 2 and o.count("its row: ") == 2, o)
 
+# two conditions with a comma between them: both hold, never every row
+both = sum(x[4] > 30000 and x[3] < 5 for x in rows)
+for cond in ("ยอดเงิน>30000,จำนวน<5", "ยอดเงิน>30,000, จำนวน<5", "ยอดเงิน > 30000, จำนวน < 5", "ยอดเงิน>30000 เฉพาะ=จำนวน<5", "ยอดเงิน>30000 and จำนวน<5"):
+    o = table(("มีกี่รายการ", "//", f"ขอ=กี่รายการ เฉพาะ={cond}"), [HEAD] + rows); t(f"เฉพาะ={cond}", f"rows: {both}\n" in o + "\n" and both < 60, o)
+o = table(("where", "ยอดเงิน>30000,จำนวน<5"), [HEAD] + rows); t("where with a comma is refused", o.startswith("NO DATA") or "60 of 60" not in o, o)
+
 print(f"silent {good} ok {bad} bad"); sys.exit(bool(bad))

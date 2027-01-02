@@ -6,5 +6,9 @@ Reading and working out are apart on purpose: `understand()` in `index.html` is 
 
 The look (colours, size of letters, words, what is shown) stands in one place, `#look` in `index.html`. The owner tries others with ปรับหน้าตา on the first page, or `#tune` behind the address, and copies them out; warnings, เข้าใจว่า and the line on where the file stays can't be changed there. Set `"tune": false` before the page is opened to others. `take.py` writes the workbook to take along.
 
+A figure may be of two columns (`plus`), stand with others (`more`), be split by two groupings (`by2`) or come from two linked tables; a question whose figures have conditions of their own is answered as several. Under each answer stands what it cost in tokens (none) and about what the whole file would be for an AI to read, kept low on purpose (`weigh()` in `papers.py`). In the app the last three files are kept as copies on the phone and always said to be copies; on the web nothing is kept.
+
+`app/` is the same page as an Android app without the right to use the internet: `python3 app/build.py thai-saver PYODIDE_FOLDER FONTS_FOLDER OUT.apk`, signed with the key named in THAI_SAVER_KEY (never in the repository). A push to the branch `app-trial` tries it on an emulator (`tests/app_phone.js`) and puts the result on `app-trial-result`.
+
     python3 web/pack.py thai-saver PYODIDE_FOLDER OUT    # the page, ready to serve
     python3 tests/all.py "web page"

@@ -5,7 +5,7 @@ sys.path[:0] = [HERE, os.path.join(ROOT, "server"), os.path.join(ROOT, "thai-sav
 os.environ["THAI_SAVER_CACHE"] = "0"
 import ais, api, job, made
 from table import load
-MODEL, MOST, TOKENS = "qwen4-35b-a3b", 45, 85000
+MODEL, MOST, TOKENS = "qwen4-35b-a3b", 15, 60000
 api.WAITS = ()
 one = api.Api("https://api.apexie.online/v1", MODEL, 32000, os.environ.get("THAI_SAVER_AI_KEY", "").strip(), {"chat_template_kwargs": {"enable_thinking": False}}, think=1000, gap=3, each=api.MEASURED)
 plain, lock = one.call, threading.Lock()
@@ -27,24 +27,12 @@ if "localhost" not in one.url and "127.0.0.1" not in one.url:  # free of charge 
     if MODEL not in free: sys.exit(f"{MODEL} is not free now: {free}")
 kinds = dict(zip(made.HEAD, ["date", "text", "text", "text", "text", "number", "number", "number", "text"]))
 answers = []
-for q, _ in made.ASK:
+for q, _ in made.ASK2:
     a = tried(lambda: ais.read(one, q, list(kinds.items()), "2027-01-02"))
     a["told"] = ais.differs(q, a["as"]) if a["as"] else []
     answers.append(a)
     if len(answers) == 3 and not any(x["as"] for x in answers): break  # it does not work at all: no more is asked
     time.sleep(1)
 out = {"answers": answers}
-if any(x["as"] for x in answers):
-    job.API = one
-    at = tempfile.mkdtemp()
-    for name, kind in (("story.txt", "th"), ("rules.txt", "summary")):
-        p = os.path.join(at, name)
-        with open(os.path.join(HERE, name), encoding="utf-8") as f, open(p, "w", encoding="utf-8") as g:
-            text = f.read(); g.write(text)
-        def whole():
-            lines = job.translate(p, text, "แปลเป็นภาษาไทยทั้งไฟล์", False) if kind == "th" else job.job(p, load(p), "สรุปทั้งไฟล์", ask_big=False)
-            new = [x for x in os.listdir(at) if x.startswith(name[:5] + "-") and x.endswith(".md")]
-            with open(os.path.join(at, new[0]), encoding="utf-8") as f: return {"lines": lines, "result": f.read()}
-        out[kind] = tried(whole)
 out["asked"], out["used"] = one.asked, one.used
 print(json.dumps(out, ensure_ascii=False, indent=1))

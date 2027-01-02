@@ -1,9 +1,9 @@
 """grade.py [answers.json]: what the page does with each question alone, or with the plainer words of an AI, against the locked answers."""
 import csv, json, os, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(os.path.dirname(HERE))
-sys.path[:0] = [HERE, os.path.join(ROOT, "web"), os.path.join(ROOT, "thai-saver", "scripts")]
+sys.path[:0] = [HERE, os.path.join(ROOT, "web"), os.path.join(ROOT, "server"), os.path.join(ROOT, "thai-saver", "scripts")]
 os.environ["ASK_TODAY"] = "2027-01-02"
-import bridge, made
+import ais, bridge, made, plainer
 call = lambda what, *g: json.loads(bridge.call(what, json.dumps(g, ensure_ascii=False)))
 path = os.path.join(tempfile.mkdtemp(), "ขาย.csv")
 with open(path, "w", encoding="utf-8", newline="") as f: csv.writer(f).writerows([made.HEAD] + made.ROWS)
@@ -23,12 +23,12 @@ def right(want, got):
     return not names and any(p and abs(float(p.replace(",", "")) - want) < 0.006 for p in parts)
 if __name__ == "__main__":
     given = json.load(open(sys.argv[1], encoding="utf-8")) if len(sys.argv) > 1 else None
-    count = {}
-    for i, (q, want) in enumerate(made.ASK):
+    count, ASK = {}, made.ASK2 if 'second' in sys.argv else made.ASK
+    for i, (q, want) in enumerate(ASK):
         x = given[i].get("as") if given else q
         if x is None: kind, got, notes = "AI gave none", given[i].get("no"), ""
         else: kind, got, notes = page(x)
         mark = "right" if kind == "figure" and right(want, got) else "WRONG" if kind == "figure" else "right (none)" if want is None else kind
         count[mark] = count.get(mark, 0) + 1
-        print(f"{i + 1:2} {mark:13} {q} => {x if given else ''} | {got} | want {want} | {notes} {given[i].get('told') if given else ''}")
+        print(f"{i + 1:2} {mark:13} {q} => {x if given else ''} | {got} | want {want} | {notes} TOLD {(ais.differs(q, x) + plainer.lost(bridge.OPENED, q, x)) if given and x else ''}")
     print(count)

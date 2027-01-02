@@ -6,14 +6,14 @@
 <meta name="claude:search" content="หน้าเว็บต้นแบบของ thai saver สำหรับวางไฟล์ Excel, CSV, PDF หรือ Word ภาษาไทยแล้วพิมพ์ถาม ไฟล์ตารางได้ยอด เอกสารได้สามส่วนที่ใกล้คำถามที่สุดพร้อมเลขหน้า เช่น รวมจำนวนแยกตามสาขา. ระบบบอกว่าเข้าใจคำถามว่าอะไร ถามกลับเมื่อไม่แน่ใจ และแสดงยอด แถวที่ใช้พร้อมเส้นโยง กับคำเตือน. บันทึกเป็นรูปหรือ Excel และปรับสีกับข้อความของหน้าได้. คำนวณในเครื่องของผู้ใช้ ไม่ส่งไฟล์ออกไป. หน้าแรกมีแค่ที่วางไฟล์กลางจอกับช่องแชทด้านล่าง พื้นขาวนวล ตัวเลขเขียวเข้ม. A Thai spreadsheet calculator, like asking a pivot table in plain words.">
 <meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai+Looped:wght@400;600;700&display=swap">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fafaf6,#111613);--card:light-dark(#fff,#1b221e);--ink:light-dark(#1b201d,#eceee9);--soft:light-dark(#5b635e,#a3ada6);--line:light-dark(#daded8,#36403a);--k:1;--r:10px;--main:#1b4332;--onbtn:#fff;--hot:light-dark(var(--main),color-mix(in srgb,var(--main) 30%,#cdf5de));--btn:light-dark(var(--main),color-mix(in srgb,var(--main) 72%,#6fc79b));--bar:light-dark(color-mix(in srgb,var(--main) 30%,#fff),color-mix(in srgb,var(--main) 60%,#6fa58a));--pale:#e3efe7;--lit:#d3e6da;--warn:light-dark(#fdecc8,#463511);--onwarn:light-dark(#6b4300,#ffdf9e)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body{height:100%;overflow:hidden}
-body{margin:0;background:var(--bg);color:var(--ink);font:calc(15px*var(--k))/1.7 "IBM Plex Sans Thai","Noto Sans Thai",Sarabun,system-ui,sans-serif;display:flex;flex-direction:column;height:100dvh}
+body{margin:0;background:var(--bg);color:var(--ink);font:calc(15px*var(--k))/1.68 "Noto Sans Thai Looped","Noto Sans Thai",Sarabun,system-ui,sans-serif;display:flex;flex-direction:column;height:100dvh}
 p{margin:0}
 button,select,textarea{font:inherit;color:inherit}
 button{min-height:44px;border:0;border-radius:var(--r);padding:8px 14px;cursor:pointer;background:transparent}
@@ -38,11 +38,13 @@ body.over{background:color-mix(in srgb,var(--bar) 45%,var(--bg))}
 .note::before{content:"";position:absolute;left:14px;top:14px;width:17px;height:16px;background:light-dark(#b56a00,#ffc14d);-webkit-mask:var(--tri) center/contain no-repeat;mask:var(--tri) center/contain no-repeat;--tri:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill-rule='evenodd' d='M10.300 3.700a2 2 0 0 1 3.400 0l8.300 14.300a2 2 0 0 1-1.700 3H3.700a2 2 0 0 1-1.700-3zM11 9v5h2V9zm0 7v2h2v-2z'/%3E%3C/svg%3E")}
 .note p+p{margin-top:8px}
 #about{margin-top:10px}
-#brand{padding:4px max(22px,env(safe-area-inset-right,0px)) 4px max(10px,env(safe-area-inset-left,0px));border-bottom:1px solid var(--line);color:var(--hot);font-size:calc(14px*var(--k));line-height:1.4}#brand div{max-width:732px;margin:auto;display:flex;align-items:center;gap:4px}#brand b{font-weight:600;font-size:calc(20px*var(--k))}#home{display:grid;place-items:center;width:44px;padding:0}#home svg{width:23px;height:23px;stroke:currentColor;stroke-width:1.7}
+#brand{padding:4px max(22px,env(safe-area-inset-right,0px)) 4px max(10px,env(safe-area-inset-left,0px));border-bottom:1px solid var(--line);color:var(--hot);font-size:calc(14px*var(--k));line-height:1.4}#brand div{max-width:732px;margin:auto;display:flex;align-items:center;gap:4px}#brand b{font-weight:600;font-size:calc(20px*var(--k))}#home,#who{display:grid;place-items:center;width:44px;padding:0}#who{margin:0 -11px 0 auto}#who svg{width:26px;height:26px;stroke:currentColor;stroke-width:1.5}#brand.bare{border:0;position:fixed;top:0;right:0;z-index:2}.bare #home,.bare b{display:none}
+.field{width:100%;min-height:48px;border:1px solid var(--line);border-radius:var(--r);background:var(--card);color:inherit;font:inherit;font-size:calc(16px*var(--k));padding:8px 14px}.field:focus{outline:2px solid var(--hot);outline-offset:-1px}.field:disabled{opacity:.6}.rows:disabled{opacity:.45;cursor:default}.agree{display:flex;gap:10px;align-items:flex-start;font-size:calc(14px*var(--k));min-height:44px}.agree input{width:22px;height:22px;flex:none;accent-color:var(--hot);margin:1px 0 0}dialog form.who{gap:14px}.who label.l{display:grid;gap:4px}.who .groups{margin:2px 0}
+#home svg{width:23px;height:23px;stroke:currentColor;stroke-width:1.7}
 h2.near2{font-weight:600;font-size:calc(16px*var(--k));line-height:1.4;color:var(--hot);margin:20px 0 0}h2.near2+.from{margin-top:2px}
-.bit{display:block;width:100%;text-align:left;padding:13px 14px;background:var(--card);border:1px solid var(--line);line-height:1.7;font-size:calc(14.5px*var(--k));overflow-wrap:anywhere}.bit+.bit{margin-top:12px}.bit .w{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}.bit.now{background:var(--pale);border-color:color-mix(in srgb,var(--hot) 35%,var(--bg))}.bit span{display:block}.bit .at{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--soft);font-size:calc(13.5px*var(--k));margin-top:4px}.bit .at::after{content:" ↗"}.bit.now .at{color:var(--hot)}.bit .but{font-size:calc(13.5px*var(--k));font-weight:600}
+.bit{display:block;width:100%;text-align:left;padding:13px 14px;background:var(--card);border:1px solid var(--line);line-height:1.7;font-size:calc(14.5px*var(--k));overflow-wrap:anywhere}.bit+.bit{margin-top:12px}.bit .w{display:-webkit-box;white-space:pre-line;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}.bit.now{background:var(--pale);border-color:color-mix(in srgb,var(--hot) 35%,var(--bg))}.bit span{display:block}.bit .at{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--soft);font-size:calc(13.5px*var(--k));margin-top:4px}.bit .at::after{content:" ↗"}.bit.now .at{color:var(--hot)}.bit .but{font-size:calc(13.5px*var(--k));font-weight:600}
 .bit .scroll{margin-top:6px}.bit td,.bit th{white-space:normal}
-.sheet{position:relative;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:12px 16px 16px;max-height:340px;overflow:hidden}.sheet.all{max-height:none}.sheet .no{position:sticky;top:-12px;margin:-12px -16px 0;padding:10px 16px 6px;text-align:right;color:var(--soft);font-size:calc(13px*var(--k));background:var(--card)}.sheet h3{font-size:calc(14.5px*var(--k));margin:12px 0 4px;line-height:1.5}.sheet p{white-space:pre-line;overflow-wrap:anywhere;color:var(--soft);font-size:calc(14.5px*var(--k))}.sheet p+p{margin-top:8px}.sheet mark{background:var(--lit);color:var(--ink);border-radius:3px;box-decoration-break:clone;-webkit-box-decoration-break:clone;padding:1px 0}.sheet .lit{outline:2px solid var(--hot);outline-offset:2px}.sheet .scroll{max-height:none}
+.sheet{position:relative;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:12px 16px 16px;max-height:340px;overflow:hidden}.sheet.all{max-height:none}.sheet .no{position:sticky;top:-12px;margin:-12px -16px 0;padding:10px 16px 6px;text-align:right;color:var(--soft);font-size:calc(13px*var(--k));background:var(--card)}.sheet h3{font-size:calc(14.5px*var(--k));margin:12px 0 4px;line-height:1.5}.sheet p{overflow-wrap:anywhere;font-size:calc(15px*var(--k))}.laid p+p{margin-top:.45em}.laid+*,.sheet .scroll+*{margin-top:1em}.laid p.ask{font-weight:600}.laid p+p.ask{margin-top:1.3em}.laid .item{padding-left:1.5em;text-indent:-1.5em}.sheet mark{background:var(--lit);color:var(--ink);border-radius:3px;box-decoration-break:clone;-webkit-box-decoration-break:clone;padding:1px 0}.sheet .lit{outline:2px solid var(--hot);outline-offset:2px}.sheet .scroll{max-height:none}
 .tips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .tips button{background:var(--card);border:1px solid var(--line);border-radius:22px;text-align:left;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-height:40px;font-size:calc(14px*var(--k))}
 .slip{margin-top:28px;scroll-margin-top:0;padding-top:4px}.slip+.slip{margin-top:40px;padding-top:28px;border-top:1px solid var(--line)}.slip>*+*{margin-top:16px}
@@ -147,7 +149,7 @@ body.tuning{height:calc(100dvh - min(52dvh,460px))}
   <h1 id="badly"></h1><p id="why"></p>
   <button type="button" class="rows" id="other">เลือกไฟล์อื่น</button><button type="button" class="text" id="stay">กลับไปไฟล์เดิม</button>
 </section>
-<header id="brand" hidden><div><button type="button" id="home" aria-label="กลับหน้าแรก"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button><b>thai saver</b></div></header>
+<header id="brand" class="bare"><div><button type="button" id="home" aria-label="กลับหน้าแรก"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></button><b>thai saver</b><button type="button" id="who" aria-label="สมาชิก"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.500"/><circle cx="12" cy="9.700" r="3"/><path d="M5.800 19a6.900 6.900 0 0 1 12.400 0"/></svg></button></div></header>
 <div id="panes" hidden><main id="work"><div class="col">
   <details class="card"><summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 16.500h6"/></svg><b id="name"></b><span id="size"></span></summary><p id="cols"></p><div id="others" hidden></div></details>
   <div class="note" id="about" hidden></div>
@@ -294,7 +296,7 @@ function dock(box, slip) {
   document.body.classList.add("two"); $("side").replaceChildren(el("p", "of", "ที่มาของ: " + slip.q), box); $("side").scrollTop = 0;
 }
 broad.onchange = () => { if (docked && docked.slip.isConnected) dock(docked, docked.slip); };
-const home = on => { $("bad").hidden = true; $("drop").hidden = !on; $("brand").hidden = $("panes").hidden = on; if (on) one(); $("small").hidden = !on; recall(); };
+const home = on => { $("bad").hidden = true; $("drop").hidden = !on; $("brand").hidden = false; $("brand").classList.toggle("bare", on); $("panes").hidden = on; if (on) one(); $("small").hidden = !on; recall(); };
 const viewing = () => $("bad").hidden && $("drop").hidden;  // a file is being looked at
 function leave() { if (!$("panel").hidden) return; $("q").blur(); document.querySelector(".card").open = false; $("state").hidden = true; home(true); $("q").placeholder = look.hint; }
 $("home").onclick = leave;
@@ -355,6 +357,24 @@ function put(q) {
   const slip = el("article", "slip"); slip.q = q; slip.given = {}; slip.you = el("p", "you", q);
   $("out").append(slip); show(slip); return (doc ? places : reading)(slip).then(() => { if (slip.c || !slip.nextSibling) show(slip); });
 }
+// How a passage is laid out, its words untouched: each line for itself, and choices that stand on one line (1. … 2. … 3. …) one under the other.
+function apart(text) {
+  const out = [];
+  for (const l of text.split("\n")) {
+    const at = [...l.matchAll(/(?:^|\s)(\d{1,3})[.)]\s/g)], cut = []; let last = null;
+    for (const m of at) { const k = Number(m[1]), here = m.index + (/^\s/.test(m[0]) ? 1 : 0); if (here && (k === last + 1 && last !== null || last === null && k === 1 && at.length > 1 && Number(at[at.indexOf(m) + 1]?.[1]) === 2)) cut.push(here); last = k; }
+    let from = 0; for (const c of [...cut, l.length]) { const x = l.slice(from, c).trim(); if (x) out.push(x); from = c; }
+  }
+  return out;
+}
+function laid(text, lit) {
+  const box = el("div", "laid"), all = apart(text), num = x => { const m = /^(\d{1,3})[.)]\s/.exec(x); return m ? Number(m[1]) : null; };
+  all.forEach((x, i) => {
+    const k = num(x), next = all.slice(i + 1).map(num).find(y => y !== null), p = el("p", k === null ? "" : next === 1 && k !== 1 ? "ask" : "item");  // a question, and the choices under it
+    p.append(lit ? el("mark", "", x) : x); box.append(p);
+  });
+  return box;
+}
 async function places(slip) {  // a document: the passages closest to the question, in its own words. They are not called the answer.
   const a = await busy(slip, call("places", slip.q));
   if (a.no) return slip.replaceChildren(slip.you, el("div", "note", a.no));
@@ -364,7 +384,7 @@ async function places(slip) {  // a document: the passages closest to the questi
   if (r.found.length) out.push(el("h2", "near2", r.named ? `ส่วนของ ${r.named}` : "ส่วนที่ใกล้คำถามที่สุด"), el("p", "from", "ข้อความจากเอกสาร ไม่ใช่คำตอบสรุป" + (r.more ? ` ยังมีอีก ${n(r.more)} ส่วนใน ${r.named}` : "")));
   const box = el("div");
   for (const x of r.found) {
-    const b = button("", "bit", () => turn(x, b, true)); b.append(el("span", "w", x.words));
+    const b = button("", "bit", () => turn(x, b, true)); b.append(el("span", "w", apart(x.words).join("\n")));
     if (x.rows) { b.append(grid(x.rows, 1)); if (x.cut) b.append(el("span", "from", `แสดง ${n(x.rows.length - 1)} จาก ${n(x.all)} แถว`)); }
     if (x.but) b.append(el("span", "but", "ส่วนที่ไม่ได้แสดงมีข้อยกเว้นหรือเงื่อนไขเพิ่ม แตะเพื่ออ่านให้ครบ"));
     b.append(el("span", "at", x.place.replace(/( · ).* > /, "$1"))); bits.push(b); box.append(b);
@@ -377,7 +397,7 @@ async function places(slip) {  // a document: the passages closest to the questi
     if (a.ok.where) s.append(el("p", "no", a.ok.where));
     for (const p of a.ok.parts) {
       if (p.head) s.append(el("h3", "", p.head));
-      if (p.text) { const t = el("p"); t.append(p.on ? el("mark", "", p.text) : p.text); s.append(t); if (p.on) on = t; }
+      if (p.text) { const t = laid(p.text, p.on); s.append(t); if (p.on) on = t; }
       if (p.rows) { const t = grid(p.rows, 1); if (p.on) { t.classList.add("lit"); on = on || t; } s.append(t); if (p.left) s.append(el("p", "", `และอีก ${n(p.left)} แถว`)); }
     }
     paper.replaceChildren(s, wide); if (broad.matches) { wide.remove(); if (on) $("side").scrollTop = Math.max(0, on.getBoundingClientRect().top - $("side").getBoundingClientRect().top + $("side").scrollTop - 90); return; }
@@ -445,13 +465,15 @@ async function figure(slip, c) {
 let weight = 0;
 const about = x => { const k = 10 ** Math.max(0, Math.floor(Math.log10(x || 1)) - 1); return n(Math.floor(x / k) * k); };
 function spent() {
-  return button(`ใช้ AI 0 โทเคน ถ้าส่งทั้งไฟล์ให้ AI อ่าน ราว ${about(weight)} โทเคน`, "spent", () => {
+  const b = button("", "spent", () => {
     const d = $("sheet"), f = el("form"), h = el("h2", "", "โทเคนที่ใช้กับไฟล์นี้"), k = document.querySelectorAll(".spent").length, line = (a, b) => { const x = el("div", "g"); x.append(el("span", "", a), el("b", "", b)); return x; }, box = el("div", "groups"); h.id = "ask"; f.method = "dialog";
     box.append(line("แอปนี้ คำนวณในเครื่อง", "0"), line("ส่งทั้งไฟล์ให้ AI อ่าน ต่อหนึ่งข้อ", "ราว " + about(weight)), line(`ที่ถามไปแล้ว ${n(k)} ข้อ ถ้าส่งไฟล์ทุกข้อ`, "ราว " + about(weight * k)));
     f.append(h, box, el("p", "from", "ค่าของ AI เป็นค่าประมาณจากตัวอักษรในไฟล์ ตั้งสูตรไว้ไม่ให้สูงกว่าที่ AI นับจริงกับไฟล์ไทยที่ใช้ทดสอบ จึงมักต่ำกว่าของจริง ยังไม่รวมคำตอบที่ AI เขียน"),
       el("p", "from", "AI บางตัวเขียนโปรแกรมอ่านไฟล์แทนการอ่านทั้งไฟล์ หรือจำไฟล์จากข้อก่อนไว้ แบบนั้นใช้น้อยกว่านี้" + (doc ? " และที่นี่หาส่วนที่ใกล้คำถามมาให้อ่านเอง ยังไม่ได้สรุปคำตอบแบบ AI" : "")), button("ปิด", "text", () => d.close()));
     d.replaceChildren(f); d.onclick = e => { if (e.target === d) d.close(); }; d.showModal(); d.scrollTop = 0;
   });
+  b.append(...["ใช้ AI 0 โทเคน", ` ส่งทั้งไฟล์ให้ AI`, ` ราว ${about(weight)} โทเคน`].map(x => { const w = el("span", "", x); w.style.whiteSpace = "nowrap"; return w; }));  // a phone may cut โทเคน in two
+  return b;
 }
 const said = (k, cls, run) => { const b = button(look[k], cls, run); b.dataset.say = k; return b; };  // a button whose words are in the look
 function groups(r) {
@@ -561,8 +583,8 @@ function take_(slip, r, notes, box) {
   d.replaceChildren(f); d.onclick = e => { if (e.target === d) d.close(); }; d.showModal(); d.scrollTop = 0;
 }
 async function picture(slip, r, notes) {  // drawn here, on this device; as tall as its warnings need
-  const W = 1080, P = 72, c = el("canvas"), g = c.getContext("2d"), face = '"IBM Plex Sans Thai","Noto Sans Thai",Sarabun,sans-serif', part = p => (p.value ?? "ไม่มีตัวเลข") + (p.unit ? " " + p.unit : "");
-  try { await Promise.all(["400 34px", "700 34px"].map(x => document.fonts.load(x + ' "IBM Plex Sans Thai"', "ยอด 1"))); } catch (e) { }
+  const W = 1080, P = 72, c = el("canvas"), g = c.getContext("2d"), face = '"Noto Sans Thai Looped","Noto Sans Thai",Sarabun,sans-serif', part = p => (p.value ?? "ไม่มีตัวเลข") + (p.unit ? " " + p.unit : "");
+  try { await Promise.all(["400 34px", "700 34px"].map(x => document.fonts.load(x + ' "Noto Sans Thai Looped"', "ยอด 1"))); } catch (e) { }
   const cut = self.Intl && Intl.Segmenter ? x => [...new Intl.Segmenter("th", { granularity: "word" }).segment(x)].map(k => k.segment) : x => x.split(/(?<=\s)/);
   const font = (size, bold) => { g.font = `${bold ? 700 : 400} ${size}px ${face}`; };
   const lines = (text, width) => { const out = [""]; for (let w of cut(text)) { if (g.measureText(out.at(-1) + w).width > width && out.at(-1)) out.push(""); while (g.measureText(w).width > width) { let k = w.length; while (g.measureText(w.slice(0, k)).width > width) k--; out[out.length - 1] = w.slice(0, k); out.push(""); w = w.slice(k); } out[out.length - 1] += out.at(-1) ? w : w.trimStart(); } return out; };
@@ -641,6 +663,46 @@ function fix(slip) {  // the same question, changed by hand
   });
   return box;
 }
+// ---- members: an address and a code that is sent to it, no password (server/README.md). Empty: the service is not open yet, so nothing can be sent, and the page says so.
+const SERVICE = self.thaiSaverService || "", KEY = "thai-saver-member";
+async function serve(way, path, send, key) {
+  try { const r = await fetch(SERVICE + path, { method: way, headers: { "Content-Type": "application/json", ...(key ? { Authorization: "Bearer " + key } : {}) }, body: send ? JSON.stringify(send) : undefined }); return await r.json(); } catch (e) { return { no: "ต่อระบบสมาชิกไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่" }; }
+}
+const keyOf = () => { try { return localStorage.getItem(KEY) || ""; } catch (e) { return ""; } }, hold = k => { try { if (k) localStorage.setItem(KEY, k); else localStorage.removeItem(KEY); } catch (e) { } };
+function person(why) {  // one sheet: to sign up or in, the code, what a member has
+  const d = $("sheet"), f = el("form", "who"), h = el("h2"); h.id = "ask"; f.onsubmit = e => e.preventDefault(); f.append(h);
+  const row = (a, b) => { const x = el("div", "g"); x.append(el("span", "", a), el("b", "", b)); return x; }, note = el("div", "note"); note.hidden = !why; note.append(el("p", "", why || "")); note.setAttribute("role", "alert");
+  const no = x => { note.firstChild.textContent = x; note.hidden = false; }, wait = async (b, run) => { b.disabled = true; note.hidden = true; await run(); b.disabled = false; };
+  const input = (name, more) => { const l = el("label", "l"), i = el("input", "field"); Object.assign(i, more); l.append(el("span", "", name), i); return [l, i]; }, shut = button("ปิด", "text", () => d.close());
+  const table = l => { const b = el("div", "groups"), unit = { day: "วัน", month: "เดือน" }, say = x => `${n(x.left)} จาก ${n(x.of)} ครั้งต่อ${unit[x.each] || x.each}`; b.append(row("ให้ AI ช่วยอ่านคำถาม", say(l.read)), row("สรุปเอกสาร", say(l.summary)), row("แปลเอกสาร", say(l.translate))); return b; };
+  function enter() {
+    h.textContent = "ลงทะเบียนหรือเข้าสู่ระบบ";
+    const [l, mail] = input("อีเมล", { type: "email", autocomplete: "email", inputMode: "email", placeholder: "name@example.com", disabled: !SERVICE }), ok = el("label", "agree"), tick = el("input"); tick.type = "checkbox"; tick.disabled = !SERVICE; ok.append(tick, el("span", "", "ยอมให้ระบบใช้อีเมลนี้เพื่อส่งรหัสและจำจำนวนครั้งที่ใช้"));
+    const go = button("ส่งรหัสไปที่อีเมล", "rows", () => tick.checked ? wait(go, async () => {
+      let k = keyOf(); if (!k) { const a = await serve("POST", "/v1/start", {}); if (a.no) return no(a.no); hold(k = a.token); }
+      const address = mail.value.trim(), a = await serve("POST", "/v1/code", { email: address }, k); if (a.no) { if (a.why === "who") hold(""); return no(a.no); } code(address);
+    }) : no("แตะยอมรับก่อน จึงจะส่งรหัสได้")); go.disabled = !SERVICE;
+    if (!SERVICE) no("ระบบสมาชิกยังไม่เปิด หน้านี้เป็นตัวอย่าง ยังลงทะเบียนไม่ได้ และไม่มีการเก็บหรือส่งอีเมล");
+    const plan = el("div", "groups"); plan.append(row("จำไฟล์ล่าสุด", "3 ไฟล์"), row("ให้ AI ช่วยอ่านคำถาม", "20 ครั้งต่อวัน"), row("สรุปเอกสาร", "5 ไฟล์ต่อเดือน"), row("แปลเอกสาร", "2 ไฟล์ต่อเดือน"));
+    f.append(note, l, ok, go, el("p", "from", "ไม่ต้องตั้งรหัสผ่าน ระบบจะส่งรหัส 6 หลักไปที่อีเมล"), el("p", "say", "สมาชิกฟรีจะได้ (ตามแผน)"), plan, el("p", "from", "คิดยอดจากตารางใช้ได้ไม่จำกัดโดยไม่ต้องสมัคร"), shut);
+  }
+  function code(address) {
+    f.replaceChildren(h, note); h.textContent = "ใส่รหัส 6 หลัก"; note.hidden = true;
+    const [l, i] = input("ส่งไปที่ " + address, { type: "text", inputMode: "numeric", autocomplete: "one-time-code", maxLength: 6 }), go = button("เข้าสู่ระบบ", "rows", () => wait(go, async () => { const a = await serve("POST", "/v1/enter", { email: address, code: i.value.trim(), agreed: true }, keyOf()); if (a.no) return no(a.no); hold(a.token); d.close(); person(); }));
+    f.append(l, go, button("ใช้อีเมลอื่น", "text", () => person()), shut); i.focus();
+  }
+  async function mine() {
+    h.textContent = "สมาชิก"; const load = el("p", "wait", "กำลังเปิด"); f.append(note, load, shut); const a = await serve("GET", "/v1/me", null, keyOf()); load.remove();
+    if (a.no) { if (a.why === "who") { hold(""); return person(); } return no(a.no); }
+    if (a.level !== "member") { f.replaceChildren(h); return enter(); }
+    const out = button("ออกจากระบบ", "text", () => wait(out, async () => { const x = await serve("POST", "/v1/leave", {}, keyOf()); if (x.no && x.why !== "who") return no(x.no); hold(""); person(); }));
+    const gone = button("ลบบัญชี", "text", () => { if (gone.dataset.sure) return wait(gone, async () => { const x = await serve("POST", "/v1/forget", {}, keyOf()); if (x.no) return no(x.no); hold(""); person("ลบบัญชีแล้ว"); }); gone.dataset.sure = "1"; gone.textContent = "แตะอีกครั้งเพื่อลบบัญชีถาวร"; }), acts = el("div", "acts"); acts.append(out, gone, shut);
+    f.append(el("p", "say", "ยังใช้ได้อีก"), table(a.left), el("p", "from", "คิดยอดจากตารางใช้ได้ไม่จำกัด"), acts);
+  }
+  if (SERVICE && keyOf()) mine(); else enter();
+  d.replaceChildren(f); d.onclick = e => { if (e.target === d) d.close(); }; if (!d.open) d.showModal(); d.scrollTop = 0;
+}
+$("who").onclick = () => person();
 // ---- ปรับหน้าตา: for the owner. What is changed is kept on this device and copied out, to be written into #look.
 function tuning() {
   const p = $("panel"), box = el("div", "in"), foot = el("div", "foot"), why = el("p", "note"), keep = () => { wear(); why.hidden = contrast(look.main, look.ground) >= 4.5; try { localStorage.setItem(LOOKS, JSON.stringify(look)); } catch (e) { } };

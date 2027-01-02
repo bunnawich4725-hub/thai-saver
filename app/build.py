@@ -2,12 +2,12 @@
 # -*- coding: utf-8 -*-
 """The Android app, with the whole web page inside. build.py SKILL PYODIDE FONTS OUT.apk [--debuggable]
 
-FONTS: the folder files/ of npm @fontsource/ibm-plex-sans-thai. Tools, all of Ubuntu: aapt dalvik-exchange zipalign apksigner libandroid-23-java, and a JDK.
+FONTS: the folder files/ of npm @fontsource/noto-sans-thai-looped. Tools, all of Ubuntu: aapt dalvik-exchange zipalign apksigner libandroid-23-java, and a JDK.
 The key that signs it is never in the repository: THAI_SAVER_KEY is the path of a keystore and THAI_SAVER_KEY_PASS its password, both in the environment."""
 import glob, os, shutil, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 JAR = "/usr/lib/android-sdk/platforms/android-23/android.jar"
-FONT = "".join(f'@font-face{{font-family:"IBM Plex Sans Thai";font-weight:{w};font-display:swap;src:url(fonts/{s}-{w}.woff2)format("woff2");unicode-range:{r}}}' for w in (400, 600, 700) for s, r in (("latin", "U+0-2FF,U+2000-206F,U+20AC,U+2122,U+2190-21FF,U+2212"), ("thai", "U+0E00-0E7F,U+200C-200D,U+25CC")))
+FONT = "".join(f'@font-face{{font-family:"Noto Sans Thai Looped";font-weight:{w};font-display:swap;src:url(fonts/{s}-{w}.woff2)format("woff2");unicode-range:{r}}}' for w in (400, 600, 700) for s, r in (("latin", "U+0-2FF,U+2000-206F,U+20AC,U+2122,U+2190-21FF,U+2212"), ("thai", "U+0E00-0E7F,U+200C-200D,U+25CC")))
 
 
 def run(*a):
@@ -25,7 +25,7 @@ if __name__ == "__main__":
         run(sys.executable, os.path.join(HERE, "..", "web", "pack.py"), skill, pyodide, web)
         for w in (400, 600, 700):
             for s in ("latin", "thai"):
-                shutil.copy(os.path.join(fonts, f"ibm-plex-sans-thai-{s}-{w}-normal.woff2"), os.path.join(web, "fonts", f"{s}-{w}.woff2"))
+                shutil.copy(os.path.join(fonts, f"noto-sans-thai-looped-{s}-{w}-normal.woff2"), os.path.join(web, "fonts", f"{s}-{w}.woff2"))
         page = os.path.join(web, "index.html")
         with open(page, encoding="utf-8") as f:
             lines = f.read().split("\n")

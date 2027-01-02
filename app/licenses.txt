@@ -1,4 +1,4 @@
 ส่วนประกอบของผู้อื่นในแอปนี้
 Pyodide 0.29.5, Mozilla Public License 2.0, source: https://github.com/pyodide/pyodide (not changed)
 CPython 3.13 and its standard library, Python Software Foundation License Version 2, https://www.python.org
-IBM Plex Sans Thai, Copyright 2017 IBM Corp. with Reserved Font Name "Plex", SIL Open Font License 1.1, https://openfontlicense.org
+Noto Sans Thai Looped, Copyright 2022 The Noto Project Authors (https://github.com/notofonts/thai), SIL Open Font License 1.1, https://openfontlicense.org

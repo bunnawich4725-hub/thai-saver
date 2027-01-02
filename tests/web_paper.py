@@ -91,6 +91,17 @@ if __name__ == "__main__":
     docx(f, ["ข้อ 1 " + "ผู้เช่าเลี้ยงสัตว์ในอาคารไม่ได้ " + "และต้องดูแลความสะอาดของพื้นที่ส่วนกลางอยู่เสมอ " * 12 + "เว้นแต่ได้รับอนุญาตเป็นหนังสือ"] + [f"ข้อ {i} {x}" for i, x in enumerate(CLAUSES[1:9], 2)])
     call("open", f); r = call("places", "เลี้ยงสัตว์ได้ไหม")["ok"]["found"][0]
     t("a cut passage says so, and tells of an exception left out", r["cut"] and r["words"].endswith("…") and r["but"], r)
+    # headings: what is offered must be found, and a number alone goes with its name
+    import build, papers
+    b = [(1, "คู่มือ", ""), (1, "บทที่ 1", ""), (1, "ภาพรวม", "นิยามของเรื่องนี้"), (1, "บทที่ 2", ""), (1, "วิศวกรรมข้อมูล", "การเตรียมข้อมูล"), (1, "ตัวอย่าง", "ตัวอย่างข้อมูล"), (1, "บทความท้ายเล่ม", "เรื่องอื่น")]
+    doc = build.Paper("x", [build.Part((h,), x, None, 0, 0, "") for _, h, x in b if x], [(k, h, 0) for k, h, _ in b], [], 0)
+    papers.DOC.update(paper=doc, spans=papers.spans(doc))
+    t("a chapter goes with its name", "บทที่ 1 ภาพรวม" in papers.DOC["spans"] and "บทที่ 2 วิศวกรรมข้อมูล" in papers.DOC["spans"] and "บทความท้ายเล่ม" in papers.DOC["spans"], list(papers.DOC["spans"]))
+    for h in papers.DOC["spans"]:
+        r = papers.places(h); t(f"the heading {h} finds its part", r["found"] and r["named"] == h and not r["notes"], r)
+    for q, word in (("บทที่ 1", "นิยาม"), ("บทที่ ๒ มีอะไร", "การเตรียม")):
+        r = papers.places(q); t(q, r["found"] and word in r["found"][0]["words"], r)
+    r = papers.places("บทที่ 9"); t("a chapter that is not there is told", not r["found"] and "ไม่พบ" in r["notes"][0], r)
     for name, pages in (("bylaw-chrome.pdf", 1), ("handbook-chrome.pdf", 1)):
         a = call("open", os.path.join(ROOT, "tests", "docs", "files", name))
         t(name + " opens with its pages", a.get("ok", {}).get("paper", {}).get("pages", 0) >= pages, a)

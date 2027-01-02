@@ -63,8 +63,49 @@ def open_paper(path):
     except Exception as e:
         why = thai(str(e))
         raise Refused(why if not why.startswith("หมายเหตุ") else "ไฟล์นี้เสียหาย หรืออ่านไม่ได้ ลองเปิดในโปรแกรมเดิมแล้วบันทึกใหม่")
-    DOC["paper"] = doc
-    return {"weight": weigh("\n".join(p.text or "\n".join(",".join(str(c) for c in r) for r in p.rows or []) for p in doc.parts)), "paper": {"pages": max(0, doc.count or 0), "parts": len(doc.parts), "warn": [thai(w) for w in doc.warn], "heads": [h for _, h, _ in doc.outline[:30]]}}
+    DOC["paper"], DOC["spans"] = doc, spans(doc)
+    return {"weight": weigh("\n".join(p.text or "\n".join(",".join(str(c) for c in r) for r in p.rows or []) for p in doc.parts)), "paper": {"pages": max(0, doc.count or 0), "parts": len(doc.parts), "warn": [thai(w) for w in doc.warn], "heads": list(DOC["spans"])[:30]}}
+
+
+BARE = re.compile(r"(บทที่|บท|หมวดที่|หมวด|ส่วนที่|ตอนที่|ภาคผนวก|ภาคที่|ภาค|chapter|part|appendix)\s*(\d+|[ก-ฮ]|[A-Z]|[IVX]+)(?![\w\u0e00-\u0e7f])[.:]?", re.I)
+
+
+def spans(doc):
+    """{heading as it is shown: the parts under it}, in the order of the document. A heading that is a number alone (บทที่ 1) goes with the heading after it, which is its name."""
+    outline, under, k = doc.outline, {}, 0
+    for p in doc.parts:  # which heading each part stands under, going forward only
+        if p.heads:
+            k = next((i for i in range(k, len(outline)) if outline[i][1] == p.heads[-1]), k)
+            if outline and outline[k][1] == p.heads[-1]:
+                under.setdefault(k, []).append(p)
+    out, skip = {}, -1
+    for i, (level, h, _) in enumerate(outline):
+        if i == skip:
+            continue
+        bare, name = BARE.fullmatch(h.strip()), h.strip()
+        if bare and i + 1 < len(outline) and not BARE.match(outline[i + 1][1]):
+            skip, name = i + 1, f"{name} {outline[i + 1][1].strip()}"
+        if bare and not (i + 2 < len(outline) and outline[i + 2][0] > level):  # up to the next of its kind, where the file gives all its headings one rank
+            end = next((j for j in range(i + 1, len(outline)) if outline[j][0] < level or (m := BARE.match(outline[j][1].strip())) and m[1] == bare[1]), len(outline))
+        else:
+            end = next((j for j in range(i + 1, len(outline)) if outline[j][0] <= level and j != skip), len(outline))
+        some = [p for j in range(i, end) for p in under.get(j, [])]
+        if some and len(some) > len(out.get(name, [])):  # of a name that stands twice, as in a table of contents, the one with the text
+            out[name] = some
+    return out
+
+
+def headed(q, named=""):
+    """(the heading that is asked for by its own words, or by its kind and number, the parts under it)."""
+    q = q.strip()
+    if q in DOC["spans"]:
+        return q, DOC["spans"][q]
+    want = BARE.fullmatch(build.arabic(named).strip()) if named else None
+    for h, some in DOC["spans"].items():
+        m = want and BARE.match(build.arabic(h))
+        if m and (m[1].lower(), m[2]) == (want[1].lower(), want[2]):
+            return h, some
+    return "", None
 
 
 def excerpt(text, runs):
@@ -92,6 +133,10 @@ def places(q):
     paged = copy.copy(doc)  # the lines at the head and the foot of every page stand on no page of their own, and asked_place() stumbles over them
     paged.parts = [p for p in doc.parts if p.first] if doc.count and doc.count > 0 else doc.parts
     pool, named = paper.asked_place(paged, q)
+    whole, under = headed(q, re.split(r":", named)[0] if pool is None and named else "")
+    said = re.split(r":", named)[0] if pool is None and under else named
+    if under:
+        pool, named = under, whole
     if pool is None and named:
         what = re.split(r":", named)[0]
         there = f" เอกสารนี้มี {doc.count} หน้า" if "pages" in named and doc.count else ""
@@ -99,7 +144,7 @@ def places(q):
     rest, every, ranked, _ = paper.order(doc, q, None, pool or doc.parts)
     lost = paper.unknown(doc, rest, every)
     if pool:  # a page or a clause that was named: what stands there, in the order of the document unless more is asked of it
-        asks = len(paper.norm(paper.ASKING.sub("", build.arabic(q).replace(named, "").replace("มี", "").replace("ว่า", "")))) > 3
+        asks = q.strip() != named and len(paper.norm(paper.ASKING.sub("", build.arabic(q).replace(said, "").replace("มี", "").replace("ว่า", "")))) > 3
         some = [p for s, p in ranked] if asks and len(pool) > MOST else list(pool)
     else:
         good = {id(p) for s, p in ranked if s > 0}
@@ -111,7 +156,7 @@ def places(q):
     for line in paper.missing_number(doc, q):
         m = re.match(r"CHECK: '(.+?)'", line)
         notes.append(f"ไม่พบ {m[1]} ในเอกสารนี้ ส่วนข้างล่างเป็นของเลขอื่น" if m else thai(line))
-    if q.strip() not in {h for _, h, _ in doc.outline} and (paper.FIGURE.search(re.sub("กี่", "", q)) or paper.WHOLE.search(q)):  # a heading of the document asks for that part of it, whatever words are in it
+    if q.strip() not in {h for _, h, _ in doc.outline} and q.strip() not in DOC["spans"] and (paper.FIGURE.search(re.sub("กี่", "", q)) or paper.WHOLE.search(q)):  # a heading of the document asks for that part of it, whatever words are in it
         notes.append("ยังรวม นับ จัดอันดับ หรือสรุปจากเอกสารไม่ได้ แสดงได้แค่ส่วนที่ใกล้คำถาม อาจมีที่อื่นอีก")
     runs = paper.grams(re.sub(r"\s+", "", paper.ASKING.sub(" ", rest))) | {w for w in paper.ASKING.sub(" ", rest).lower().split() if len(w) > 1}
     out = []

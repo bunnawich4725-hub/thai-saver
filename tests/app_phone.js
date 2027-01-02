@@ -26,8 +26,9 @@ const named = x => at => at("text").includes(x) || at("content-desc").includes(x
   sh(`am start -W -n ${APP}/.Main`); let t = Date.now(); await wait(2500); snap("first");
   await attach(); say("WebView " + await page.evaluate(() => navigator.userAgent.match(/Chrome\/[\d.]+/)[0]) + ", " + await page.evaluate(() => innerWidth + "x" + innerHeight + " at " + devicePixelRatio));
   await ready(); check("opens with the phone offline", true, `${Math.round((Date.now() - t) / 100) / 10} s from the start`); snap("ready");
-  check("the font is the one inside the app", await page.evaluate(async () => { await document.fonts.load('400 17px "IBM Plex Sans Thai"', "ยอด"); return [...document.fonts].some(f => f.status === "loaded"); }));
+  check("the font is the one inside the app", await page.evaluate(async () => { await document.fonts.load('400 17px "Noto Sans Thai Looped"', "ยอด"); return [...document.fonts].some(f => f.status === "loaded"); }));
 
+  await touch("#who"); check("the page for members says that it is not open yet, and takes no address", await page.evaluate(() => /ยังลงทะเบียนไม่ได้/.test(document.getElementById("sheet").innerText) && document.querySelector("#sheet .field").disabled && document.querySelector("#sheet .rows").disabled)); snap("member"); sh("input keyevent BACK"); await wait(900);
   const want = JSON.parse(fs.readFileSync(path.join(OUT, "..", "phone-files", "want.json"), "utf8"));
   let ms = await pick("sales-small.csv", "300 แถว"); check("a .csv picked by touch is opened", true, ms + " ms"); snap("opened");
   // the keyboard

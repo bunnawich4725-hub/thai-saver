@@ -442,23 +442,23 @@ async function reading(slip) {
 async function turnOf(kind, f, no) {  // the AI and what is left of it, or why it can't be used now
   const join = () => { no("ใช้ได้เมื่อสมัครสมาชิกฟรี"); f.append(button("ลงทะเบียนหรือเข้าสู่ระบบ", "rows", () => person())); }, none = !((((set.levels || {}).guest || {})[kind] || {}).times); if (!keyOf() && none) return join();
   const me = await member(); if (me.no) return no(me.no); const ai = (me.ais || [])[0], left = (me.left || {})[kind]; if (me.level !== "member" && none) return join(); if (!ai) return no("ตอนนี้ยังไม่มี AI ให้ใช้");
-  if (left && left.left < 1) return no((left.each === "day" ? "วันนี้ใช้ครบแล้ว เริ่มใหม่พรุ่งนี้" : "เดือนนี้ใช้ครบแล้ว เริ่มใหม่เดือนหน้า") + " คิดยอดเองยังใช้ได้ไม่จำกัด"); return { ai, left };
+  if (left && left.left < 1) return no((left.each === "day" ? "วันนี้ใช้ครบแล้ว เริ่มใหม่พรุ่งนี้" : left.each === "once" ? "ใช้ครั้งทดลองไปแล้ว สมัครฟรีเพื่อใช้ต่อ" : "เดือนนี้ใช้ครบแล้ว เริ่มใหม่เดือนหน้า") + " คิดยอดเองยังใช้ได้ไม่จำกัด"); return { ai, left, mb: me.file_mb };
 }
 // A summary is the one thing for which the words of the whole document leave the device: what goes, and to whom, is said before each.
 async function summed() {
   const d = $("sheet"), f = el("form", "who"), note = el("div", "note"), no = x => { note.replaceChildren(el("p", "", x)); note.hidden = false; }, load = el("p", "wait", "กำลังต่อระบบ"); f.onsubmit = e => e.preventDefault(); note.hidden = true; f.append(topped(d, "สรุปเอกสารด้วย AI"), note, load); sheetUp(d, f);
-  const got = await turnOf("summary", f, no); load.remove(); if (!got) return; const { ai, left } = got, t = await call("whole"); if (t.no) return no(t.no);
+  const got = await turnOf("summary", f, no); load.remove(); if (!got) return; const { ai, left, mb } = got; if (mb > 0 && held && held.buffer.byteLength > mb * 1048576) return no(`ไฟล์นี้ใหญ่กว่า ${n(mb)} MB จึงให้ AI สรุปไม่ได้ ถามหาข้อความในเอกสารยังใช้ได้ตามปกติ`); const t = await call("whole"); if (t.no) return no(t.no);
   const q = await serve("POST", "/v1/quote", { kind: "summary", letters: t.ok.length }, keyOf()); if (q.no) return no(q.no); const tap = crypto.randomUUID();
   const go = button("ยอมให้ส่งข้อความในเอกสาร", "rows", async () => {
     d.close(); home(false); const slip = el("article", "slip"); let on = true; slip.q = "สรุปเอกสาร"; slip.you = el("p", "you", slip.q); $("out").append(slip); slip.replaceChildren(slip.you, el("p", "wait", "AI กำลังสรุป อาจใช้เวลาถึงสองนาที"), button("เลิกรอ", "text", () => { on = false; slip.remove(); })); show(slip);
-    const fail = x => slip.replaceChildren(slip.you, el("div", "note", x)), j = await serve("POST", "/v1/jobs", { kind: "summary", text: t.ok, key: tap, agreed: ai.agree, part: true, ai: ai.id }, keyOf()); if (!on) return; if (j.no) return fail(j.no);
+    const fail = x => slip.replaceChildren(slip.you, el("div", "note", x)), j = await serve("POST", "/v1/jobs", { kind: "summary", text: t.ok, key: tap, agreed: ai.agree, ...(q.whole ? {} : { part: true }), ai: ai.id }, keyOf()); if (!on) return; if (j.no) return fail(j.no);
     let a = {}, missed = 0; for (const end = Date.now() + 190000; on && Date.now() < end;) { await new Promise(r => setTimeout(r, 2500)); a = await serve("GET", "/v1/jobs/" + j.id, null, keyOf()); if (a.no && a.state !== "failed" && ++missed < 4) continue; if (a.state !== "working" && a.state !== "waiting") break; }
     if (!on) return; if (a.state !== "done" || !a.result) return fail(a.no || "AI ใช้เวลานานเกินไป ลองใหม่อีกครั้ง");
     const warn = el("div", "note"), body = el("div", "laid"), under = el("div"), plain = a.result.replace(/\*\*/g, "").trim(); warn.append(...new Set([a.note || "AI เขียนสรุปนี้ อาจตกหรือผิดได้ ตรวจกับเอกสารก่อนใช้", ...(a.told || [])].map(x => String(x))).values().map(x => el("p", "", x)));
     body.append(...plain.split("\n").filter(x => x.trim()).map(x => { const h = /^\s*#+\s*(.+)/.exec(x), i = /^\s*[-*•]\s+(.+)/.exec(x); return h ? el("h3", "", h[1]) : i ? el("p", "item", "• " + i[1]) : el("p", "", x); }));
     slip.replaceChildren(slip.you, warn, body, button("คัดลอกสรุป", "line", () => copy(under, plain + "\n\n" + [...warn.children].map(x => x.textContent).join("\n"))), under, spent({ tokens: a.tokens ? (a.tokens.sent || 0) + (a.tokens.got || 0) : null, whole: true })); show(slip);
   }), sent = el("div", "sent"); sent.append(el("p", "from", "ข้อความทั้งหมดในเอกสาร"), el("p", "", `${held ? held.name : ""} ${n(t.ok.length)} ตัวอักษร`));
-  f.append(el("p", "", "เอกสารนี้จะถูกส่งออกจากเครื่องเพื่อให้ AI สรุป"), sent, el("div", "note", ai.note), ...(q.whole ? [] : [el("div", "note", `ยาวเกินโควตา AI จะสรุปเฉพาะส่วนแรกราว ${q.part}% ของเอกสาร ไม่ใช่ทั้งเอกสาร`)]), go, el("p", "from", left ? `เดือนนี้ใช้ได้อีก ${n(left.left)} จาก ${n(left.of)} ไฟล์` : ""));
+  f.append(el("p", "", "เอกสารนี้จะถูกส่งออกจากเครื่องเพื่อให้ AI สรุป"), sent, el("div", "note", ai.note), ...(q.whole ? [] : [el("div", "note", `ยาวเกินโควตา AI จะสรุปเฉพาะส่วนแรกราว ${q.part}% ของเอกสาร ไม่ใช่ทั้งเอกสาร`)]), go, el("p", "from", left ? `${left.each === "once" ? "" : "เดือนนี้"}ใช้ได้อีก ${n(left.left)} จาก ${n(left.of)} ไฟล์` : ""));
 }
 const helper = slip => may("read") && !slip.ai && tables.length ? [button("ให้ AI ช่วยอ่านคำถามนี้", "line", () => helped(slip))] : [];
 async function helped(slip) {
@@ -747,7 +747,7 @@ function person(why) {  // one sheet from below: to sign up or in, the code, wha
   const input = (name, more) => { const l = el("label", "l"), i = el("input", "field"); Object.assign(i, more); l.append(el("span", "", name), i); return [l, i]; };
   const above = (i, b) => { i.onfocus = () => setTimeout(() => b.scrollIntoView({ block: "end", behavior: "smooth" }), 350); };  // the keyboard takes half of the screen: the button stays over it
   const row = (a, b) => { const x = el("div", "g"); x.append(el("span", "", a), el("b", "", b)); return x; };
-  const table = l => { const b = el("div", "groups"), unit = { day: "วัน", month: "เดือน" }, say = x => `${n(x.left)} จาก ${n(x.of)} ครั้งต่อ${unit[x.each] || x.each}`; b.append(...[["ให้ AI ช่วยอ่านคำถาม", l.read], ["สรุปเอกสาร", l.summary], ["แปลเอกสาร", l.translate]].filter(x => x[1] && x[1].of > 0).map(([a, x]) => row(a, say(x)))); return b; };
+  const table = l => { const b = el("div", "groups"), unit = { day: "ต่อวัน", month: "ต่อเดือน" }, say = x => `${n(x.left)} จาก ${n(x.of)} ครั้ง${unit[x.each] || ""}`; b.append(...[["ให้ AI ช่วยอ่านคำถาม", l.read], ["สรุปเอกสาร", l.summary], ["แปลเอกสาร", l.translate]].filter(x => x[1] && x[1].of > 0).map(([a, x]) => row(a, say(x)))); return b; };
   function enter() {
     const [l, mail] = input("อีเมล", { type: "email", autocomplete: "email", inputMode: "email", placeholder: "name@example.com", disabled: true }), ok = el("label", "agree"), tick = el("input"); tick.type = "checkbox"; tick.disabled = true; ok.append(tick, el("span", "", "ยอมรับการใช้อีเมลเพื่อส่งรหัสและนับจำนวนครั้งที่ใช้"));
     const google = el("button", "google"), or = el("p", "or", "หรือใช้อีเมล"); google.type = "button"; google.disabled = true; google.innerHTML = GOOGLE; google.append(el("span", "", "เข้าสู่ระบบด้วย Google"), el("small", "", "ยังไม่เปิด"));

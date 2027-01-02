@@ -140,6 +140,9 @@ export function make(w: World) {
     return true;
   }
 
+  /** For the report: who asked that day, and who was turned away because the day was full. */
+  const seen = (who: string, asked: number, refused: number) => w.sql`insert into saver.seen values (${ai_day()}, ${who}, ${asked}, ${refused}) on conflict (day, who) do update set asked = seen.asked + excluded.asked, refused = seen.refused + excluded.refused`;
+
   const full = () => new No(503, "full", "วันนี้ใช้ AI ของรอบทดลองเต็มแล้ว ลองใหม่พรุ่งนี้ ครั้งนี้ไม่นับโควตาของคุณ");
 
   function agreed(body: any) {
@@ -294,6 +297,7 @@ export function make(w: World) {
       return name;
     });
     try {
+      await seen(me.who, 1, 0);
       const a = await call(READ, `TODAY: ${span("day", w.clock())[0]}\nCOLUMNS:\n${columns.join("\n")}\nTYPED: ${question}`, 1200, GUARD.seconds_a_question, "read", 0);
       if (a.text.includes("\n") || a.text.length > 300 || !/[\p{L}\p{N}_]/u.test(a.text)) throw new No(422, "unread", "AI อ่านคำถามนี้ไม่ออก ลองพิมพ์ใหม่ให้ชัดขึ้น ครั้งนี้ไม่นับโควตา");
       return { as: a.text, told: differs(question, a.text), tokens: { sent: a.sent, got: a.got }, left: (await left(w.sql, me, "read")).left };
@@ -347,6 +351,7 @@ export function make(w: World) {
       await q`insert into saver.jobs (id, who, tap, kind, state, ai, span, made, part) values (${id}, ${me.who}, ${tap}, ${kind}, 'working', ${set.ai.id}, ${name}, ${w.clock()}, ${part})`;
       return null;
     });
+    if (!old) await seen(me.who, 1, 0);
     if (!old) w.later(run(id, text)); // the text stands nowhere but in the memory of this run
     return { id: old ?? id, left: (await left(w.sql, me, kind)).left };
   }
@@ -393,6 +398,7 @@ export function make(w: World) {
     for (const r of await w.sql`select id from saver.jobs where state = 'working' and made < ${now - GUARD.seconds_a_job - 40}`) await failed(r.id);
     await Promise.all([
       w.sql`delete from saver.jobs where state <> 'working' and ended < ${now - GUARD.hours_a_result_is_kept * 3600}`,
+      w.sql`delete from saver.seen where day < ${new Date((now - 60 * 86400) * 1000).toISOString().slice(0, 10)}`,
       w.sql`delete from saver.uses where until < ${now}`,
       w.sql`delete from saver.codes where until < ${now}`,
       w.sql`delete from saver.tokens where used < ${now - (180 * 86400)}`,
@@ -423,6 +429,15 @@ export function make(w: World) {
     const given = await body(r);
     if (at === "POST /v1/start") return [200, await start(place)];
     const me = await whoever((r.headers.get("authorization") ?? "").replace(/^Bearer /, "").trim());
+    try {
+      return await inside(at, r, path, me, given, place);
+    } catch (e) {
+      if (e instanceof No && e.why === "full") await seen(me.who, 0, 1);
+      throw e;
+    }
+  }
+
+  async function inside(at: string, r: Request, path: string, me: Me, given: any, place: string): Promise<[number, unknown]> {
     switch (at) {
       case "GET /v1/me": return [200, await about(me)];
       case "POST /v1/code": return [200, await code(given, place)];

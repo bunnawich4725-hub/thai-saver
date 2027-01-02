@@ -21,5 +21,6 @@ Base address: `https://fuayroibmxgjgkpwofvb.supabase.co/functions/v1/thai-saver`
 - To invite: put `'m' || hmac('mail:' + address)` into `saver.invited` (the key is in `saver.secret`; for gmail.com without dots and without what follows a +).
 - The tables stand in the schema `saver`, which the public API does not show, with no rights for its roles and row level security without a rule.
 - `open` is no until the service is opened: then `levels` (what holds now) gives guests nothing from an AI and `files_kept` 0, which the app reads as "not yet told apart". `plan` is what they get when `open` becomes yes; it is the same as in `server/limits.json`. Translation is 0 in `levels` and stands only in `plan`.
+- `select * from saver.report`: for each day the people who asked an AI, requests, tokens, and how often and how many were turned away because the day was full. A paid AI is never switched on by the service.
 - Guests together: 5 summaries a day from one place and 15 in all, for a new installation is a new guest.
 - What is over its time is deleted when the service is next used.

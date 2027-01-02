@@ -66,7 +66,7 @@ class Bench {
 
 function test(name: string, f: (b: Bench) => Promise<void>) {
   Deno.test({ name, sanitizeOps: false, sanitizeResources: false, fn: async () => {
-    await sql`truncate saver.invited, saver.tokens, saver.codes, saver.uses, saver.spent, saver.jobs`;
+    await sql`truncate saver.invited, saver.tokens, saver.codes, saver.uses, saver.spent, saver.jobs, saver.seen`;
     await sql`delete from auth.users`;
     for (const r of first) await sql`update saver.settings set value = ${r.value} where name = ${r.name}`;
     await f(new Bench());
@@ -198,6 +198,8 @@ test("the day of all ends at fifty requests, whoever asks", async (b) => {
   const some = [await b.member("a@example.com"), await b.member("b@example.com"), await b.member("c@example.com")];
   const all = await Promise.all(some.flatMap((t) => Array.from({ length: 20 }, () => b.read(t))));
   eq([all.filter((x) => x[0] === 200).length, all.filter((x) => x[1].why === "full").length, b.asked.length], [50, 10, 50]);
+  const [r] = await sql`select people::int, turned_away::int, requests::int, tokens_sent::int from saver.report`;
+  eq([r.people, r.turned_away, r.requests, r.tokens_sent], [3, 10, 50, 500], "what the owner sees");
 });
 
 test("an answer that is none gives the turn back, and a busy AI is asked once more", async (b) => {
@@ -316,7 +318,7 @@ test("what the owner types in the table holds without a new app or function", as
 
 test("the schema is shut for the roles of the public API", async () => {
   for (const role of ["anon", "authenticated", "service_role"]) {
-    for (const x of ["secret", "invited", "tokens", "codes", "uses", "spent", "jobs", "settings"]) {
+    for (const x of ["secret", "invited", "tokens", "codes", "uses", "spent", "jobs", "settings", "seen", "report"]) {
       let got = "";
       try {
         await sql.begin(async (q: any) => { await q.unsafe(`set local role ${role}`); await q.unsafe(`select * from saver.${x}`); });

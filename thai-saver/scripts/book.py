@@ -177,22 +177,22 @@ def answer(piece, said, asked=()):
     return out, names
 
 
-SCALED = re.compile(r"([$€£฿]\s?)?(\d[\d,]*(?:\.\d+)?)(?:\s*\(?((?:พัน(?!ธ)|หมื่น|แสน|ล้าน)+|(?:[Tt]housand|[Mm]illion|[Bb]illion|[Tt]rillion|[Mm]n|[Bb]n)\b)|([KMBT])\b)?")
+SCALED = re.compile(r"(\d[\d,]*(?:\.\d+)?)(?:\s*\(?((?:พัน(?!ธ)|หมื่น|แสน|ล้าน)+|-?(?:[Tt]housand|[Mm]illion|[Bb]illion|[Tt]rillion|[Mm]n|[Bb]n)\b)|([KMBT])\b)?")
 WORTH = {"พัน": 1e3, "หมื่น": 1e4, "แสน": 1e5, "ล้าน": 1e6, "thousand": 1e3, "million": 1e6, "mn": 1e6, "billion": 1e9, "bn": 1e9, "trillion": 1e12, "K": 1e3, "M": 1e6, "B": 1e9, "T": 1e12}
 
 
 def scaled(s):
-    """[(a number as it stands, what it may have to be multiplied by)]: 1.4 แสนล้าน by 1e11, 1.4 by 1, the 5 of "5 to 10 million" and 7B by one or the other."""
+    """[(a number as it stands, what it may have to be multiplied by)]: 1.4 แสนล้าน by 1e11, 1.4 by 1, the 5 of "5 to 10 million" by one or the other."""
     s = s.translate(DIGITS).replace("\u200b", "")
     found, out = list(SCALED.finditer(s)), []
     for m in reversed(found):
         by = 1
-        for w in re.findall("|".join(WORTH), (m[3] or "").lower()) or [m[4]] * bool(m[4]):
+        for w in re.findall("|".join(WORTH), (m[2] or "").lower()) or [m[3]] * bool(m[3]):
             by *= WORTH[w]
-        by = {by, 1} if m[4] and not m[1] else {by}
-        if by == {1} and out and re.fullmatch(r"\s*(?:-|–|to|or|and|ถึง|หรือ|และ)\s*", s[m.end():after]):
+        by = {by}
+        if by == {1} and out and re.fullmatch(r"\s*(?:-|–|to|or|and|ถึง|หรือ|และ)\s*[$€£฿]?\s*", s[m.end():after]):
             by = by | out[-1][1]
-        out.append((m[2].replace(",", ""), by))
+        out.append((m[1].replace(",", ""), by))
         after = m.start()
     return out[::-1]
 

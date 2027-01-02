@@ -147,15 +147,15 @@ function answer(piece, said, asked = []) {
 }
 
 const numbers = s => (arab(s).replace(/\u200b/g, "").match(/\d[\d,]*(?:\.\d+)?/g) || []).map(x => x.replace(/,/g, ""));
-const SCALED = /([$€£฿]\s?)?(\d[\d,]*(?:\.\d+)?)(?:\s*\(?((?:พัน(?!ธ)|หมื่น|แสน|ล้าน)+|(?:[Tt]housand|[Mm]illion|[Bb]illion|[Tt]rillion|[Mm]n|[Bb]n)\b)|([KMBT])\b)?/g;
+const SCALED = /(\d[\d,]*(?:\.\d+)?)(?:\s*\(?((?:พัน(?!ธ)|หมื่น|แสน|ล้าน)+|-?(?:[Tt]housand|[Mm]illion|[Bb]illion|[Tt]rillion|[Mm]n|[Bb]n)\b)|([KMBT])\b)?/g;
 const WORTH = { "พัน": 1e3, "หมื่น": 1e4, "แสน": 1e5, "ล้าน": 1e6, thousand: 1e3, million: 1e6, mn: 1e6, billion: 1e9, bn: 1e9, trillion: 1e12, K: 1e3, M: 1e6, B: 1e9, T: 1e12 }, EACH = new RegExp(Object.keys(WORTH).join("|"), "g");
 function scaled(s) {  // [a number, what it may have to be multiplied by]
   s = arab(s).replace(/\u200b/g, ""); const out = []; let after = 0;
   for (const m of [...s.matchAll(SCALED)].reverse()) {
-    const one = ((m[3] || "").toLowerCase().match(EACH) || (m[4] ? [m[4]] : [])).reduce((a, w) => a * WORTH[w], 1), end = m.index + m[0].length;
-    let by = m[4] && !m[1] ? [one, 1] : [one];
-    if (one === 1 && out.length && /^\s*(?:-|–|to|or|and|ถึง|หรือ|และ)\s*$/.test(s.slice(end, after))) by = [1, ...out[out.length - 1][1]];
-    out.push([m[2].replace(/,/g, ""), by]); after = m.index;
+    const one = ((m[2] || "").toLowerCase().match(EACH) || (m[3] ? [m[3]] : [])).reduce((a, w) => a * WORTH[w], 1), end = m.index + m[0].length;
+    let by = [one];
+    if (one === 1 && out.length && /^\s*(?:-|–|to|or|and|ถึง|หรือ|และ)\s*[$€£฿]?\s*$/.test(s.slice(end, after))) by = [1, ...out[out.length - 1][1]];
+    out.push([m[1].replace(/,/g, ""), by]); after = m.index;
   }
   return out.reverse();
 }

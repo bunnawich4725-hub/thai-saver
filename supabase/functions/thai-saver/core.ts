@@ -411,7 +411,7 @@ export function make(w: World) {
     if (at === "GET /v1/health") return [200, { ok: true, trial: true, ways: { email: true, google: false }, ai: ready() }];
     if (at === "GET /v1/settings") {
       const level = (x: any) => ({ files_kept: x.files_kept, read: x.read, summary: x.summary, translate: x.translate });
-      return [200, { app: set.app, message: set.message, levels: { guest: level(set.levels.guest), member: level(set.levels.member) }, ai: { on: ready(), name: set.ai.name, note: set.ai.note } }];
+      return [200, { app: set.app, message: set.message, look: set.look, levels: { guest: level(set.levels.guest), member: level(set.levels.member) }, ai: { on: ready(), name: set.ai.name, note: set.ai.note } }];
     }
     const place = "p" + await mark("place", r.headers.get("cf-connecting-ip") ?? r.headers.get("x-forwarded-for")?.split(",")[0].trim() ?? "");
     const given = await body(r);

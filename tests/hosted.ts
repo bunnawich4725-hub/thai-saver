@@ -269,6 +269,10 @@ test("what the owner types in the table holds without a new app or function", as
   eq((await b.read(t))[1].why, "agree", "a yes to one AI is no yes to another");
   eq((await b.read(t, "x", { agreed: m.ais[0].agree }))[0], 200);
   eq(b.asked[0].body.model, "gemini-9-new");
+  eq(s.look, {});
+  await put({ look: '{"main": "#0a6", "size": 17, "tips": false, "warnings": false, "hint": {"x": 1}, "next": null}' });
+  eq((await b.ask("GET", "/v1/settings"))[1].look, { main: "#0a6", size: 17, tips: false }, "only what may be changed, and only plain values");
+  for (const look of ["{broken", "[1]", "null", '"x"']) { await put({ look }); eq((await b.ask("GET", "/v1/settings"))[1].look, {}, look); }
   await put({ ai_on: "no" });
   eq((await b.ask("GET", "/v1/health"))[1].ai, false);
   eq((await b.read(t, "x", { agreed: m.ais[0].agree }))[1].why, "ai");

@@ -33,7 +33,19 @@ export const GUARD = {
   hours_a_result_is_kept: 24,
 };
 
-export type Settings = { levels: typeof LEVELS; ai: typeof AI & { on: boolean }; app: { latest: number; least: number; name: string; url: string; news: string }; message: string };
+export type Settings = { levels: typeof LEVELS; ai: typeof AI & { on: boolean }; app: { latest: number; least: number; name: string; url: string; news: string }; message: string; look: Record<string, string | number | boolean> };
+
+// What of the app's look may come from here. Warnings, how a question was understood and where a file goes are not among them, so they can't be switched off.
+const LOOK = ["main", "ground", "size", "round", "touch", "mouse", "hint", "next", "sampleText", "rowsText", "takeText", "tips", "sample", "lines", "bars", "picture", "excel"];
+
+function look(typed = "{}"): Settings["look"] {
+  try {
+    const x = JSON.parse(typed);
+    return Object.fromEntries(LOOK.filter((k) => ["number", "boolean"].includes(typeof x[k]) || typeof x[k] === "string" && x[k].length <= 200).map((k) => [k, x[k]]));
+  } catch {
+    return {};
+  }
+}
 
 /** The settings with what the owner typed in the table; a value that makes no sense is passed over. */
 export function settings(rows: { name: string; value: string }[] = []): Settings {
@@ -55,5 +67,6 @@ export function settings(rows: { name: string; value: string }[] = []): Settings
     ai: { ...AI, on: typed.get("ai_on")?.toLowerCase() !== "no", model: text("ai_model", AI.model, /^gemini-[a-z0-9.-]{1,60}$/), name: text("ai_name", AI.name, /^.{1,40}$/), requests_a_day: number("ai_requests_a_day", 400, AI.requests_a_day) },
     app: { latest: number("app_latest", 1e9, 0), least: number("app_least", 1e9, 0), name: text("app_name", "", /^.{1,40}$/), url: text("app_url", "", /^https:\/\/\S{4,400}$/), news: text("app_news", "") },
     message: text("message", ""),
+    look: look(typed.get("look")),
   };
 }

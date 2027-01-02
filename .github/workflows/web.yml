@@ -1,0 +1,35 @@
+# Puts the page on the net (Cloudflare Pages, project thaisaver), joined to the service of the app. Runs only on a push to web-host. The token may do nothing but Pages, and only the last step sees it.
+name: web
+on:
+  push:
+    branches: [web-host]
+permissions:
+  contents: read
+concurrency: web
+jobs:
+  host:
+    if: github.repository == 'bunnawich4725-hub/thai-saver'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Build
+        run: |
+          mkdir -p /tmp/n && cd /tmp/n && npm i --silent --ignore-scripts pyodide@0.29.5 && cd - >/dev/null
+          python3 web/pack.py thai-saver /tmp/n/node_modules/pyodide /tmp/site --net
+          cp LICENSE.md NOTICE.md /tmp/site/; du -sh /tmp/site; ls /tmp/site
+          mkdir -p /tmp/w && cd /tmp/w && npm i --silent wrangler@4.177.0
+      - name: Put on the net
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          WRANGLER_SEND_METRICS: "false"
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "no token"; exit 1; }
+          export CLOUDFLARE_ACCOUNT_ID=$(curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" https://api.cloudflare.com/client/v4/accounts | python3 -c 'import json, sys; a = json.load(sys.stdin); print(a["result"][0]["id"] if a.get("result") else "")')
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "the token names no account"; exit 1; }; echo "::add-mask::$CLOUDFLARE_ACCOUNT_ID"
+          cd /tmp/w; npx wrangler pages project list --json 2>/dev/null | grep -q '"thaisaver"' || npx wrangler pages project create thaisaver --production-branch=main
+          npx wrangler pages deploy /tmp/site --project-name=thaisaver --branch=main --commit-dirty=true --commit-message="${{ github.sha }}"
+          curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects/thaisaver" | python3 -c 'import json, sys; print("address:", json.load(sys.stdin)["result"]["subdomain"])'

@@ -3,10 +3,11 @@
 // deno-lint-ignore-file no-explicit-any
 import postgres from "npm:postgres@3.4.12";
 import { createHash } from "node:crypto";
-import { agree, make, span } from "../supabase/functions/thai-saver/core.ts";
-import { AI, LEVELS } from "../supabase/functions/thai-saver/limits.ts";
+import { agree_to, make, span } from "../supabase/functions/thai-saver/core.ts";
+import { settings } from "../supabase/functions/thai-saver/limits.ts";
 import { bounds, differs, first_part, JOB, READ, unknown_figures } from "../supabase/functions/thai-saver/words.ts";
 
+const { ai: AI, levels: LEVELS } = settings(), agree = agree_to(AI);
 const sql = postgres(Deno.env.get("SAVER_TEST_DB")!, { max: 8, onnotice: () => {} });
 const here = new URL("..", import.meta.url).pathname;
 const COLUMNS = [{ name: "สาขา", kind: "text" }, { name: "ยอดขาย", kind: "number" }];
@@ -16,7 +17,8 @@ const eq = (a: unknown, b: unknown, what = "") => { if (JSON.stringify(a) !== JS
 await sql.unsafe(`drop schema if exists saver, auth, extensions cascade; create schema auth; create schema extensions; create extension pgcrypto schema extensions;
   do $$ begin create role anon; create role authenticated; create role service_role; exception when duplicate_object then null; end $$;
   create table auth.users (id text primary key, email text, reauthentication_token text default '');`);
-for (const f of Deno.readDirSync(here + "supabase/migrations")) await sql.unsafe(Deno.readTextFileSync(here + "supabase/migrations/" + f.name));
+for (const f of [...Deno.readDirSync(here + "supabase/migrations")].map((f) => f.name).sort()) await sql.unsafe(Deno.readTextFileSync(here + "supabase/migrations/" + f));
+const first = [...await sql`select name, value from saver.settings`] as any[];
 
 class Bench {
   now = NOON; key = "K"; mail: [string, string][] = []; asked: any[] = []; say: string[] = []; down = 0; full = false; work: Promise<void>[] = []; hold?: Promise<void>; n = 0;
@@ -66,6 +68,7 @@ function test(name: string, f: (b: Bench) => Promise<void>) {
   Deno.test({ name, sanitizeOps: false, sanitizeResources: false, fn: async () => {
     await sql`truncate saver.invited, saver.tokens, saver.codes, saver.uses, saver.spent, saver.jobs`;
     await sql`delete from auth.users`;
+    for (const r of first) await sql`update saver.settings set value = ${r.value} where name = ${r.name}`;
     await f(new Bench());
   } });
 }
@@ -257,9 +260,28 @@ test("the door: health, CORS, bad forms, too many guests from one place", async 
   eq((await b.ask("POST", "/v1/start", "", {}, { "x-forwarded-for": "9.9.9.9" }))[0], 200);
 });
 
+test("what the owner types in the table holds without a new app or function", async (b) => {
+  eq(settings(first), settings(), "the table begins with the figures of limits.ts");
+  const t = await b.member(), put = async (x: Record<string, string>) => { for (const [k, v] of Object.entries(x)) await sql`update saver.settings set value = ${v} where name = ${k}`; b.now += 31; };
+  await put({ member_reads_a_day: "2", ai_model: "gemini-9-new", app_latest: "7", app_url: "https://example.com/a.apk", message: "ปิดปรับปรุงคืนนี้" });
+  const [, s] = await b.ask("GET", "/v1/settings"), [, m] = await b.ask("GET", "/v1/me", t);
+  eq([s.app.latest, s.app.url, s.message, s.levels.member.read.times, m.left.read.of], [7, "https://example.com/a.apk", "ปิดปรับปรุงคืนนี้", 2, 2]);
+  eq((await b.read(t))[1].why, "agree", "a yes to one AI is no yes to another");
+  eq((await b.read(t, "x", { agreed: m.ais[0].agree }))[0], 200);
+  eq(b.asked[0].body.model, "gemini-9-new");
+  await put({ ai_on: "no" });
+  eq((await b.ask("GET", "/v1/health"))[1].ai, false);
+  eq((await b.read(t, "x", { agreed: m.ais[0].agree }))[1].why, "ai");
+  eq(b.asked.length, 1);
+  await put({ ai_on: "yes", ai_model: "http://evil", member_reads_a_day: "-5", ai_requests_a_day: "99999", member_summary_letters: "abc", app_latest: "seven", app_url: "javascript:x", app_least: "", message: "" });
+  const [, n] = await b.ask("GET", "/v1/settings");
+  eq([n.levels.member.read.times, n.levels.member.summary.letters, n.app.latest, n.app.url, n.app.least], [20, 60000, 0, "", 0], "nonsense is passed over");
+  eq((await b.read(t))[0], 200);
+});
+
 test("the schema is shut for the roles of the public API", async () => {
   for (const role of ["anon", "authenticated", "service_role"]) {
-    for (const x of ["secret", "invited", "tokens", "codes", "uses", "spent", "jobs"]) {
+    for (const x of ["secret", "invited", "tokens", "codes", "uses", "spent", "jobs", "settings"]) {
       let got = "";
       try {
         await sql.begin(async (q: any) => { await q.unsafe(`set local role ${role}`); await q.unsafe(`select * from saver.${x}`); });

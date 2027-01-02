@@ -14,6 +14,8 @@ Base address: `https://fuayroibmxgjgkpwofvb.supabase.co/functions/v1/thai-saver`
 | summary | one request, at most two minutes; there is no `stopped`, so `/again` says `state` | pieces, by `job.py` |
 | translation | off (`why: off`) | on |
 
+- `GET /v1/settings`, no token: `{app: {latest, least, name, url, news}, message, levels: {guest, member}, ai: {on, name, note}}`. `latest` and `least` are versionCodes, 0 says nothing.
+- The owner changes quotas, the model, the words and the newest app in the table `saver.settings` (table editor of Supabase, schema `saver`); it holds within half a minute. A value that makes no sense is passed over. When the model changes, `agree` does too, so the app asks the person again. What is said about the AI (`note`) changes only with the function.
 - The AI key is the secret `GEMINI_API_KEY` of the function. Without it `/v1/health` says `ai: false`.
 - Codes are sent by the mailer that comes with Supabase: in English, about two an hour for the whole project, only to people of the project. It makes the code itself (its reauthentication letter); the entry it needs is deleted at once. Anyone else needs a mailer of our own.
 - To invite: put `'m' || hmac('mail:' + address)` into `saver.invited` (the key is in `saver.secret`; for gmail.com without dots and without what follows a +).

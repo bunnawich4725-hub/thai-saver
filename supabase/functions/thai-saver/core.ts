@@ -4,7 +4,7 @@
 // deno-lint-ignore-file no-explicit-any
 import { Buffer } from "node:buffer";
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
-import { AI, GUARD, LEVELS } from "./limits.ts";
+import { GUARD, type Settings, settings } from "./limits.ts";
 import { differs, first_part, JOB, READ, unknown_figures } from "./words.ts";
 
 export type World = {
@@ -39,7 +39,7 @@ class Silent extends Error {}
 
 type Me = { mark: string; who: string; level: string };
 const sha = (x: string) => createHash("sha256").update(x).digest("hex");
-export const agree = sha([AI.id, AI.service, AI.model, AI.note].join("|")).slice(0, 12); // changes when the note, the service or the model does
+export const agree_to = (ai: Settings["ai"]) => sha([ai.id, ai.service, ai.model, ai.note].join("|")).slice(0, 12); // changes when the note, the service or the model does
 
 /** [name of the hour, day or month in Thailand, the second it ends] */
 export function span(each: string, now: number): [string, number] {
@@ -70,7 +70,15 @@ function words(body: any, name: string, most: number, what: string): string {
 }
 
 export function make(w: World) {
-  let secret: Uint8Array | undefined;
+  let secret: Uint8Array | undefined, set = settings(), read_at = -Infinity;
+
+  /** What the owner changed holds within half a minute. */
+  async function fresh() {
+    if (Math.abs(w.clock() - read_at) < 30) return;
+    set = settings(await w.sql`select name, value from saver.settings`);
+    read_at = w.clock();
+  }
+  const ready = () => set.ai.on && Boolean(w.key());
 
   async function mark(kind: string, x: string) {
     secret ??= (await w.sql`select key from saver.secret`)[0].key as Uint8Array;
@@ -100,13 +108,13 @@ export function make(w: World) {
   }
 
   async function left(q: any, me: Me, kind: string) {
-    const rule = LEVELS[me.level][kind], [name, until] = span(rule.each, w.clock());
+    const rule = set.levels[me.level][kind], [name, until] = span(rule.each, w.clock());
     const r = await q`select n from saver.uses where who = ${me.who} and what = ${kind} and span = ${name}`;
     return { left: Math.max(0, rule.times - (r[0]?.n ?? 0)), of: rule.times, each: rule.each, full_at: until };
   }
 
   async function turn(q: any, me: Me, kind: string): Promise<string> {
-    const rule = LEVELS[me.level][kind];
+    const rule = set.levels[me.level][kind];
     if (!rule.times) closed(me, kind);
     const name = await take(q, me.who, kind, rule.each, rule.times);
     if (!name) throw new No(429, "limit", `${NAMES[kind]}ครบ ${rule.times} ${COUNT[kind]}แล้ว ${AFTER[rule.each]}`, { full_at: span(rule.each, w.clock())[1] });
@@ -114,28 +122,28 @@ export function make(w: World) {
   }
 
   function closed(me: Me, kind: string): never {
-    if (!LEVELS.member[kind].times) throw new No(403, "off", `รอบทดลองนี้ยังไม่เปิด${NAMES[kind]}`);
+    if (!set.levels.member[kind].times) throw new No(403, "off", `รอบทดลองนี้ยังไม่เปิด${NAMES[kind]}`);
     throw new No(403, "member", `${NAMES[kind]}ใช้ได้เมื่อเข้าสู่ระบบสมาชิกฟรี`);
   }
 
   // ---------------------------------------------------------------- the AI
 
-  const ai_day = () => new Date(w.clock() * 1000).toLocaleDateString("en-CA", { timeZone: AI.day_of });
+  const ai_day = () => new Date(w.clock() * 1000).toLocaleDateString("en-CA", { timeZone: set.ai.day_of });
 
   /** One request of the day's, taken before it is sent. */
   async function spend(q: any, kind: string, kept: number): Promise<boolean> {
-    const used = (await q`select coalesce(sum(requests), 0)::int as n from saver.spent where ai = ${AI.id} and day = ${ai_day()}`)[0].n;
-    if (used >= AI.requests_a_day - kept) return false;
-    await q`insert into saver.spent values (${AI.id}, ${ai_day()}, ${kind}, 1) on conflict (ai, day, kind) do update set requests = spent.requests + 1`;
+    const used = (await q`select coalesce(sum(requests), 0)::int as n from saver.spent where ai = ${set.ai.id} and day = ${ai_day()}`)[0].n;
+    if (used >= set.ai.requests_a_day - kept) return false;
+    await q`insert into saver.spent values (${set.ai.id}, ${ai_day()}, ${kind}, 1) on conflict (ai, day, kind) do update set requests = spent.requests + 1`;
     return true;
   }
 
   const full = () => new No(503, "full", "วันนี้ใช้ AI ของรอบทดลองเต็มแล้ว ลองใหม่พรุ่งนี้ ครั้งนี้ไม่นับโควตาของคุณ");
 
   function agreed(body: any) {
-    if (body.ai !== undefined && body.ai !== null && body.ai !== AI.id) throw new No(400, "ai_name", "ไม่มี AI ตัวที่เลือก");
-    if (body.agreed !== agree) throw new No(400, "agree", "ต้องกดยอมรับก่อนส่งให้ AI", { note: AI.note, agree });
-    if (!w.key()) throw new No(503, "ai", "ยังไม่ได้เปิดใช้ AI ในรอบทดลองนี้");
+    if (body.ai !== undefined && body.ai !== null && body.ai !== set.ai.id) throw new No(400, "ai_name", "ไม่มี AI ตัวที่เลือก");
+    if (body.agreed !== agree_to(set.ai)) throw new No(400, "agree", "ต้องกดยอมรับก่อนส่งให้ AI", { note: set.ai.note, agree: agree_to(set.ai) });
+    if (!ready()) throw new No(503, "ai", "ยังไม่ได้เปิดใช้ AI ในรอบทดลองนี้");
   }
 
   /** The first request is paid by the caller. One more try when the service was busy, if the day still has room. */
@@ -144,16 +152,16 @@ export function make(w: World) {
     for (let n = 1;; n++) {
       let status = 0;
       try {
-        const r = await w.fetch(AI.url + "/chat/completions", {
+        const r = await w.fetch(set.ai.url + "/chat/completions", {
           method: "POST", redirect: "error", signal: AbortSignal.timeout(Math.max(1, end - w.clock()) * 1000),
           headers: { "Content-Type": "application/json", Authorization: `Bearer ${w.key()}` },
-          body: JSON.stringify({ model: AI.model, temperature: 0, stream: false, max_tokens: most, reasoning_effort: "minimal", messages: [{ role: "system", content: system }, { role: "user", content: prompt }] }),
+          body: JSON.stringify({ model: set.ai.model, temperature: 0, stream: false, max_tokens: most, reasoning_effort: "minimal", messages: [{ role: "system", content: system }, { role: "user", content: prompt }] }),
         });
         status = r.status;
         const x = await r.json();
         if (r.ok) {
           const sent = Number(x.usage?.prompt_tokens) || 0, got = Math.max(Number(x.usage?.completion_tokens) || 0, (Number(x.usage?.total_tokens) || 0) - sent);
-          await w.sql`update saver.spent set sent = sent + ${sent}, got = got + ${got} where ai = ${AI.id} and day = ${ai_day()} and kind = ${kind}`;
+          await w.sql`update saver.spent set sent = sent + ${sent}, got = got + ${got} where ai = ${set.ai.id} and day = ${ai_day()} and kind = ${kind}`;
           const text = (x.choices?.[0]?.message?.content ?? "").trim();
           if (!text || x.choices[0].finish_reason === "length") throw new Silent("no whole answer");
           return { text, sent, got };
@@ -187,14 +195,14 @@ export function make(w: World) {
     const no = "วันนี้เริ่มใช้จากเครือข่ายนี้หลายครั้งแล้ว ลองใหม่พรุ่งนี้";
     await guard(w.sql, place, "guests", "day", GUARD.new_guests_from_one_place_a_day, no);
     await guard(w.sql, "all", "guests", "day", GUARD.new_guests_a_day, no);
-    await tidy();
+    w.later(tidy());
     return { token: await token(w.sql, "g" + randomBytes(12).toString("hex"), "guest"), level: "guest" };
   }
 
   async function about(me: Me) {
     const some: Record<string, unknown> = {};
     for (const k of KINDS) some[k] = await left(w.sql, me, k);
-    return { level: me.level, files_kept: LEVELS[me.level].files_kept, left: some, ais: [{ id: AI.id, name: AI.name, note: AI.note, agree }] };
+    return { level: me.level, files_kept: set.levels[me.level].files_kept, left: some, ais: [{ id: set.ai.id, name: set.ai.name, note: set.ai.note, agree: agree_to(set.ai) }] };
   }
 
   async function code(body: any, place: string) {
@@ -275,11 +283,11 @@ export function make(w: World) {
       throw new No(400, "columns", "ส่งชื่อคอลัมน์มาไม่ถูกรูปแบบ");
     }
     const columns = body.columns.map((c: any) => `- ${c.name.trim().split(/\s+/).join(" ")} (${["text", "number", "date", "order"].includes(c.kind) ? c.kind : "text"})`); // nothing else of the file goes on
-    if (!LEVELS[me.level].read.times) closed(me, "read");
+    if (!set.levels[me.level].read.times) closed(me, "read");
     agreed(body);
     const name = await together(async (q) => { // a refusal takes back all that was taken before it
       const name = await turn(q, me, "read");
-      await guard(q, me.who, "tries", "day", LEVELS[me.level].read.times * GUARD.tries_for_each_time, "วันนี้ลองหลายครั้งแล้ว เริ่มใหม่พรุ่งนี้");
+      await guard(q, me.who, "tries", "day", set.levels[me.level].read.times * GUARD.tries_for_each_time, "วันนี้ลองหลายครั้งแล้ว เริ่มใหม่พรุ่งนี้");
       if (!await spend(q, "read", 0)) throw full();
       return name;
     });
@@ -298,7 +306,7 @@ export function make(w: World) {
 
   function long(me: Me, body: any): [string, number] {
     if (body.kind !== "summary" && body.kind !== "translate") throw new No(400, "kind", "ไม่รู้จักงานนี้");
-    const rule = LEVELS[me.level][body.kind];
+    const rule = set.levels[me.level][body.kind];
     if (!rule.times) closed(me, body.kind);
     return [body.kind, rule.letters];
   }
@@ -328,8 +336,8 @@ export function make(w: World) {
       if ((await q`select 1 from saver.jobs where who = ${me.who} and state = 'working'`).length) throw new No(409, "busy", "มีงานที่กำลังทำอยู่ รอให้เสร็จก่อนแล้วค่อยเริ่มงานใหม่");
       const name = await turn(q, me, kind);
       await guard(q, me.who, "jobs", "day", GUARD.jobs_started_a_day, "วันนี้เริ่มงานหลายครั้งแล้ว ลองใหม่พรุ่งนี้");
-      if (!await spend(q, kind, AI.kept_for_questions)) throw full();
-      await q`insert into saver.jobs (id, who, tap, kind, state, ai, span, made, part) values (${id}, ${me.who}, ${tap}, ${kind}, 'working', ${AI.id}, ${name}, ${w.clock()}, ${part})`;
+      if (!await spend(q, kind, set.ai.kept_for_questions)) throw full();
+      await q`insert into saver.jobs (id, who, tap, kind, state, ai, span, made, part) values (${id}, ${me.who}, ${tap}, ${kind}, 'working', ${set.ai.id}, ${name}, ${w.clock()}, ${part})`;
       return null;
     });
     if (!old) w.later(run(id, text)); // the text stands nowhere but in the memory of this run
@@ -338,7 +346,7 @@ export function make(w: World) {
 
   async function run(id: string, text: string) {
     try {
-      const a = await call(JOB, `TASK: สรุปทั้งไฟล์\n\nFILE text.txt:\n${text}`, 16000, GUARD.seconds_a_job, "summary", AI.kept_for_questions);
+      const a = await call(JOB, `TASK: สรุปทั้งไฟล์\n\nFILE text.txt:\n${text}`, 16000, GUARD.seconds_a_job, "summary", set.ai.kept_for_questions);
       const odd = unknown_figures(text, a.text);
       const told = odd.length ? ["ตัวเลขในสรุปที่ไม่พบในไฟล์ ให้ตรวจก่อนใช้: " + odd.slice(0, 12).join(", ") + (odd.length > 12 ? ` และอีก ${odd.length - 12}` : "")] : [];
       await w.sql`update saver.jobs set state = 'done', ended = ${w.clock()}, result = ${a.text}, told = ${w.sql.json(told)}, sent = ${a.sent}, got = ${a.got} where id = ${id} and state = 'working'`;
@@ -376,10 +384,12 @@ export function make(w: World) {
   async function tidy() {
     const now = w.clock();
     for (const r of await w.sql`select id from saver.jobs where state = 'working' and made < ${now - GUARD.seconds_a_job - 40}`) await failed(r.id);
-    await w.sql`delete from saver.jobs where state <> 'working' and ended < ${now - GUARD.hours_a_result_is_kept * 3600}`;
-    await w.sql`delete from saver.uses where until < ${now}`;
-    await w.sql`delete from saver.codes where until < ${now}`;
-    await w.sql`delete from saver.tokens where used < ${now - (180 * 86400)}`;
+    await Promise.all([
+      w.sql`delete from saver.jobs where state <> 'working' and ended < ${now - GUARD.hours_a_result_is_kept * 3600}`,
+      w.sql`delete from saver.uses where until < ${now}`,
+      w.sql`delete from saver.codes where until < ${now}`,
+      w.sql`delete from saver.tokens where used < ${now - (180 * 86400)}`,
+    ]);
   }
 
   // ---------------------------------------------------------------- the door
@@ -397,7 +407,12 @@ export function make(w: World) {
 
   async function answer(r: Request, path: string): Promise<[number, unknown]> {
     const at = `${r.method} ${path}`;
-    if (at === "GET /v1/health") return [200, { ok: true, trial: true, ways: { email: true, google: false }, ai: Boolean(w.key()) }];
+    await fresh();
+    if (at === "GET /v1/health") return [200, { ok: true, trial: true, ways: { email: true, google: false }, ai: ready() }];
+    if (at === "GET /v1/settings") {
+      const level = (x: any) => ({ files_kept: x.files_kept, read: x.read, summary: x.summary, translate: x.translate });
+      return [200, { app: set.app, message: set.message, levels: { guest: level(set.levels.guest), member: level(set.levels.member) }, ai: { on: ready(), name: set.ai.name, note: set.ai.note } }];
+    }
     const place = "p" + await mark("place", r.headers.get("cf-connecting-ip") ?? r.headers.get("x-forwarded-for")?.split(",")[0].trim() ?? "");
     const given = await body(r);
     if (at === "POST /v1/start") return [200, await start(place)];

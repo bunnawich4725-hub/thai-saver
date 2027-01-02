@@ -1,4 +1,4 @@
-"""Second live round before 2.1. Each version is used as it is released: the AI writes the arguments from that version's description, then answers from that version's SKILL.md with what its code printed. run.py OLD NEW; everything printed is sealed by the workflow. Requests with the same text are sent once."""
+"""Third live round before 2.1. Each version is used as it is released: the AI writes the arguments from that version's description, then answers from that version's SKILL.md with what its code printed. run.py OLD NEW; everything printed is sealed by the workflow. Requests with the same text are sent once."""
 import hashlib,json,os,re,subprocess,sys,tempfile,threading,time,urllib.error,urllib.request
 from concurrent.futures import ThreadPoolExecutor
 HERE=os.path.dirname(os.path.abspath(__file__)); CODE=dict(old=os.path.abspath(sys.argv[1]),new=os.path.abspath(sys.argv[2])); KEY=os.environ.pop("KEY","").strip(); BASE=os.environ.get("BASE") or "https://generativelanguage.googleapis.com"; GAP=float(os.environ.get("GAP","4.5"))

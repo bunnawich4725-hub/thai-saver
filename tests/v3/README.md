@@ -30,3 +30,18 @@ No AI has been asked with these packs yet.
 
 With slots: 44 right before, 104 after, 8 told (`200-` among `200`: not read, and told). Tokens of the answers, by estimate: 101,824 before, 108,129 after.
 The questions that were used while the code was written (240, 282 and 3,088 of SQUALL): none that was right is wrong now. tests/silent.py holds small cases of the same kinds.
+
+# The third locked exam: what tables could not do, or lost to others
+
+`locked3.sha256` was committed before the code was changed. 114 made-up questions, each asked alone and with slots, kept outside this repository. Before: with slots 48 right, 66 told that it can't be worked out, none silent; alone 38 right, 27 silently wrong.
+
+The closed list of this round. What is not on it waits for the next one, and a change that makes a right answer wrong is taken out:
+
+| | Change | Passes when |
+|---|---|---|
+| 1 | A first column of numbers (a year, a rank) and places written 1st, 2nd can be compared, never added up | more of the 3,088 SQUALL questions right, no more silent |
+| 2 | The middle value (มัธยฐาน, median), also for each group | the exam |
+| 3 | A figure from two tables that share one column, where every code stands once in the second table; else refused | the exam; a code twice, or without a row, is never silent |
+| 4 | Without slots: "ตั้งแต่วันที่ 5 ถึง 20", two columns to group by, one column times another | none of the 27 silent |
+| 5 | A file of 300,000 rows | 10 seconds or less, the same answers |
+| 6 | The orders of SKILL.md that come again with every question | at least 40 % fewer tokens, no order lost |

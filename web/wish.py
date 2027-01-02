@@ -462,6 +462,7 @@ class Reader:
         num = "[" + self.cls("fig")[1:-1] + "".join(ch for ch, k in self.tok.items() if k[0] == "col" and k[1] in self.s.number) + "]"
         text = "".join(ch for ch, k in self.tok.items() if k[0] == "col" and k[1] not in self.s.number) or "\uf8ff"
         guard = lambda p: rf"(?<!ไม่)(?<![a-z])(?:{p})(?![a-z])"
+        self.sub(rf"(?<!ละ)(?<!ตาม)(?<!ราย)(?<!ไม่)(?:มี\s*)?([{text}])\s*(?:มี|ทั้งหมด|อยู่|\s)*กี่\s*(?:ชนิด|แบบ|ประเภท|อย่าง|คน|ราย(?!การ)|แห่ง|เจ้า)", r"กี่ \1 ")  # มีสินค้ากี่ชนิด: the thing first, then the word that counts its kinds
         every = [("D", rf"(?:จำนวน\s*|มี\s*)?กี่\s*[{text}]"), ("C", guard(COUNT)), ("max", guard(MOST)), ("min", guard(LEAST)), *((k, guard(v)) for k, v in HEAR.items()), ("M", num)]
         for m in re.finditer("|".join(f"(?P<{k}>{p})" for k, p in every), self.q):  # the figures and the ways to work them out, in the order of the words
             k = m.lastgroup

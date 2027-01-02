@@ -38,7 +38,8 @@ jobs:
             adb install -r /tmp/app.apk
             for i in 1 2 3 4 5 6 7 8 9 10; do adb shell ls /sdcard/Android >/dev/null 2>&1 && break; sleep 3; done
             adb shell mkdir -p /sdcard/Download
-            adb push /tmp/phone/phone-files/sales-small.csv /tmp/phone/phone-files/sales-large.xlsx /sdcard/Download/
+            cp tests/docs/files/handbook-chrome.pdf /tmp/phone/phone-files/handbook.pdf
+            adb push /tmp/phone/phone-files/handbook.pdf tests/docs/files/handbook.docx tests/docs/tables/sales.xls tests/docs/tables/sales.ods /tmp/phone/phone-files/sales.tsv /tmp/phone/phone-files/sales-small.csv /tmp/phone/phone-files/sales-large.xlsx /sdcard/Download/
             adb shell content call --method scan_volume --uri content://media --arg external_primary
             NODE_PATH=/tmp/n/node_modules node tests/app_phone.js /tmp/phone/out
       - name: Keep the result

@@ -11,6 +11,11 @@ for name, k in ("small", 300), ("large", 10000):
     if name == "small":
         with open(os.path.join(out, "sales-small.csv"), "w", encoding="utf-8-sig", newline="") as f:
             csv.writer(f).writerows([head, *rows])
+        want["fewer"] = f"{sum(x[3] for x in rows):,}"
+        with open(os.path.join(out, "sales.tsv"), "w", encoding="utf-8-sig", newline="") as f:
+            csv.writer(f, delimiter="\t").writerows([head, *rows])
+        with open(os.path.join(out, "sales.xlsx"), "wb") as f:
+            f.write(take.book([("ขาย", [12] * 5, [head, *rows])]))
     else:
         with open(os.path.join(out, "sales-large.xlsx"), "wb") as f:
             f.write(take.book([("ขาย", [12] * 5, [head, *rows])]))

@@ -76,6 +76,9 @@ if __name__ == "__main__":
         missed += [] if f"ข้อ {n}" in on else [(q, n, on)]
     print(f"{len(ASKS)} questions: the clause is the first in {first}, among the three in {len(ASKS) - len(missed)}", missed)
     t("the clause is among the three in 9 of 10", len(missed) <= len(ASKS) // 10, missed)
+    for q in ("ค่าเดินทางไปราชการ", "โบนัสประจำปี", "วันลาพักร้อน", "เบี้ยขยัน", "ค่าตอบแทนกรรมการ", "เงินปันผล", "เงินเดือนพนักงาน", "ดอกเบี้ยเงินกู้"):
+        r = call("places", q)["ok"]
+        t("a word that the document does not have is told", not r["found"] or any("คำว่า" in n for n in r["notes"]), (q, r))
     r = call("places", "ข้อ 40 ว่าอย่างไร")["ok"]
     t("a clause that is not there is told, and no other is given for it", not r["found"] and r["notes"] and "ข้อ 40" in r["notes"][0], r)
     r = call("places", "zzqx wwkk")["ok"]

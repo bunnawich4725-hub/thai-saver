@@ -126,6 +126,20 @@ def excerpt(text, runs):
     return ("…" if at else "") + text[at:end].strip() + ("…" if end < len(text) else ""), True, bool(BUT.search(rest))
 
 
+def absent(q, every):
+    """Words of the question that the document has only in part, or as chance pieces of two or three letters: ค่าปรับ, where it has ค่าธรรมเนียม and ได้รับ. paper.unknown() counts such pieces as found."""
+    out = []
+    for w in re.split(r"[\s,/()\"“”]+", paper.ASKING.sub(" ", q)):
+        n = paper.norm(w)
+        seen = [False] * len(n)
+        for i in range(len(n) - 3):
+            if n[i:i + 4] in every:
+                seen[i:i + 4] = [True] * 4
+        if len(n) >= 4 and re.search("[ก-๙]", n) and sum(seen) < len(n) * 0.62:  # เงินปันผล, where it has เงินประกัน, is .56
+            out.append(w)
+    return out
+
+
 def places(q):
     if "paper" not in DOC:
         raise Refused("ยังไม่ได้เปิดเอกสาร")
@@ -143,6 +157,7 @@ def places(q):
         return {"found": [], "more": 0, "named": "", "notes": [f"ไม่พบ {what} ในเอกสารนี้{there}"]}
     rest, every, ranked, _ = paper.order(doc, q, None, pool or doc.parts)
     lost = paper.unknown(doc, rest, every)
+    part = [w for w in absent(rest, every) if w not in lost]
     if pool:  # a page or a clause that was named: what stands there, in the order of the document unless more is asked of it
         asks = q.strip() != named and len(paper.norm(paper.ASKING.sub("", build.arabic(q).replace(said, "").replace("มี", "").replace("ว่า", "")))) > 3
         some = [p for s, p in ranked] if asks and len(pool) > MOST else list(pool)
@@ -153,6 +168,8 @@ def places(q):
         return {"found": [], "more": 0, "named": "", "notes": ["ไม่พบส่วนที่ใกล้กับคำถามในเอกสารนี้ เอกสารอาจใช้คำอื่น ลองถามด้วยคำที่น่าจะอยู่ในเอกสาร"]}
     if lost and not pool:
         notes.append(f"เอกสารไม่ได้ใช้คำว่า '{', '.join(lost)}' ส่วนข้างล่างอาจไม่ใช่เรื่องที่ถาม")
+    elif part and not pool:
+        notes.append(f"เอกสารไม่มีคำว่า '{', '.join(part)}' ตรงๆ อ่านดูก่อนว่าส่วนข้างล่างใช่เรื่องที่ถามไหม")
     for line in paper.missing_number(doc, q):
         m = re.match(r"CHECK: '(.+?)'", line)
         notes.append(f"ไม่พบ {m[1]} ในเอกสารนี้ ส่วนข้างล่างเป็นของเลขอื่น" if m else thai(line))

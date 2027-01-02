@@ -147,17 +147,25 @@ function answer(piece, said, asked = []) {
 }
 
 const numbers = s => (arab(s).replace(/\u200b/g, "").match(/\d[\d,]*(?:\.\d+)?/g) || []).map(x => x.replace(/,/g, ""));
-const WORTH = { "พัน": 1e3, "หมื่น": 1e4, "แสน": 1e5, "ล้าน": 1e6, thousand: 1e3, million: 1e6, mn: 1e6, billion: 1e9, bn: 1e9, trillion: 1e12 };
-const scaled = s => [...arab(s).replace(/\u200b/g, "").matchAll(/(\d[\d,]*(?:\.\d+)?)(?:\s*((?:พัน(?!ธ)|หมื่น|แสน|ล้าน)+|(?:thousand|million|mn|billion|bn|trillion)\b))?/gi)]
-  .map(m => [m[1].replace(/,/g, ""), ((m[2] || "").toLowerCase().match(new RegExp(Object.keys(WORTH).join("|"), "g")) || []).reduce((a, w) => a * WORTH[w], 1)]);
+const SCALED = /([$€£฿]\s?)?(\d[\d,]*(?:\.\d+)?)(?:\s*\(?((?:พัน(?!ธ)|หมื่น|แสน|ล้าน)+|(?:[Tt]housand|[Mm]illion|[Bb]illion|[Tt]rillion|[Mm]n|[Bb]n)\b)|([KMBT])\b)?/g;
+const WORTH = { "พัน": 1e3, "หมื่น": 1e4, "แสน": 1e5, "ล้าน": 1e6, thousand: 1e3, million: 1e6, mn: 1e6, billion: 1e9, bn: 1e9, trillion: 1e12, K: 1e3, M: 1e6, B: 1e9, T: 1e12 }, EACH = new RegExp(Object.keys(WORTH).join("|"), "g");
+function scaled(s) {  // [a number, what it may have to be multiplied by]
+  s = arab(s).replace(/\u200b/g, ""); const out = []; let after = 0;
+  for (const m of [...s.matchAll(SCALED)].reverse()) {
+    const one = ((m[3] || "").toLowerCase().match(EACH) || (m[4] ? [m[4]] : [])).reduce((a, w) => a * WORTH[w], 1), end = m.index + m[0].length;
+    let by = m[4] && !m[1] ? [one, 1] : [one];
+    if (one === 1 && out.length && /^\s*(?:-|–|to|or|and|ถึง|หรือ|และ)\s*$/.test(s.slice(end, after))) by = [1, ...out[out.length - 1][1]];
+    out.push([m[2].replace(/,/g, ""), by]); after = m.index;
+  }
+  return out.reverse();
+}
 function lost(line, turned) {
-  const have = scaled(turned), out = [];
+  const have = scaled(turned), out = [], words = /(?<![\d\s(])\s*(?:พัน(?!ธ)|หมื่น|แสน|ล้าน)|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|a|half|few|several)\s+(?:thousand|million|billion|trillion)/i.test(turned.replace(SCALED, "0"));
   for (const [n, by] of scaled(line)) {
     const also = /^\d{4}$/.test(n) ? [n, String(+n + 543), String(+n - 543)] : [n];
-    let i = have.findIndex(x => x[1] === by && also.includes(x[0]));
-    if (i < 0) i = have.findIndex(x => (by > 1 || x[1] > 1) && Math.abs(x[0] * x[1] - n * by) <= 1e-9 * n * by);
-    if (i < 0) i = have.findIndex(x => also.includes(x[0]) && (by === 1 || x[1] === 1));
-    if (i >= 0) have.splice(i, 1); else if (!/^(?:1?\d|20)$/.test(n) || have.some(x => x[0] === n)) out.push(n);
+    let i = have.findIndex(x => also.includes(x[0]) && by.some(p => x[1].includes(p)));
+    if (i < 0) i = have.findIndex(x => by.some(p => x[1].some(q => Math.max(p, q) > 1 && Math.abs(x[0] * q - n * p) <= 1e-9 * n * p)));
+    if (i >= 0) have.splice(i, 1); else if (!/^(?:1?\d|20)$/.test(n) || have.some(x => x[0] === n) || !by.includes(1) && !words) out.push(n);
   }
   return out;
 }

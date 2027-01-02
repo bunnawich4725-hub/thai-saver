@@ -177,31 +177,36 @@ def answer(piece, said, asked=()):
     return out, names
 
 
-SCALED = re.compile(r"(\d[\d,]*(?:\.\d+)?)(?:\s*((?:พัน(?!ธ)|หมื่น|แสน|ล้าน)+|(?:thousand|million|mn|billion|bn|trillion)\b))?", re.I)
-WORTH = {"พัน": 1e3, "หมื่น": 1e4, "แสน": 1e5, "ล้าน": 1e6, "thousand": 1e3, "million": 1e6, "mn": 1e6, "billion": 1e9, "bn": 1e9, "trillion": 1e12}
+SCALED = re.compile(r"([$€£฿]\s?)?(\d[\d,]*(?:\.\d+)?)(?:\s*\(?((?:พัน(?!ธ)|หมื่น|แสน|ล้าน)+|(?:[Tt]housand|[Mm]illion|[Bb]illion|[Tt]rillion|[Mm]n|[Bb]n)\b)|([KMBT])\b)?")
+WORTH = {"พัน": 1e3, "หมื่น": 1e4, "แสน": 1e5, "ล้าน": 1e6, "thousand": 1e3, "million": 1e6, "mn": 1e6, "billion": 1e9, "bn": 1e9, "trillion": 1e12, "K": 1e3, "M": 1e6, "B": 1e9, "T": 1e12}
 
 
 def scaled(s):
-    """[(a number as it stands, what the word behind it makes of it: 1.4 แสนล้าน is 140 billion; 1 without such a word)]"""
-    out = []
-    for n, word in SCALED.findall(s.translate(DIGITS).replace("\u200b", "")):
+    """[(a number as it stands, what it may have to be multiplied by)]: 1.4 แสนล้าน by 1e11, 1.4 by 1, the 5 of "5 to 10 million" and 7B by one or the other."""
+    s = s.translate(DIGITS).replace("\u200b", "")
+    found, out = list(SCALED.finditer(s)), []
+    for m in reversed(found):
         by = 1
-        for w in re.findall("|".join(WORTH), word.lower()):
+        for w in re.findall("|".join(WORTH), (m[3] or "").lower()) or [m[4]] * bool(m[4]):
             by *= WORTH[w]
-        out.append((n.replace(",", ""), by))
-    return out
+        by = {by, 1} if m[4] and not m[1] else {by}
+        if by == {1} and out and re.fullmatch(r"\s*(?:-|–|to|or|and|ถึง|หรือ|และ)\s*", s[m.end():after]):
+            by = by | out[-1][1]
+        out.append((m[2].replace(",", ""), by))
+        after = m.start()
+    return out[::-1]
 
 
 def lost(line, turned):
-    """Numbers of a line that its translation lacks. A year may change between พ.ศ. and ค.ศ., and 144.137 billion may be 1.44137 แสนล้าน, but not 144.137 ล้าน; a small number may be a word, so those are not told."""
+    """Numbers of a line that its translation lacks. A year may change between พ.ศ. and ค.ศ., and 144.137 billion may be 1.44137 แสนล้าน, but not 144.137 ล้าน or 144.137 alone; a small number may be a word, so those are not told."""
     has, out = scaled(turned), []
+    words = re.search(r"(?<![\d\s(])\s*(?:พัน(?!ธ)|หมื่น|แสน|ล้าน)|\b(?:one|two|three|four|five|six|seven|eight|nine|ten|a|half|few|several)\s+(?:thousand|million|billion|trillion)", re.sub(SCALED, "0", turned), re.I)
     for n, by in scaled(line):
         also = [n] + ([str(int(n) + d) for d in (543, -543)] if re.fullmatch(r"\d{4}", n) else [])
-        fits = [x for x in has if x[1] == by and x[0] in also] or [x for x in has if (by > 1 or x[1] > 1) and abs(float(x[0]) * x[1] - float(n) * by) <= 1e-9 * float(n) * by]
-        fits = fits or [x for x in has if x[0] in also and 1 in (by, x[1])]
+        fits = [x for x in has if x[0] in also and by & x[1]] or [x for x in has if any(max(p, q) > 1 and abs(float(x[0]) * q - float(n) * p) <= 1e-9 * float(n) * p for p in by for q in x[1])]
         if fits:
             has.remove(fits[0])
-        elif not re.fullmatch(r"1?\d|20", n) or any(x[0] == n for x in has):
+        elif not re.fullmatch(r"1?\d|20", n) or any(x[0] == n for x in has) or 1 not in by and not words:
             out.append(n)
     return out
 

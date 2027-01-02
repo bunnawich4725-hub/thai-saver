@@ -69,7 +69,7 @@ AI เขียนต่อท้ายคำถามได้ว่าเข�
 | ยอดที่ต้องใช้สองตาราง | ไม่คำนวณ | เชื่อมด้วยรหัสที่มีทั้งสองตาราง รหัสซ้ำในตารางที่สองจะไม่รวม รหัสที่ไม่มีคู่จะบอก เมื่อมีคำใบ้ |
 | คอลัมน์ปีหรืออันดับ | ไม่ใช้เป็นตัวเลข | เปรียบเทียบและหาค่าสูงสุดได้ แต่ไม่นำมาบวก |
 | ช่วงวันที่ แยกสองคอลัมน์ คูณสองคอลัมน์ โดยไม่มีคำใบ้ | มักผิดโดยไม่เตือน | คำนวณตามคำถาม |
-| ตาราง 300,000 แถว | 128 วินาที | 15 วินาที |
+| ตาราง 300,000 แถว | 152 วินาที | 21 วินาที |
 
 ![ข้อสอบล็อกสามชุด ผิดไม่เตือนจาก 80 เหลือ 4 จาก 90 เหลือ 0 และจาก 27 เหลือ 0](images/exam21-th.png)
 
@@ -175,7 +175,7 @@ T คือเครื่องมือตารางสำหรับ AI �
 | งานวิเคราะห์ 72 ข้อ | 64 / 8 / 0 | 68 / 0 / 4 | 72 / 0 / 0 |
 
 - **โทเคนรับเข้าต่อข้อที่ถูก ถามไฟล์ละข้อ:** 1,063 ถึง 1,213 เทียบกับ 13,620 ถึง 27,603 (2.0 ใช้ 1,366 ถึง 2,091) ถาม 10 ข้อในไฟล์เดียว ได้ 5,272 เทียบกับ 8,890 ต่อข้อ แต่ถ้านับข้อความซ้ำครั้งเดียว T ใช้น้อยกว่า คือ 460 เทียบกับ 501 นับด้วย o200k จากข้อความที่ส่ง ไม่ได้ถาม AI จริง
-- **ความเร็ว:** ตาราง 300,000 แถว T ใช้ 3.8 วินาที เราใช้ 15 วัดคนละเครื่อง
+- **ความเร็ว:** ตาราง 300,000 แถว T ใช้ 3.8 วินาที เราใช้ 21 วัดคนละเครื่อง
 - **ที่เรายังทำไม่ได้:** เลือกกลุ่มที่ยอดรวมเกินเกณฑ์ และคำถามที่พูดว่า "ทั้งสามไฟล์" โค้ดบอกว่าทำไม่ได้ทุกข้อ
 - **เมื่อไม่มีคำใบ้:** งานวิเคราะห์ชุดนี้เราถูก 52 ข้อ ไม่มีผิดไม่เตือน จากเดิมถูก 36 และผิดไม่เตือน 12
 - **ไม่เป็นกลางทั้งหมด:** เราสร้างข้อสอบ และใช้ผลรอบแรกกับ SQUALL เลือกสิ่งที่จะแก้ ก่อนแก้ 2.0 ผิดไม่เตือน 24 จาก 162 ข้อ ไม่นับไฟล์หน่วยปน 6 ข้อ เพราะเกณฑ์ของสองฝั่งต่างกัน
@@ -233,7 +233,7 @@ T คือเครื่องมือตารางสำหรับ AI �
 - **ช่วงปีในคำถาม:** อาจถูกใช้กับคอลัมน์ผิดแล้วได้ 0 แถว
 - **ค่าที่ต่างกันแค่เครื่องหมาย:** เช่น @MIN กับ MIN ถูกนับรวมกัน
 - **คำว่า "แปล" ในคำถาม:** เช่น "ใครเป็นผู้แปล" ถูกอ่านเป็นคำสั่งแปลทั้งไฟล์ ระบบจะถามก่อนทำ
-- **ไฟล์ใหญ่ยังช้า:** ตารางเดียว 300,000 แถวใช้ 15 วินาทีใน 2.1
+- **ไฟล์ใหญ่ยังช้า:** ตารางเดียว 300,000 แถวใช้ 21 วินาทีใน 2.1
 - **ใช้ในแชทธรรมดาไม่ได้:** ต้องใช้ใน Claude Code, ในโปรแกรม AI ที่รันคำสั่งได้ หรือผ่านคำสั่งในเครื่องที่ใช้ key ของบริการ AI นั้น
 - **ไม่ช่วยลดโทเคนในงานเขียนโค้ด**
 - **Windows ที่ไม่มี Git:** ใน Claude Code ต้องกดอนุญาตก่อน และใช้โทเคนเพิ่มอีกหนึ่งรอบ
@@ -475,7 +475,7 @@ Two things are new: totals from tables that were wrong without a warning, and [w
 | A figure from two tables | Not calculated | Linked by a code both have. Refused if a code stands twice in the second table, and codes without a match are told. With hints |
 | A column of years or ranks | Not used as numbers | Compared, with a highest and lowest, never added up |
 | A span of days, two group columns or a product, without hints | Mostly silently wrong | Worked out from the question |
-| A table of 300,000 rows | 128 seconds | 15 seconds |
+| A table of 300,000 rows | 152 seconds | 21 seconds |
 
 ![Three locked exams: silent errors fell from 80 to 4, from 90 to 0 and from 27 to 0](images/exam21-en.png)
 
@@ -581,7 +581,7 @@ T is another table tool for AIs, which we do not name. It is not an AI service a
 | Analysis jobs, 72 | 64 / 8 / 0 | 68 / 0 / 4 | 72 / 0 / 0 |
 
 - **Input tokens per right answer, one question per file:** 1,063 to 1,213 against 13,620 to 27,603 (version 2.0: 1,366 to 2,091). With 10 questions on one file, 5,272 against 8,890 per question, but with repeated text counted once T uses fewer, 460 against 501. Counted with o200k on the text that is sent, without asking an AI.
-- **Speed:** on 300,000 rows T takes 3.8 seconds and thai saver 15, on different machines.
+- **Speed:** on 300,000 rows T takes 3.8 seconds and thai saver 21, on different machines.
 - **What thai saver still cannot do:** choosing groups whose total passes a limit, and questions that say "all three files". The code says so every time.
 - **Without hints** thai saver had 52 of the analysis jobs right and none silently wrong, where 2.0 had 36 and 12.
 - **Not fully neutral:** we made the questions and used the first results and SQUALL to choose what to mend. Before that, 2.0 was silently wrong on 24 of the 162. 6 questions on mixed units are left out, because the two sides were not graded alike there.
@@ -632,7 +632,7 @@ Figures here were measured on 2.0 unless stated. Version 2.1 changes tables and 
 - **A figure that "is" some number,** such as the total price where จำนวน is 12: without a hint, code may not apply the condition and does not say so.
 - **A range of years in the question** may be applied to the wrong column and give 0 rows.
 - **Values that differ only by a sign,** such as @MIN and MIN, are counted together.
-- **Large files are still slow:** one table of 300,000 rows takes 15 seconds in 2.1.
+- **Large files are still slow:** one table of 300,000 rows takes 21 seconds in 2.1.
 - **Not for an ordinary chat:** it needs Claude Code, an AI program that can run commands, or the command on your computer with a key of an AI service.
 - **Scanned or locked PDFs** can't be read, and coding tasks are not helped.
 
@@ -741,7 +741,7 @@ The examples on this page use shop files only to show what it does. The White Pa
 - เงื่อนไขที่โค้ดใช้ไม่ได้มีคำเตือนเป็นส่วนใหญ่
 - ค่าสูงสุดและต่ำสุดแสดงทั้งแถว และนับจำนวนที่ไม่ซ้ำได้ เมื่อมีคำใบ้
 - ตารางไม่เกิน 40 แถวส่งทั้งตาราง เมื่อใช้กับโปรแกรม AI อื่นหรือ `/thai`
-- ตาราง 300,000 แถวเร็วขึ้นจาก 128 วินาที เหลือ 15 วินาที
+- ตาราง 300,000 แถวเร็วขึ้นจาก 152 วินาที เหลือ 21 วินาที
 - คำนวณมัธยฐาน ยอดจากสองตารางที่มีรหัสตรงกัน ช่วงวันที่ และยอดแยกตามสองคอลัมน์ได้
 
 ### 2.0 (1 ม.ค. 2027)

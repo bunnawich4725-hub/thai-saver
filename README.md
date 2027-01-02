@@ -37,7 +37,7 @@ Windows พิมพ์ `python` แทน `python3` ปิดแล้วเป
 - **ถามว่าใครมากที่สุด** ได้ชื่อมาพร้อมตัวเลข เมื่อ AI ใส่คำใบ้
 - **ทำได้เพิ่ม:** ค่ามัธยฐาน และยอดจากสองตารางที่มีรหัสตรงกัน เช่น จำนวนอยู่ชีตหนึ่ง ราคาอยู่อีกชีต เมื่อ AI ใส่คำใบ้
 - **ถามช่วงวันที่ แยกตามสองคอลัมน์ หรือคูณสองคอลัมน์** ได้ผลถูกแม้ไม่มีคำใบ้
-- **ตาราง 300,000 แถว** จาก 128 วินาที เหลือ 15 วินาที และโทเคนต่อข้อที่ถูกลดลง 22 ถึง 42% เมื่อมีคำใบ้
+- **ตาราง 300,000 แถว** จาก 152 วินาที เหลือ 21 วินาที และโทเคนต่อข้อที่ถูกลดลง 22 ถึง 42% เมื่อมีคำใบ้
 
 ![ข้อสอบล็อกสามชุด ผิดไม่เตือนจาก 80 เหลือ 4 จาก 90 เหลือ 0 และจาก 27 เหลือ 0](docs/images/exam21-th.png)
 
@@ -74,7 +74,7 @@ Windows พิมพ์ `python` แทน `python3` ปิดแล้วเป
 | **ไฟล์ไทยแบบที่ใช้จริง 162 ข้อ** ถูก / ผิดไม่เตือน | **154 / 0** | 76 / 78 | 132 / 30 |
 | **SQUALL 3,088 ข้อ** ถูก / ผิดไม่เตือน | 2,928 / **6** | 2,595 / 437 | **2,933** / 100 |
 | **งานวิเคราะห์ 72 ข้อ** ถูก / ผิดไม่เตือน | 64 / **0** | 68 / 4 | **72 / 0** |
-| ตาราง 300,000 แถว (วัดคนละเครื่อง) | 15 วินาที | **3.8 วินาที** | |
+| ตาราง 300,000 แถว (วัดคนละเครื่อง) | 21 วินาที | **3.8 วินาที** | |
 
 - **เราดีกว่า:** ผิดโดยไม่เตือนน้อยกว่า และใช้โทเคนต่อข้อที่ถูกน้อยกว่า ถามไฟล์ละข้อใช้ 1,063 ถึง 1,213 เทียบ 13,620 ถึง 27,603 ถามสิบข้อในไฟล์เดียวใช้ 5,272 เทียบ 8,890 ต่อข้อ
 - **T ดีกว่า:** งานวิเคราะห์ เช่น เลือกกลุ่มที่ยอดรวมเกินเกณฑ์ และความเร็ว
@@ -182,7 +182,7 @@ The example asks which items are running low. On Windows type `python` instead o
 - **"Who has the most"** gives the name with the figure, when the AI adds a hint.
 - **New figures:** the median, and totals that need two tables with a shared code, such as quantities in one sheet and prices in another, when the AI adds a hint.
 - **A span of days, two group columns or a product of two columns** now come out right without a hint.
-- **A table of 300,000 rows** takes 15 seconds, down from 128, and tokens per right answer fell by 22 to 42% with hints.
+- **A table of 300,000 rows** takes 21 seconds, down from 152, and tokens per right answer fell by 22 to 42% with hints.
 
 ![Three locked exams: silent errors fell from 80 to 4, from 90 to 0 and from 27 to 0](docs/images/exam21-en.png)
 
@@ -219,7 +219,7 @@ Tool T is another table tool for AIs, which we do not name. Both sides were give
 | **Real-life Thai file shapes, 162:** right / silently wrong | **154 / 0** | 76 / 78 | 132 / 30 |
 | **SQUALL, 3,088:** right / silently wrong | 2,928 / **6** | 2,595 / 437 | **2,933** / 100 |
 | **Analysis jobs, 72:** right / silently wrong | 64 / **0** | 68 / 4 | **72 / 0** |
-| Table of 300,000 rows (different machines) | 15 seconds | **3.8 seconds** | |
+| Table of 300,000 rows (different machines) | 21 seconds | **3.8 seconds** | |
 
 - **We do better** on silent errors, and on tokens: 1,063 to 1,213 per right answer against 13,620 to 27,603 with one question per file, and 5,272 against 8,890 per question with ten on one file.
 - **T does better** on analysis such as choosing groups whose total passes a limit, and on speed.

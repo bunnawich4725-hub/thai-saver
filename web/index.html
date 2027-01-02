@@ -3,97 +3,97 @@
 <head>
 <meta charset="utf-8">
 <title>ถามยอดจากไฟล์</title>
-<meta name="claude:search" content="หน้าเว็บต้นแบบของ thai saver สำหรับวางไฟล์ Excel หรือ CSV ภาษาไทยแล้วพิมพ์ถามยอด เช่น รวมจำนวนแยกตามสาขา. ระบบบอกว่าเข้าใจคำถามว่าอะไร ถามกลับเมื่อไม่แน่ใจ และแสดงยอด แถวที่ใช้ กับคำเตือน. คำนวณในเครื่องของผู้ใช้ ไม่ส่งไฟล์ออกไป. พื้นสีดาวเรือง คำตอบเป็นใบกระดาษ. A Thai spreadsheet calculator, like asking a pivot table in plain words.">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="claude:search" content="หน้าเว็บต้นแบบของ thai saver สำหรับวางไฟล์ Excel หรือ CSV ภาษาไทยแล้วพิมพ์ถามยอด เช่น รวมจำนวนแยกตามสาขา. ระบบบอกว่าเข้าใจคำถามว่าอะไร ถามกลับเมื่อไม่แน่ใจ และแสดงยอด แถวที่ใช้ กับคำเตือน. คำนวณในเครื่องของผู้ใช้ ไม่ส่งไฟล์ออกไป. หน้าแรกมีแค่ที่วางไฟล์กลางจอกับช่องแชทด้านล่าง พื้นขาวนวล ตัวเลขเขียวเข้ม. A Thai spreadsheet calculator, like asking a pivot table in plain words.">
+<meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;600;700&display=swap">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#ffc93c,#2c1808);--slip:light-dark(#fffdf7,#40260f);--ink:light-dark(#2b1a0f,#ffeccb);--soft:light-dark(#6d4a25,#dcb98a);--line:light-dark(#ead9b4,#64431f);--hot:light-dark(#b3122b,#ffc93c);--onhot:light-dark(#fff,#2c1808);--bar:light-dark(#f2a900,#d98e00);--warn:light-dark(#fff0c2,#5a3608)}
+:root{color-scheme:light dark;--bg:light-dark(#fafaf6,#111613);--card:light-dark(#fff,#1b221e);--ink:light-dark(#1b201d,#eceee9);--soft:light-dark(#5b635e,#a3ada6);--line:light-dark(#daded8,#36403a);--hot:light-dark(#1b4332,#93d6b1);--btn:light-dark(#1b4332,#2f6f53);--bar:light-dark(#b9d3c4,#3f6b55);--warn:light-dark(#fdecc8,#463511);--onwarn:light-dark(#6b4300,#ffdf9e)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Anuphan,"Noto Sans Thai",Sarabun,system-ui,sans-serif;overflow-x:clip}
-main{max-width:760px;margin:auto;padding:20px max(16px,env(safe-area-inset-right,0px)) 72px max(16px,env(safe-area-inset-left,0px))}
-header{display:flex;justify-content:space-between;gap:12px;font-size:15px}
-h1{font-size:clamp(34px,9vw,52px);line-height:1.15;margin:28px 0 22px;font-weight:700;text-wrap:balance}
-h2{font-size:19px;margin:0;line-height:1.45;font-weight:600}
+html,body{height:100%;overflow:hidden}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 "IBM Plex Sans Thai","Noto Sans Thai",Sarabun,system-ui,sans-serif;display:flex;flex-direction:column;height:100dvh}
 p{margin:0}
-button,select,textarea,.pick{font:inherit;color:inherit}
-button,.pick{min-height:44px;border:0;border-radius:10px;padding:8px 16px;cursor:pointer;background:transparent}
-button:focus-visible,textarea:focus-visible,select:focus-visible,input:focus-visible+.sheet .pick{outline:3px solid var(--hot);outline-offset:2px}
-.go,.pick{background:var(--hot);color:var(--onhot);font-weight:600}
-.line{background:transparent;box-shadow:inset 0 0 0 1.5px var(--line)}
-.text{text-decoration:underline;text-underline-offset:4px;padding-inline:4px}
-.sheet{display:block;position:relative;background:var(--slip);padding:34px 24px 30px;cursor:pointer;clip-path:polygon(0 0,calc(100% - 46px) 0,100% 46px,100% 100%,0 100%)}
-.sheet::after{content:"";position:absolute;right:0;top:0;border:23px solid;border-color:transparent transparent var(--bar) var(--bar)}
-.grid{display:grid;grid-template-columns:2fr 1fr 1.3fr;gap:9px 14px;margin:0 50px 26px 0}
-.grid i{height:13px;background:var(--line)}.grid i:nth-child(-n+3){background:var(--bar)}.grid i:last-child{background:var(--hot)}
-.sheet .pick{display:inline-block;padding:10px 24px;font-size:19px}
-.sheet small{display:block;margin-top:12px;font-size:15px;color:var(--soft)}
-.sheet.over{outline:4px dashed var(--hot);outline-offset:-10px}
-#file{position:absolute;opacity:0;width:1px;height:1px}
-.under{margin-top:18px;display:grid;gap:6px;justify-items:start}
-#state{margin-top:14px;font-size:15px}
-progress{width:100%;height:10px;accent-color:var(--hot);display:block}
-.bar{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;justify-content:space-between;margin:18px 0 12px}
-.bar b{overflow-wrap:anywhere}
-form{background:var(--slip);padding:12px}
-textarea{display:block;width:100%;border:0;background:transparent;resize:none;font-size:20px;line-height:1.45;padding:6px;min-height:68px;outline:0}
-form:focus-within{outline:3px solid var(--hot)}
-form div{display:flex;justify-content:flex-end;gap:10px}
-.tips{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 22px}
-.tips.row{flex-wrap:nowrap;overflow-x:auto;margin-inline:-16px;padding-inline:16px}.tips.row button{flex:none}
-.tips button{background:var(--slip);text-align:left;font-size:16px;padding:8px 14px}
-.slip{background:var(--slip);padding:20px 18px 14px;margin-bottom:18px;position:relative}
-.slip>*+*{margin-top:12px}
-.you{color:var(--soft);font-size:15px;overflow-wrap:anywhere}
-.sum{font-size:clamp(38px,11vw,60px);line-height:1.1;font-weight:700;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-.sum small{font-size:20px;font-weight:600}
-.from{font-size:15px;color:var(--soft)}
-.note{background:var(--warn);padding:10px 14px;font-size:16px}
+button,select,textarea{font:inherit;color:inherit}
+button{min-height:44px;border:0;border-radius:10px;padding:8px 14px;cursor:pointer;background:transparent}
+button:focus-visible,select:focus-visible,#file:focus-visible+#drop span{outline:3px solid var(--hot);outline-offset:3px}
+.text{text-decoration:underline;text-underline-offset:4px;padding-inline:0;color:var(--hot)}
+.line{background:var(--card);border:1px solid var(--line)}
+#file{position:fixed;opacity:0;width:1px;height:1px}
+#start{flex:1;display:grid}
+#drop{display:grid;place-content:center;justify-items:center;gap:14px;text-align:center;cursor:pointer;padding:24px;-webkit-tap-highlight-color:transparent}
+#drop svg{width:52px;height:52px;stroke:var(--hot);stroke-width:1.4}
+#drop span{font-size:22px;font-weight:600;color:var(--hot);border-radius:6px}
+body.over{background:color-mix(in srgb,var(--bar) 45%,var(--bg))}
+.mouse{display:none}@media(hover:hover) and (pointer:fine){.mouse{display:inline}.touch{display:none}}
+#work{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:18px max(16px,env(safe-area-inset-right,0px)) 24px max(16px,env(safe-area-inset-left,0px))}
+.col{max-width:720px;margin:auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 16px}
+.card b{overflow-wrap:anywhere}.card p{color:var(--soft);font-size:15px}
+.note{background:var(--warn);color:var(--onwarn);border-radius:10px;padding:10px 14px;font-size:16px}
 .note p+p{margin-top:8px}
-.heard{font-size:16px}
-.g{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;padding:7px 0;border-top:1px solid var(--line)}
-.g span{overflow-wrap:anywhere}.g b{font-variant-numeric:tabular-nums;text-align:right}
-.g i{grid-column:1/-1;height:8px;background:var(--bar);margin-top:3px}.g.top i{background:var(--hot)}.g.top span{font-weight:700}
-.acts{display:flex;flex-wrap:wrap;gap:4px 16px}
+#about{margin-top:10px}
+.tips{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.tips button{background:var(--card);border:1px solid var(--line);border-radius:22px;text-align:left;font-size:16px}
+.slip{margin-top:26px;scroll-margin-top:14px}.slip>*+*{margin-top:12px}
+.you{width:fit-content;max-width:88%;margin-left:auto;background:var(--btn);color:#fff;border-radius:16px 16px 4px 16px;padding:9px 15px;overflow-wrap:anywhere}
+.say{font-weight:600}
+.got{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:15px;color:var(--soft)}
+.got button{min-height:36px;padding:4px 11px;text-align:left;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:15px;border-radius:8px;overflow-wrap:anywhere}
+.sum{text-align:right;color:var(--hot);font-size:clamp(40px,12vw,60px);line-height:1.15;font-weight:700;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.sum small{font-size:22px}
+.sub{text-align:right;font-weight:600}
+.from{font-size:15px;color:var(--soft)}.sum+.from,.sub+.from{text-align:right}
+.g{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;padding:10px 4px;border-bottom:1px solid var(--line)}
+.g span{overflow-wrap:anywhere}.g b{font-weight:400;font-variant-numeric:tabular-nums;text-align:right}
+.g i{grid-column:1/-1;height:4px;border-radius:2px;background:var(--bar);margin-top:5px}.g.top i{background:var(--hot)}.g.top>*{font-weight:700}
+.rows{width:100%;background:var(--btn);color:#fff;font-weight:600;min-height:50px}
+.acts{display:flex;flex-wrap:wrap;gap:0 22px}
 .opts{display:grid;gap:8px}.opts button{text-align:left}
-.edit{display:grid;gap:10px;border-top:1px solid var(--line);padding-top:12px}
+.edit{display:grid;gap:10px}
 .edit label{display:grid;gap:2px;font-size:15px;color:var(--soft)}
-select{min-height:46px;font-size:17px;border:1.5px solid var(--line);border-radius:10px;padding:6px 10px;background:var(--slip);color:var(--ink);width:100%}
-.cond{display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--warn);padding-left:12px}
+select{min-height:46px;font-size:17px;border:1px solid var(--line);border-radius:10px;padding:6px 10px;background:var(--card);color:var(--ink);width:100%}
+.cond{display:flex;justify-content:space-between;align-items:center;gap:12px;border-top:1px solid var(--line)}
 .scroll{overflow:auto;max-height:420px}
 table{border-collapse:collapse;font-size:14px}th,td{padding:6px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap;max-width:260px;overflow:hidden;text-overflow:ellipsis}
 .wait::after{content:"";display:inline-block;width:.9em;height:.9em;margin-left:.5em;border:3px solid var(--line);border-top-color:var(--hot);border-radius:50%;animation:r 1s linear infinite;vertical-align:-.1em}
 @keyframes r{to{transform:rotate(1turn)}}
 @media(prefers-reduced-motion:reduce){.wait::after{animation:none}}
-footer{font-size:15px;margin-top:34px;max-width:60ch}
+#foot{padding:8px max(12px,env(safe-area-inset-right,0px)) max(10px,env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px))}
+#state{font-size:14px;color:var(--soft);padding:0 6px 8px}
+progress{width:100%;height:4px;accent-color:var(--hot);display:block}
+form{display:flex;align-items:flex-end;gap:2px;background:var(--card);border:1px solid var(--line);border-radius:26px;padding:4px}
+form:focus-within{border-color:var(--hot);box-shadow:0 0 0 1px var(--hot)}
+textarea{flex:1;border:0;background:transparent;resize:none;font-size:17px;line-height:1.5;padding:9px 4px;height:44px;max-height:130px;outline:0}
+textarea::placeholder{color:var(--soft)}
+.round{width:44px;padding:0;flex:none;border-radius:50%;display:grid;place-items:center}.round svg{width:22px;height:22px;stroke:currentColor;stroke-width:1.9}
+#send{background:var(--btn);color:#fff}
+svg{fill:none;stroke-linecap:round;stroke-linejoin:round}
+#small{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:0 14px;font-size:14px;color:var(--soft);text-align:center}
 </style>
 </head>
 <body>
-<main>
-<header><b>thai saver</b><span>ต้นแบบ 3.0</span></header>
-<section id="start">
-  <h1>วางไฟล์ แล้วถามยอดได้เลย</h1>
-  <input type="file" id="file" accept=".xlsx,.xlsm,.xls,.xlsb,.ods,.csv,.tsv,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
-  <label class="sheet" for="file" id="drop">
-    <span class="grid" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
-    <span class="pick">เลือกไฟล์</span>
-    <small>Excel หรือ CSV บนคอมลากมาวางตรงนี้ได้</small>
-  </label>
-  <div class="under"><p><b>ไฟล์อยู่ในเครื่องนี้เท่านั้น</b> หน้านี้คำนวณเองโดยไม่ส่งไฟล์ไปไหน</p>
-  <button class="text" id="sample" type="button">ลองกับไฟล์ตัวอย่างที่แต่งขึ้น</button></div>
-</section>
-<div id="state" role="status"><span id="say">กำลังโหลดตัวคำนวณ</span><progress id="got" max="100" value="0"></progress></div>
-<section id="work" hidden>
-  <div class="bar"><span><b id="name"></b> <span id="size"></span></span><button class="text" id="other" type="button">เปลี่ยนไฟล์</button></div>
+<input type="file" id="file" aria-label="เลือกไฟล์" accept=".xlsx,.xlsm,.xls,.xlsb,.ods,.csv,.tsv,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+<label id="drop" for="file" style="flex:1">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M12 18v-6M9.5 14.3 12 11.8l2.5 2.5"/></svg>
+  <span><span class="mouse">วางไฟล์ตรงนี้ หรือคลิกเพื่อเลือก</span><span class="touch">แตะเพื่อวางไฟล์</span></span>
+</label>
+<main id="work" hidden><div class="col">
+  <div class="card"><b id="name"></b><p id="size"></p></div>
   <div class="note" id="about" hidden></div>
-  <form id="form"><textarea id="q" rows="2" aria-label="สิ่งที่อยากรู้" placeholder="พิมพ์สิ่งที่อยากรู้ เช่น ยอดรวมของสาขาตรังเดือนมีนาคม" enterkeyhint="send"></textarea><div><button class="go" id="send">หาคำตอบ</button></div></form>
   <div class="tips" id="tips"></div>
   <div id="out" aria-live="polite"></div>
-</section>
-<footer>ต้นแบบนี้ทำได้ทีละยอด: ผลรวม ค่าเฉลี่ย มัธยฐาน มากสุด น้อยสุด นับจำนวน กรอง และแยกกลุ่ม ยังไม่มี AI ช่วยแปลคำถาม ถ้าไม่แน่ใจจะถามกลับแทนการเดา</footer>
-</main>
+</div></main>
+<div id="foot"><div class="col">
+  <div id="state" role="status"><span id="say">กำลังเตรียมตัวคำนวณ</span><progress id="got" max="100" value="0"></progress></div>
+  <form id="form">
+    <button class="round" type="button" id="clip" aria-label="เลือกไฟล์"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m20 11-8.5 8.5a5 5 0 0 1-7-7L13 4a3.3 3.3 0 0 1 4.700 4.700l-8.500 8.500a1.700 1.700 0 0 1-2.400-2.400L14.500 7"/></svg></button>
+    <textarea id="q" rows="1" aria-label="สิ่งที่อยากรู้" placeholder="อยากรู้อะไรจากไฟล์นี้" enterkeyhint="send"></textarea>
+    <button class="round" id="send" aria-label="ส่ง"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button>
+  </form>
+  <div id="small"><span>ไฟล์ไม่ออกจากเครื่องคุณ</span><button class="text" id="sample" type="button">ลองกับไฟล์ตัวอย่าง</button></div>
+</div></div>
 <script>{
 const $ = id => document.getElementById(id), el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const button = (text, cls, run) => { const b = el("button", cls, text); b.type = "button"; b.onclick = run; return b; };
@@ -151,7 +151,7 @@ function begin() {
   const src = URL.createObjectURL(new Blob(["(" + inWorker + ")()"], { type: "text/javascript" }));
   worker = new Worker(src);
   worker.onmessage = ({ data }) => {
-    if (data.bytes) { const k = Math.min(99, Math.round(data.bytes / ALL * 100)); $("got").value = k; $("say").textContent = k < 97 ? `กำลังโหลดตัวคำนวณ ${(data.bytes / 1048576).toFixed(1)} MB` : "กำลังเริ่มตัวคำนวณ"; return; }
+    if (data.bytes) { const k = Math.min(99, Math.round(data.bytes / ALL * 100)); $("got").value = k; $("say").textContent = k < 97 ? `กำลังโหลดตัวคำนวณ ${(data.bytes / 1048576).toFixed(1)} MB` : "กำลังเตรียมตัวคำนวณ"; return; }
     const f = waiting.get(data.id); waiting.delete(data.id); if (f) f(data);
   };
   worker.onerror = e => { for (const f of waiting.values()) f({ no: "ตัวคำนวณหยุดทำงาน ลองเปิดหน้านี้ใหม่" }); waiting.clear(); };
@@ -165,26 +165,29 @@ const call = async (what, ...args) => await ready ? send({ what, args }) : { no:
 // it gives back the same {c} or {ask}, and bridge.ask still checks every column and value and does all the working out.
 const understand = (q, given) => call("read", q, given);
 
-let held = null, tables = [], run = 0;
+let held = null, tables = [], run = 0, later = "";  // later: a question typed before there was a file
+const home = on => { $("drop").hidden = !on; $("work").hidden = on; $("small").hidden = !on; };
+const tell = why => { $("state").hidden = false; $("got").hidden = true; $("say").textContent = why; };
 async function open(name, buffer) {
   held = { name, buffer }; tables = [];
-  $("start").hidden = true; $("work").hidden = false; $("out").replaceChildren(); $("tips").replaceChildren(); $("tips").classList.remove("row"); $("q").value = ""; $("about").hidden = true;
-  $("name").textContent = name; $("size").textContent = "กำลังอ่าน"; $("size").className = "wait"; $("send").disabled = true;
+  home(false); $("out").replaceChildren(); $("tips").replaceChildren(); $("about").hidden = true; if ($("got").hidden) $("state").hidden = true;
+  $("name").textContent = name; $("size").textContent = "กำลังอ่าน"; $("size").className = "wait";
   const me = ++run;
-  if (!await ready) return back("ตัวคำนวณยังไม่พร้อม");
+  if (!await ready) return back("ตัวคำนวณยังไม่พร้อม ตรวจอินเทอร์เน็ตแล้วเปิดหน้านี้ใหม่");
   const a = await send({ file: buffer.slice(0), name });
   if (me !== run) return;
   $("size").className = "";
   if (a.no) return back(a.no);
   tables = a.ok.tables;
-  $("send").disabled = false;
-  $("size").textContent = tables.length === 1 ? `${n(tables[0].rows)} แถว ${tables[0].columns.length} คอลัมน์` : `${tables.length} ตาราง ${n(tables.reduce((s, t) => s + t.rows, 0))} แถว`;
+  const cols = t => t.columns.slice(0, 12).map(c => c.name).join(", ") + (t.columns.length > 12 ? ` และอีก ${t.columns.length - 12}` : "");
+  $("size").textContent = tables.length === 1 ? `${n(tables[0].rows)} แถว คอลัมน์: ${cols(tables[0])}` : tables.slice(0, 6).map(t => `${t.name} ${n(t.rows)} แถว`).join(", ") + (tables.length > 6 ? ` และอีก ${tables.length - 6} ตาราง` : "");
   const warn = [...a.ok.refused, ...tables.flatMap(t => t.warn)];
   if (warn.length) { $("about").hidden = false; $("about").replaceChildren(...warn.slice(0, 8).map(w => el("p", "", w))); }
   tips();
-  if (matchMedia("(pointer:fine)").matches) $("q").focus();
+  if (later) { const q = later; later = ""; $("state").hidden = true; asked(q); }
+  else if (matchMedia("(pointer:fine)").matches) $("q").focus();
 }
-function back(why) { $("start").hidden = false; $("work").hidden = true; $("state").hidden = false; $("got").hidden = true; $("say").textContent = why; held = null; $("file").value = ""; }
+function back(why) { home(true); tell(why); held = null; $("file").value = ""; }
 function tips() {
   const t = tables[0], num = t.columns.filter(c => c.kind === "number" && !c.code), price = num.filter(c => /ราคา|ต้นทุน|price|cost/i.test(c.name)), sum = num.find(c => !price.includes(c)) || null;
   const text = t.columns.filter(c => c.kind === "text" && c.kinds > 1 && c.kinds <= 40).sort((a, b) => a.kinds - b.kinds), day = t.columns.find(c => c.kind === "date"), out = [];
@@ -202,11 +205,12 @@ async function busy(slip, job) {
   stop.hidden = true; slip.replaceChildren(slip.you, line, stop);
   const t = setTimeout(() => { stop.hidden = false; }, 4000), a = await job; clearTimeout(t); return a;
 }
+const show = slip => slip.scrollIntoView({ block: "start" });
 function asked(q) {
-  q = q.trim(); if (!q || !tables.length) return;
+  q = q.trim(); if (!q) return;
+  if (!tables.length) { later = q; $("q").value = q; return tell(held ? "กำลังอ่านไฟล์ อ่านเสร็จแล้วจะตอบข้อนี้" : "วางไฟล์ก่อน แล้วจะตอบข้อนี้ให้"); }
   const slip = el("article", "slip"); slip.q = q; slip.given = {}; slip.you = el("p", "you", q);
-  $("out").prepend(slip); $("tips").classList.add("row"); reading(slip);
-  slip.scrollIntoView({ block: "center" });
+  $("q").value = ""; grow(); $("out").append(slip); reading(slip).then(() => show(slip)); show(slip);
 }
 async function reading(slip) {
   const a = await busy(slip, understand(slip.q, slip.given));
@@ -214,7 +218,7 @@ async function reading(slip) {
   if (a.ok.c) { slip.heard = [...(a.ok.told || []), ...(a.ok.unused || []).map(w => `ไม่ได้ใช้คำว่า '${w}' ในการคำนวณ`)]; return figure(slip, a.ok.c); }
   const box = el("div", "opts");
   for (const o of a.ok.options) box.append(button(o.label, "line", () => { slip.given = { ...slip.given, [a.ok.ask]: o.mean }; reading(slip); }));
-  slip.replaceChildren(slip.you, el("h2", "", a.ok.say), box);
+  slip.replaceChildren(slip.you, el("p", "say", a.ok.say), box);
   if (Object.keys(slip.given).length) slip.append(button("เริ่มคำถามนี้ใหม่", "text", () => { slip.given = {}; reading(slip); }));
 }
 async function figure(slip, c) {
@@ -222,24 +226,24 @@ async function figure(slip, c) {
   const a = await busy(slip, call("ask", c));
   if (a.no) { slip.replaceChildren(slip.you, el("div", "note", a.no), fix(slip)); return; }
   const r = a.ok, out = [slip.you], t = tables[c.table];
-  out.push(el("h2", "", r.title + (r.says.length ? " เฉพาะ " + r.says.join(" และ ") : "") + (r.by ? ` แยกตาม ${r.by}` : "") + (tables.length > 1 && t.name ? ` (ตาราง ${t.name})` : "")));
+  const edit = fix(slip), turn = () => { edit.hidden = !edit.hidden; }; edit.hidden = true;
+  const got = el("div", "got", "เข้าใจว่า:");  // what the figure is made of: a tap on any part changes it
+  for (const x of [r.title, ...r.says.map(x => "เฉพาะ " + x), ...(r.by ? ["แยกตาม " + r.by] : []), ...(tables.length > 1 && t.name ? ["ตาราง " + t.name] : [])]) got.append(button(x, "", turn));
+  out.push(got, edit);
   if (r.none) out.push(el("div", "note", r.none));
-  const box = el("div"), best = r.first && r.groups[0];  // who has the most: the name and its figure stand large, the total small
-  if (best) box.append(el("p", "sum", r.first.slice(0, 3).join(", ") + (r.first.length > 3 ? ` และอีก ${r.first.length - 3}` : "")), el("h2", "", `${best.parts[0].value} ${c.rank === "min" ? "น้อยที่สุด" : "มากที่สุด"} ใน ${n(r.groups.length)} กลุ่ม`));
-  else for (const p of r.parts) { const s = el("p", "sum", p.value ?? "ไม่มีตัวเลข"); if (p.unit) s.append(" ", el("small", "", p.unit)); box.append(s); }
-  if (r.parts.length) out.push(box);
-  if (best) out.push(el("p", "from", `${r.title} ทุกกลุ่ม: ${r.parts.map(p => p.value).join(", ")}`));
+  const best = r.first && r.groups[0];  // who has the most: the name and its figure stand large, the total small
+  if (best) out.push(el("p", "sum", r.first.slice(0, 3).join(", ") + (r.first.length > 3 ? ` และอีก ${r.first.length - 3}` : "")), el("p", "sub", `${best.parts[0].value} ${c.rank === "min" ? "น้อยที่สุด" : "มากที่สุด"}ใน ${n(r.groups.length)} กลุ่ม`), el("p", "from", `${r.title} ทุกกลุ่ม: ${r.parts.map(p => p.value).join(", ")}`));
+  else for (const p of r.parts) { const s = el("p", "sum", p.value ?? "ไม่มีตัวเลข"); if (p.unit) s.append(" ", el("small", "", p.unit)); out.push(s); }
   if (!r.none) out.push(el("p", "from", (r.fit === r.of ? `คิดจากทั้งหมด ${n(r.of)} แถว` : `คิดจาก ${n(r.fit)} แถว จากทั้งหมด ${n(r.of)} แถว`) + (r.ties > 1 ? ` มี ${n(r.ties)} แถวที่ได้ค่านี้เท่ากัน` : "")));
   const notes = [...(slip.heard || []), ...r.notes];
   if (notes.length) { const d = el("div", "note"); d.append(...notes.map(x => el("p", "", x))); out.push(d); }
+  if (r.times) out.push(button(`คูณกับ ${r.times} ให้เป็นยอดเงิน`, "line", () => { slip.heard = []; figure(slip, { ...c, times: r.times }); }));
   if (r.groups.length) out.push(groups(r));
   const acts = el("div", "acts"), rows = el("div");
-  const edit = fix(slip); edit.hidden = true;
-  if (r.used) acts.append(button(r.ties ? "ดูแถวนั้น" : "ดูแถวที่ใช้", "text", () => list(rows, c, "used")));
+  if (r.used) out.push(button(r.ties ? "ดูแถวนั้น" : "ดูแถวที่ใช้คิด", "rows", () => list(rows, c, "used")));
   if (r.of > r.used && !r.none) acts.append(button("ดูแถวที่ไม่ได้ใช้", "text", () => list(rows, c, "out")));
-  acts.append(button("ไม่ใช่แบบนี้ ขอแก้", "text", () => { edit.hidden = !edit.hidden; }));
-  if (r.times) out.push(button(`คูณกับ ${r.times} ให้เป็นยอดเงิน`, "line", () => { slip.heard = []; figure(slip, { ...c, times: r.times }); }));
-  slip.replaceChildren(...out, acts, edit, rows);
+  acts.append(button("ไม่ใช่แบบนี้ ขอแก้", "text", () => { turn(); show(slip); }));
+  slip.replaceChildren(...out, acts, rows);
 }
 function groups(r) {
   const box = el("div"), big = Math.max(...r.groups.map(g => Math.abs(g.size || 0))) || 1, top = new Set(r.first || []);
@@ -285,13 +289,15 @@ function fix(slip) {  // the same question, changed by hand
 const EXT = /\.(xlsx|xlsm|xls|xlsb|ods|csv|tsv)$/i;
 async function take(f) {
   if (!f) return;
-  if (!EXT.test(f.name)) { $("state").hidden = false; $("got").hidden = true; $("say").textContent = `เปิด ${f.name} ไม่ได้ ใช้ได้เฉพาะไฟล์ตาราง เช่น .xlsx และ .csv`; return; }
+  if (!EXT.test(f.name)) return tell(`เปิด ${f.name} ไม่ได้ ใช้ได้เฉพาะไฟล์ตาราง เช่น .xlsx และ .csv`);
   try { open(f.name, await f.arrayBuffer()); } catch (e) { back("อ่านไฟล์จากเครื่องไม่ได้ ถ้าไฟล์อยู่บน Drive ให้ดาวน์โหลดลงเครื่องก่อน"); }
 }
 $("file").onchange = e => take(e.target.files[0]);
-for (const k of ["dragover", "drop", "dragleave"]) addEventListener(k, e => { e.preventDefault(); $("drop").classList.toggle("over", k === "dragover"); if (k === "drop") take(e.dataTransfer.files[0]); });
-$("other").onclick = () => { run++; held = null; $("start").hidden = false; $("work").hidden = true; $("file").value = ""; };
-$("form").onsubmit = e => { e.preventDefault(); asked($("q").value); $("q").blur(); };
+for (const k of ["dragover", "drop", "dragleave"]) addEventListener(k, e => { e.preventDefault(); document.body.classList.toggle("over", k === "dragover"); if (k === "drop") take(e.dataTransfer.files[0]); });
+$("clip").onclick = () => { $("file").value = ""; $("file").click(); };
+const grow = () => { const q = $("q"); q.style.height = "44px"; q.style.height = Math.min(130, q.scrollHeight) + "px"; };
+$("q").oninput = grow;
+$("form").onsubmit = e => { e.preventDefault(); asked($("q").value); if (!matchMedia("(pointer:fine)").matches) $("q").blur(); };
 $("q").onkeydown = e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("form").requestSubmit(); } };
 $("sample").onclick = () => {  // a made-up food stall, the same each time
   let s = 7; const r = k => Math.floor((s = s * 48271 % 2147483647) / 2147483647 * k), goods = [["ข้าวมันไก่", 50], ["หมูปิ้ง", 12], ["ชาเย็น", 30], ["น้ำเปล่า", 10], ["ส้มตำ", 45]], rows = ["วันที่,สาขา,สินค้า,จำนวน,ราคาต่อชิ้น,สถานะ"];

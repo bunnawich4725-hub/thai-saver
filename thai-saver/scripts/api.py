@@ -237,6 +237,7 @@ class Api:
             one, u = x["choices"][0], x.get("usage") or {}
             text = re.sub(r"(?s)^\s*<think>.*?</think>", "", one["message"].get("content") or "").strip()
             read, wrote = int(u.get("prompt_tokens") or 0), int(u.get("completion_tokens") or 0)
+            wrote = max(wrote, int(u.get("total_tokens") or 0) - read)  # some services count thinking in the total alone
         except (KeyError, IndexError, TypeError, ValueError, AttributeError):
             raise ValueError(f"{self.model} answered in a form that can't be read")
         self.used["prompt"] += read

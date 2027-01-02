@@ -1,15 +1,16 @@
 # Required Notice: Copyright 2026 Bunnawich (https://github.com/bunnawich4725-hub/thai-saver). Noncommercial use only, see LICENSE.md
-"""A Word or PDF file as a Paper: its passages and tables, each with its headings, clause and page."""
+"""A Word or PDF file, a book or subtitles as a Paper: its passages and tables, each with its headings, clause and page."""
 import os, re, statistics, zipfile
 import xml.etree.ElementTree as ET
 from collections import Counter
-import office, pdf
+import markup, office, pdf
 import word
 from figures import DIGITS, norm
 from thai import cut
 
 
-DOCS = (".docx", ".pdf", ".pptx")
+SUBTITLES = (".srt", ".vtt")
+DOCS = (".docx", ".pdf", ".pptx", ".epub") + SUBTITLES
 PAGE = "หน้า"
 TITLE = re.compile(r"(?:หมวด|บท|บทที่|ส่วนที่|ส่วน|ตอนที่|ภาคผนวก|หัวข้อที่|chapter|section|part|appendix)\s*(?:[\d๐-๙]+|[ก-ฮ](?![ก-๙])|[A-Z]\b)", re.I)
 STEPS = re.compile(r"((?![0๐])[\d๐-๙]{1,2}(?:\.(?![0๐])[\d๐-๙]{1,2})*)\.?\s+\S")
@@ -171,7 +172,7 @@ def one_head(rows, over=None):
 
 
 def read(path):
-    paper = (from_word if path.lower().endswith(".docx") else from_slides if path.lower().endswith(".pptx") else from_pdf)(path)
+    paper = (from_word if path.lower().endswith(".docx") else from_slides if path.lower().endswith(".pptx") else from_book if path.lower().endswith(".epub") else from_pdf)(path)
     if not paper.parts:
         raise ValueError(f"{os.path.basename(path)} holds no text" + (" but it holds pictures; if they are scans, tell the user that this skill can't read text in pictures yet" if paper.count == -1 else ""))
     return paper
@@ -218,6 +219,20 @@ def from_text(name, text):
             if x.strip():
                 b.para(x.strip(), None)
     return Paper(name, [p for p in b.parts if p.text], b.outline, [], 0, start="ต้นเอกสาร" if b.outline else "ในไฟล์")
+
+
+def from_book(path):
+    """An EPUB: its headings and what stands under them. It has no pages of its own."""
+    found, warn, pictures = markup.book(path)
+    b = Build()
+    for kind, level, x in found:
+        b.head(x, level, None) if kind == "h" else b.table(x, None) if kind == "t" else b.para(x, None)
+    return Paper(os.path.basename(path), [p for p in b.parts if p.rows or p.text], b.outline, warn, 0 if b.parts or not pictures else -1)
+
+
+def from_subtitles(path, text):
+    """What is said in every minute, as one passage."""
+    return Paper(os.path.basename(path), [Part([], text, clause=when) for _, when, text in markup.spoken(path, text)], [], [], 0)
 
 
 def margin_parts(parts, edges):

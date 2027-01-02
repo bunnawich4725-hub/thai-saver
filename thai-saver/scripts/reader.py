@@ -8,7 +8,7 @@ import heads, office
 from figures import SCALE, few, grouped, norm
 
 EXCEL = (".xlsx", ".xlsm", ".xlsb", ".ods", ".xls")
-FILES = (".md", ".csv", ".tsv", ".txt") + EXCEL + (".docx", ".pdf", ".pptx", ".jsonl", ".json")
+FILES = (".md", ".csv", ".tsv", ".txt") + EXCEL + (".docx", ".pdf", ".pptx", ".epub", ".srt", ".vtt", ".jsonl", ".json")
 # the whole of a cell that names a total row: รวม, ยอดรวมสุทธิ, รวมทั้งสิ้น (บาท), Grand total
 TOTAL = re.compile("(?:ยอด|ผล|จำนวน|มูลค่า|ราคา)?รวม(?:ยอด|เงิน|จำนวน|มูลค่า|ราคา|ทั้งหมด|ทั้งสิ้น|ทั้งปี|ทั้งเดือน|ทุกรายการ|สุทธิ|เป็น|บาท|ชิ้น|รายการ|สินค้า)*|(?:ยอด)?สุทธิ|(?:grand|sub|net|overall)*(?:total|sum)s?(?:amount|baht|thb)*")
 csv.field_size_limit(10 ** 9)  # a long note in one cell is no reason to stop

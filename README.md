@@ -15,7 +15,7 @@
 - **ทำทั้งไฟล์:** สรุป แปล หรือแยกหมวดทุกแถว
 - **ใหม่ (ทดลอง):** ถามยอดเดียวจากหลายไฟล์ และใช้กับโปรแกรม AI ตัวอื่นได้
 
-อ่านได้: .xlsx .xlsm .xlsb .xls .ods .csv .tsv .docx .pptx .pdf .txt .md .json .jsonl
+อ่านได้: .xlsx .xlsm .xlsb .xls .ods .csv .tsv .docx .pptx .pdf .epub .srt .vtt .txt .md .json .jsonl
 
 ## เริ่มใช้
 

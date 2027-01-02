@@ -6,7 +6,7 @@ Long files go in pieces, side by side. The other model is the signed-in `claude`
 """
 import concurrent.futures as cf, os, re, threading, time
 
-import book, slips
+import book, shaped, slips
 from build import Paper
 from claude import call as call_claude, chat_model, claude
 from figures import log, quiet, tokens
@@ -93,9 +93,12 @@ def numbers_kept(source, result):
 
 
 def running(path, data, task):
-    """The file as running text for book.py, or nothing when it is a table, records, or only a part of it is wanted."""
+    """The file as running text for book.py, or as a Shape when the result is to be the same kind of file; nothing when it is a table, records, or only a part of it is wanted."""
     if len(data) != 1 or not book.whole(task):
         return ""
+    shape = shaped.of(path)
+    if shape and shape.text.strip():
+        return shape
     if isinstance(data[0][1], (Table, Raw)):  # a page of text with a table in it may have been read as that table alone
         lines = [l for l in read_text(path).split("\n") if l.strip()] if path.lower().endswith((".md", ".markdown")) else []
         return read_text(path) if sum("|" not in l for l in lines) > 0.5 * len(lines) else ""
@@ -106,15 +109,18 @@ def running(path, data, task):
 
 
 def translate(path, text, task, ask_big):
-    """A whole text, line by line: see book.py. What is done is kept as it comes in, so the same command goes on where the time ran out."""
+    """A whole text or Shape, line by line: see book.py and shaped.py. What is done is kept as it comes in, so the same command goes on where the time ran out."""
     if API:
         getattr(API, "translating", lambda: None)()
         model, limit = API.model, API.piece(True)
     else:
         model, limit = "haiku", PIECE[True]
         claude()
+    shape = text if isinstance(text, shaped.Shape) else None
+    text = shape.text if shape else text
     to = book.target(task, text)
-    t = book.Text(text, to, limit)
+    t = shape.ready(task, to, limit) if shape else book.Text(text, to, limit)
+    keeps = shaped.fits if shape else lambda line, turned: True  # the marks of the formatting
     memory, name = book.Memory(path, task, text), os.path.basename(path)
     got = {l: memory.lines[l] for l in t.todo if l in memory.lines}
     names, had = dict(memory.names), len(got)
@@ -130,7 +136,7 @@ def translate(path, text, task, ask_big):
                 + f"Tell the user it would go to {model} in {len(parts)} pieces, about {round(size * (4.4 if again else 1.6)):,} tokens of their quota{short}{twice}, and ask whether to go on. "
                 "On yes, run the skill's command once with: big FILE \"request\" (Bash timeout 600000). A question about one topic needs no such run."]
     end, lock, state = time.time() + (NOW if ask_big and not API else LONGEST), threading.Lock(), {"used": 0, "cost": 0, "slow": 0, "saved": time.time(), "why": "", "kept": True, "reading": 0}
-    system, other, asked, silent = book.RULES.format(task=task), {}, set(), []  # asked: lines that were sent before; silent: pieces that came without a list of names
+    system, other, asked, silent, spare = book.RULES.format(task=task) + (shaped.MARKS if shape and any(map(shaped.marks, t.todo)) else ""), {}, set(), [], {}  # asked: lines that were sent before; silent: pieces that came without a list of names; spare: answers without all their marks
 
     def ask(lines):
         """Sends some lines once and keeps what comes back; the lines that did not."""
@@ -142,6 +148,7 @@ def translate(path, text, task, ask_big):
             p, start = book.prompt(lines, names), time.time()
         said, used, cost, _ = call(model, system, p, left)
         found, new = book.answer(lines, said, asked)
+        found = {l: x for l, x in found.items() if keeps(l, x) or l in asked or spare.update({l: x})}
         with lock:
             state["used"] += used
             state["cost"] += cost
@@ -167,7 +174,7 @@ def translate(path, text, task, ask_big):
             if not lines:
                 return
 
-    capital = slips.capitals(t.todo) if len(book.pieces(t.todo, limit)) > 1 and to == "th" else {}
+    capital = slips.capitals([shaped.bare(l) for l in t.todo] if shape else t.todo) if len(book.pieces(t.todo, limit)) > 1 and to == "th" else {}
     if set(capital) - set(names) and not had and time.time() < end - 25:  # one small request, so that a name has one spelling in all pieces
         try:
             said, used, cost, _ = call(model, slips.NAMING.format(task=task), slips.naming(capital), end - time.time())
@@ -179,6 +186,7 @@ def translate(path, text, task, ask_big):
         one(parts[0])
     with cf.ThreadPoolExecutor(4 if API else 8) as ex:
         list(ex.map(one, parts[1:] if len(parts) > 3 else parts))
+    got.update({l: x for l, x in spare.items() if l not in got})
     if todo and not any(l in got for l in todo):
         raise ValueError(state["why"] or f"{model} did not answer line by line")
     fixed = {a: names[a] for a in capital if a in names}
@@ -191,7 +199,7 @@ def translate(path, text, task, ask_big):
             ask(p)
         except ValueError as e:
             state["why"] = state["why"] or str(e)
-        got.update({l: before[l] for l in p if book.doubts([l], got, names) and not book.doubts([l], before, names)})  # the first answer was the better one
+        got.update({l: before[l] for l in p if (book.doubts([l], got, names) or not keeps(l, got[l])) and keeps(l, before[l]) and not book.doubts([l], before, names)})  # the first answer was the better one
     reads, better, done = slips.readings([(l, got[l]) for l in t.todo if book.mark(l) not in memory.read], slips.ROOM if API else slips.WIDE) if again and not [l for l in t.todo if l not in got] else [], {}, set(memory.read)
 
     def read(pairs):
@@ -207,7 +215,7 @@ def translate(path, text, task, ask_big):
             state["used"] += used
             state["reading"] += used
             state["cost"] += cost
-            better.update(slips.mended(pairs, said, fixed, names.values(), loans))
+            better.update({l: x for l, x in slips.mended(pairs, said, fixed, names.values(), loans).items() if keeps(l, x) or not keeps(l, got[l])})
             done.update(book.mark(l) for l, _ in pairs)
             if time.time() - state["saved"] > 3:
                 state["kept"], state["saved"] = memory.save({**got, **better}, names, read=done), time.time()
@@ -219,9 +227,12 @@ def translate(path, text, task, ask_big):
     got.update(better)
     missing = [l for l in t.todo if l not in got]
     state["kept"] = memory.save(got, names, not missing and not unread, done)
-    result, out = t.put(got), new_path(beside(path, f"{os.path.splitext(name)[0]}-แปล.md"))
-    with open(out, "x", encoding="utf-8") as f:
-        f.write(result.rstrip("\n") + "\n")
+    result, out = t.put(got), new_path(beside(path, f"{os.path.splitext(name)[0]}-แปล{shape.end if shape else '.md'}"))
+    if shape:
+        shape.save(got, out)
+    else:
+        with open(out, "x", encoding="utf-8") as f:
+            f.write(result.rstrip("\n") + "\n")
     log(cmd="job", model=model, q=task[:200], job_tokens=state["used"], job_cost=state["cost"])
     lines = []
     if missing:
@@ -232,6 +243,8 @@ def translate(path, text, task, ask_big):
     if not missing:
         told = f"The translation covers the whole file and is saved{' in the same folder as it' if os.path.dirname(os.path.abspath(out)) == os.path.dirname(os.path.abspath(path)) else ''}; the original is unchanged. " + told
     lines.append(told)
+    if shape:
+        lines += [f"The result is a {shape.end} file with the shape of the original: formatting, links and pictures stand where they were{', and each translation under its source' if shape.both else ''}."] + shape.said(got)
     if reads and unread < len(reads):
         lines.append(f"The AI read its translation again beside the source ({state['reading']:,} of the tokens): words were mended in {len(better)} lines. It does not find every mistake.")
     if unread:
@@ -270,7 +283,7 @@ def shown(out):
 
 def job(path, data, task, cheap=False, ask_big=True):
     text = running(path, data, task) if re.search(TRANSLATE, task.lower()) else ""
-    if text.strip():
+    if isinstance(text, shaped.Shape) or text.strip():
         return translate(path, text, task, ask_big)
     whole = "\n".join(text_of(d) for _, d in data)
     size, change = tokens(whole), bool(re.search(TRANSLATE, task.lower()))

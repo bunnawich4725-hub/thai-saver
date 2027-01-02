@@ -4,7 +4,7 @@
 import json, os, re, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCRIPTS, OUT, PAGE = os.path.join(os.path.abspath(sys.argv[1]), "scripts"), os.path.join(ROOT, "docs", "translate-pdf.json"), os.path.join(ROOT, "docs", "translate.html")
-NAMES = "build", "figures", "office", "pdf", "thai", "word", "words"
+NAMES = "build", "figures", "markup", "office", "pdf", "thai", "word", "words"
 
 
 def read(path):

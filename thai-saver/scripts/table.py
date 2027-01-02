@@ -4,7 +4,7 @@ import difflib, functools, json, math, re
 from collections import Counter
 import kept
 import units as measures
-from build import DOCS, read as read_paper
+from build import DOCS, SUBTITLES, from_subtitles, read as read_paper
 from dates import cell_date, column, today
 from figures import DIGITS, NUM, ONE, SCALE, UNSURE, cell, few, fmt, norm, num, quiet, tokens
 from marks import DASH
@@ -525,7 +525,7 @@ def joined(parts):
 def load(path, sheet=None):
     """[(sheet name, Table or list of text parts)]; the name is empty unless the file has several tables."""
     if path.lower().endswith(DOCS):
-        return [("", kept.read(path, read_paper))]
+        return [("", kept.read(path, read_paper if not path.lower().endswith(SUBTITLES) else lambda p: from_subtitles(p, read_text(p))))]
     found = tables(path, sheet)
     if found:
         out = [(s.name, grid(s)) for s in found]

@@ -15,7 +15,7 @@
 - **สรุปหรือแปลทั้งไฟล์:** ให้โมเดลที่ถูกกว่าทำ แล้วเก็บเป็นไฟล์ใหม่ให้
 - **แยกหมวดทีละแถว:** เช่น แยกรีวิวเป็น สินค้า ราคา จัดส่ง แล้วเก็บเป็น result.csv
 - **ถามยอดเดียวจากหลายไฟล์ (ทดลอง):** เช่น ยอดขายที่แยกไฟล์ตามเดือน ใช้กับตารางที่หัวคอลัมน์ชุดเดียวกัน ไฟล์ที่ซ้ำ เหลื่อมกัน หรือใช้คนละหน่วย จะไม่ให้ยอดรวมและบอกเหตุผล
-- **ไฟล์ที่อ่านได้:** .xlsx .xlsm .xlsb .xls .ods .csv .tsv .docx .pptx .pdf .txt .md .json .jsonl
+- **ไฟล์ที่อ่านได้:** .xlsx .xlsm .xlsb .xls .ods .csv .tsv .docx .pptx .pdf .epub .srt .vtt .txt .md .json .jsonl
 
 ## ทำงานอย่างไร
 
@@ -301,7 +301,7 @@ thai saver Demo by **Bunnawich** is a skill for Claude Code. Code on your comput
 - **Reads Word and PDF text:** and names the page or heading of the answer.
 - **Handles whole files:** a cheaper Claude model summarises, translates, or labels every row.
 - **One total from several files (trial):** tables with the same headings. Files that overlap or use other units get no total, and the reason is told.
-- **File types:** .xlsx .xlsm .xlsb .xls .ods .csv .tsv .docx .pptx .pdf .txt .md .json .jsonl
+- **File types:** .xlsx .xlsm .xlsb .xls .ods .csv .tsv .docx .pptx .pdf .epub .srt .vtt .txt .md .json .jsonl
 
 ### How it works
 

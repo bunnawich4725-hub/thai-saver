@@ -22,7 +22,7 @@ def files_here(top="."):
     return found
 
 
-MADE = r"-(?:สรุป|แปล|quick|work)\d*\.md$|^result(?:-\d+)?\.csv$"  # results of this skill
+MADE = r"-(?:สรุป|แปล|quick|work)(?:-?\d+)?\.(?:md|epub|docx|srt|vtt)$|^result(?:-\d+)?\.csv$"  # results of this skill
 
 
 def by_content(files, q):

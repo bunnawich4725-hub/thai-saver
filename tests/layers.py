@@ -7,12 +7,12 @@ import ast, os, re, sys, tokenize
 for x in (sys.stdout, sys.stderr): x.reconfigure(encoding="utf-8")
 S = os.path.join(sys.argv[1], "scripts")
 LAYERS = [("words and numbers", "words figures sums"),
-          ("reading files", "heads thai office reader pdf word marks build kept"),
+          ("reading files", "heads thai office reader pdf word marks markup build kept"),
           ("the words of a question", "dates spell query refs items"),
           ("calculating", "worth again units table"),
           ("what a question wants", "files joins said slots heard guard lookup paper"),
           ("checking an answer", "origin proof placed translated turned"),
-          ("jobs over a whole file", "book slips job rows"),
+          ("jobs over a whole file", "book slips shaped job rows"),
           ("the way in", "ask wrap agent")]
 SERVICES = {"api", "claude"}  # beside the layers: they know nothing of the rest, and only jobs and the way in may call them
 CALLERS = {"job", "ask", "wrap", "agent"}

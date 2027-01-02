@@ -42,6 +42,9 @@ if __name__ == "__main__":
         run("javac", "-nowarn", "-source", "8", "-target", "8", "-encoding", "utf-8", "-classpath", JAR, "-d", stub, *java(os.path.join(HERE, "stub")))
         run("javac", "-nowarn", "-source", "8", "-target", "8", "-encoding", "utf-8", "-classpath", JAR + ":" + stub, "-d", dex, *java(os.path.join(HERE, "src")), *java(gen))
         run("dalvik-exchange", "--dex", "--min-sdk-version=26", f"--output={os.path.join(tmp, 'apk', 'classes.dex')}", dex)
+        with open(os.path.join(tmp, "apk", "classes.dex"), "rb") as f:
+            if b"LambdaMetafactory" in f.read():
+                sys.exit("a lambda is left in the Java code: Android would stop at it")
         subprocess.run(["aapt", "add", raw, "classes.dex"], cwd=os.path.join(tmp, "apk"), check=True, capture_output=True)
         run("zipalign", "-f", "4", raw, flat)
         if not os.environ.get("THAI_SAVER_KEY"):

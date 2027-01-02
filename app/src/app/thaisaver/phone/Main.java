@@ -103,7 +103,7 @@ public class Main extends Activity {
     }
 
     private void tell() {
-        if (incoming != null) run("phoneFile(" + JSONObject.quote(name(incoming)) + ")");
+        if (incoming != null) js("phoneFile(" + JSONObject.quote(name(incoming)) + ")");
     }
 
     private String name(Uri u) {
@@ -121,34 +121,39 @@ public class Main extends Activity {
         return n;
     }
 
-    private void run(final String js) {
-        runOnUiThread(() -> { if (web != null) web.evaluateJavascript(js, null); });
+    // No lambdas: the dx of Ubuntu leaves them as they are, and Android refuses them only when they are reached.
+    private void js(final String code) {
+        runOnUiThread(new Runnable() {
+            @Override public void run() { if (web != null) web.evaluateJavascript(code, null); }
+        });
     }
 
     @Override protected void onActivityResult(int what, int how, Intent data) {
-        Uri u = how == RESULT_OK && data != null ? data.getData() : null;
+        final Uri u = how == RESULT_OK && data != null ? data.getData() : null;
         if (what == PICK && chosen != null) {
             chosen.onReceiveValue(u == null ? null : new Uri[] {u});
             chosen = null;
         } else if (what == SAVE) {
             final byte[] b = held;
             held = null;
-            if (u == null || b == null) { run("phoneSaved('ยังไม่ได้บันทึก')"); return; }
-            new Thread(() -> {
+            if (u == null || b == null) { js("phoneSaved('ยังไม่ได้บันทึก')"); return; }
+            new Thread() { @Override public void run() {
                 try (OutputStream o = getContentResolver().openOutputStream(u, "w")) {
                     o.write(b);
                 } catch (IOException | RuntimeException e) {
-                    run("phoneSaved('บันทึกไม่สำเร็จ ลองเลือกที่เก็บอื่น')");
+                    js("phoneSaved('บันทึกไม่สำเร็จ ลองเลือกที่เก็บอื่น')");
                     return;
                 }
-                run("phoneSaved('')");
-            }).start();
+                js("phoneSaved('')");
+            } }.start();
         }
     }
 
     @Override public void onBackPressed() {
         if (!up) { moveTaskToBack(true); return; }
-        web.evaluateJavascript("phoneBack()", r -> { if (!"true".equals(r)) moveTaskToBack(true); });  // the answers stay
+        web.evaluateJavascript("phoneBack()", new ValueCallback<String>() {
+            @Override public void onReceiveValue(String r) { if (!"true".equals(r)) moveTaskToBack(true); }  // the answers stay
+        });
     }
 
     @Override protected void onDestroy() {
@@ -159,23 +164,23 @@ public class Main extends Activity {
     /** What the page may ask of the phone. */
     private class Phone {
         @JavascriptInterface public void ready() {
-            runOnUiThread(() -> { up = true; tell(); });
+            runOnUiThread(new Runnable() { @Override public void run() { up = true; tell(); } });
         }
 
         @JavascriptInterface public void copy(final String text) {
-            runOnUiThread(() -> ((ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("", text)));
+            runOnUiThread(new Runnable() { @Override public void run() { ((ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("", text)); } });
         }
 
         @JavascriptInterface public void save(final String name, final String type, String base64) {
             held = Base64.decode(base64, Base64.DEFAULT);
-            runOnUiThread(() -> {
+            runOnUiThread(new Runnable() { @Override public void run() {
                 try {
                     startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(type).putExtra(Intent.EXTRA_TITLE, name), SAVE);
                 } catch (ActivityNotFoundException e) {
                     held = null;
-                    run("phoneSaved('เครื่องนี้ไม่มีแอปไฟล์ ลองใช้ปุ่มแชร์แทน')");
+                    js("phoneSaved('เครื่องนี้ไม่มีแอปไฟล์ ลองใช้ปุ่มแชร์แทน')");
                 }
-            });
+            } });
         }
 
         @JavascriptInterface public void share(String name, String type, String base64) {
@@ -186,14 +191,14 @@ public class Main extends Activity {
             try (FileOutputStream o = new FileOutputStream(f)) {
                 o.write(Base64.decode(base64, Base64.DEFAULT));
             } catch (IOException e) {
-                run("phoneSaved('แชร์ไม่สำเร็จ ที่เก็บในเครื่องอาจเต็ม')");
+                js("phoneSaved('แชร์ไม่สำเร็จ ที่เก็บในเครื่องอาจเต็ม')");
                 return;
             }
             Uri u = new Uri.Builder().scheme("content").authority(getPackageName() + ".out").appendPath(f.getName()).build();
             final Intent i = new Intent(Intent.ACTION_SEND).setType(type).putExtra(Intent.EXTRA_STREAM, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
             i.setClipData(ClipData.newRawUri("", u));
-            runOnUiThread(() -> startActivity(Intent.createChooser(i, null)));
-            run("phoneSaved('')");
+            runOnUiThread(new Runnable() { @Override public void run() { startActivity(Intent.createChooser(i, null)); } });
+            js("phoneSaved('')");
         }
     }
 

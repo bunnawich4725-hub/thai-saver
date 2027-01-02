@@ -9,11 +9,13 @@ import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
+import android.content.res.Configuration;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Bundle;
 import android.provider.OpenableColumns;
 import android.util.Base64;
+import android.view.View;
 import android.webkit.JavascriptInterface;
 import android.webkit.MimeTypeMap;
 import android.webkit.RenderProcessGoneDetail;
@@ -156,6 +158,19 @@ public class Main extends Activity {
         });
     }
 
+    private boolean dark() {
+        return (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+    }
+
+    @Override public void onConfigurationChanged(Configuration c) {  // the phone goes dark in the evening: the answers stay
+        super.onConfigurationChanged(c);
+        int ground = getResources().getColor(R.color.ground);
+        getWindow().setStatusBarColor(ground);
+        getWindow().getDecorView().setSystemUiVisibility(dark() ? 0 : View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
+        web.setBackgroundColor(ground);
+        js("phoneDark(" + dark() + ")");
+    }
+
     @Override protected void onDestroy() {
         if (web != null) { web.destroy(); web = null; }
         super.onDestroy();
@@ -163,6 +178,8 @@ public class Main extends Activity {
 
     /** What the page may ask of the phone. */
     private class Phone {
+        @JavascriptInterface public boolean dark() { return Main.this.dark(); }
+
         @JavascriptInterface public void ready() {
             runOnUiThread(new Runnable() { @Override public void run() { up = true; tell(); } });
         }
@@ -248,7 +265,7 @@ public class Main extends Activity {
         /** The page ran out of memory and was stopped by the phone: begin again and say why, instead of closing. */
         public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) {
             if (v == web) {
-                setContentView(new android.view.View(Main.this));
+                setContentView(new View(Main.this));
                 chosen = null;
                 web.destroy();
                 begin();

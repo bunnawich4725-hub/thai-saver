@@ -454,6 +454,7 @@ async function copy(box, text) {
 // phone: the Android app around this page (app/), which has its own way to save, share and copy.
 const phone = self.phone; let saved_ = null; self.phoneSaved = why => { const f = saved_; saved_ = null; if (f) f(why); };
 const give = async (way, name, blob) => { const u = await new Promise(f => { const r = new FileReader(); r.onload = () => f(r.result); r.readAsDataURL(blob); }); phoneSaved("ยังไม่ได้บันทึก"); return new Promise(f => { saved_ = f; phone[way](name, blob.type, u.slice(u.indexOf(",") + 1)); }); };
+self.phoneDark = on => { document.documentElement.dataset.theme = on ? "dark" : "light"; }; if (phone) phoneDark(phone.dark());
 self.phoneBack = () => { if ($("sheet").open) $("sheet").close(); else if (!$("panel").hidden) { $("panel").hidden = true; document.body.classList.remove("tuning"); } else return false; return true; };
 self.phoneFile = async name => { const r = await fetch("incoming"); if (!r.ok) return bad("อ่านไฟล์จากแอปอื่นไม่ได้", "ให้ดาวน์โหลดไฟล์ลงเครื่องก่อน แล้วเลือกจากในแอปนี้", name); take(new File([await r.blob()], name)); };
 const inside = self.claude && claude.use, saver = inside ? claude.use("downloads").catch(() => null) : null;

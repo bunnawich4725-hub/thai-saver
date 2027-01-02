@@ -37,7 +37,7 @@ def values_said(t, q):
         for m in re.finditer(re.escape(tidy(f).lower()) + r"(?![ก-๙])" if len(tidy(f)) > 1 else "$^", k):
             taken.append(m.span())
     some = {" ".join(v.split()): f for f in headings(t) if (f in t.why or f == t.first) and t.why.get(f) != MADE for v in cells(t, f).values() if re.search(r"[^\W\d]", v) and (len(norm(v)) > 1 or re.match("[A-Z]", v))}
-    for v in sorted(some, key=len, reverse=True):
+    for v in sorted((v for v in some if v.lower() in k), key=len, reverse=True):  # in a large file nearly every value is a stranger to the question
         if re.fullmatch(r"กี่บาท|เท่าไห?ร่?บาท|" + EARNED + r"|baht|revenue|sales|ขาย|ซื้อ|รับ|จ่าย|รวม|ยอด|ทั้งหมด|มี|ไม่มี|สินค้า", v):
             continue
         edge = [x if re.search(y, v) else "" for x, y in ((r"(?<![A-Za-z0-9])", r"^[A-Za-z0-9]"), (r"(?![A-Za-z0-9])", r"[A-Za-z0-9]$"))]

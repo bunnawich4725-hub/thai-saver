@@ -6,6 +6,7 @@ S = os.path.join(os.path.abspath(sys.argv[1]), "scripts"); sys.path.insert(0, S)
 for x in (sys.stdout, sys.stderr): x.reconfigure(encoding="utf-8")
 TMP = tempfile.mkdtemp(); os.chdir(TMP); os.environ["THAI_SAVER_CACHE"] = os.path.join(TMP, "cache")
 import ask, book, job, slips
+WAS, job.SHORT = job.SHORT, False  # the long form with its second reading first, the usual one at the end
 ok = bad = 0
 
 
@@ -121,6 +122,7 @@ t("the reader is told the one spelling of a name that is written otherwise", sli
 t("a mend does not respell a fixed name that stands in the line twice", not slips.mended([("Bull saw Bull.", "บูลเห็นบูลนั้น")], "1|เห็นบูล|เห็นบูลล์", {"Bull": "บูล"}, ["บูล"]))
 t("two wordings for the user to choose from are no mend", not slips.mended([("dishonest", "ซื่อสัตย์ต่ำ")], "1|ซื่อสัตย์ต่ำ|ไม่ซื่อสัตย์/คดโกง", {}, []))
 # ---- the form in many short requests
+t("short requests are the usual form for another AI", WAS is True)
 job.SHORT = True
 ai = AI(good); ai.names = "Alice=อลิซ"; ai.reads, ai.how = {"x": 1}, []
 plain = ai.call; ai.call = lambda system, prompt, timeout, most=None, reading=False: (ai.how.append(reading), plain(system, prompt, timeout))[1]

@@ -15,6 +15,7 @@ import api, ask, job, wrap
 LOG, PLAN, STOLEN, ELSE = [], [], [], ["ok"]
 
 
+TOTAL = [107]
 class Service(http.server.BaseHTTPRequestHandler):
     def log_message(self, *a): pass
 
@@ -43,7 +44,7 @@ class Service(http.server.BaseHTTPRequestHandler):
         say, why = step if isinstance(step, tuple) else ("" if step == "empty" else "คำตอบทดสอบ", "stop")
         if step == "echo": say = text
         if step == "rows": say = "\n".join("\t".join([l.split("\t")[0], l.split("\t")[-1], "A"]) for l in text.split("ITEMS:\n")[1].splitlines())
-        self.send(200, {"choices": [{"message": {"role": "assistant", "content": say}, "finish_reason": why}], "usage": {"prompt_tokens": 100, "completion_tokens": 7, "total_tokens": 107}})
+        self.send(200, {"choices": [{"message": {"role": "assistant", "content": say}, "finish_reason": why}], "usage": {"prompt_tokens": 100, "completion_tokens": 7, "total_tokens": TOTAL[0]}})
 
 
 service = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Service)
@@ -86,6 +87,7 @@ t("one request, and the figure is in it", len(LOG) == 1 and a.asked == 1 and "to
 t("the file itself is not sent", "สินค้า150" not in json.dumps(body, ensure_ascii=False), body)
 t("request as the service documents it", path == "/v1/chat/completions" and body["model"] == "typhoon-test" and body["stream"] is False and 200 <= body["max_tokens"] <= 1000 and [m["role"] for m in body["messages"]] == ["system", "user"], body)
 t("tokens are the service's own count", a.used == {"prompt": 100, "completion": 7}, a.used)
+TOTAL[0] = 150; b = new(["echo"]); got = b.call("s", "p", 20); t("thinking that only the total counts is counted too", b.used == {"prompt": 100, "completion": 50} and got[1] == 150, (b.used, got)); TOTAL[0] = 107; LOG.pop()
 a = new([("ยอดรวม 22,500 ชิ้น", "stop")]); t("a figure from the result passes", "คำเตือน" not in wrap.respond(["stock.csv", "คงเหลือรวมของหมวดน้ำเท่าไหร่"], a)[0])
 a = new([("ยอดรวม 22,600 ชิ้น", "stop")]); t("a figure code did not give is told", "คำเตือน: ตัวเลข 22600" in wrap.respond(["stock.csv", "คงเหลือรวมของหมวดน้ำเท่าไหร่"], a)[0])
 a = new([("ยอดรวม ๒๒,๕๐๐ ชิ้น", "stop")]); t("Thai digits are the same figure", "คำเตือน" not in wrap.respond(["stock.csv", "คงเหลือรวมของหมวดน้ำเท่าไหร่"], a)[0])

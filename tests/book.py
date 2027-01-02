@@ -7,6 +7,7 @@ S = os.path.join(os.path.abspath(sys.argv[1]), "scripts"); sys.path.insert(0, S)
 for x in (sys.stdout, sys.stderr): x.reconfigure(encoding="utf-8")
 TMP = tempfile.mkdtemp(); os.chdir(TMP); os.environ["THAI_SAVER_CACHE"] = os.path.join(TMP, "cache")
 import ask, book, job
+job.SHORT = False  # long pieces; the short requests are in slips.py
 ok = bad = 0
 
 

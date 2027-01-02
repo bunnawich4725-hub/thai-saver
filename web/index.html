@@ -266,29 +266,34 @@ const understand = (q, given) => call("read", q, given);
 
 const phone = self.phone;
 // ---- the files used last: copies kept on this device, by the app on the phone alone (a browser may be shared with others). A copy may be older than the file, which is always said.
-const KEEP = 3, MOST = 40 * 1048576, NOT = "thai-saver-forget"; let past = [];
+const KEEP = 3, LEVEL = "thai-saver-level", MOST = 40 * 1048576, NOT = "thai-saver-forget"; let past = [];
 const store = (way, run) => new Promise((done, no) => { const a = indexedDB.open("thai-saver", 1); a.onupgradeneeded = () => a.result.createObjectStore("files", { keyPath: "name" }); a.onerror = () => no(a.error); a.onsuccess = () => { const t = a.result.transaction("files", way), x = run(t.objectStore("files")); t.oncomplete = () => { a.result.close(); done(x && x.result); }; t.onerror = t.onabort = () => { a.result.close(); no(t.error); }; }; });
+// How many are kept: 3 for all until the owner opens sign-up to others (files_kept of a guest is then 1 or more, sent from afar); after that by level. Copies over the number are never removed unasked.
+const signed = () => { try { return localStorage.getItem(LEVEL) === "member"; } catch (e) { return false; } }, parted = () => ((set.levels || {}).guest || {}).files_kept >= 1, room = (who = signed() ? "member" : "guest") => { const x = Math.floor(((set.levels || {})[who] || {}).files_kept); return !parted() || !(x >= 1) ? KEEP : Math.min(x, 10); };
 const forget = () => { try { return localStorage.getItem(NOT) === "1"; } catch (e) { return true; } };
 const when = at => new Date(at).toLocaleString("th-TH-u-nu-latn", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const back_ = () => held && (tables.length || doc) ? button("กลับไป " + held.name, "text", () => { home(false); if (docked && broad.matches) dock(docked, docked.slip); }) : null;  // the answers are still there
+const crowd = () => `${signed() ? "สมาชิก" : "ใช้แบบไม่สมัคร"}จำได้ ${room()} ไฟล์ สำเนาเดิม ${past.length} ไฟล์ยังอยู่ครบ แต่ไฟล์ใหม่จะยังไม่ถูกจำ จนกว่าจะเหลือไม่เกิน ${room()} ไฟล์`;
 async function recall() {
   const now = back_(); if (!phone) { $("last").replaceChildren(...(now ? [now] : [])); $("last").hidden = $("drop").hidden || !now; return; }
   try { past = (await store("readonly", s => s.getAll())).sort((a, b) => b.used - a.used); } catch (e) { past = []; }
   const open_ = x => button(x.name, "text", () => reopen(x.name)), all = button("จัดการ", "text", keeping), row = el("div"); row.append(...past.filter(x => !now || x.name !== held.name).map(open_), ...(past.length ? [all] : []));
   const only = row.children.length === 1; if (only) all.textContent = "จัดการไฟล์ที่จำไว้";
   $("last").replaceChildren(...(now ? [now] : []), ...(only ? [row] : past.length ? [el("p", "", "ไฟล์ล่าสุด เก็บไว้ในเครื่องนี้เท่านั้น"), row] : [])); $("last").hidden = $("drop").hidden || !(now || past.length);
+  if (past.length > room()) { const w = el("p", "", crowd()), d = el("div"); d.append(button("เลือกไฟล์ที่จะเก็บ", "text", keeping), ...(signed() ? [] : [button("สมัครฟรี", "text", () => person())])); $("last").append(w, d); }
   const rest = past.filter(x => !held || x.name !== held.name), more = el("div"); more.append(...rest.map(x => { const d = el("div"); d.append(open_(x)); return d; }), button("จัดการไฟล์ที่จำไว้", "text", keeping));
   $("others").replaceChildren(el("p", "", rest.length ? "ไฟล์ล่าสุด" : ""), more); $("others").hidden = !past.length;
 }
 async function remember(x) {
   if (!phone || forget() || x.made || x.buffer.byteLength > MOST) return recall();
-  try { await store("readwrite", s => { s.put({ name: x.name, buffer: x.buffer, at: x.kept || Date.now(), used: Date.now(), asked: x.asked }); }); const all = (await store("readonly", s => s.getAll())).sort((a, b) => b.used - a.used).slice(KEEP); if (all.length) await store("readwrite", s => { for (const y of all) s.delete(y.name); }); } catch (e) { }
+  try { const had = await store("readonly", s => s.getAll()), over = had.length > room(); if (over && !had.some(y => y.name === x.name)) return recall();  // nothing goes until the person has chosen
+    await store("readwrite", s => { s.put({ name: x.name, buffer: x.buffer, at: x.kept || Date.now(), used: Date.now(), asked: x.asked }); }); if (over) return recall(); const all = (await store("readonly", s => s.getAll())).sort((a, b) => b.used - a.used).slice(room()); if (all.length) await store("readwrite", s => { for (const y of all) s.delete(y.name); }); } catch (e) { }
   return recall();
 }
 async function reopen(name) { let x; try { x = await store("readonly", s => s.get(name)); } catch (e) { } if (!x) { await recall(); return tell("ไม่พบสำเนาไฟล์นี้ในเครื่องแล้ว ให้เลือกไฟล์ใหม่"); } document.querySelector(".card").open = false; open(x.name, x.buffer, { kept: x.at, asked: x.asked || [] }); }
 function keeping() {
   const d = $("sheet"), h = el("h2", "", "ไฟล์ที่จำไว้"), f = el("form"), off = forget(), drop = async names => { try { await store("readwrite", s => { for (const x of names) s.delete(x); }); } catch (e) { } await recall(); keeping(); }; h.id = "ask"; f.method = "dialog";
-  f.append(h, el("p", "from", `จำ ${KEEP} ไฟล์ล่าสุดเป็นสำเนาในเครื่องนี้เท่านั้น ลบที่นี่ไม่กระทบไฟล์จริงของคุณ`));
+  f.append(h, el("p", "from", `จำ ${room()} ไฟล์ล่าสุดเป็นสำเนาในเครื่องนี้เท่านั้น ลบที่นี่ไม่กระทบไฟล์จริงของคุณ`)); if (past.length > room()) f.append(el("p", "say", crowd())); else if (parted() && !signed() && room("member") > room()) f.append(el("p", "from", `สมาชิกฟรีจำได้ ${room("member")} ไฟล์`));
   for (const x of past) { const l = el("div", "kept"), t = el("span", "", x.name); t.append(el("small", "", "สำเนาเมื่อ " + when(x.at))); l.append(t, button("ลบ", "text", () => drop([x.name]))); f.append(l); }
   if (!past.length) f.append(el("p", "", off ? "หยุดจำไฟล์อยู่" : "ยังไม่มีไฟล์ที่จำไว้"));
   const acts = el("div", "acts"); acts.append(button(off ? "จำไฟล์ต่อ" : "หยุดจำไฟล์และลบทั้งหมด", "text", async () => { try { localStorage.setItem(NOT, off ? "0" : "1"); } catch (e) { } await drop(off ? [] : past.map(x => x.name)); }), button("ปิด", "text", () => d.close()));
@@ -716,8 +721,9 @@ async function serve(way, path, send, key, stop) {
   const late = new AbortController(), t = setTimeout(() => late.abort(), 60000); if (stop) stop.addEventListener("abort", () => late.abort());
   try { const r = await fetch(SERVICE + path, { method: way, signal: late.signal, headers: { ...(send ? { "Content-Type": "application/json" } : {}), ...(PUBLIC ? { apikey: PUBLIC } : {}), ...(key ? { Authorization: "Bearer " + key } : {}) }, body: send ? JSON.stringify(send) : undefined }), a = await r.json(); return r.ok || a.no ? a : { no: "ระบบสมาชิกขัดข้อง ลองใหม่อีกครั้ง" }; } catch (e) { return { no: "ต่อระบบสมาชิกไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่" }; } finally { clearTimeout(t); }
 }
+const level = a => { if (a.level) try { localStorage.setItem(LEVEL, a.level); } catch (e) { } recall(); return a; };
 async function member() {  // who this phone is to the service: a guest at first. A key that is no longer good is given up once.
-  for (let i = 0; i < 2; i++) { if (!keyOf()) { const a = await serve("POST", "/v1/start", {}); if (a.no) return a; hold(a.token); } const a = await serve("GET", "/v1/me", null, keyOf()); if (a.why !== "who") return a; hold(""); }
+  for (let i = 0; i < 2; i++) { if (!keyOf()) { const a = await serve("POST", "/v1/start", {}); if (a.no) return a; hold(a.token); } const a = await serve("GET", "/v1/me", null, keyOf()); if (a.why !== "who") return level(a); hold(""); }
   return { no: "ต่อระบบสมาชิกไม่ได้ ลองใหม่อีกครั้ง" };
 }
 const topped = (d, title) => { const t = el("div", "top"), h = el("h2", "", title), x = button("×", "shut", () => d.close()); h.id = "ask"; x.setAttribute("aria-label", "ปิด"); t.append(h, x); t.insertAdjacentHTML("afterbegin", '<svg class="art" viewBox="0 0 1296 1210" aria-hidden="true"><use href="#mark-small"/></svg>'); return t; };
@@ -732,8 +738,8 @@ function settle() {
   if (old()) out.push(el("p", "", "รุ่นที่ใช้อยู่เก่าเกินไปสำหรับส่วนที่ใช้ AI และสมาชิก การคิดยอดยังใช้ได้ตามปกติ"));
   box.replaceChildren(...out); box.hidden = !out.length || $("drop").hidden; if (SERVICE) $("stays").textContent = "ไฟล์ไม่ออกจากเครื่องคุณ ถ้าคุณไม่กดส่ง", $("stays").style.flexBasis = "100%";
 }
-async function tidings() { if (!SERVICE) return; try { set = JSON.parse(localStorage.getItem(SETTINGS)) || {}; } catch (e) { } settle(); const a = await serve("GET", "/v1/settings"); if (a.no || !a.app) return; set = a; try { localStorage.setItem(SETTINGS, JSON.stringify(a)); } catch (e) { } settle(); }
-const keyOf = () => { try { return localStorage.getItem(KEY) || ""; } catch (e) { return ""; } }, hold = k => { try { if (k) localStorage.setItem(KEY, k); else localStorage.removeItem(KEY); } catch (e) { } };
+async function tidings() { if (!SERVICE) return; try { set = JSON.parse(localStorage.getItem(SETTINGS)) || {}; } catch (e) { } settle(); const a = await serve("GET", "/v1/settings"); if (a.no || !a.app) return; set = a; try { localStorage.setItem(SETTINGS, JSON.stringify(a)); } catch (e) { } settle(); recall(); }
+const keyOf = () => { try { return localStorage.getItem(KEY) || ""; } catch (e) { return ""; } }, hold = k => { try { if (k) localStorage.setItem(KEY, k); else { localStorage.removeItem(KEY); localStorage.removeItem(LEVEL); } } catch (e) { } };
 const GOOGLE = '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.700 1.200 9.200 3.600l6.900-6.900C35.900 2.400 30.500 0 24 0 14.600 0 6.500 5.400 2.600 13.200l8 6.200C12.400 13.700 17.700 9.500 24 9.500z"/><path fill="#4285F4" d="M47 24.600c0-1.600-.2-3.100-.4-4.600H24v9h12.900c-.6 3-2.300 5.500-4.800 7.200l7.700 6C44.400 38 47 31.800 47 24.600z"/><path fill="#FBBC05" d="M10.500 28.600A14.500 14.500 0 0 1 9.800 24c0-1.600.3-3.100.8-4.600l-8-6.200A24 24 0 0 0 0 24c0 3.900.9 7.500 2.600 10.800l7.900-6.200z"/><path fill="#34A853" d="M24 48c6.500 0 11.900-2.100 15.900-5.800l-7.700-6c-2.200 1.500-4.900 2.300-8.200 2.300-6.300 0-11.600-4.200-13.500-9.900l-7.900 6.200C6.500 42.600 14.600 48 24 48z"/></svg>';
 function person(why) {  // one sheet from below: to sign up or in, the code, what a member has
   const d = $("sheet"), f = el("form", "who"), note = el("div", "note"), pill = el("p", "pill", "กำลังตรวจระบบ"); f.onsubmit = e => e.preventDefault(); pill.setAttribute("role", "status");
@@ -749,7 +755,7 @@ function person(why) {  // one sheet from below: to sign up or in, the code, wha
       if (!keyOf()) { const a = await serve("POST", "/v1/start", {}); if (a.no) return no(a.no); hold(a.token); }
       const address = mail.value.trim(), a = await serve("POST", "/v1/code", { email: address }, keyOf()); if (a.no) { if (a.why === "who") hold(""); return no(a.no); } code(address);
     }) : no("แตะยอมรับก่อน จึงจะส่งรหัสได้")); go.disabled = true; above(mail, go);
-    const has = el("div", "has"); const q = (set.levels || {}).member || { read: { times: 20 }, summary: { times: 5 }, translate: { times: 2 } }, soon = (k, x) => (q[k] || {}).times > 0 ? [x.replace("N", n(q[k].times))] : []; for (const x of ["จำ 3 ไฟล์ล่าสุด", ...soon("read", "AI ช่วยอ่าน N ครั้ง/วัน"), ...soon("summary", "สรุป N ไฟล์/เดือน"), ...soon("translate", "แปล N ไฟล์/เดือน")]) has.append(el("span", "", x));
+    const has = el("div", "has"); const q = (set.levels || {}).member || { read: { times: 20 }, summary: { times: 5 }, translate: { times: 2 } }, soon = (k, x) => (q[k] || {}).times > 0 ? [x.replace("N", n(q[k].times))] : []; for (const x of [...(parted() || !SERVICE ? [`จำ ${room("member")} ไฟล์ล่าสุด`] : []), ...soon("read", "AI ช่วยอ่าน N ครั้ง/วัน"), ...soon("summary", "สรุป N ไฟล์/เดือน"), ...soon("translate", "แปล N ไฟล์/เดือน")]) has.append(el("span", "", x));
     f.replaceChildren(topped(d, "ลงทะเบียนหรือเข้าสู่ระบบ"), pill, note, google, or, l, ok, go, el("p", "from", "ระบบจะส่งรหัสตัวเลขไปที่อีเมล ไม่ต้องตั้งรหัสผ่าน"), el("p", "say", SERVICE ? "สมาชิกฟรีจะได้" : "สมาชิกฟรีจะได้ (ตามแผน)"), has, el("p", "from", "คิดยอดจากตารางใช้ได้ไม่จำกัดโดยไม่ต้องสมัคร"));
     if (!SERVICE) { pill.textContent = "ระบบสมาชิกยังไม่เปิด"; return no("หน้านี้เป็นตัวอย่าง ยังลงทะเบียนไม่ได้ และไม่มีการเก็บหรือส่งอีเมล"); }
     serve("GET", "/v1/health").then(a => {  // what is said of the service is what it answers now
@@ -762,11 +768,11 @@ function person(why) {  // one sheet from below: to sign up or in, the code, wha
     note.hidden = true; above(i, go); f.replaceChildren(topped(d, "ใส่รหัสจากอีเมล"), note, l, go, el("p", "from", "อีเมลจะมาในชื่อ Supabase Auth เป็นภาษาอังกฤษ ให้นำตัวเลขในนั้นมาใส่ ถ้าไม่เห็น ลองดูในกล่องจดหมายขยะ"), button("ใช้อีเมลอื่น", "text", () => person())); i.focus();
   }
   async function mine() {
-    const load = el("p", "wait", "กำลังเปิด"); f.replaceChildren(topped(d, "สมาชิก"), note, load); const a = await serve("GET", "/v1/me", null, keyOf()); load.remove();
+    const load = el("p", "wait", "กำลังเปิด"); f.replaceChildren(topped(d, "สมาชิก"), note, load); const a = level(await serve("GET", "/v1/me", null, keyOf())); load.remove();
     if (a.no) { if (a.why === "who") { hold(""); return enter(); } return no(a.no); }
     if (a.level !== "member") return enter();
-    const out = button("ออกจากระบบ", "text", () => wait(out, async () => { const x = await serve("POST", "/v1/leave", {}, keyOf()); if (x.no && x.why !== "who") return no(x.no); hold(""); person(); }));
-    const gone = button("ลบบัญชี", "text", () => { if (gone.dataset.sure) return wait(gone, async () => { const x = await serve("POST", "/v1/forget", {}, keyOf()); if (x.no) return no(x.no); hold(""); person("ลบบัญชีแล้ว"); }); gone.dataset.sure = "1"; gone.textContent = "แตะอีกครั้งเพื่อลบบัญชีถาวร"; }), acts = el("div", "acts"); acts.append(out, gone);
+    const out = button("ออกจากระบบ", "text", () => wait(out, async () => { const x = await serve("POST", "/v1/leave", {}, keyOf()); if (x.no && x.why !== "who") return no(x.no); hold(""); recall(); person(); }));
+    const gone = button("ลบบัญชี", "text", () => { if (gone.dataset.sure) return wait(gone, async () => { const x = await serve("POST", "/v1/forget", {}, keyOf()); if (x.no) return no(x.no); hold(""); recall(); person("ลบบัญชีแล้ว"); }); gone.dataset.sure = "1"; gone.textContent = "แตะอีกครั้งเพื่อลบบัญชีถาวร"; }), acts = el("div", "acts"); acts.append(out, gone);
     pill.className = "pill on"; pill.textContent = "เข้าสู่ระบบแล้ว"; f.append(pill, el("p", "say", "ยังใช้ได้อีก"), table(a.left), el("p", "from", "คิดยอดจากตารางใช้ได้ไม่จำกัด"), acts);
   }
   if (SERVICE && keyOf()) mine(); else enter();

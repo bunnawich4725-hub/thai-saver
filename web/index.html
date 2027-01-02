@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <title>ถามยอดจากไฟล์</title>
-<meta name="claude:search" content="หน้าเว็บต้นแบบของ thai saver สำหรับวางไฟล์ Excel หรือ CSV ภาษาไทยแล้วพิมพ์ถามยอด เช่น รวมจำนวนแยกตามสาขา. ระบบบอกว่าเข้าใจคำถามว่าอะไร ถามกลับเมื่อไม่แน่ใจ และแสดงยอด แถวที่ใช้พร้อมเส้นโยง กับคำเตือน. บันทึกเป็นรูปหรือ Excel และปรับสีกับข้อความของหน้าได้. คำนวณในเครื่องของผู้ใช้ ไม่ส่งไฟล์ออกไป. หน้าแรกมีแค่ที่วางไฟล์กลางจอกับช่องแชทด้านล่าง พื้นขาวนวล ตัวเลขเขียวเข้ม. A Thai spreadsheet calculator, like asking a pivot table in plain words.">
+<meta name="claude:search" content="หน้าเว็บต้นแบบของ thai saver สำหรับวางไฟล์ Excel, CSV, PDF หรือ Word ภาษาไทยแล้วพิมพ์ถาม ไฟล์ตารางได้ยอด เอกสารได้สามส่วนที่ใกล้คำถามที่สุดพร้อมเลขหน้า เช่น รวมจำนวนแยกตามสาขา. ระบบบอกว่าเข้าใจคำถามว่าอะไร ถามกลับเมื่อไม่แน่ใจ และแสดงยอด แถวที่ใช้พร้อมเส้นโยง กับคำเตือน. บันทึกเป็นรูปหรือ Excel และปรับสีกับข้อความของหน้าได้. คำนวณในเครื่องของผู้ใช้ ไม่ส่งไฟล์ออกไป. หน้าแรกมีแค่ที่วางไฟล์กลางจอกับช่องแชทด้านล่าง พื้นขาวนวล ตัวเลขเขียวเข้ม. A Thai spreadsheet calculator, like asking a pivot table in plain words.">
 <meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;600;700&display=swap">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fafaf6,#111613);--card:light-dark(#fff,#1b221e);--ink:light-dark(#1b201d,#eceee9);--soft:light-dark(#5b635e,#a3ada6);--line:light-dark(#daded8,#36403a);--k:1;--r:10px;--main:#1b4332;--onbtn:#fff;--hot:light-dark(var(--main),color-mix(in srgb,var(--main) 30%,#cdf5de));--btn:light-dark(var(--main),color-mix(in srgb,var(--main) 72%,#6fc79b));--bar:light-dark(color-mix(in srgb,var(--main) 30%,#fff),color-mix(in srgb,var(--main) 60%,#6fa58a));--warn:light-dark(#fdecc8,#463511);--onwarn:light-dark(#6b4300,#ffdf9e)}
+:root{color-scheme:light dark;--bg:light-dark(#fafaf6,#111613);--card:light-dark(#fff,#1b221e);--ink:light-dark(#1b201d,#eceee9);--soft:light-dark(#5b635e,#a3ada6);--line:light-dark(#daded8,#36403a);--k:1;--r:10px;--main:#1b4332;--onbtn:#fff;--hot:light-dark(var(--main),color-mix(in srgb,var(--main) 30%,#cdf5de));--btn:light-dark(var(--main),color-mix(in srgb,var(--main) 72%,#6fc79b));--bar:light-dark(color-mix(in srgb,var(--main) 30%,#fff),color-mix(in srgb,var(--main) 60%,#6fa58a));--pale:#e3efe7;--lit:#d3e6da;--warn:light-dark(#fdecc8,#463511);--onwarn:light-dark(#6b4300,#ffdf9e)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
@@ -31,43 +31,60 @@ body.over{background:color-mix(in srgb,var(--bar) 45%,var(--bg))}
 .col{max-width:720px;margin:auto}
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r)}
 .card summary{display:flex;align-items:center;gap:12px;min-height:44px;padding:8px 14px;cursor:pointer;list-style:none}.card summary::-webkit-details-marker{display:none}
-.card summary b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.card summary span{color:var(--soft);font-size:calc(15px*var(--k));white-space:nowrap}
+.card summary svg{width:24px;height:24px;flex:none;stroke:var(--hot);stroke-width:1.5}.card summary b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.card summary span{color:var(--soft);font-size:calc(15px*var(--k));white-space:nowrap}
 .card summary::after{content:"";width:8px;height:8px;border:solid var(--soft);border-width:0 2px 2px 0;transform:rotate(45deg);margin:-4px 2px 0 0}.card[open] summary::after{transform:rotate(225deg);margin-top:4px}
 .card p{color:var(--soft);font-size:calc(15px*var(--k));padding:0 14px 10px;overflow-wrap:anywhere}
-.note{background:var(--warn);color:var(--onwarn);border-radius:var(--r);padding:10px 14px;font-size:calc(16px*var(--k))}
+.note{position:relative;background:var(--warn);color:var(--onwarn);border-radius:var(--r);padding:10px 14px 10px 44px;font-size:calc(16px*var(--k));overflow-wrap:anywhere}
+.note::before{content:"";position:absolute;left:13px;top:13px;width:20px;height:20px;background:light-dark(#b56a00,#ffc14d);-webkit-mask:var(--tri) center/contain no-repeat;mask:var(--tri) center/contain no-repeat;--tri:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill-rule='evenodd' d='M10.300 3.700a2 2 0 0 1 3.400 0l8.300 14.300a2 2 0 0 1-1.700 3H3.700a2 2 0 0 1-1.700-3zM11 9v5h2V9zm0 7v2h2v-2z'/%3E%3C/svg%3E")}
 .note p+p{margin-top:8px}
 #about{margin-top:10px}
+#brand{padding:10px max(16px,env(safe-area-inset-right,0px)) 10px max(16px,env(safe-area-inset-left,0px));border-bottom:1px solid var(--line);color:var(--hot);font-weight:700;font-size:calc(19px*var(--k));line-height:1.4}#brand div{max-width:720px;margin:auto}
+h2.near2{font-size:calc(19px*var(--k));line-height:1.4;color:var(--hot);margin:20px 0 0}h2.near2+.from{margin-top:2px}
+.bit{display:block;width:100%;text-align:left;background:color-mix(in srgb,var(--line) 38%,var(--bg));padding:12px 14px;overflow-wrap:anywhere}.bit+.bit{margin-top:10px}.bit.now{background:var(--pale)}.bit span{display:block}.bit .at{color:var(--soft);font-size:calc(15px*var(--k));margin-top:4px}.bit .at::after{content:" ↗"}.bit.now .at{color:var(--hot)}.bit .but{font-size:calc(15px*var(--k));font-weight:600}
+.bit .scroll{margin-top:6px}.bit td,.bit th{white-space:normal}
+.sheet{position:relative;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:12px 16px 16px;max-height:340px;overflow:hidden}.sheet.all{max-height:none}.sheet .no{position:sticky;top:-12px;margin:-12px -16px 0;padding:10px 16px 6px;text-align:right;color:var(--soft);font-size:calc(14px*var(--k));background:var(--card)}.sheet h3{font-size:calc(16px*var(--k));margin:12px 0 4px;line-height:1.5}.sheet p{white-space:pre-line;overflow-wrap:anywhere;color:var(--soft);font-size:calc(16px*var(--k))}.sheet p+p{margin-top:8px}.sheet mark{background:var(--lit);color:var(--ink);border-radius:3px;box-decoration-break:clone;-webkit-box-decoration-break:clone;padding:1px 0}.sheet .lit{outline:2px solid var(--hot);outline-offset:2px}.sheet .scroll{max-height:none}
 .tips{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
 .tips button{background:var(--card);border:1px solid var(--line);border-radius:22px;text-align:left;font-size:calc(16px*var(--k))}
-.slip{margin-top:26px;scroll-margin-top:14px}.slip>*+*{margin-top:12px}
-.you{width:fit-content;max-width:88%;margin-left:auto;background:var(--btn);color:var(--onbtn);border-radius:16px 16px 4px 16px;padding:9px 15px;overflow-wrap:anywhere}
+.slip{margin-top:22px;scroll-margin-top:0;padding-top:4px}.slip+.slip{margin-top:30px;padding-top:22px;border-top:1px solid var(--line)}.slip>*+*{margin-top:12px}
+.you{font-size:calc(20px*var(--k));line-height:1.45;overflow-wrap:anywhere}
 .say{font-weight:600}
 .got{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:calc(15px*var(--k));color:var(--soft)}
 .got button{min-height:36px;padding:4px 11px;text-align:left;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:calc(15px*var(--k));border-radius:8px;overflow-wrap:anywhere}
-.sum{text-align:right;color:var(--hot);font-size:calc(clamp(40px,12vw,60px)*var(--k));line-height:1.15;font-weight:700;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.sum{text-align:left;color:var(--hot);font-size:calc(clamp(40px,12vw,60px)*var(--k));line-height:1.15;font-weight:700;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .sum small{font-size:calc(22px*var(--k))}
-.sub{text-align:right;font-weight:600}
-.from{font-size:calc(15px*var(--k));color:var(--soft)}.sum+.from,.sub+.from{text-align:right}
-.g{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;padding:10px 4px;border-bottom:1px solid var(--line)}
+.sub{font-weight:600}
+.from{font-size:calc(15px*var(--k));color:var(--soft)}
+.groups{background:var(--card);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}.groups>.text{padding-inline:14px}
+.g{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;padding:10px 14px}.g+.g{border-top:1px solid var(--line)}.g.h{background:color-mix(in srgb,var(--line) 40%,var(--card))}.g.h>*{font-weight:600}.g.h b{max-width:46vw;overflow-wrap:anywhere}
 .g span{overflow-wrap:anywhere}.g b{font-weight:400;font-variant-numeric:tabular-nums;text-align:right}
 .g i{grid-column:1/-1;height:4px;border-radius:2px;background:var(--bar);margin-top:5px}.g.top i{background:var(--hot)}.g.top>*{font-weight:700}
 .rows{width:100%;background:var(--btn);color:var(--onbtn);font-weight:600;min-height:50px}
 .acts{display:flex;flex-wrap:wrap;gap:0 22px}
 .opts{display:grid;gap:8px}.opts button{text-align:left;display:flex;justify-content:space-between;gap:12px;align-items:center}.opts small{color:var(--soft);font-size:calc(15px*var(--k));white-space:nowrap}
+/* a wide screen: the answers at the left, and at the right what the last one is made of. One column until there is an answer. */
+#panes{flex:1;display:flex;flex-direction:column;min-height:0}#side{display:none}
+@media(min-width:900px){
+body.two{display:grid;grid-template:"brand brand" auto "work side" minmax(0,1fr) "foot side" auto/minmax(0,1fr) minmax(0,1.15fr)}
+.two #brand{grid-area:brand}.two #brand div{max-width:none}.two #panes{display:contents}.two #work{grid-area:work;padding-inline:28px}.two #foot{grid-area:foot;padding-inline:28px}
+.two #side{grid-area:side;display:block;overflow:auto;overscroll-behavior:contain;border-left:1px solid var(--line);padding:18px 28px 28px}.two #side .back{display:none}
+.two .col{max-width:640px}.two #side>div{max-width:820px;margin:auto}#side .of{color:var(--soft);font-size:calc(15px*var(--k));margin:0 auto 12px;max-width:820px;overflow-wrap:anywhere}
+.two .sheet{max-height:none;padding:16px 28px 28px}.two .slip.now .you{color:var(--hot);font-weight:600}
+dialog{margin:auto;border-radius:18px}}
 /* the look (see #look): --k the size of letters, --r how round */
-.no-tips #tips,.no-sample #sample,.no-bars .g i,.no-lines .trace svg,.no-tune #tune{display:none!important}.no-lines .trace{padding-left:0!important}
+.no-tips #tips,.no-sample #sample,.no-bars .g i,.no-lines .trace svg,.no-tune #tune{display:none!important}.no-lines .trace .from{padding-bottom:8px}
 button.sum{display:block;width:100%;padding:0;border-radius:8px}
-.near tr.on td{background:color-mix(in srgb,var(--bar) 45%,transparent);animation:lit .5s both;animation-delay:calc(var(--i)*45ms)}.near tr.off td{color:var(--soft);opacity:.6}.near tr.skip td{color:var(--soft);font-size:calc(14px*var(--k));text-align:left}
-.near td.v,.near th.v{font-weight:600;text-align:right}
+.near tr.on td{background:var(--pale);animation:lit .5s both;animation-delay:calc(var(--i)*45ms)}.near tr.off td{color:color-mix(in srgb,var(--soft) 78%,var(--bg))}.near tr.skip td{color:var(--soft);font-size:calc(14px*var(--k));text-align:left}
+.near table{width:100%}.near td.v,.near th.v{position:sticky;right:0;text-align:right;padding-left:30px;background:var(--bg);max-width:none}.near .on td.v{font-weight:600}.near .v small{display:block;font-size:calc(12px*var(--k));font-weight:400;color:var(--soft)}.near tr.skip td{background:none}
 @keyframes lit{from{background:transparent}}
 @media(prefers-reduced-motion:reduce){.near tr.on td{animation:none}}
 dialog{border:0;padding:0;margin:auto auto 0;width:min(560px,100%);max-width:100%;max-height:82dvh;border-radius:18px 18px 0 0;background:var(--bg);color:var(--ink);overflow:auto}
 dialog::backdrop{background:rgb(0 0 0/.45)}
 dialog form{display:grid;gap:8px;background:transparent;border:0;border-radius:0;padding:20px max(16px,env(safe-area-inset-right,0px)) max(18px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));align-items:stretch}
 dialog form:focus-within{box-shadow:none}
-dialog h2{font-size:calc(20px*var(--k));line-height:1.4;margin:0 0 4px}
+dialog form::before{content:"";justify-self:center;width:40px;height:4px;border-radius:2px;background:var(--line);margin:-8px 0 8px}
+dialog h2{color:var(--hot);font-size:calc(20px*var(--k));line-height:1.4;margin:0 0 4px}
 .opt{display:flex;align-items:center;gap:12px;min-height:50px;padding:8px 14px;border:1px solid var(--line);border-radius:var(--r);background:var(--card);cursor:pointer}.opt span{flex:1;overflow-wrap:anywhere}.opt small{color:var(--soft);font-size:calc(15px*var(--k))}
-.opt input{width:20px;height:20px;accent-color:var(--hot);margin:0;flex:none}.opt:has(:checked){border-color:var(--hot);box-shadow:0 0 0 1px var(--hot)}.opt:has(:focus-visible){outline:3px solid var(--hot);outline-offset:2px}
+.opt{position:relative}.opt input{position:absolute;opacity:0;width:20px;height:20px;margin:0}.opt:has(input)::after{content:"";flex:none;width:7px;height:14px;margin:-4px 5px 0;border:solid transparent;border-width:0 2px 2px 0;transform:rotate(45deg)}.opt:has(:checked){border-color:var(--hot);background:var(--pale)}.opt:has(:checked)::after{border-color:var(--hot)}.opt:has(:focus-visible){outline:3px solid var(--hot);outline-offset:2px}
 .go{position:sticky;bottom:0;background:var(--bg);display:grid;gap:4px;padding-top:8px}
 textarea.copy{width:100%;height:150px;border:1px solid var(--line);border-radius:var(--r);padding:10px;font-size:calc(16px*var(--k));background:var(--card)}
 .edit{display:grid;gap:10px}
@@ -90,10 +107,11 @@ textarea::placeholder{color:var(--soft)}
 #send{background:var(--btn);color:var(--onbtn)}
 svg{fill:none;stroke-linecap:round;stroke-linejoin:round}
 #small{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:0 14px;font-size:calc(14px*var(--k));color:var(--soft);text-align:center}
-.trace{position:relative;padding-left:40px}.trace svg{position:absolute;left:0;top:0;width:40px;pointer-events:none;stroke:var(--hot);stroke-width:1.3;opacity:.55}
-.trace path{stroke-dasharray:1;animation:flow .6s both;animation-delay:calc(var(--i)*45ms)}@keyframes flow{from{stroke-dashoffset:-1}to{stroke-dashoffset:0}}
+.trace{position:relative}.trace svg{position:absolute;left:0;top:0;width:100%;pointer-events:none;stroke:var(--hot);stroke-width:1.2;opacity:.5}.trace circle{fill:var(--hot);stroke:none}
+.trace path{stroke-dasharray:1;animation:flow .6s both;animation-delay:calc(var(--i)*45ms)}@keyframes flow{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
 @media(prefers-reduced-motion:reduce){.trace path{animation:none}}
-.trace .big{color:var(--hot);font-size:calc(32px*var(--k));font-weight:700;line-height:1.2;margin-left:-40px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.trace .from{padding-bottom:8px}
+.trace .big{color:var(--hot);font-size:calc(36px*var(--k));font-weight:700;line-height:1.25;text-align:center;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.trace .say,.trace .from{text-align:center}.trace .from{padding-bottom:26px}
+.back{width:100%;border:1px solid var(--hot);color:var(--hot);font-weight:600;min-height:50px}
 .trace .scroll{max-height:none}
 .opt svg{width:24px;height:24px;stroke:var(--hot);stroke-width:1.6;flex:none}button.opt{width:100%;text-align:left}
 .shot{width:100%;height:auto;display:block;border:1px solid var(--line);border-radius:var(--r)}
@@ -110,11 +128,11 @@ body.tuning{height:calc(100dvh - min(52dvh,460px))}
 <script type="application/json" id="look">
 {
   "main": "#1b4332", "ground": "#fafaf6", "size": 1, "round": 10,
-  "touch": "แตะเพื่อวางไฟล์", "mouse": "วางไฟล์ตรงนี้ หรือคลิกเพื่อเลือก", "hint": "อยากรู้อะไรจากไฟล์นี้", "sampleText": "ลองกับไฟล์ตัวอย่าง", "rowsText": "ดูแถวที่ใช้คิด", "takeText": "นำไปใช้ต่อ",
+  "touch": "แตะเพื่อวางไฟล์", "mouse": "วางไฟล์ตรงนี้ หรือคลิกเพื่อเลือก", "hint": "อยากรู้อะไรจากไฟล์นี้", "next": "ถามต่อได้เลย", "sampleText": "ลองกับไฟล์ตัวอย่าง", "rowsText": "ดูแถวที่ใช้คิด", "takeText": "นำไปใช้ต่อ",
   "tips": true, "sample": true, "lines": true, "bars": true, "picture": true, "excel": true, "tune": true
 }
 </script>
-<input type="file" id="file" aria-label="เลือกไฟล์" accept=".xlsx,.xlsm,.xls,.xlsb,.ods,.csv,.tsv,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+<input type="file" id="file" aria-label="เลือกไฟล์" accept=".xlsx,.xlsm,.xls,.xlsb,.ods,.csv,.tsv,.pdf,.docx,text/csv,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
 <label id="drop" for="file" style="flex:1">
   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M12 18v-6M9.5 14.3 12 11.8l2.5 2.5"/></svg>
   <span><span class="mouse">วางไฟล์ตรงนี้ หรือคลิกเพื่อเลือก</span><span class="touch">แตะเพื่อวางไฟล์</span></span>
@@ -124,12 +142,14 @@ body.tuning{height:calc(100dvh - min(52dvh,460px))}
   <h1 id="badly"></h1><p id="why"></p>
   <button type="button" class="rows" id="other">เลือกไฟล์อื่น</button><button type="button" class="text" id="stay">กลับไปไฟล์เดิม</button>
 </section>
-<main id="work" hidden><div class="col">
-  <details class="card"><summary><b id="name"></b><span id="size"></span></summary><p id="cols"></p></details>
+<header id="brand" hidden><div>thai saver</div></header>
+<div id="panes" hidden><main id="work"><div class="col">
+  <details class="card"><summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 16.500h6"/></svg><b id="name"></b><span id="size"></span></summary><p id="cols"></p></details>
   <div class="note" id="about" hidden></div>
   <div class="tips" id="tips"></div>
   <div id="out" aria-live="polite"></div>
 </div></main>
+<aside id="side" aria-label="ที่มาของคำตอบ"></aside></div>
 <section id="panel" aria-label="ปรับหน้าตา" hidden></section>
 <dialog id="sheet" aria-labelledby="ask"></dialog>
 <div id="foot"><div class="col">
@@ -152,8 +172,10 @@ let look = { ...LOOK };
 function wear() {
   const e = document.documentElement, set = (k, v) => e.style.setProperty(k, v);
   set("--main", look.main); set("--onbtn", contrast(look.main, "#ffffff") >= contrast(look.main, "#111111") ? "#fff" : "#111"); set("--k", look.size); set("--r", look.round + "px"); set("--bg", `light-dark(${look.ground},#111613)`);
+  const [a, b, c] = [1, 3, 5].map(i => parseInt(look.main.slice(i, i + 2), 16)), hi = Math.max(a, b, c), lo = Math.min(a, b, c), w = hi - lo, hue = !w ? 0 : Math.round(60 * (hi === a ? (b - c) / w + 6 : hi === b ? (c - a) / w + 2 : (a - b) / w + 4)) % 360, sat = w < 12 ? 0 : 1;
+  set("--pale", `light-dark(hsl(${hue} ${30 * sat}% 92%),hsl(${hue} ${26 * sat}% 19%))`); set("--lit", `light-dark(hsl(${hue} ${34 * sat}% 87%),hsl(${hue} ${30 * sat}% 25%))`);
   for (const k of ["tips", "sample", "lines", "bars", "tune"]) e.classList.toggle("no-" + k, !look[k]);
-  document.querySelector(".touch").textContent = look.touch; document.querySelector(".mouse").textContent = look.mouse; $("q").placeholder = look.hint; $("sample").textContent = look.sampleText;
+  document.querySelector(".touch").textContent = look.touch; document.querySelector(".mouse").textContent = look.mouse; $("q").placeholder = document.querySelector(".slip") ? look.next : look.hint; $("sample").textContent = look.sampleText;
   document.querySelectorAll("[data-say]").forEach(b => { b.textContent = look[b.dataset.say]; });
 }
 try { look = fair(JSON.parse(localStorage.getItem(LOOKS)) || {}); } catch (e) { }
@@ -225,15 +247,23 @@ const call = async (what, ...args) => await ready ? send({ what, args }) : { no:
 // it gives back the same {c} or {ask}, and bridge.ask still checks every column and value and does all the working out.
 const understand = (q, given) => call("read", q, given);
 
-let held = null, tables = [], run = 0, later = "";  // later: a question typed before there was a file
-const home = on => { $("bad").hidden = true; $("drop").hidden = !on; $("work").hidden = on; $("small").hidden = !on; };
+let doc = null, held = null, tables = [], run = 0, later = "";  // later: a question typed before there was a file
+// What an answer is made of (its rows, or the page of the document) stands under it on a narrow screen and beside it on a wide one.
+const broad = matchMedia("(min-width:900px)"), one = () => { document.body.classList.remove("two"); $("side").replaceChildren(); }; let docked = null;
+function dock(box, slip) {
+  docked = box; box.slip = slip; for (const x of document.querySelectorAll(".slip.now")) x.classList.remove("now"); slip.classList.add("now");
+  if (!broad.matches) { one(); slip.append(box); return; }
+  document.body.classList.add("two"); $("side").replaceChildren(el("p", "of", "ที่มาของ: " + slip.q), box); $("side").scrollTop = 0;
+}
+broad.onchange = () => { if (docked && docked.slip.isConnected) dock(docked, docked.slip); };
+const home = on => { $("bad").hidden = true; $("drop").hidden = !on; $("brand").hidden = $("panes").hidden = on; if (on) one(); $("small").hidden = !on; };
 function bad(title, why, name) {  // in the place of the page: what is wrong with the file, and the way on
-  $("drop").hidden = $("work").hidden = $("small").hidden = true; $("bad").hidden = false; $("badly").textContent = title; $("why").textContent = (name ? name + ": " : "") + why; $("stay").hidden = !tables.length;
+  $("brand").hidden = $("drop").hidden = $("panes").hidden = $("small").hidden = true; one(); $("bad").hidden = false; $("badly").textContent = title; $("why").textContent = (name ? name + ": " : "") + why; $("stay").hidden = !tables.length && !doc;
 }
 const tell = why => { $("state").hidden = false; $("got").hidden = true; $("say").textContent = why; };
 async function open(name, buffer) {
-  held = { name, buffer }; tables = [];
-  home(false); $("out").replaceChildren(); $("cols").textContent = ""; $("tips").replaceChildren(); $("about").hidden = true; if ($("got").hidden) $("state").hidden = true;
+  held = { name, buffer }; tables = []; doc = null;
+  home(false); $("out").replaceChildren(); one(); docked = null; wear(); $("cols").textContent = ""; $("tips").replaceChildren(); $("about").hidden = true; if ($("got").hidden) $("state").hidden = true;
   $("name").textContent = name; $("size").textContent = "กำลังอ่าน"; $("size").className = "wait";
   const me = ++run;
   if (!await ready) { held = null; return bad("ตัวคำนวณยังไม่พร้อม", "ไฟล์ของคุณไม่มีปัญหา ตรวจอินเทอร์เน็ตแล้วเปิดหน้านี้ใหม่"); }
@@ -241,23 +271,26 @@ async function open(name, buffer) {
   if (me !== run) return;
   $("size").className = "";
   if (a.no) { held = null; return bad("อ่านไฟล์นี้ไม่ได้", a.no, name); }
+  const warned = warn => { if (warn.length) { $("about").hidden = false; $("about").replaceChildren(...warn.slice(0, 8).map(w => el("p", "", w))); } };
+  const go = () => { if (later) { const q = later; later = ""; $("state").hidden = true; asked(q); } else if (matchMedia("(pointer:fine)").matches) $("q").focus(); };
+  if (a.ok.paper) {  // a Word or PDF file: passages to read, no figures
+    doc = a.ok.paper; const heads = doc.heads.filter(h => h.length < 46);
+    $("size").textContent = doc.pages ? n(doc.pages) + " หน้า" : "เอกสาร Word"; $("cols").textContent = heads.length ? "หัวข้อ: " + heads.slice(0, 20).join(", ") : `${n(doc.parts)} ส่วน`;
+    $("tips").replaceChildren(...heads.slice(heads.length > 4 ? 1 : 0).slice(0, 4).map(x => button(x, "", () => asked(x)))); warned(doc.warn); return go();
+  }
   tables = a.ok.tables;
   const cols = t => t.columns.slice(0, 30).map(c => c.name).join(", ") + (t.columns.length > 30 ? ` และอีก ${t.columns.length - 30}` : "");
   $("size").textContent = `${n(tables.reduce((k, t) => k + t.rows, 0))} แถว` + (tables.length > 1 ? ` ${n(tables.length)} ตาราง` : "");
   $("cols").textContent = tables.length === 1 ? "คอลัมน์: " + cols(tables[0]) : tables.slice(0, 12).map(t => `${t.name} ${n(t.rows)} แถว (${cols(t)})`).join(" / ") + (tables.length > 12 ? ` และอีก ${tables.length - 12} ตาราง` : "");
-  const warn = [...a.ok.refused, ...tables.flatMap(t => t.warn)];
-  if (warn.length) { $("about").hidden = false; $("about").replaceChildren(...warn.slice(0, 8).map(w => el("p", "", w))); }
-  tips();
-  if (later) { const q = later; later = ""; $("state").hidden = true; asked(q); }
-  else if (matchMedia("(pointer:fine)").matches) $("q").focus();
+  warned([...a.ok.refused, ...tables.flatMap(t => t.warn)]); tips(); go();
 }
 function tips() {
-  const t = tables[0], num = t.columns.filter(c => c.kind === "number" && !c.code), price = num.filter(c => /ราคา|ต้นทุน|price|cost/i.test(c.name)), sum = num.find(c => !price.includes(c)) || null;
-  const text = t.columns.filter(c => c.kind === "text" && c.kinds > 1 && c.kinds <= 40).sort((a, b) => a.kinds - b.kinds), day = t.columns.find(c => c.kind === "date"), out = [];
-  if (sum && text[0]) out.push(`รวม${sum.name} แยกตาม${text[0].name}`);
-  if (sum && text[1]) out.push(`${text[1].name}ไหน${sum.name}มากที่สุด`);
-  if (sum && day) out.push(`รวม${sum.name} แยกรายเดือน`);
-  if (sum && price[0]) out.push(`${price[0].name} คูณ ${sum.name} รวมเท่าไร`);
+  const t = tables[0], num = t.columns.filter(c => c.kind === "number" && !c.code), price = num.filter(c => /ราคา|ต้นทุน|price|cost/i.test(c.name)), sum = num.find(c => !price.includes(c) && /ยอด|amount|total/i.test(c.name)) || num.find(c => !price.includes(c)) || null;
+  const text = t.columns.filter(c => c.kind === "text" && c.kinds > 1 && c.kinds <= 40).sort((a, b) => a.kinds - b.kinds), day = t.columns.find(c => c.kind === "date"), out = [], name = sum && sum.name.replace(/\s*\([^()]*\)\s*$/, "");
+  if (sum && text[0]) out.push(`รวม${name} แยกตาม${text[0].name}`);
+  if (sum && text[1]) out.push(`${text[1].name}ไหน${name}มากที่สุด`);
+  if (sum && day) out.push(`รวม${name} แยกรายเดือน`);
+  if (sum && price[0] && !/ยอด|amount|total/i.test(sum.name)) out.push(`${price[0].name} คูณ ${name} รวมเท่าไร`);
   else if (price[0]) out.push(`${price[0].name}เฉลี่ย`);
   out.push("มีกี่รายการ");
   $("tips").replaceChildren(...out.slice(0, 5).map(x => button(x, "", () => { $("q").value = x; asked(x); })));
@@ -271,11 +304,43 @@ async function busy(slip, job) {
 const show = slip => slip.scrollIntoView({ block: "start" });
 function asked(q) {
   q = q.trim(); if (!q) return;
-  if (!tables.length) { later = q; $("q").value = q; return tell(held ? "กำลังอ่านไฟล์ อ่านเสร็จแล้วจะตอบข้อนี้" : "วางไฟล์ก่อน แล้วจะตอบข้อนี้ให้"); }
+  if (!tables.length && !doc) { later = q; $("q").value = q; return tell(held ? "กำลังอ่านไฟล์ อ่านเสร็จแล้วจะตอบข้อนี้" : "วางไฟล์ก่อน แล้วจะตอบข้อนี้ให้"); }
   if (!$("bad").hidden) home(false);
   const slip = el("article", "slip"); slip.q = q; slip.given = {}; slip.you = el("p", "you", q);
-  $("q").value = ""; grow(); $("out").append(slip); reading(slip).then(() => show(slip)); show(slip);
+  $("q").value = ""; grow(); $("out").append(slip); $("q").placeholder = look.next; (doc ? places : reading)(slip).then(() => show(slip)); show(slip);
 }
+async function places(slip) {  // a document: the passages closest to the question, in its own words. They are not called the answer.
+  const a = await busy(slip, call("places", slip.q));
+  if (a.no) return slip.replaceChildren(slip.you, el("div", "note", a.no));
+  const r = a.ok, out = [slip.you], paper = el("div"), notes = el("div", "note"), bits = [];
+  notes.append(...r.notes.map(x => el("p", "", x)));
+  if (r.notes.length) out.push(notes);
+  if (r.found.length) out.push(el("h2", "near2", r.named ? `ส่วนของ ${r.named}` : "ส่วนที่ใกล้คำถามที่สุด"), el("p", "from", "เว็บหามาให้อ่านเอง ไม่ใช่คำตอบสรุป" + (r.more ? ` ยังมีอีก ${n(r.more)} ส่วนใน ${r.named}` : "")));
+  const box = el("div");
+  for (const x of r.found) {
+    const b = button("", "bit", () => turn(x, b, true)); b.append(el("span", "", x.words));
+    if (x.rows) { b.append(grid(x.rows, 1)); if (x.cut) b.append(el("span", "from", `แสดง ${n(x.rows.length - 1)} จาก ${n(x.all)} แถว`)); }
+    if (x.but) b.append(el("span", "but", "ส่วนที่ไม่ได้แสดงมีข้อยกเว้นหรือเงื่อนไขเพิ่ม แตะเพื่ออ่านให้ครบ"));
+    b.append(el("span", "at", x.place)); bits.push(b); box.append(b);
+  }
+  async function turn(x, b, far) {
+    if (far && docked !== paper) dock(paper, slip);
+    for (const k of bits) { k.classList.toggle("now", k === b); k.setAttribute("aria-pressed", k === b); }
+    const a = await call("around", x.id); if (a.no) return paper.replaceChildren(el("div", "note", a.no));
+    const s = el("div", "sheet"), wide = button("ดูทั้งหมด", "text", () => { s.classList.add("all"); wide.remove(); }); let on;
+    if (a.ok.where) s.append(el("p", "no", a.ok.where));
+    for (const p of a.ok.parts) {
+      if (p.head) s.append(el("h3", "", p.head));
+      if (p.text) { const t = el("p"); t.append(p.on ? el("mark", "", p.text) : p.text); s.append(t); if (p.on) on = t; }
+      if (p.rows) { const t = grid(p.rows, 1); if (p.on) { t.classList.add("lit"); on = on || t; } s.append(t); if (p.left) s.append(el("p", "", `และอีก ${n(p.left)} แถว`)); }
+    }
+    paper.replaceChildren(s, wide); if (broad.matches) { wide.remove(); if (on) $("side").scrollTop = Math.max(0, on.getBoundingClientRect().top - $("side").getBoundingClientRect().top + $("side").scrollTop - 90); return; }
+    if (s.scrollHeight <= s.clientHeight + 2) wide.remove(); else if (on) s.scrollTop = Math.max(0, on.offsetTop - 84);
+    if (far) paper.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth" });
+  }
+  slip.replaceChildren(...out, box); if (r.found.length) { dock(paper, slip); await turn(r.found[0], bits[0]); } else one();
+}
+function grid(rows, head) { const t = el("table"), w = el("div", "scroll"); rows.forEach((r, i) => { const l = t.insertRow(); for (const x of r) l.append(el(i < head ? "th" : "td", "", x)); }); w.append(t); return w; }
 async function reading(slip) {
   const a = await busy(slip, understand(slip.q, slip.given));
   if (a.no) return slip.replaceChildren(slip.you, el("div", "note", a.no));
@@ -292,7 +357,8 @@ async function figure(slip, c) {
   slip.c = c;
   const a = await busy(slip, call("ask", c));
   if (a.no) { slip.replaceChildren(slip.you, el("div", "note", a.no), fix(slip)); return; }
-  const r = a.ok, out = [slip.you], t = tables[c.table];
+  const r = a.ok, out = [slip.you], t = tables[c.table], said_ = !c.times && !/^(count|distinct)$/.test(c.op) && /\((บาท|พันบาท|ล้านบาท|ชิ้น|คน|กก\.|กิโลกรัม|ลิตร|ตัน|เมตร|ชั่วโมง|ครั้ง|กล่อง)\)\s*$/.exec(c.col || "");
+  if (said_) for (const p of r.parts) p.unit = p.unit ?? said_[1];  // only a unit that the heading itself says
   const rows = el("div"), edit = fix(slip), turn = () => { edit.hidden = !edit.hidden; }; edit.hidden = true;
   const got = el("div", "got", "เข้าใจว่า:");  // what the figure is made of: a tap on any part changes it
   got.append(button(r.title, "", () => c.op === "count" ? turn() : sheetCol(slip)), ...r.says.map((x, i) => button("เฉพาะ " + x, "", () => sheetWhere(slip, i))));
@@ -313,52 +379,56 @@ async function figure(slip, c) {
   if (r.of > r.used && !r.none) acts.append(button("ดูแถวที่ไม่ได้ใช้", "text", () => list(rows, c, "out")));
   if (!r.none) acts.append(said("takeText", "text", () => take_(slip, r, notes, rows)));
   acts.append(button("ไม่ใช่แบบนี้ ขอแก้", "text", () => { turn(); show(slip); }));
-  slip.replaceChildren(...out, acts, rows);
+  if (said_) rows.unit = said_[1];
+  slip.replaceChildren(...out, acts); dock(rows, slip); if (broad.matches && r.used) list(rows, c, "used");
 }
 const said = (k, cls, run) => { const b = button(look[k], cls, run); b.dataset.say = k; return b; };  // a button whose words are in the look
 function groups(r) {
-  const box = el("div"), big = Math.max(...r.groups.map(g => Math.abs(g.size || 0))) || 1, top = new Set(r.first || []);
-  const show = some => box.replaceChildren(...some.map(g => {
+  const box = el("div", "groups"), big = Math.max(...r.groups.map(g => Math.abs(g.size || 0))) || 1, top = new Set(r.first || []), head = el("div", "g h"); head.append(el("span", "", r.by), el("b", "", r.title));
+  const show = some => box.replaceChildren(head, ...some.map(g => {
     const d = el("div", "g" + (top.has(g.name) ? " top" : "")); d.append(el("span", "", g.name), el("b", "", g.parts.map(p => (p.value ?? "ไม่มีตัวเลข") + (p.unit ? " " + p.unit : "")).join(", ")));
     if (g.size != null) { const i = el("i"); i.style.width = Math.max(1, Math.abs(g.size) / big * 100) + "%"; d.append(i); } return d; }));
   show(r.groups.slice(0, 12));
   if (r.groups.length > 12) box.append(button(`ดูอีก ${n(r.groups.length - 12)} กลุ่ม`, "text", () => show(r.groups.slice(0, 500))));
   return box;
 }
-async function list(box, c, which, most = 10) {
+async function list(box, c, which, most = broad.matches ? 14 : 10, whole_ = false) {
+  if (docked !== box) dock(box, box.slip);
   box.replaceChildren(el("p", "wait", "กำลังเปิดแถว")); box.scrollIntoView({ block: "nearest" });
   const whole = await call("ask", c), used = which === "used", a = await (used ? call("near", most, 1) : call("rows", which, 0, 100));  // asked again, for another question may have come between
   if (a.no) return box.replaceChildren(el("p", "note", a.no));
-  const r = a.ok, t = el("table"), h = t.createTHead().insertRow(), b = t.createTBody(), w = el("div", "scroll" + (used ? " near" : "")), twice = used && r.rows.some(x => x.value != null) && !["distinct", "count"].includes(r.op);
-  if (used) {
-    if (twice) h.append(el("th", "v", "ที่นำมาคิด"));
-    let i = 0;
+  let more = 0; const r = a.ok, t = el("table"), h = t.createTHead().insertRow(), b = t.createTBody(), w = el("div", "scroll" + (used ? " near" : ""));
+  if (used) {  // the value at the right edge, always in sight; before it the day, then the columns that the question is about
+    const day = tables[c.table].columns.find(x => x.kind === "date"), at = c.op === "count" ? -1 : r.head.indexOf(c.col), first = day ? r.head.indexOf(day.name) : -1, plain = x => String(x).replace(/,/g, "").trim();
+    const some = [...new Set([first, ...r.head.keys()])].filter(k => k >= 0 && (k !== at || c.times)), about = Math.max(broad.matches ? 4 : 2, some.filter(k => k === first || k < r.lit).length); more = some.length - about; if (!whole_) some.length = Math.min(some.length, about); let i = 0;
+    for (const k of some) h.append(el("th", "", r.head[k])); h.append(el("th", "v", c.op === "count" ? "นับ" : c.times ? `${c.col} × ${c.times}` : c.col));
     for (const x of r.rows) {
       const l = b.insertRow();
-      if (x.skip) { l.className = "skip"; const d = l.insertCell(); d.colSpan = r.head.length + (twice ? 1 : 0); d.textContent = `ข้าม ${n(x.skip)} แถวที่ไม่ได้ใช้`; continue; }
+      if (x.skip) { l.className = "skip"; const d = l.insertCell(); d.colSpan = some.length + 1; d.textContent = `ข้าม ${n(x.skip)} แถวที่ไม่ได้ใช้`; continue; }
       l.className = x.on ? "on" : "off"; if (x.on) l.style.setProperty("--i", Math.min(i++, 20));
-      if (twice) { const d = l.insertCell(); d.className = "v"; d.textContent = x.value ?? ""; }
-      for (const y of x.cells) l.insertCell().textContent = y;
+      for (const k of some) l.insertCell().textContent = x.cells[k];
+      const d = l.insertCell(), raw = at < 0 || c.times ? "" : x.cells[at]; d.className = "v"; d.textContent = c.op === "count" ? (x.on ? "1" : "") : x.value ?? raw;
+      if (x.value != null && raw && Number(plain(raw)) !== Number(plain(x.value))) d.append(el("small", "", `ในไฟล์เขียน ${raw}`));
     }
-  } else for (const x of r.rows) { const l = b.insertRow(); for (const y of x) l.insertCell().textContent = y; }
-  for (const x of r.head) h.append(el("th", "", x));
+  } else { for (const x of r.head) h.append(el("th", "", x)); for (const x of r.rows) { const l = b.insertRow(); for (const y of x) l.insertCell().textContent = y; } }
   w.append(t); w.tabIndex = 0;
-  const all = used ? r.all : r.all, shown = used ? r.shown : Math.min(100, r.all);
-  const say = `${used ? "แถวที่ใช้" : "แถวที่ไม่ได้ใช้"} ` + (shown < all ? `แสดง ${n(shown)} จาก ${n(all)} แถว` : `${n(all)} แถว`) + (used && r.sum != null ? (shown < all ? ` เฉพาะที่แสดงรวมได้ ${r.sum}` : ` รวมได้ ${r.sum}`) : "");
-  const parts = whole.ok ? whole.ok.parts : [], out = [el("p", "from", say), w];
-  if (used && parts.length === 1) {  // the figure, and a line to it from every row that it is made of
-    const d = el("div", "trace"), v = document.createElementNS("http://www.w3.org/2000/svg", "svg"), big = el("p", "big", (parts[0].value ?? "") + (parts[0].unit ? " " + parts[0].unit : ""));
-    v.setAttribute("aria-hidden", "true"); d.append(big, ...out, v); out.splice(0, 2, d);
+  const all = r.all, shown = used ? r.shown : Math.min(100, r.all), part_ = used && r.sum != null && shown < all ? ` เฉพาะที่แสดงรวมได้ ${r.sum}` : "";
+  const parts = whole.ok ? whole.ok.parts : [], out = [];
+  if (used && parts.length === 1) {  // the figure, and a line from it to every value that it is made of
+    const NS = "http://www.w3.org/2000/svg", d = el("div", "trace"), v = document.createElementNS(NS, "svg"), unit = parts[0].unit || box.unit, say = el("p", "from", shown < all ? `แสดง ${n(shown)} จาก ${n(all)} แถว${part_}` : `แสดงครบ ${n(all)} แถว`);
+    v.setAttribute("aria-hidden", "true"); d.append(el("p", "big", (parts[0].value ?? "") + (unit ? " " + unit : "")), el("p", "say", (c.rank ? "ยอดของทุกกลุ่ม " : "") + `มาจาก ${n(all)} แถวนี้`), say, w, v); out.push(d);
+    const at_ = x => { const g = document.createRange(); g.selectNode(x); return g.getBoundingClientRect(); };
     const draw = () => {
-      if (!d.isConnected) return; const top = d.getBoundingClientRect().top, from = big.getBoundingClientRect().bottom - top + 2, on = [...b.querySelectorAll(".on")], step = Math.min(3, 26 / on.length);
+      if (!d.isConnected) return; const o = d.getBoundingClientRect(), y0 = say.getBoundingClientRect().bottom - o.top - 22, free = whole_ ? 0 : Math.max(0, ...[...b.rows].map(l => l.cells[l.cells.length - 2]).filter(x => x && x.firstChild).map(x => at_(x.firstChild).right - o.left)) + 10, x0 = Math.min(Math.max(o.width / 2, free), o.width - 90), make = (tag, at) => { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); return e; };
       v.setAttribute("height", d.offsetHeight);
-      v.replaceChildren(...on.map((l, i) => { const k = l.getBoundingClientRect(), y = k.top - top + k.height / 2, x = 32 - i * step, p = document.createElementNS("http://www.w3.org/2000/svg", "path"); p.setAttribute("d", `M${x} ${from}V${y - 7}Q${x} ${y} 39 ${y}`); p.setAttribute("pathLength", 1); p.style.setProperty("--i", Math.min(i, 20)); return p; }));
+      v.replaceChildren(...[...b.querySelectorAll(".on")].flatMap((l, i) => { const k = l.lastChild.getBoundingClientRect(), y = k.top - o.top + k.height / 2, x = (l.lastChild.firstChild && !whole_ ? at_(l.lastChild.firstChild).left : k.left + 26) - o.left - 10, p = make("path", { d: `M${x0} ${y0}C${x0} ${y0 + (y - y0) * .8} ${x0 + (x - x0) * .35} ${y} ${x} ${y}`, pathLength: 1 }); p.style.setProperty("--i", Math.min(i, 20)); return [p, make("circle", { cx: x, cy: y, r: 3 })]; }));
     };
     const eye = new ResizeObserver(() => d.isConnected ? draw() : eye.disconnect()); eye.observe(d); requestAnimationFrame(draw);
-  }
-  const acts = el("div", "acts"); if (used && shown < all && most < 100) acts.append(button("ดูแถวเพิ่ม", "text", () => list(box, c, which, 100)));
-  acts.append(button("กลับไปที่คำตอบ", "text", () => show(box.closest(".slip")))); out.push(acts);
-  box.replaceChildren(...out); box.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth" });
+  } else out.push(el("p", "from", `${used ? "แถวที่ใช้" : "แถวที่ไม่ได้ใช้"} ` + (shown < all ? `แสดง ${n(shown)} จาก ${n(all)} แถว${part_}` : `${n(all)} แถว`)), w);
+  const acts = el("div", "acts"); if (used && shown < all && most < 100) acts.append(button("ดูแถวเพิ่ม", "text", () => list(box, c, which, 100, whole_)));
+  if (more > 0) acts.append(button(whole_ ? "ดูเฉพาะคอลัมน์ที่ถาม" : `ดูอีก ${n(more)} คอลัมน์`, "text", () => list(box, c, which, most, !whole_)));
+  out.push(acts, button("กลับไปที่คำตอบ", "back", () => show(box.slip)));
+  box.replaceChildren(...out); if (broad.matches) { $("side").scrollTop = 0; return; } box.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth" });
 }
 // ---- the figure to take along: never without what it is of and what it warns of
 function words(slip, r, notes) {
@@ -391,6 +461,7 @@ const ICON = { copy: "M9 9h10v11H9zM15 9V4H5v11h4", picture: "M4 5h16v14H4zM4 16
 function take_(slip, r, notes, box) {
   const d = $("sheet"), f = el("form"), h = el("h2", "", look.takeText), stem = (held ? held.name : "ไฟล์").replace(/\.[a-z]+$/i, "").slice(0, 60); h.id = "ask"; f.append(h); f.onsubmit = e => e.preventDefault();
   const row = (icon, label, run) => { const b = button("", "opt", async () => { d.close(); box.replaceChildren(el("p", "wait", "กำลังเตรียม")); box.scrollIntoView({ block: "nearest" }); try { await run(); } catch (e) { box.replaceChildren(el("p", "note", "ทำไม่สำเร็จ ลองใหม่อีกครั้ง")); } box.scrollIntoView({ block: "nearest" }); }); const v = document.createElementNS("http://www.w3.org/2000/svg", "svg"), p = document.createElementNS("http://www.w3.org/2000/svg", "path"); v.setAttribute("viewBox", "0 0 24 24"); v.setAttribute("aria-hidden", "true"); p.setAttribute("d", ICON[icon]); v.append(p); b.append(v, el("span", "", label)); f.append(b); };
+  if (docked !== box) dock(box, slip);
   const done = (what, why, ...more) => box.replaceChildren(el("p", why ? "note" : "from", why || what), ...more);
   row("copy", "คัดลอกยอด", () => copy(box, words(slip, r, notes)));
   if (look.picture) row("picture", "บันทึกเป็นรูป", async () => {
@@ -417,8 +488,8 @@ async function picture(slip, r, notes) {  // drawn here, on this device; as tall
     put(slip.q, 42, { bold: true }); y += 8;
     for (const x of [r.title, ...r.says.map(x => "เฉพาะ " + x)]) put(x, 30, { ink: "#5b635e" });
     y += 20;
-    if (best) { put(r.first.join(", "), 84, { bold: true, right: true, ink: look.main }); put(`${part(best.parts[0])} ${slip.c.rank === "min" ? "น้อยที่สุด" : "มากที่สุด"}`, 40, { bold: true, right: true }); put("ทุกกลุ่ม: " + r.parts.map(part).join(", "), 30, { right: true, ink: "#5b635e" }); }
-    else for (const p of r.parts) put(part(p), 104, { bold: true, right: true, ink: look.main });
+    if (best) { put(r.first.join(", "), 84, { bold: true, ink: look.main }); put(`${part(best.parts[0])} ${slip.c.rank === "min" ? "น้อยที่สุด" : "มากที่สุด"}`, 40, { bold: true }); put("ทุกกลุ่ม: " + r.parts.map(part).join(", "), 30, { ink: "#5b635e" }); }
+    else for (const p of r.parts) put(part(p), 104, { bold: true, ink: look.main });
     y += 20;
     if (notes.length) {
       const top = y, block = dry => { y = top + 18; for (const x of notes) put(x, 30, { pad: 28, ink: "#6b4300", dry }); y += 22; }; block(true);
@@ -487,9 +558,9 @@ function tuning() {
   why.textContent = "สีหลักกับสีพื้นใกล้กันเกินไป ตัวเลขจะอ่านยาก ลองเลือกสีหลักให้เข้มขึ้น";
   const field = (k, label, type, more = {}) => { const l = el("label", type === "text" ? "t" : ""), i = el("input"); i.type = type; i.id = "look-" + k; Object.assign(i, more); if (type === "checkbox") i.checked = look[k]; else i.value = look[k]; i.oninput = () => { look = fair({ ...look, [k]: type === "checkbox" ? i.checked : type === "range" ? Number(i.value) : i.value }); keep(); }; l.append(el("span", "", label), i); return l; };
   const sw = el("div"); sw.id = "swatch"; for (const [name, main, ground] of [["เขียว", "#1b4332", "#fafaf6"], ["น้ำเงิน", "#1d3f72", "#f8fafc"], ["ม่วง", "#4c2f6f", "#fbf9fc"], ["แดงอิฐ", "#8a2f1f", "#fcf9f6"], ["ดำ", "#222222", "#ffffff"]]) { const b = button("", "", () => { look = { ...look, main, ground }; keep(); tuning(); }); b.style.background = main; b.setAttribute("aria-label", "ชุดสี" + name); sw.append(b); }
-  box.append(el("h2", "", "ปรับหน้าตา"), el("p", "from", "เห็นผลทันทีบนหน้าจอนี้ และเก็บไว้ในเครื่องนี้เท่านั้น"), button("เปิดหน้าผลตัวอย่าง", "line", () => { $("sample").click(); later = "รวมจำนวนแยกตามสาขา"; }),
+  box.append(el("h2", "", "ปรับหน้าตา"), el("p", "from", "เห็นผลทันทีบนหน้าจอนี้ และเก็บไว้ในเครื่องนี้เท่านั้น"), button("เปิดหน้าผลตัวอย่าง", "line", () => { $("sample").click(); later = "ยอดขายตรังแยกตามเดือน"; }),
     el("h3", "", "สี"), sw, field("main", "สีหลัก", "color"), field("ground", "สีพื้น (โหมดสว่าง)", "color"), why, el("h3", "", "ขนาดและรูปทรง"), field("size", "ขนาดตัวหนังสือ", "range", { min: .95, max: 1.25, step: .05 }), field("round", "มุมโค้ง", "range", { min: 0, max: 22, step: 2 }),
-    el("h3", "", "ข้อความ"), field("touch", "กลางจอ บนมือถือ", "text"), field("mouse", "กลางจอ บนคอม", "text"), field("hint", "ในช่องแชท", "text"), field("sampleText", "ลิงก์ไฟล์ตัวอย่าง", "text"), field("rowsText", "ปุ่มดูแถว", "text"), field("takeText", "ปุ่มนำไปใช้", "text"),
+    el("h3", "", "ข้อความ"), field("touch", "กลางจอ บนมือถือ", "text"), field("mouse", "กลางจอ บนคอม", "text"), field("hint", "ในช่องแชท", "text"), field("next", "ในช่องแชท หลังได้คำตอบ", "text"), field("sampleText", "ลิงก์ไฟล์ตัวอย่าง", "text"), field("rowsText", "ปุ่มดูแถว", "text"), field("takeText", "ปุ่มนำไปใช้", "text"),
     el("h3", "", "เปิดหรือปิด"), field("tips", "คำถามตัวอย่าง", "checkbox"), field("sample", "ลิงก์ไฟล์ตัวอย่าง", "checkbox"), field("lines", "เส้นโยงแถวกับยอด", "checkbox"), field("bars", "แถบสีใต้แต่ละกลุ่ม", "checkbox"), field("picture", "บันทึกเป็นรูป", "checkbox"), field("excel", "ดาวน์โหลด Excel", "checkbox"),
     el("p", "from", "คำเตือน ป้าย เข้าใจว่า และประโยค ไฟล์ไม่ออกจากเครื่องคุณ ปิดหรือแก้ไม่ได้ เพราะใช้กันการเข้าใจยอดผิด"));
   const out = el("div");
@@ -500,10 +571,10 @@ function tuning() {
 $("tune").onclick = tuning;
 const named = () => { if (location.hash === "#tune") tuning(); }; addEventListener("hashchange", named); named();
 // ---- the file
-const EXT = /\.(xlsx|xlsm|xls|xlsb|ods|csv|tsv)$/i;
+const EXT = /\.(xlsx|xlsm|xls|xlsb|ods|csv|tsv|pdf|docx)$/i;
 async function take(f) {
   if (!f) return;
-  if (!EXT.test(f.name)) { $("file").value = ""; return bad("เปิดไฟล์ชนิดนี้ไม่ได้", "ตอนนี้เว็บอ่านได้เฉพาะไฟล์ตาราง เช่น .xlsx และ .csv", f.name); }
+  if (!EXT.test(f.name)) { $("file").value = ""; return bad("เปิดไฟล์ชนิดนี้ไม่ได้", /\.doc$/i.test(f.name) ? "ไฟล์ .doc เป็น Word รุ่นเก่า ให้เปิดแล้วบันทึกเป็น .docx หรือ PDF" : "ตอนนี้เว็บอ่านได้เฉพาะไฟล์ตาราง (.xlsx .csv) PDF และ Word (.docx)", f.name); }
   try { open(f.name, await f.arrayBuffer()); } catch (e) { bad("อ่านไฟล์จากเครื่องไม่ได้", "ถ้าไฟล์อยู่บน Drive ให้ดาวน์โหลดลงเครื่องก่อน", f.name); }
 }
 $("file").onchange = e => take(e.target.files[0]);
@@ -515,8 +586,8 @@ $("q").oninput = grow;
 $("form").onsubmit = e => { e.preventDefault(); asked($("q").value); if (!matchMedia("(pointer:fine)").matches) $("q").blur(); };
 $("q").onkeydown = e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); $("form").requestSubmit(); } };
 $("sample").onclick = () => {  // a made-up food stall, the same each time
-  let s = 7; const r = k => Math.floor((s = s * 48271 % 2147483647) / 2147483647 * k), goods = [["ข้าวมันไก่", 50], ["หมูปิ้ง", 12], ["ชาเย็น", 30], ["น้ำเปล่า", 10], ["ส้มตำ", 45]], rows = ["วันที่,สาขา,สินค้า,จำนวน,ราคาต่อชิ้น,สถานะ"];
-  for (let i = 0; i < 240; i++) { const g = goods[r(5)]; rows.push([`${1 + r(28)}/${1 + r(12)}/2569`, ["ตรัง", "กระบี่", "ภูเก็ต"][r(3)], g[0], i === 31 ? "หมด" : i === 90 ? "" : 1 + r(20), g[1], r(9) ? "ส่งแล้ว" : "ยกเลิก"].join(",")); }
+  let s = 7; const r = k => Math.floor((s = s * 48271 % 2147483647) / 2147483647 * k), goods = [["ข้าวมันไก่", 50], ["หมูปิ้ง", 12], ["ชาเย็น", 30], ["น้ำเปล่า", 10], ["ส้มตำ", 45]], rows = ["วันที่,สาขา,สินค้า,จำนวน,ราคาต่อชิ้น,ยอดขาย (บาท),สถานะ"];
+  for (let i = 0; i < 240; i++) { const g = goods[r(5)]; rows.push([`${1 + r(28)}/${1 + r(12)}/2569`, ["ตรัง", "กระบี่", "ภูเก็ต"][r(3)], g[0], ...(k => [k, g[1], k > 0 ? k * g[1] : i === 31 ? 0 : ""])(i === 31 ? "หมด" : i === 90 ? "" : 1 + r(20)), r(9) ? "ส่งแล้ว" : "ยกเลิก"].join(",")); }
   open("ตัวอย่างร้านอาหาร.csv", new TextEncoder().encode(rows.join("\n")).buffer);
 };
 begin();

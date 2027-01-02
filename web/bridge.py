@@ -13,6 +13,7 @@ from marks import DASH
 from slots import different
 from table import Raw, Table, load
 from worth import money
+import papers
 import take
 import wish
 
@@ -100,7 +101,9 @@ def info(t, f):
 
 def open_file(path):
     """The tables of a file, what its columns are, and what the person has to know before any figure."""
-    OPENED.clear(); LAST.clear()
+    OPENED.clear(); LAST.clear(); papers.DOC.clear()
+    if path.lower().endswith(papers.OPEN):
+        return papers.open_paper(path)
     if not path.lower().endswith(OPEN):
         raise No("เปิดได้เฉพาะไฟล์ตาราง: " + " ".join(OPEN))
     try:
@@ -115,7 +118,7 @@ def open_file(path):
         if raw[:4] == b"\xd0\xcf\x11\xe0" and "EncryptedPackage".encode("utf-16-le") in raw:
             raise No("ไฟล์นี้ติดรหัสผ่าน ให้เปิดใน Excel แล้วเอารหัสออก จากนั้นเลือกไฟล์ใหม่")
         if raw[:4] == b"%PDF":
-            raise No("ไฟล์นี้เป็น PDF ที่เปลี่ยนชื่อมา ตอนนี้เว็บอ่านได้เฉพาะไฟล์ตาราง")
+            raise No("ไฟล์นี้เป็น PDF ที่เปลี่ยนชื่อมา ให้เปลี่ยนท้ายชื่อเป็น .pdf แล้วเลือกใหม่")
         raise No("ไฟล์นี้เสียหาย หรือไม่ใช่ไฟล์ตารางจริง ลองเปิดในโปรแกรมเดิมแล้วบันทึกใหม่เป็น .xlsx หรือ .csv")
     out, refused = [], []
     for name, t in data:
@@ -419,8 +422,8 @@ def workbook(q, name, heard):
 def call(what, given):
     """One request of the page, both ways as JSON. A failure is told, never raised."""
     try:
-        return json.dumps({"ok": {"open": open_file, "ask": ask, "values": values, "rows": rows, "near": near, "workbook": workbook, "read": lambda q, given=None: wish.read(OPENED, q, given or {})}[what](*json.loads(given))}, ensure_ascii=False)
-    except No as e:
+        return json.dumps({"ok": {"open": open_file, "ask": ask, "values": values, "rows": rows, "near": near, "workbook": workbook, "places": papers.places, "around": papers.around, "read": lambda q, given=None: wish.read(OPENED, q, given or {})}[what](*json.loads(given))}, ensure_ascii=False)
+    except (No, papers.Refused) as e:
         return json.dumps({"no": str(e)}, ensure_ascii=False)
     except MemoryError:
         return json.dumps({"no": "หน่วยความจำของเครื่องนี้ไม่พอสำหรับไฟล์นี้ ลองแบ่งไฟล์ หรือเปิดบนคอม"}, ensure_ascii=False)

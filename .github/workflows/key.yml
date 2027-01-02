@@ -1,0 +1,25 @@
+# A second place for the key that signs the app (app/key/lock.sh). Runs only on a push to key-lock. First run: makes the lock, kept in branch key-lock-result. Later, with app/key/try.locked there: shows that the owner's password opens it. The signing key itself never comes here unlocked.
+name: key
+on:
+  push:
+    branches: [key-lock]
+permissions:
+  contents: write
+concurrency: key
+jobs:
+  lock:
+    if: github.repository == 'bunnawich4725-hub/thai-saver'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - env:
+          APP_KEY_PASS: ${{ secrets.APP_KEY_PASS }}
+        run: |
+          if [ -f app/key/try.locked ]; then bash app/key/lock.sh open app/key app/key/try.locked /tmp/try; sha256sum < /tmp/try/try.txt; exit; fi
+          mkdir -p /tmp/lock; bash app/key/lock.sh make /tmp/lock
+      - if: hashFiles('app/key/try.locked') == ''
+        run: |
+          cd /tmp/lock; git init -q; git config user.name key; git config user.email key@users.noreply.github.com; git add lock.pem lock.key; git commit -qm "the lock, made by ${{ github.sha }}"
+          git push -q "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:refs/heads/key-lock-result

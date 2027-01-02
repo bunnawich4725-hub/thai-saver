@@ -141,6 +141,7 @@ function answer(piece, said, asked = []) {
     } else if (last && l.trim()) got[last] += " " + l.trim();
   }
   if (!Object.keys(got).length && !tail) { const plain = said.split("\n").map(x => x.trim()).filter(Boolean); if (plain.length === piece.length) got = Object.fromEntries(plain.map((x, i) => [i + 1, x])); }
+  if (Object.keys(got).some(k => +k > piece.length)) got = piece.length === 1 ? { 1: Object.keys(got).map(Number).sort((a, b) => a - b).map(k => got[k]).join(" ") } : {};  // one line split into several with numbers of their own
   piece.forEach((l, i) => { const t = got[i + 1] || ""; if (t && (asked.has(l) || !(t === l && (l.match(LETTER) || []).length > 20 || strange(l, t)))) out[l] = t; });
   return [out, names];
 }

@@ -2,7 +2,7 @@
 
 An import may only go down the layers below, never up and never in a circle; a list of words that two files share stands in words.py and nowhere else.
 A new file has to be put in a layer here and in ARCHITECTURE.md, which is the moment to ask where it belongs."""
-import ast, os, re, sys
+import ast, os, re, sys, tokenize
 
 for x in (sys.stdout, sys.stderr): x.reconfigure(encoding="utf-8")
 S = os.path.join(sys.argv[1], "scripts")
@@ -12,7 +12,7 @@ LAYERS = [("words and numbers", "words figures sums"),
           ("calculating", "worth again coins copies units table"),
           ("what a question wants", "files joins said slots heard guard lookup paper"),
           ("checking an answer", "origin proof placed translated turned"),
-          ("jobs over a whole file", "job rows"),
+          ("jobs over a whole file", "book slips job rows"),
           ("the way in", "ask wrap agent")]
 SERVICES = {"api", "claude"}  # beside the layers: they know nothing of the rest, and only jobs and the way in may call them
 CALLERS = {"job", "ask", "wrap", "agent"}
@@ -27,6 +27,20 @@ def t(name, right, seen=""):
 
 
 files = {f[:-3]: ast.parse(open(os.path.join(S, f), encoding="utf-8").read()) for f in sorted(os.listdir(S)) if f.endswith(".py")}
+
+
+def nested(path):
+    """Lines where an f-string holds its own quotes again within { }: Python before 3.12 cannot read the file, and newer ones say nothing (they cut f-strings into tokens, older ones fail above, at ast.parse)."""
+    out, quotes = [], []
+    for k in tokenize.generate_tokens(open(path, encoding="utf-8").readline):
+        kind, q = tokenize.tok_name[k.type], k.string.lstrip("rRbBuUfF")
+        if kind in ("STRING", "FSTRING_START") and any(q.startswith(x) for x in quotes): out.append(k.start[0])
+        if kind == "FSTRING_START": quotes.append(q)
+        elif kind == "FSTRING_END": quotes.pop()
+    return out
+
+
+for m in files: t(f"{m} can be read by Python before 3.12", not nested(os.path.join(S, m + ".py")), nested(os.path.join(S, m + ".py")))
 level = {m: i for i, (_, some) in enumerate(LAYERS) for m in some.split()}
 t("every file has a layer", set(files) == set(level) | SERVICES, set(files) ^ (set(level) | SERVICES))
 goes = {}

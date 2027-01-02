@@ -37,7 +37,10 @@ turn = dict([(a, b) for a, b in some] + faults)
 
 
 def stand_in(model, system, prompt, timeout):
-    sent.append(prompt); body = prompt.split(":\n", 2)[-1] if "FILE " in prompt else prompt
+    sent.append(prompt)
+    if prompt.startswith(("LINES\n", "NAMES\n")):  # line by line, see book.py
+        return "\n".join(n + "|" + turn.get(l, l) for n, l in (x.split("|", 1) for x in prompt.split("LINES\n", 1)[1].split("\n") if "|" in x)), 10, 0.0, None
+    body = prompt.split(":\n", 2)[-1] if "FILE " in prompt else prompt
     body = prompt[prompt.index("FILE "):].split("\n", 1)[1]
     return "\n".join(turn.get(l.strip(), l) for l in body.split("\n")), 10, 0.0, None
 

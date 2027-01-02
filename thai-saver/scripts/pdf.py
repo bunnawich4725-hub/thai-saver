@@ -7,6 +7,7 @@ SPACE = b"\0\t\n\f\r "
 GAP = re.compile(rb"(?:[\0\t\n\f\r ]|%[^\r\n]*)*")
 WORD = re.compile(rb"[^\0\t\n\f\r ()<>\[\]{}/%]+")
 NUMBER = re.compile(rb"[+-]*\d*\.?\d*(?:-\d*)?$")
+PLAIN = re.compile(rb"[\0\t\n\f\r ]*([+-]?\d+(\.\d*)?)(?=[\0\t\n\f\r ])")  # nearly all there is in a drawing: read at once
 MARKS = "ัิีึืฺุู็่้๊๋์ํ๎"  # Thai letters drawn above or below another letter
 MANY = 40_000_000  # bytes one stream may unpack to: a small file must not fill the memory
 
@@ -34,6 +35,9 @@ class Broken(ValueError):
 
 def value(b, i, deep=0):
     """One PDF value at place i and the place after it."""
+    m = PLAIN.match(b, i)
+    if m:
+        return (float(m[1]) if m[2] else int(m[1])), m.end()
     i = GAP.match(b, i).end()
     if i >= len(b) or deep > 60:
         raise EOFError
